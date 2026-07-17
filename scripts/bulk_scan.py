@@ -1,0 +1,100 @@
+#!/usr/bin/env python
+"""Bulk-scan many WordPress plugins (always latest version) for vulnerabilities.
+
+For each plugin: fetch latest -> engine1 custom taint + engine2 semgrep ->
+cross-verify -> persist (success AND failure) -> per-plugin report. Sequential
+and rate-limited so we don't hammer wordpress.org. Results accumulate in the
+knowledge base and are consulted on subsequent runs.
+
+Usage:
+  python scripts/bulk_scan.py --popular 20
+  python scripts/bulk_scan.py --file slugs.txt
+  python scripts/bulk_scan.py contact-form-7 wordpress-seo woocommerce
+  python scripts/bulk_scan.py --popular 50 --no-semgrep
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    # utf-8 so unicode (em-dash, emoji) prints on cp949/other consoles; line-buffer for live progress
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+except Exception:
+    pass
+
+from rt import pipeline, wporg, kb, report, config  # noqa: E402
+
+
+def collect_slugs(args) -> list[str]:
+    slugs: list[str] = list(args.slugs)
+    if args.file:
+        for line in Path(args.file).read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                slugs.append(line)
+    if args.popular:
+        slugs += [p["slug"] for p in wporg.query_plugins("popular", args.popular)]
+    seen, out = set(), []
+    for s in slugs:
+        if s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("slugs", nargs="*", help="explicit plugin slugs")
+    ap.add_argument("--popular", type=int, metavar="N", help="scan top N popular plugins")
+    ap.add_argument("--file", help="file with one slug per line")
+    ap.add_argument("--no-semgrep", action="store_true", help="skip engine2 (semgrep)")
+    ap.add_argument("--force", action="store_true", help="re-download even if latest")
+    args = ap.parse_args()
+
+    slugs = collect_slugs(args)
+    if not slugs:
+        ap.error("no slugs (pass slugs, --popular N, or --file)")
+
+    print(f"Bulk scan: {len(slugs)} plugin(s). Starting KB: {kb.summary()}\n")
+    results = []
+    for i, slug in enumerate(slugs, 1):
+        print(f"[{i}/{len(slugs)}] {slug}")
+        try:
+            res = pipeline.scan_plugin(
+                slug, use_semgrep=not args.no_semgrep, force_fetch=args.force
+            )
+            results.append(res)
+        except Exception as e:  # noqa: BLE001 - keep the bulk run going
+            print(f"  [FAIL] {e}")
+            results.append({"slug": slug, "version": "", "positives": 0, "fps": 0,
+                            "top": "-", "error": str(e)})
+        if i < len(slugs):
+            time.sleep(config.DOWNLOAD_DELAY)
+
+    summary_path = report.bulk_summary(results)
+    total_pos = sum(r.get("positives", 0) for r in results)
+    total_fp = sum(r.get("fps", 0) for r in results)
+    print("\n======================================")
+    print("Bulk Round Summary")
+    print(f"Plugins:         {len(results)}")
+    print(f"Candidates:      {total_pos}")
+    print(f"FalsePos(x-ver): {total_fp}")
+    print(f"KB now:          {kb.summary()}")
+    print(f"Summary report:  {summary_path.relative_to(config.WORKSPACE)}")
+    print("======================================")
+    # top candidates
+    ranked = sorted([r for r in results if r.get("positives")], key=lambda x: -x["positives"])
+    if ranked:
+        print("\nTop plugins by candidate count:")
+        for r in ranked[:10]:
+            print(f"  {r['positives']:3}  {r['slug']} v{r['version']}  (top={r['top']})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

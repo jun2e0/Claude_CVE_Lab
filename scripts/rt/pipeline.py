@@ -1,0 +1,101 @@
+"""End-to-end scan pipeline: fetch(latest) -> scan(e1+e2) -> cross-verify ->
+learn/persist -> report. Shared by scan_plugin.py and bulk_scan.py.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import config, wporg, scanner, semgrep_engine, verifier, kb, report, envinfo, authz
+
+
+def scan_plugin(
+    slug: str,
+    use_semgrep: bool = True,
+    force_fetch: bool = False,
+    verbose: bool = True,
+) -> dict:
+    """Run the full pipeline for one plugin slug. Returns a result summary dict."""
+    # 1. fetch latest (always confirms latest version via wp.org API)
+    fetch = wporg.download_plugin(slug, force=force_fetch)
+    root: Path = fetch.path
+    version = fetch.version
+    if verbose:
+        tag = "cached-latest" if fetch.already_latest else "downloaded"
+        print(f"  [{tag}] {slug} v{version}")
+
+    # 2. learn from KB (prior cases + known false positives)
+    prior = kb.prior_for_plugin(slug)
+    known_fps = kb.known_false_positives()
+    if verbose and prior:
+        print(f"  [kb] {len(prior)} prior record(s); {len(known_fps)} known FP fingerprint(s) globally")
+
+    # 3. engine 1 (main) + engine 2 (cross-check)
+    custom = scanner.scan_tree(root, slug, version)
+    semgrep: list = []
+    sg_err = ""
+    if use_semgrep and semgrep_engine.available():
+        semgrep, sg_err = semgrep_engine.scan_tree(root, slug, version)
+    elif use_semgrep and verbose:
+        print("  [warn] semgrep image not available; running engine1 only")
+    if verbose:
+        print(f"  [scan] engine1(custom)={len(custom)} candidates, "
+              f"engine2(semgrep)={len(semgrep)}{(' err='+sg_err) if sg_err else ''}")
+
+    # 3b. engine 4 (access-control auditor) — catches missing-authorization bugs
+    #     (broken access control / unauth disclosure / password bypass) that
+    #     taint engines are blind to.
+    authz_findings = authz.scan_tree(root, slug, version)
+    if verbose:
+        print(f"  [scan] engine4(authz)={len(authz_findings)} access-control candidate(s)")
+
+    # 4. cross-verify (taint engines) + fold in engine-4 candidates
+    vfs = verifier.cross_verify(custom, semgrep)
+    vfs.extend(verifier.authz_to_verified(authz_findings))
+
+    # 4b. learning: respect prior FP determinations (manual/dynamic/sanitized) so
+    # a re-scan does not resurrect a known false positive as a fresh candidate.
+    suppressed = 0
+    for vf in vfs:
+        if vf.fingerprint() in known_fps and vf.verdict in verifier.POSITIVE_VERDICTS:
+            vf.verdict = "likely_false_positive"
+            vf.confidence = "low"
+            vf.rationale = "Previously determined false positive in KB; suppressed on re-scan. " + vf.rationale
+            suppressed += 1
+    if verbose and suppressed:
+        print(f"  [kb] suppressed {suppressed} candidate(s) already known as false positives")
+
+    # 5. persist success AND failure to KB
+    ctx = envinfo.capture(plugin_sha256=fetch.sha256)
+    counts = kb.record_all(vfs, ctx)
+
+    # 6. report
+    rep = report.plugin_report(slug, version, vfs, ctx, prior)
+
+    positives = [v for v in vfs if v.verdict in verifier.POSITIVE_VERDICTS]
+    fps = [v for v in vfs if v.verdict == "likely_false_positive"]
+    top = positives[0].verdict if positives else "clean"
+    if verbose:
+        print(f"  [kb] {counts} -> report: {rep.relative_to(config.WORKSPACE)}")
+    return {
+        "slug": slug, "version": version, "sha256": fetch.sha256,
+        "positives": len(positives), "fps": len(fps), "top": top,
+        "report": str(rep), "vfs": vfs, "error": "",
+    }
+
+
+def print_diff_findings(result: dict, limit: int | None = None) -> None:
+    """Print findings in diff format to the terminal."""
+    vfs = result.get("vfs", [])
+    pos = [v for v in vfs if v.verdict in verifier.POSITIVE_VERDICTS]
+    shown = pos if limit is None else pos[:limit]
+    if not pos:
+        print(f"\n  {result['slug']}: no candidates (clean or all cross-verified as FP).")
+        return
+    print(f"\n=== {result['slug']} v{result['version']} — {len(pos)} candidate(s) ===")
+    for v in shown:
+        print(f"\n[{v.verdict}] {v.confidence} — {v.vuln_class}/{v.sink} @ {v.file}:{v.line}")
+        print(f"  guards={v.guards or 'none'} engines={v.engines}")
+        for dline in v.diff.rstrip().splitlines():
+            print("  " + dline)
+    if limit and len(pos) > limit:
+        print(f"\n  ... {len(pos)-limit} more (see report).")

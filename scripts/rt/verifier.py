@@ -1,0 +1,302 @@
+"""Engine 3 (CONFIRMATION) + cross-verification.
+
+Combines the MAIN engine (custom taint) and the SECONDARY engine (semgrep) into
+a single verdict per issue, so every candidate is judged by >=2 independent
+methods. Optional dynamic PoC probes against the LOCAL Docker target confirm
+true positives.
+
+Verdicts:
+  confirmed                       dynamic PoC succeeded (true positive, proven)
+  likely_true_positive            both static engines agree, no auth guard
+  likely_true_positive_semgrep    semgrep taint flagged it (interprocedural), custom missed
+  inconclusive_authgated          real sink but behind nonce/capability (CSRF/privesc angle)
+  needs_review                    single-engine (custom-only) regex hit, unconfirmed
+  likely_false_positive           sanitizer on the taint path / engines disagree toward safe
+"""
+from __future__ import annotations
+
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field, asdict
+from typing import Any
+
+from . import config, difffmt
+from .models import Finding
+
+LINE_TOLERANCE = 3
+
+POSITIVE_VERDICTS = {
+    "confirmed",
+    "likely_true_positive",
+    "likely_true_positive_semgrep",
+    "inconclusive_authgated",
+    "needs_review",
+    "authz_review",          # engine 4 (access-control auditor)
+}
+
+CONFIDENCE = {
+    "confirmed": "high",
+    "likely_true_positive": "high",
+    "likely_true_positive_semgrep": "medium",
+    "inconclusive_authgated": "medium",
+    "needs_review": "medium",
+    "authz_review": "medium",
+    "likely_false_positive": "low",
+}
+
+
+@dataclass
+class VerifiedFinding:
+    plugin: str
+    version: str
+    file: str
+    line: int
+    vuln_class: str
+    sink: str
+    code: str
+    engines: list[str]
+    agreement: bool
+    guards: list[str]
+    verdict: str
+    confidence: str
+    rationale: str
+    severity_hint: str
+    diff: str
+    verification: list[dict] = field(default_factory=list)
+    dynamic: dict | None = None
+    source: str = ""
+    rule_id: str = ""
+
+    def fingerprint(self) -> str:
+        from .models import Finding as _F
+        return _F(
+            plugin=self.plugin, version=self.version, file=self.file, line=self.line,
+            vuln_class=self.vuln_class, engine="", sink=self.sink, source="",
+            code="", sanitized=False,
+        ).fingerprint()
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _cluster(custom: list[Finding], semgrep: list[Finding]) -> list[list[Finding]]:
+    """Correlate the two engines WITHOUT merging same-engine findings.
+
+    Each custom (engine-1) finding seeds its own cluster. Each semgrep (engine-2)
+    finding attaches to the nearest custom finding of the same file+class within
+    LINE_TOLERANCE (corroboration); otherwise it stands alone (semgrep-only).
+    This keeps distinct adjacent sinks separate so an FP next to a TP is not
+    swallowed.
+    """
+    custom_clusters: list[list[Finding]] = [[f] for f in custom]
+    standalone: list[list[Finding]] = []
+
+    for sf in semgrep:
+        best = None
+        best_dist = LINE_TOLERANCE + 1
+        for cc in custom_clusters:
+            cf = cc[0]
+            if cf.file == sf.file and cf.vuln_class == sf.vuln_class:
+                d = abs(cf.line - sf.line)
+                if d < best_dist:
+                    best, best_dist = cc, d
+        if best is not None:
+            best.append(sf)
+        else:
+            standalone.append([sf])
+    return custom_clusters + standalone
+
+
+def cross_verify(
+    custom: list[Finding],
+    semgrep: list[Finding],
+) -> list[VerifiedFinding]:
+    """Correlate the two static engines into per-issue verdicts."""
+    clusters = _cluster(custom, semgrep)
+    out: list[VerifiedFinding] = []
+
+    for group in clusters:
+        engines = sorted({f.engine for f in group})
+        has_custom = "custom" in engines
+        has_semgrep = "semgrep" in engines
+        agreement = has_custom and has_semgrep
+
+        primary = next((f for f in group if f.engine == "custom"), group[0])
+        # semgrep-only findings carry no diff; synthesize one from the code line.
+        diff = primary.diff or difffmt.unified(
+            primary.file, primary.line, primary.code, primary.vuln_class
+        )
+        guards = sorted({g for f in group for g in f.guards})
+        # semgrep taint is precise: if it flagged, the sanitizer (if any) is NOT
+        # on the taint path, so treat as not-sanitized.
+        custom_sanitized = any(f.engine == "custom" and f.sanitized for f in group)
+        sanitized = custom_sanitized and not has_semgrep
+
+        auth_gated = ("capability" in guards) or ("nonce" in guards)
+
+        # independent method records (this IS the cross-validation trail)
+        methods = [
+            {
+                "method": "engine1_custom_taint",
+                "result": "hit" if has_custom else "miss",
+                "sanitizer_on_line": custom_sanitized,
+                "guards": guards,
+            },
+            {
+                "method": "engine2_semgrep_taint",
+                "result": "hit" if has_semgrep else "miss",
+            },
+        ]
+
+        if sanitized:
+            verdict = "likely_false_positive"
+            rationale = "Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow."
+        elif agreement:
+            if auth_gated:
+                verdict = "inconclusive_authgated"
+                rationale = f"Both engines agree input reaches {primary.sink}, but the code path is guarded ({', '.join(guards)}); exploitability likely needs CSRF/privilege context."
+            else:
+                verdict = "likely_true_positive"
+                rationale = f"Both independent engines agree tainted input reaches {primary.sink} with no sanitizer/guard on the path."
+        elif has_semgrep and not has_custom:
+            verdict = "likely_true_positive_semgrep"
+            rationale = "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review."
+        else:  # custom only
+            if auth_gated:
+                verdict = "inconclusive_authgated"
+                rationale = f"Custom engine only; sink is behind guards ({', '.join(guards)}). Needs second-engine or dynamic confirmation."
+            else:
+                verdict = "needs_review"
+                rationale = "Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive."
+
+        out.append(
+            VerifiedFinding(
+                plugin=primary.plugin,
+                version=primary.version,
+                file=primary.file,
+                line=primary.line,
+                vuln_class=primary.vuln_class,
+                sink=primary.sink,
+                code=primary.code,
+                engines=engines,
+                agreement=agreement,
+                guards=guards,
+                verdict=verdict,
+                confidence=CONFIDENCE[verdict],
+                rationale=rationale,
+                severity_hint=primary.severity_hint,
+                diff=diff,
+                verification=methods,
+                source=primary.source,
+                rule_id=next((f.rule_id for f in group if f.rule_id), ""),
+            )
+        )
+
+    # rank: confirmed/high first
+    order = {v: i for i, v in enumerate(
+        ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
+         "inconclusive_authgated", "authz_review", "needs_review", "likely_false_positive"]
+    )}
+    out.sort(key=lambda v: (order.get(v.verdict, 99), v.file, v.line))
+    return out
+
+
+def authz_to_verified(findings: list[Finding]) -> list[VerifiedFinding]:
+    """Wrap engine-4 (authz auditor) findings as verified candidates for review."""
+    out: list[VerifiedFinding] = []
+    for f in findings:
+        out.append(VerifiedFinding(
+            plugin=f.plugin, version=f.version, file=f.file, line=f.line,
+            vuln_class=f.vuln_class, sink=f.sink, code=f.code,
+            engines=[f.engine], agreement=False, guards=f.guards,
+            verdict="authz_review", confidence=CONFIDENCE["authz_review"],
+            rationale=f.message, severity_hint=f.severity_hint, diff="",
+            verification=[{"method": "engine4_authz", "result": "hit", "detail": f.message}],
+            source=f.source,
+        ))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Dynamic probes (engine 3) — LOCAL DOCKER TARGET ONLY.
+# ---------------------------------------------------------------------------
+def _assert_local(url: str) -> None:
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host not in ("localhost", "127.0.0.1", "::1", "host.docker.internal"):
+        raise ValueError(
+            f"dynamic probes are restricted to the local Docker target; refusing host {host!r}"
+        )
+
+
+XSS_MARKER = "rtx9z1<svg/onload=alert(31337)>"
+
+
+def probe_reflected_xss(url: str, param: str, method: str = "GET") -> dict:
+    """Send a unique XSS marker and check for unescaped reflection. Local only."""
+    _assert_local(url)
+    result = {"method": "dynamic_reflected_xss", "param": param, "reflected": False,
+              "evidence": "", "url": url}
+    try:
+        if method.upper() == "GET":
+            q = urllib.parse.urlencode({param: XSS_MARKER})
+            full = url + ("&" if "?" in url else "?") + q
+            req = urllib.request.Request(full, headers={"User-Agent": config.USER_AGENT})
+        else:
+            data = urllib.parse.urlencode({param: XSS_MARKER}).encode()
+            req = urllib.request.Request(url, data=data,
+                                         headers={"User-Agent": config.USER_AGENT})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = resp.read().decode("utf-8", "replace")
+        if XSS_MARKER in body:
+            result["reflected"] = True
+            result["evidence"] = "unescaped marker reflected in response body"
+        elif "onload=alert(31337)" in body:
+            result["reflected"] = True
+            result["evidence"] = "partial unescaped reflection"
+    except Exception as e:  # noqa: BLE001
+        result["error"] = str(e)
+    return result
+
+
+SQL_ERRORS = ("You have an error in your SQL syntax", "mysql_", "mysqli",
+              "SQLSTATE", "Unclosed quotation", "quoted string not properly terminated")
+
+
+def probe_sqli_error(url: str, param: str, method: str = "GET") -> dict:
+    """Error-based SQLi probe: inject a single quote and look for SQL errors. Local only."""
+    _assert_local(url)
+    result = {"method": "dynamic_sqli_error", "param": param, "sql_error": False,
+              "evidence": "", "url": url}
+    try:
+        payload = "'\"`)"
+        if method.upper() == "GET":
+            q = urllib.parse.urlencode({param: payload})
+            full = url + ("&" if "?" in url else "?") + q
+            req = urllib.request.Request(full, headers={"User-Agent": config.USER_AGENT})
+        else:
+            data = urllib.parse.urlencode({param: payload}).encode()
+            req = urllib.request.Request(url, data=data,
+                                         headers={"User-Agent": config.USER_AGENT})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = resp.read().decode("utf-8", "replace")
+        for sig in SQL_ERRORS:
+            if sig.lower() in body.lower():
+                result["sql_error"] = True
+                result["evidence"] = f"SQL error signature in response: {sig!r}"
+                break
+    except Exception as e:  # noqa: BLE001
+        result["error"] = str(e)
+    return result
+
+
+def apply_dynamic(vf: VerifiedFinding, dyn_result: dict) -> None:
+    """Fold a dynamic probe result into a verified finding, upgrading verdict."""
+    vf.dynamic = dyn_result
+    vf.verification.append(dyn_result)
+    confirmed = dyn_result.get("reflected") or dyn_result.get("sql_error")
+    if confirmed:
+        vf.verdict = "confirmed"
+        vf.confidence = "high"
+        vf.rationale += " Dynamic PoC against the local target CONFIRMED exploitability."
+    else:
+        vf.rationale += " Dynamic probe did not confirm (may need auth/nonce or a different entry point)."
