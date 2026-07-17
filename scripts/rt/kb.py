@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -64,9 +65,25 @@ def _load(path: Path) -> dict:
 def _save(path: Path, data: dict) -> None:
     # atomic write: serialize to a temp file, then rename over the target so a
     # reader (or a sync client like OneDrive) never sees a half-written file.
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    blob = json.dumps(data, indent=2, ensure_ascii=False)
+    # OneDrive races the temp file: it may lock the target (os.replace -> WinError 5
+    # PermissionError) or move/consume the temp itself (WinError 2 FileNotFoundError).
+    # Retry the WHOLE write with a fresh, uniquely-named temp each attempt so a sync
+    # grab just triggers a clean retry instead of aborting the bulk run.
+    for attempt in range(12):
+        tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{attempt}")
+        try:
+            tmp.write_text(blob, encoding="utf-8")
+            os.replace(tmp, path)
+            return
+        except (PermissionError, FileNotFoundError, OSError):
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            if attempt == 11:
+                raise
+            time.sleep(0.3 * (attempt + 1))
 
 
 # --------------------------------------------------------------------- learning

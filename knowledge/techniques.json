@@ -56,6 +56,34 @@
       "pattern": "$_GET/$_POST value, only sanitize_text_field()'d (quotes preserved), interpolated into a QUOTED SQL string literal (LIKE '%..%') WITHOUT wp_unslash(). Taint engines flag SQLi.",
       "verify": "WP wp_magic_quotes() auto-addslashes $_GET every request. Without wp_unslash(), the quote stays escaped inside the string literal and cannot break out -> NOT exploitable in default utf8mb4 WP. Confirm dynamically (single-quote error / SLEEP time / boolean diff). Exploitable IF wp_unslash() applied first, numeric/unquoted context, or vulnerable multibyte charset (GBK).",
       "example": "widget-detector-elementor 1.3.0 Wde_used_images.php:42 -> dynamically NOT injectable (admin-only, magic-quotes-protected)."
+    },
+    {
+      "name": "xss-request-uri-browser-encoding-limited",
+      "vuln_class": "xss",
+      "pattern": "$_SERVER['REQUEST_URI'] (or SERVER_NAME/QUERY_STRING) echoed unescaped into HTML. Taint/semgrep flag reflected XSS.",
+      "verify": "Server-side reflection is real (send raw \"<> via curl/http.client -> unescaped). BUT modern browsers percent-encode \"<> in the URL on navigation, so a victim-clicked link delivers %22%3E%3C... (inert). Practically exploitable only via non-browser clients / proxies that pass raw chars, or if the reflected value comes from a header a browser doesn't encode. Confirm both raw AND encoded delivery before rating severity.",
+      "example": "share-this-image 2.16 sharer.php:120-122 -> raw reflects, browser-encoded does not fire -> low severity."
+    },
+    {
+      "name": "object-injection-fp-magic-quotes-no-unslash",
+      "vuln_class": "deserialize",
+      "pattern": "maybe_unserialize($_POST/$_GET[x]) on raw request input WITHOUT wp_unslash().",
+      "verify": "A serialized OBJECT contains double-quotes (O:len:\"Class\"). WP magic-quotes addslashes()es $_POST/$_GET, turning them into \\\" which makes unserialize() FAIL. Verified in-container: unserialize(raw)->object, unserialize(addslashes(raw))->false. So object injection is blocked UNLESS the code wp_unslash()es first (then it IS exploitable). Always check for wp_unslash before the sink.",
+      "example": "share-button 5.x class-collections.php:281 -> magic-quotes-blocked (no wp_unslash) -> FP."
+    },
+    {
+      "name": "object-injection-fp-maybe-unserialize-get-option",
+      "vuln_class": "deserialize",
+      "pattern": "maybe_unserialize(get_option(...)) or maybe_unserialize(get_post_meta(...)) — semgrep/taint flag unserialize on a variable.",
+      "verify": "Input is a WP option/meta value that WP itself stores serialized and auto-unserializes; the attacker does not control the raw serialized bytes unless they can write that option/meta (usually admin). Not object injection. Confirm the source is a WP-managed store, not raw request input.",
+      "example": "woocommerce-multilingual class-wcml-payment-method-filter.php:33 -> FP (WC gateway settings option)."
+    },
+    {
+      "name": "ssrf-fp-fixed-host-api-integration",
+      "vuln_class": "ssrf",
+      "pattern": "wp_remote_get/post($url) where $url is a hardcoded vendor endpoint or class constant, with request data merged only into query/body params.",
+      "verify": "Check the URL HOST. If host is fixed and user input only reaches path/query/body, it is NOT SSRF (no host redirect). Real SSRF needs attacker control of the host/scheme. Common FP: feedback forms, license/update checks, captcha verify, newsletter submit, plugin installers.",
+      "example": "24 plugins in this corpus (dwbooster/cloudflare/postmansmtp/... feedback+captcha+update endpoints) -> all FP."
     }
   ]
 }

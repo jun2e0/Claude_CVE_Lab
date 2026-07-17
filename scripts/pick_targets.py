@@ -30,13 +30,14 @@ from rt import wporg, kb, config  # noqa: E402
 
 # Categories historically rich in WordPress plugin vulnerabilities.
 CATEGORIES = [
-    # file/data-handling categories tend to yield upload / traversal / SQLi
-    "file upload", "media upload", "backup migration", "database backup",
-    "csv import", "export data", "download manager", "document library",
-    "pdf generator", "lms course", "quiz survey", "job application",
-    "support ticket", "crm contacts", "invoice", "custom post type",
-    "custom fields", "frontend submission", "user profile", "review rating",
-    "event calendar", "restaurant menu", "real estate listing", "coupon deals",
+    # frontend-output-heavy categories -> XSS / shortcode / widget-injection prone
+    "shortcode", "testimonial slider", "social share", "notification bar",
+    "countdown timer", "faq accordion", "tabs accordion", "pricing table",
+    "team members", "charts graphs", "google maps widget", "contact form",
+    "newsletter popup", "search filter", "related posts", "table of contents",
+    "star rating review", "popup modal", "banner slider", "marketing landing",
+    "post grid", "content protection", "comment system", "cookie consent",
+    "weather widget", "rss feed", "youtube gallery", "announcement",
 ]
 
 
