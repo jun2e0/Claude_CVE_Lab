@@ -17,6 +17,7 @@ to surface prior cases for the same plugin/author.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,12 +50,23 @@ def _now() -> str:
 
 def _load(path: Path) -> dict:
     if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_text(encoding="utf-8")
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            # tolerate a trailing-garbage corruption (e.g. OneDrive sync during a
+            # non-atomic write): parse the first complete JSON value and continue.
+            obj, _ = json.JSONDecoder().raw_decode(raw)
+            return obj
     return {"schema_version": "1.0", "description": "", "entries": []}
 
 
 def _save(path: Path, data: dict) -> None:
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    # atomic write: serialize to a temp file, then rename over the target so a
+    # reader (or a sync client like OneDrive) never sees a half-written file.
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 # --------------------------------------------------------------------- learning

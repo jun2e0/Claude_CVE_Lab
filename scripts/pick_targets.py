@@ -30,11 +30,13 @@ from rt import wporg, kb, config  # noqa: E402
 
 # Categories historically rich in WordPress plugin vulnerabilities.
 CATEGORIES = [
-    "elementor addons", "elementor widgets", "file manager", "import export",
-    "booking appointment", "membership", "form builder", "wordpress slider",
-    "photo gallery", "backup", "job board", "directory listing", "donation",
-    "quiz", "live chat", "popup builder", "woocommerce extension",
-    "frontend post", "user registration", "download manager",
+    # file/data-handling categories tend to yield upload / traversal / SQLi
+    "file upload", "media upload", "backup migration", "database backup",
+    "csv import", "export data", "download manager", "document library",
+    "pdf generator", "lms course", "quiz survey", "job application",
+    "support ticket", "crm contacts", "invoice", "custom post type",
+    "custom fields", "frontend submission", "user profile", "review rating",
+    "event calendar", "restaurant menu", "real estate listing", "coupon deals",
 ]
 
 
