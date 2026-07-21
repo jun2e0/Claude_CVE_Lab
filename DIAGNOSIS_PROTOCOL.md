@@ -145,7 +145,7 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 ## 기록 (§5)
 - 오탐: `kb.mark_manual_fp(target, file, line, reason)` — 이유 필수.
 - 확정: engine3 동적 → `kb.apply_dynamic()` 로 `Confirmed` 승격.
-- 리포트: `reports/<slug>_<ver>.md` + 라운드 triage `reports/_triage_<date>_bulkN.md`.
+- 리포트: `platforms/<platform>/reports/<slug>_<ver>.md` + 라운드 triage `platforms/<platform>/reports/_triage_<date>_bulkN.md`.
 - **커버리지 정직 표기**: 2단계 정독 대상(N개)과 shallow 대상을 요약에 명시.
 
 ## Round Summary 필수 항목

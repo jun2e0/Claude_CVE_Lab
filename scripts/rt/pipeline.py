@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import (config, wporg, scanner, dataflow, semgrep_engine, verifier, kb,
-               report, envinfo, authz, precision)
+               report, envinfo, authz, precision, triage)
 
 
 def scan_plugin(
@@ -97,11 +97,15 @@ def scan_plugin(
     positives = [v for v in vfs if v.verdict in verifier.POSITIVE_VERDICTS]
     fps = [v for v in vfs if v.verdict == "likely_false_positive"]
     top = positives[0].verdict if positives else "clean"
+    # engine-1 triage: attack-surface score so the caller can bucket manual review
+    surface_score, surface_sig = triage.surface(vfs)
     if verbose:
         print(f"  [kb] {counts} -> report: {rep.relative_to(config.WORKSPACE)}")
+        print(f"  [triage] surface={surface_score} ({triage._sig_str(surface_sig)})")
     return {
         "slug": slug, "version": version, "sha256": fetch.sha256,
         "positives": len(positives), "fps": len(fps), "top": top,
+        "surface_score": surface_score, "surface": surface_sig,
         "report": str(rep), "vfs": vfs, "error": "",
     }
 

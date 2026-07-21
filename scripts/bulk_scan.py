@@ -26,7 +26,7 @@ try:
 except Exception:
     pass
 
-from rt import pipeline, wporg, kb, report, config  # noqa: E402
+from rt import pipeline, wporg, kb, report, config, triage  # noqa: E402
 
 
 def collect_slugs(args) -> list[str]:
@@ -56,6 +56,10 @@ def main() -> int:
     ap.add_argument("--no-dataflow", action="store_true",
                     help="skip engine1b (interprocedural/second-order dataflow taint)")
     ap.add_argument("--force", action="store_true", help="re-download even if latest")
+    ap.add_argument("--tier1", type=int, default=triage.DEFAULT_K1, metavar="N",
+                    help="engine-1 Tier 1 (full manual read) bucket size")
+    ap.add_argument("--tier2", type=int, default=triage.DEFAULT_K2, metavar="N",
+                    help="engine-1 Tier 2 (flow-slice read) bucket size")
     args = ap.parse_args()
 
     slugs = collect_slugs(args)
@@ -79,6 +83,9 @@ def main() -> int:
         if i < len(slugs):
             time.sleep(config.DOWNLOAD_DELAY)
 
+    # engine-1 triage: bucket the scanned plugins into 3 manual-review tiers by
+    # attack surface (weighted toward BAC / interprocedural — the taint-blind classes).
+    results = triage.assign_tiers(results, k1=args.tier1, k2=args.tier2)
     summary_path = report.bulk_summary(results)
     total_pos = sum(r.get("positives", 0) for r in results)
     total_fp = sum(r.get("fps", 0) for r in results)
@@ -90,12 +97,8 @@ def main() -> int:
     print(f"KB now:          {kb.summary()}")
     print(f"Summary report:  {summary_path.relative_to(config.WORKSPACE)}")
     print("======================================")
-    # top candidates
-    ranked = sorted([r for r in results if r.get("positives")], key=lambda x: -x["positives"])
-    if ranked:
-        print("\nTop plugins by candidate count:")
-        for r in ranked[:10]:
-            print(f"  {r['positives']:3}  {r['slug']} v{r['version']}  (top={r['top']})")
+    # engine-1 manual-review plan (which plugins to deep-read, and how deeply)
+    print("\n" + "\n".join(triage.review_plan_md(results)))
     return 0
 
 

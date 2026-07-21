@@ -2,7 +2,7 @@
 
 대량 WordPress 플러그인/테마 취약점 스캔 파이프라인. 항상 최신 stable 버전을
 받아오고, 2개의 독립 정적 엔진 + 동적 PoC로 **오탐/정탐을 교차검증**하며, 성공·실패
-모두 `knowledge/`에 누적해 다음 스캔에서 참조(RAG)한다.
+모두 `platforms/<platform>/knowledge/`(생태계별 결과)와 `core/knowledge/`(교차지식)에 누적해 다음 스캔에서 참조(RAG)한다.
 
 > **역할 주의(2026-07 이후):** 아래 스크립트는 **정찰 지도 + 백스톱**이며, **1차 진단(engine1)의 주체는 Claude의 수동 코드리뷰**다. 즉 `scanner.py`(regex taint)는 판정자가 아니라 "어디를 볼지" 뽑는 engine0 정찰이고, semgrep/authz는 백스톱이다. 전체 절차는 워크스페이스 루트 [../DIAGNOSIS_PROTOCOL.md](../DIAGNOSIS_PROTOCOL.md) 참고. 이 문서의 표는 스크립트의 기계적 동작 설명이다.
 
@@ -71,9 +71,9 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 
 ## 출력물
 
-- `reports/<slug>_<version>.md` — 플러그인별 리포트 (diff 형식 패치 제안 + 교차검증 근거 + Round Summary)
-- `reports/_bulk_summary_*.md` — 대량 스캔 요약 표
-- `knowledge/*.json` — 지식베이스 (findings/failed/sources/sinks/patches/payloads/...)
+- `platforms/<platform>/reports/<slug>_<version>.md` — 플러그인별 리포트 (diff 형식 패치 제안 + 교차검증 근거 + Round Summary)
+- `platforms/<platform>/reports/_bulk_summary_*.md` — 대량 스캔 요약 표 (engine-1 3티어 리뷰 플랜 포함)
+- `platforms/<platform>/knowledge/*.json` (findings/failed/sources/sinks/versions) + `core/knowledge/*.json` (techniques/payloads/patches) — 지식베이스(RAG)
 
 ## 지식베이스(학습)
 

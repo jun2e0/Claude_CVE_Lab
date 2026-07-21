@@ -114,14 +114,22 @@ def plugin_report(
 
 
 def bulk_summary(results: list[dict]) -> Path:
-    """results: list of {slug, version, positives, fps, error}."""
+    """results: list of {slug, version, positives, fps, tier, surface_score, error}."""
+    from . import triage
     lines = ["# Bulk Scan Summary", "", f"- Generated: {_now()}",
-             f"- Plugins scanned: {len(results)}", "",
-             "| Plugin | Version | Candidates | FalsePos | Top verdict | Error |",
-             "|---|---|---|---|---|---|"]
-    for r in sorted(results, key=lambda x: -x.get("positives", 0)):
+             f"- Plugins scanned: {len(results)}", ""]
+    # engine-1 manual-review plan (present only if the caller ran triage.assign_tiers)
+    if any("tier" in r for r in results):
+        lines += triage.review_plan_md(results)
+        lines += ["---", ""]
+    lines += ["| Plugin | Version | Tier | Surface | Candidates | FalsePos | Top verdict | Error |",
+              "|---|---|---|---|---|---|---|---|"]
+    for r in sorted(results, key=lambda x: (x.get("tier", 3),
+                                            -x.get("surface_score", 0.0),
+                                            -x.get("positives", 0))):
         lines.append(
-            f"| {r['slug']} | {r.get('version','')} | {r.get('positives',0)} "
+            f"| {r['slug']} | {r.get('version','')} | {r.get('tier','-')} "
+            f"| {r.get('surface_score','-')} | {r.get('positives',0)} "
             f"| {r.get('fps',0)} | {r.get('top','-')} | {r.get('error','') or ''} |"
         )
     out = config.REPORTS_DIR / f"_bulk_summary_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
