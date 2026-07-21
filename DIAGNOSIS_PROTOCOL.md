@@ -1,4 +1,4 @@
-# DIAGNOSIS_PROTOCOL — Claude = 1차 진단 (5단계 하이브리드)
+# DIAGNOSIS_PROTOCOL — Claude = 1차 진단 (5단계 하이브리드 · 3티어 정독)
 
 "대량 스캔해줘" 요청 시 따르는 절차. **취약점 판정의 주체는 Claude의 수동 코드리뷰**이고, 스크립트(`scanner.py`/`semgrep`/`authz.py`)는 정찰·백스톱이다.
 
@@ -9,11 +9,11 @@
 ## 5단계 흐름
 
 ```
-1. 조사·선정        대상·개수 확정 + 유망도 랭킹 + 접근제어 신호 수집
-2. 정밀 분석(상위)   유망 상위 3~10개를 Claude가 전(全)취약점 수동 정독 (authz 포함)  ← verdict 주체
-3. 대량 자동 스캔    나머지 전부 → scanner.py(단일행 taint) + dataflow.py(함수간/2차 taint) + precision.py 후처리
+1. 조사·선정        대상·개수 확정 + 자동 정찰(전수) + triage.py 공격표면 점수 → 3티어 배분
+2. 정밀 분석         T1(상위 ~5, 전체 정독) + T2(다음 ~10, 흐름 슬라이스)를 Claude가 수동 정독 (authz 포함)  ← verdict 주체
+3. 대량 자동 스캔    전수 → scanner.py+dataflow.py+authz.py+precision.py.  T3(나머지)=자동만 + authz/dataflow 단독히트 스팟체크
 4. Semgrep 교차검증  전체 → semgrep SAST 독립 2차 신호
-5. 최종 수동 교차검증 3·4 후보 + 2단계 발견 최종 확정/기각 → 동적 PoC(BAC 미인증 자동확정 포함) → CVE/공개
+5. 최종 수동 교차검증 후보 + T1/T2 발견 최종 확정/기각 → 동적 PoC(BAC 미인증 자동확정) → CVE/공개
 (+) n-day 보조       version_diff.py — 최신버전이 '조용히' 고친 보안패치를 diff → 이전버전 n-day 후보
 ```
 
@@ -23,13 +23,17 @@
 - `pick_targets.py --min <installs>` 로 미스캔 후보 목록.
 - **공격 표면 열거**(전체 대상): `wp_ajax_nopriv_`·`wp_ajax_`·`register_rest_route`·`admin_post_(nopriv_)`·`add_shortcode`·업로드·프론트 훅 개수 + 코드량.
 - **접근제어 신호 동시 수집**: `authz.py` 를 이 단계에 같이 돌려 "미인증 진입점 + 민감 동작 + 누락 guard"를 뽑는다 → 2단계 대상 선정·정밀분석에 바로 쓴다. (authz를 후행 엔진이 아니라 1·2단계에 통합)
-- 산출: **진단 대상 집합 + 유동적 상위 N(3~10)** 선정. N은 Claude가 표면·코드량으로 판단하되, **원칙은 "최대한 많이 정밀 진단"** — 표면이 넓고 위험하면 8~10, 작고 단순하면 3. 고정 아님.
+- 산출: **진단 대상 집합 + 3티어 배분.** `triage.py`가 공격표면 점수(미인증 BAC·함수간 흐름·고위험 sink에 가중)로 랭킹 → **T1(전체정독) 상위 ~5 · T2(흐름슬라이스) 다음 ~10 · T3(정찰만) 나머지**. 버킷 크기는 `bulk_scan --tier1 N --tier2 M`으로 조절, **표면 0은 항상 T3**(쿼터 채우려 승격 안 함). 원칙은 "최대한 많이 정밀 진단"이므로 표면이 넓으면 T1/T2를 키운다.
 
-### 2단계 — 정밀 분석 (상위 N개, 주체 = Claude)
-상위 N개를 **스캐너 후보를 기다리지 않고 내가 먼저 소스부터 사냥**한다. 아래 §정밀 진단 체크리스트로 **모든 취약점 클래스를 전수** 본다(taint 계열 + 접근제어 계열을 한 진입점에서 동시에). authz(누락된 검사)는 이 단계의 한 축.
+### 2단계 — 정밀 분석 (T1 전체정독 + T2 흐름슬라이스, 주체 = Claude)
+스캐너 후보를 기다리지 않고 **소스부터 먼저 사냥**한다. 깊이는 티어별로 다르게:
+- **T1 (상위 ~5, 전체 정독):** 아래 §정밀 진단 체크리스트로 **모든 취약점 클래스를 전수** — 진입점→sink 흐름 + 인증경계 + 로직까지.
+- **T2 (다음 ~10, 흐름 슬라이스):** 각 sink/authz 후보를 **진입점→정제→sink→가드** 한 줄기로만 정독(전체 파일 X, sink 한 줄만도 X — 악용 가능 여부는 sink 주변에서 결정되므로).
 
-### 3단계 — 대량 자동 스캔 (나머지)
-상위 N개를 제외한 나머지 → 두 taint 엔진으로 후보 생성:
+taint 계열 + 접근제어 계열을 한 진입점에서 동시에 본다. authz(누락된 검사)는 이 단계의 한 축.
+
+### 3단계 — 대량 자동 스캔 (전수; T3는 자동만 + 스팟체크)
+자동 정찰은 **전수**(T1·T2 포함 모든 대상)에 돌아간다. **T3**(정독 안 한 나머지)는 자동 결과를 신뢰하되 **authz(BAC)·dataflow 단독 히트는 반드시 스팟체크**(자동이 판정 못 하는 부류라 T3에 묻히면 안 됨). 두 taint 엔진으로 후보 생성:
 - `scanner.py`(engine1, 단일행 regex taint) — 파일 로컬·한 줄 흐름.
 - `dataflow.py`(engine1b, **함수간·다단계·2차** taint) — engine1이 구조적으로 못 보는 흐름 전담(아래 §dataflow).
 
@@ -43,7 +47,7 @@
 
 ---
 
-## 우선순위 — 어느 플러그인을 상위(2단계)로 (§1)
+## 우선순위 — 어느 플러그인을 T1/T2로 (§1 · `triage.py` 표면점수가 인코딩)
 
 `authz.py` + 공격표면 열거에서 **미인증 노출**이 큰 순:
 - **미인증 진입점** (`wp_ajax_nopriv_*`, REST `permission_callback=>__return_true`, 공개 폼, `template_redirect`/`init`의 `$_GET/$_POST`) — **최고 가점**
@@ -114,18 +118,18 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
 
 ---
 
-## dataflow.py — engine1b 함수간/2차 taint (§3, Tier 2)
+## dataflow.py — engine1b 함수간/2차 taint (§3)
 
 engine1(`scanner.py`)의 문서화된 한계 = "단일 파일·거의 한 줄 taint". engine1b는 그 흐름을 실제로 모델링한다(전문 PHP 파서가 아니라 **경량 문장/데이터흐름 모델** — 정직 원칙):
 - **다단계 대입**: `$a=$_GET['x']; $b=$a; $c="p".$b; sink($c);`
 - **문자열 concat/보간**: taint 피연산자 하나면 전체 오염.
 - **함수간(interprocedural)**: `foo($_GET['x'])` → 콜그래프 fixpoint로 `foo($p)`의 `$p` 오염 전파 → `foo` 내부 sink 도달. 파일 경계도 넘음.
-- **2차(second-order, Tier 3)**: `update_option('k',$tainted)` … 이후 `get_option('k')` 읽어 sink 도달(stored XSS / 2차 SQLi).
+- **2차(second-order)**: `update_option('k',$tainted)` … 이후 `get_option('k')` 읽어 sink 도달(stored XSS / 2차 SQLi).
 - 고재현(over-approx) 설계. 정밀도는 cross-verify(semgrep)+precision+수동이 담당. 성능: 문장을 **로드 시 1회** 토큰화 후 집합연산 fixpoint(핫루프에 regex 없음), 플러그인당 함수/반복/크기 상한. `--no-dataflow`로 끌 수 있음.
 - verdict: 다른 엔진과 합의 시 `likely_true_positive`, engine1b 단독이면 `likely_true_positive_dataflow`(🟢).
 - 회귀: 다단계/concat/함수간/파일간/2차/정제-kill/하드코딩 7종(`scripts/tests/test_dataflow.py`).
 
-## dynamic.py — engine3 BAC 미인증 자동확정 (§5, Tier 2)
+## dynamic.py — engine3 BAC 미인증 자동확정 (§5)
 
 BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 **"로그아웃 요청이 민감 핸들러를 실행하나"**. 그래서 별도 프로버:
 - **쿠키·논스 없는** 클라이언트로 nopriv ajax/admin-post/open-REST 진입점을 때린다.
@@ -133,7 +137,7 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 - `authed-ajax`(저권한 subscriber+)는 로그아웃 프로버로 확정 불가 → `unreached`로 정직 표기(저권한 계정으로 검증하라고 안내).
 - 이번에 수동 확정했던 mycred 미인증 임포트 클래스를 자동화. 회귀: `scripts/tests/test_bac.py`(분류 8 + 프로버 4).
 
-## versiondiff.py — engine5 n-day (버전 diff, Tier 3)
+## versiondiff.py — engine5 n-day (버전 diff)
 
 파이프라인은 최신버전만 본다. 유지보수자가 **조용히**(체인지로그 "minor fixes") 보안수정을 넣으면 이전 모든 버전이 알려진 n-day가 된다. N vs N-1 diff로 그 무언(silent) 수정을 잡는다:
 - **인가 가드 추가**(`current_user_can`/`check_admin_referer`/`wp_verify_nonce`/`is_user_logged_in`/`post_password_required`) → 이전버전엔 없던 검사 = 이전버전 broken access control.
@@ -146,13 +150,14 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 - 오탐: `kb.mark_manual_fp(target, file, line, reason)` — 이유 필수.
 - 확정: engine3 동적 → `kb.apply_dynamic()` 로 `Confirmed` 승격.
 - 리포트: `platforms/<platform>/reports/<slug>_<ver>.md` + 라운드 triage `platforms/<platform>/reports/_triage_<date>_bulkN.md`.
-- **커버리지 정직 표기**: 2단계 정독 대상(N개)과 shallow 대상을 요약에 명시.
+- **커버리지 정직 표기**: T1/T2 정독 대상과 T3(shallow, 자동만) 대상을 요약에 명시.
 
 ## Round Summary 필수 항목
 ```
-Targets / N(2단계 정독, 3~10) / Candidates(3·4단계) / Confirmed / Manual-FP recorded / precision-suppressed
-정독(2단계) 플러그인: <list>
-Shallow(자동만): <count>
+Targets / T1(전체정독) / T2(흐름슬라이스) / T3(자동+스팟) / Candidates / Confirmed / Manual-FP / precision-suppressed
+T1 정독 플러그인: <list>
+T2 슬라이스 플러그인: <list>
+T3(자동만): <count>  · 스팟체크한 authz/dataflow 단독: <list>
 VDP-submittable: <list or 0, with reason>
 CVE due-diligence: <existing CVE / none>
 ```
