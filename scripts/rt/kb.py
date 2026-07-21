@@ -27,17 +27,20 @@ from . import config
 from .rules import PATCH_HINT
 from .verifier import VerifiedFinding
 
+# Ecosystem-bound results -> platforms/<platform>/knowledge/
 FINDINGS = config.KNOWLEDGE_DIR / "findings.json"
 FAILED = config.KNOWLEDGE_DIR / "failed.json"
 SOURCES = config.KNOWLEDGE_DIR / "sources.json"
 SINKS = config.KNOWLEDGE_DIR / "sinks.json"
-PATCHES = config.KNOWLEDGE_DIR / "patches.json"
-PAYLOADS = config.KNOWLEDGE_DIR / "payloads.json"
+# Cross-cutting knowledge -> core/knowledge/ (shared across ecosystems)
+PATCHES = config.SHARED_KB_DIR / "patches.json"
+PAYLOADS = config.SHARED_KB_DIR / "payloads.json"
 
 STATUS_BY_VERDICT = {
     "confirmed": "Confirmed",
     "likely_true_positive": "Candidate",
     "likely_true_positive_semgrep": "Candidate",
+    "likely_true_positive_dataflow": "Candidate",
     "inconclusive_authgated": "Candidate",
     "needs_review": "Candidate",
     "authz_review": "Candidate",
@@ -66,10 +69,12 @@ def _save(path: Path, data: dict) -> None:
     # atomic write: serialize to a temp file, then rename over the target so a
     # reader (or a sync client like OneDrive) never sees a half-written file.
     blob = json.dumps(data, indent=2, ensure_ascii=False)
-    # OneDrive races the temp file: it may lock the target (os.replace -> WinError 5
-    # PermissionError) or move/consume the temp itself (WinError 2 FileNotFoundError).
-    # Retry the WHOLE write with a fresh, uniquely-named temp each attempt so a sync
-    # grab just triggers a clean retry instead of aborting the bulk run.
+    # Defense-in-depth against a sync client racing the write (the workspace lived
+    # under OneDrive until 2026-07-17; kept generic in case it is ever synced again):
+    # such a client may lock the target (os.replace -> WinError 5 PermissionError) or
+    # move/consume the temp itself (WinError 2 FileNotFoundError). Retry the WHOLE write
+    # with a fresh, uniquely-named temp each attempt so a sync grab just triggers a
+    # clean retry instead of aborting the bulk run.
     for attempt in range(12):
         tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{attempt}")
         try:

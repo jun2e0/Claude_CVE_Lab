@@ -4,7 +4,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR/../target/wordpress"
+cd "$SCRIPT_DIR/../platforms/wordpress/target"
 
 ADMIN_USER="admin"
 ADMIN_PASS="${WP_ADMIN_PASS:-$(openssl rand -hex 8 2>/dev/null || echo changeme12345)}"

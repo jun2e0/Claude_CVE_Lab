@@ -1,0 +1,158 @@
+# DIAGNOSIS_PROTOCOL — Claude = 1차 진단 (5단계 하이브리드)
+
+"대량 스캔해줘" 요청 시 따르는 절차. **취약점 판정의 주체는 Claude의 수동 코드리뷰**이고, 스크립트(`scanner.py`/`semgrep`/`authz.py`)는 정찰·백스톱이다.
+
+핵심 전제(정직성): 스크립트가 조용해도 안전 증명이 아니다. 정독하지 못한 대상은 "정독 안 됨(shallow)"으로 정직하게 표기한다. **가능한 한 많이 Claude 깊이로 정밀 진단하는 것을 목표**로 하되, 못 본 부분은 명시한다.
+
+---
+
+## 5단계 흐름
+
+```
+1. 조사·선정        대상·개수 확정 + 유망도 랭킹 + 접근제어 신호 수집
+2. 정밀 분석(상위)   유망 상위 3~10개를 Claude가 전(全)취약점 수동 정독 (authz 포함)  ← verdict 주체
+3. 대량 자동 스캔    나머지 전부 → scanner.py(단일행 taint) + dataflow.py(함수간/2차 taint) + precision.py 후처리
+4. Semgrep 교차검증  전체 → semgrep SAST 독립 2차 신호
+5. 최종 수동 교차검증 3·4 후보 + 2단계 발견 최종 확정/기각 → 동적 PoC(BAC 미인증 자동확정 포함) → CVE/공개
+(+) n-day 보조       version_diff.py — 최신버전이 '조용히' 고친 보안패치를 diff → 이전버전 n-day 후보
+```
+
+각 단계 상세:
+
+### 1단계 — 조사·선정 (대상/개수 + 접근제어 신호)
+- `pick_targets.py --min <installs>` 로 미스캔 후보 목록.
+- **공격 표면 열거**(전체 대상): `wp_ajax_nopriv_`·`wp_ajax_`·`register_rest_route`·`admin_post_(nopriv_)`·`add_shortcode`·업로드·프론트 훅 개수 + 코드량.
+- **접근제어 신호 동시 수집**: `authz.py` 를 이 단계에 같이 돌려 "미인증 진입점 + 민감 동작 + 누락 guard"를 뽑는다 → 2단계 대상 선정·정밀분석에 바로 쓴다. (authz를 후행 엔진이 아니라 1·2단계에 통합)
+- 산출: **진단 대상 집합 + 유동적 상위 N(3~10)** 선정. N은 Claude가 표면·코드량으로 판단하되, **원칙은 "최대한 많이 정밀 진단"** — 표면이 넓고 위험하면 8~10, 작고 단순하면 3. 고정 아님.
+
+### 2단계 — 정밀 분석 (상위 N개, 주체 = Claude)
+상위 N개를 **스캐너 후보를 기다리지 않고 내가 먼저 소스부터 사냥**한다. 아래 §정밀 진단 체크리스트로 **모든 취약점 클래스를 전수** 본다(taint 계열 + 접근제어 계열을 한 진입점에서 동시에). authz(누락된 검사)는 이 단계의 한 축.
+
+### 3단계 — 대량 자동 스캔 (나머지)
+상위 N개를 제외한 나머지 → 두 taint 엔진으로 후보 생성:
+- `scanner.py`(engine1, 단일행 regex taint) — 파일 로컬·한 줄 흐름.
+- `dataflow.py`(engine1b, **함수간·다단계·2차** taint) — engine1이 구조적으로 못 보는 흐름 전담(아래 §dataflow).
+
+두 엔진 + semgrep 결과는 **`cross_verify`로 교차**되고 **`precision.py` 후처리**로 반복 오탐이 자동 억제된다(아래 §precision). engine1b만 단독으로 잡은 건은 `likely_true_positive_dataflow`(🟢) verdict로 별도 표기 — 단일행 엔진이 절대 못 보는 함수간 흐름이라는 뜻이므로 5단계에서 우선 검토.
+
+### 4단계 — Semgrep 교차검증 (전체)
+`semgrep_engine.py` 로 전체(2단계 포함)에 독립 2차 신호. 2·3단계 결과와 교차 → Claude가 놓쳤을 흐름을 잡는 안전망.
+
+### 5단계 — 최종 수동 교차검증 (주체 = Claude)
+3·4단계 후보 + 2단계 발견을 **최종 확정/기각**. 정탐 의심 건은 로컬 Docker 동적 PoC(`verifier.py`/engine3)로 실증 → `Confirmed` 승격 → 기존 CVE 조회 → VDP 수용성 판단 → 책임있는 공개.
+
+---
+
+## 우선순위 — 어느 플러그인을 상위(2단계)로 (§1)
+
+`authz.py` + 공격표면 열거에서 **미인증 노출**이 큰 순:
+- **미인증 진입점** (`wp_ajax_nopriv_*`, REST `permission_callback=>__return_true`, 공개 폼, `template_redirect`/`init`의 `$_GET/$_POST`) — **최고 가점**
+- **저권한 진입점** (subscriber/contributor `wp_ajax_*`, 숏코드, 프론트 폼)
+- 위험 sink 밀도 (직접 SQL 조립, 변수 `include/require`, 변수 `file_get_contents/readfile`, `unserialize`, taint 호스트 `wp_remote_*`, `move_uploaded_file`, `system/exec`)
+- 파일/업로드/임포트·익스포트 기능
+- **감점**: 벤더 코드뿐(freemius/CMB2/Redux), 관리자 전용 UI만, 코드량 극소
+
+---
+
+## 정밀 진단 체크리스트 — 2단계에서 각 대상에 (전 취약점)
+
+### A. 엔트리포인트 전수 열거 (신뢰 경계부터)
+| 진입점 | 찾기 | 신뢰 경계 |
+|---|---|---|
+| AJAX(비인증) | `wp_ajax_nopriv_` | **미인증** ← 최우선 |
+| AJAX(인증) | `wp_ajax_` | 저권한(로그인) — nonce/cap 확인 |
+| REST | `register_rest_route` | `permission_callback` (`__return_true`=미인증) |
+| admin-post | `admin_post_nopriv_` / `admin_post_` | 미인증 / 인증 |
+| 프론트 훅 | `init`,`template_redirect`,`wp_loaded`의 `$_GET/$_POST/$_REQUEST` | 미인증 |
+| 숏코드 | `add_shortcode` | 저자+ / 방문자 |
+| 관리자 페이지 | `add_menu_page/add_submenu_page` 의 **capability 인자** | 보통 `manage_options` |
+
+### B. 각 진입점: 입력 → sink 흐름 추적 (taint 계열)
+- 입력이 어떤 sink에 닿나? **함수 경계를 넘어** 추적.
+- 경로상 정제/이스케이프: `sanitize_*`, `esc_*`, `$wpdb->prepare`, `absint/intval`, 화이트리스트(`in_array`,`array_key_exists`,`switch`), 정규식 필터, **by-ref 정제**(`sanitize::ip($x)`).
+- 파일 최상단/함수 초입 **전역 가드**(초입 `preg_match→wp_die`).
+- `wp_remote_*` 목적지가 **상수/리터럴이면 SSRF 아님**.
+
+### C. 접근제어 감사 (authz 계열 — B와 동시에)
+- 같은 진입점에서 "이 동작에 필요한 권한 검사가 **있나?**"를 함께 판정.
+- `nopriv`인가 / nonce만인가(미인증엔 공개토큰) / capability(`current_user_can`) 있나 / **소유권**(`author==get_current_user_id()`, `edit_post`) 있나.
+- 클래스: **Broken Access Control / Missing Authorization · AuthN/AuthZ Bypass · Privilege Escalation · Nonce Bypass · IDOR · CSRF · Business Logic/Race**.
+
+### D. 취약점 클래스 전수 대조 (CLAUDE.md)
+XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File Upload(확장자/mime 우회→RCE) · POI/Deserialize · Command Injection · CRLF/Header Injection · Open Redirect · **+ C의 접근제어 계열 전부**.
+
+### E. 도달성 & 악용 전제 확정
+- 실제 실행되는가?(죽은 코드·미등록·미정의 핸들러 아님) · 최소 권한을 코드로 추적 · 전제조건(설정 on, 데이터 존재).
+
+### F. 정직한 심각도 & VDP 수용성
+- 심각도·권한요건 부풀리지 않기. **관리자 게이트(`manage_options`) 단일사이트 SQLi/XSS는 VDP 부적격**. 미인증/저권한 + 실제 영향이라야 CVE 가치.
+
+### G. 반복 오탐 클래스 선(先) 소거 (메모리 [[scan-recurring-fp-classes]])
+벤더 SDK(freemius/CMB2/Redux) · 하드코딩 호스트 SSRF · by-ref 정제/화이트리스트/prepare/absint · 파일레벨 가드 · self-scoped nopriv(호출자 본인만) · 죽은 등록/코드. **이 클래스들은 3단계 `precision.py`가 자동 억제하지만, 2단계 수동 리뷰에서도 먼저 배제한다.**
+
+---
+
+## precision.py — 3단계 자동 정밀 후처리 (§3)
+
+`pipeline.scan_plugin()`의 `cross_verify` 직후 실행. 반복 오탐을 `likely_false_positive`로 자동 강등하고 접근제어 경계를 태깅한다(보수적 — 실제 버그 숨김 방지, 재현율 손실은 4·5단계가 커버):
+- **A1 벤더 경로**(freemius/cmb/redux/vendor…) → 억제
+- **A2 하드코딩 호스트 SSRF/오픈리다이렉트** (리터럴/상수, 1-hop 변수추적, `home_url()` 동일출처) → 억제
+- **A3 죽은 코드**(`/* */` 블록 주석 안) → 억제
+- **A4 라인 전체 정제**(`echo wp_json_encode(...)`/`esc_html(...)`/`absint(...)`, `->prepare(`) → 억제
+- **A5 리터럴 파일읽기**(`file_get_contents('php://input')`=요청본문 읽기, 리터럴 경로 `readfile('/x')`/`include('lit')`) → LFI 아님, 억제 (2026-07-21 라운드에서 webhook 핸들러의 php://input이 ~50건 LFI 오탐 유발 → 추가)
+- **C 접근제어 태깅**: 진입점(nopriv/authed/rest-open) + 소유권/capability guard 주석 → 소유권 게이트된 상태변경 sink는 미인증 도달 불가로 강등
+
+회귀검증: KB 정답셋(확정 7 + 수동 오탐 다수)으로 "오탐 억제 & mycred 확정 BAC 생존"을 검증(`scripts/tests/test_precision.py` 패턴).
+
+## authz.py(engine4) 강화 — 누락 인가 + 공개 nonce 탐지
+1·2단계 접근제어 감사의 정탐력을 위해:
+- **nonce ≠ 인가**: 미인증(`nopriv`) 핸들러에서 nonce는 로그아웃 사용자 전원 공유하는 공개 토큰 → 인가 경계로 치지 않는다. 실효 가드는 **capability/ownership/login**뿐. (이전엔 nonce를 가드로 오인해 projectopia 계정탈취를 놓쳤음)
+- **민감 sink 확장**: `wp_set_auth_cookie`(세션 발급=계정탈취)·`wp_set_password`·`add_creds`(포인트)·파일쓰기·직접 DB write 추가.
+- **공개 nonce 탐지**: 핸들러가 검증하는 nonce action이 플러그인의 `wp_create_nonce`/`wp_nonce_field`로 발급되면(페이지 방문자가 취득 가능) → HIGH.
+- **ownership = 비교**: `$user->ID != $user_id` 같은 실제 비교만 소유권 가드로 인정(단순 `->post_author` 읽기는 아님).
+- 회귀검증: mycred 미인증 임포트 + projectopia 계정탈취를 잡고, 소유권 가드된 형제 함수는 안 잡음(`scripts/tests/test_authz.py`).
+
+---
+
+## dataflow.py — engine1b 함수간/2차 taint (§3, Tier 2)
+
+engine1(`scanner.py`)의 문서화된 한계 = "단일 파일·거의 한 줄 taint". engine1b는 그 흐름을 실제로 모델링한다(전문 PHP 파서가 아니라 **경량 문장/데이터흐름 모델** — 정직 원칙):
+- **다단계 대입**: `$a=$_GET['x']; $b=$a; $c="p".$b; sink($c);`
+- **문자열 concat/보간**: taint 피연산자 하나면 전체 오염.
+- **함수간(interprocedural)**: `foo($_GET['x'])` → 콜그래프 fixpoint로 `foo($p)`의 `$p` 오염 전파 → `foo` 내부 sink 도달. 파일 경계도 넘음.
+- **2차(second-order, Tier 3)**: `update_option('k',$tainted)` … 이후 `get_option('k')` 읽어 sink 도달(stored XSS / 2차 SQLi).
+- 고재현(over-approx) 설계. 정밀도는 cross-verify(semgrep)+precision+수동이 담당. 성능: 문장을 **로드 시 1회** 토큰화 후 집합연산 fixpoint(핫루프에 regex 없음), 플러그인당 함수/반복/크기 상한. `--no-dataflow`로 끌 수 있음.
+- verdict: 다른 엔진과 합의 시 `likely_true_positive`, engine1b 단독이면 `likely_true_positive_dataflow`(🟢).
+- 회귀: 다단계/concat/함수간/파일간/2차/정제-kill/하드코딩 7종(`scripts/tests/test_dataflow.py`).
+
+## dynamic.py — engine3 BAC 미인증 자동확정 (§5, Tier 2)
+
+BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 **"로그아웃 요청이 민감 핸들러를 실행하나"**. 그래서 별도 프로버:
+- **쿠키·논스 없는** 클라이언트로 nopriv ajax/admin-post/open-REST 진입점을 때린다.
+- 응답을 WP 표준 거부 baseline(`-1`/`0`/403/"forbidden"/존재하지-않는-action 대조)과 분류: `executed`(핸들러가 로그아웃 사용자에게 실제 출력) → **confirmed**, 전부 거부 → not_confirmed(오탐 증거이지 안전증명 아님).
+- `authed-ajax`(저권한 subscriber+)는 로그아웃 프로버로 확정 불가 → `unreached`로 정직 표기(저권한 계정으로 검증하라고 안내).
+- 이번에 수동 확정했던 mycred 미인증 임포트 클래스를 자동화. 회귀: `scripts/tests/test_bac.py`(분류 8 + 프로버 4).
+
+## versiondiff.py — engine5 n-day (버전 diff, Tier 3)
+
+파이프라인은 최신버전만 본다. 유지보수자가 **조용히**(체인지로그 "minor fixes") 보안수정을 넣으면 이전 모든 버전이 알려진 n-day가 된다. N vs N-1 diff로 그 무언(silent) 수정을 잡는다:
+- **인가 가드 추가**(`current_user_can`/`check_admin_referer`/`wp_verify_nonce`/`is_user_logged_in`/`post_password_required`) → 이전버전엔 없던 검사 = 이전버전 broken access control.
+- **정제/이스케이프 추가**(`echo $x`→`echo esc_html($x)`, `->prepare` 등) → 이전버전 XSS/SQLi.
+- **위험 sink 제거**(rce/sqli/lfi/deserialize/ssrf/upload 등 **고위험 클래스만** — echo/print/header 템플릿 잡음 제외) → 패치된 버그.
+- 악용 증명 아님. **정확한 함수+버전**을 수동리뷰/동적PoC에 조준시키는 리드. `diff_trees()`는 순수/오프라인(회귀 `scripts/tests/test_versiondiff.py` 6종). 실사용: `python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injection|removed_sink]`.
+- 실증(akismet 5.6→5.7): `check_for_spam_button`에 `current_user_can('moderate_comments')` 무언 추가 탐지 = ≤5.6 미인증 후보 리드.
+
+## 기록 (§5)
+- 오탐: `kb.mark_manual_fp(target, file, line, reason)` — 이유 필수.
+- 확정: engine3 동적 → `kb.apply_dynamic()` 로 `Confirmed` 승격.
+- 리포트: `reports/<slug>_<ver>.md` + 라운드 triage `reports/_triage_<date>_bulkN.md`.
+- **커버리지 정직 표기**: 2단계 정독 대상(N개)과 shallow 대상을 요약에 명시.
+
+## Round Summary 필수 항목
+```
+Targets / N(2단계 정독, 3~10) / Candidates(3·4단계) / Confirmed / Manual-FP recorded / precision-suppressed
+정독(2단계) 플러그인: <list>
+Shallow(자동만): <count>
+VDP-submittable: <list or 0, with reason>
+CVE due-diligence: <existing CVE / none>
+```

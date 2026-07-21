@@ -26,15 +26,23 @@ python scripts/bulk_scan.py --popular 20
 
 # 동적 확정(engine 3): 스캔한 그 버전을 로컬에 설치 후 실제 공격 재현
 bash scripts/install_target_plugin.sh <slug> [<slug> ...]
-python scripts/verify_dynamic.py <slug> [--classes ssrf,lfi,xss]
+python scripts/verify_dynamic.py <slug> [--classes ssrf,lfi,xss,broken_access_control]
+
+# n-day 보조(engine 5): 최신 vs 직전 버전 diff로 '조용한' 보안패치 → 이전버전 n-day 후보
+python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injection|removed_sink]
 ```
 
-- **engine 1 (메인, 내 진단):** `rt/scanner.py` — 커스텀 taint-flow 스캐너
-- **engine 2 (교차검증):** `rt/semgrep_engine.py` — Semgrep(Docker) AST/taint
-- **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 엔진 상관 + 로컬 동적 PoC
-- **engine 4 (접근제어):** `rt/authz.py` — 인가/접근제어 감사(비인증 진입점 + 민감동작 + 누락된 guard). taint가 못 보는 broken access control / 비번 우회 / 저권한 쓰기 탐지
-- 결과(성공/실패 모두)는 `knowledge/*.json`에 fingerprint 기반으로 누적·갱신되어 다음 스캔에서 자동 참조된다.
-- 리포트는 `reports/<slug>_<version>.md`에 **diff 형식 패치 제안 + 교차검증 근거**로 생성된다.
+**진단의 주체는 Claude(사람 역할)의 수동 코드리뷰다. 스크립트는 판정자가 아니라 "어디를 볼지"를 알려주는 정찰 지도 + "빠뜨림"을 잡는 백스톱이다.** 상세 진단 절차는 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) 참고.
+
+- **engine 0 (정찰 / attack-surface map):** `rt/scanner.py`(커스텀 taint) + `rt/authz.py`(엔트리포인트 열거) + `rt/semgrep_engine.py`(AST/taint) — **판정하지 않고**, 엔트리포인트·source·sink·파일 목록을 뽑아 Claude가 정독할 표면 지도를 만든다. 대량 라운드에서 30개 전부의 지도를 싸게 생성.
+- **engine 1 (메인 진단 = Claude):** engine0 지도를 입력으로, 공격 표면이 넓은 상위 N개를 **구조적 수동 코드리뷰**로 전수 정독한다(엔트리포인트→sink 흐름 + 인증경계 + 정제 + 도달성 + 심각도 정직표기). **verdict의 실제 주체.** 하이브리드: 상위 N개는 정독, 나머지는 engine0 후보만 빠르게 확인.
+- **engine 1b (백스톱, 함수간 taint):** `rt/dataflow.py` — engine1(단일행)이 구조적으로 못 보는 **다단계·문자열concat·함수간(interprocedural)·2차(stored→read)** 흐름 전담. 단독 검출 시 `likely_true_positive_dataflow`(🟢). `--no-dataflow`로 비활성.
+- **engine 2 (백스톱, 교차):** `rt/semgrep_engine.py` — Claude가 놓쳤을 흐름을 잡는 안전망(독립 2차 신호).
+- **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 로컬 Docker 동적 PoC로 실증(confirmed/not_confirmed). **BAC는 쿠키·논스 없는 미인증 프로버**로 로그아웃 실행 여부를 표준 거부 baseline과 대조해 자동확정.
+- **engine 4 (백스톱, 접근제어):** `rt/authz.py` — 비인증 진입점 + 민감동작 + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. taint가 못 보는 "누락된 검사" 부류 전담. **nonce≠인가**(미인증 진입점의 공개 nonce 탐지).
+- **engine 5 (n-day, 버전 diff):** `rt/versiondiff.py` — 최신 vs 직전 버전 diff로 **조용히 추가된 인가가드/정제** 또는 **제거된 고위험 sink**를 잡아 이전버전 n-day 후보를 만든다.
+- 결과(성공/실패 모두)는 `knowledge/*.json`에 fingerprint 기반으로 누적·갱신되어 다음 스캔에서 자동 참조된다. Claude 수동 판정은 `kb.mark_manual_fp()`(오탐) / `apply_dynamic()`(확정)으로 기록.
+- 리포트는 `reports/<slug>_<version>.md`에 **diff 형식 패치 제안 + 근거**로 생성된다.
 
 ---
 
@@ -54,8 +62,8 @@ python scripts/verify_dynamic.py <slug> [--classes ssrf,lfi,xss]
 
 ## 탐지 한계와 사람 검증 (Human-in-the-loop)
 
-- 엔진 결과는 **후보(candidate)이지 확정이 아니다.** verdict는 우선순위 신호일 뿐, 정탐 확정은 교차검증(2엔진 합의) + 동적 재현 + 수동 코드 리뷰로 한다.
-- **taint 엔진(1·2)은 "입력→위험 sink" 흐름만 본다.** 함수 경계를 넘는 흐름, "있어야 할 검사가 없는" 접근제어/비즈니스 로직 버그는 놓친다 → engine 4(authz) + 수동 리뷰로 보완.
+- **스크립트(engine0/2/4) 결과는 후보이지 확정이 아니다.** verdict는 우선순위 신호일 뿐, 정탐 판정은 **engine1 = Claude의 수동 코드리뷰**가 주체이며 동적 재현(engine3)으로 실증한다.
+- **정찰 taint 엔진(engine0)은 "입력→위험 sink" 흐름만 본다.** 함수 경계를 넘는 흐름, "있어야 할 검사가 없는" 접근제어/비즈니스 로직 버그는 놓친다 → engine1 수동 리뷰 + engine4(authz)로 보완.
 - 실제로 이 프로젝트의 확정 취약점 2건은 자동 결과를 사람이 파고들어 찾았다: SSRF는 "XSS"로 잘못 분류된 후보를 수동 재분석, 비번 우회는 taint에 안 걸려 수동/제보로 발견 → engine 4로 자동화. **자동 결과가 조용하다고 안전하다는 뜻이 아니다.**
 - 정직성 원칙: 심각도·권한요건·악용 전제조건을 부풀리지 않는다. 동적 미확정은 "not_confirmed"(오탐 증거이지 안전 증명 아님)로, 권한 경계는 코드로 추적해 명시한다.
 

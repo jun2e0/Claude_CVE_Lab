@@ -31,11 +31,34 @@ from pathlib import Path
 from .models import Finding
 
 # ---------------------------------------------------------------- guards
+# Legacy combined guard (kept for the REST-read path). Granular kinds below are
+# what the entry-point logic uses so a NONCE is not mistaken for an authZ boundary.
 GUARD_RE = re.compile(
     r"current_user_can|user_can|map_meta_cap|is_super_admin"
     r"|wp_verify_nonce|check_ajax_referer|check_admin_referer|verify_request_nonce|verify_nonce"
     r"|is_user_logged_in|auth_redirect|post_password_required"
 )
+
+# Granular guard kinds. KEY INSIGHT: a nonce is a CSRF token, not authorization —
+# and for a `nopriv` (logged-out) caller every WordPress nonce is identical, i.e.
+# a public token. So nonce != authorization for unauthenticated entry points.
+CAP_RE = re.compile(r"current_user_can|user_can|map_meta_cap|is_super_admin|->can\s*\(|LSD_Capability::can")
+# Ownership = a COMPARISON that ties the action to the current user (not a mere
+# read of post_author). A bare `$post->post_author` read is NOT an authZ check.
+OWNERSHIP_RE = re.compile(
+    r"->ID\s*[!=]==?"                                          # $user->ID != $x
+    r"|get_current_user_id\s*\(\s*\)\s*[!=]==?"                # get_current_user_id() !== ...
+    r"|[!=]==?\s*get_current_user_id\s*\("                     # ... !== get_current_user_id()
+    r"|post_author\s*[!=]==?\s*(?:get_current_user_id|\$)"     # post_author != get_current_user_id()/$var
+    r"|current_user_can\s*\(\s*['\"](?:edit|delete|read)_[a-z_]+['\"]\s*,"  # cap check w/ object id
+)
+LOGGEDIN_RE = re.compile(r"is_user_logged_in|auth_redirect|wp_get_current_user\s*\(\)\s*->\s*ID")
+NONCE_RE = re.compile(r"wp_verify_nonce|check_ajax_referer|check_admin_referer|verify_request_nonce|verify_nonce")
+PWPROTECT_RE = re.compile(r"post_password_required")
+# nonce action string used, so we can check whether it is publicly minted (issue #3)
+NONCE_ACTION_RE = re.compile(
+    r"(?:check_ajax_referer|check_admin_referer)\s*\(\s*['\"]([\w-]+)['\"]"
+    r"|wp_verify_nonce\s*\([^,]+,\s*['\"]([\w-]+)['\"]")
 
 # ---------------------------------------------------------------- sensitive ops
 SENSITIVE_READ = re.compile(
@@ -43,10 +66,17 @@ SENSITIVE_READ = re.compile(
     r"|->widget_callback|->callback\s*\(|_elementor_data|wp_get_nav_menu_items"
     r"|\bget_posts\s*\(|new\s+WP_Query|get_user_meta|get_userdata"
 )
+# Expanded write/side-effect sinks. Added the account-takeover & value-granting
+# primitives that make missing-authZ CVE-worthy: auth-cookie issuance, password
+# set, points/credits, file writes, and direct DB writes.
 SENSITIVE_WRITE = re.compile(
-    r"update_option|delete_option|update_post_meta|delete_post_meta|update_user_meta"
+    r"update_option|delete_option|update_post_meta|delete_post_meta|update_user_meta|delete_user_meta"
     r"|wp_insert_post|wp_update_post|wp_delete_post|wp_trash_post|wp_set_password"
     r"|wp_update_user|wp_insert_user|wp_create_user|add_role|->set_role|set_user_role"
+    r"|wp_set_auth_cookie|wp_set_current_user|wp_clear_auth_cookie"                 # auth/session
+    r"|->add_creds|mycred_add|mycred_update_option|->set_prefs"                     # points/credits
+    r"|move_uploaded_file|wp_handle_upload|file_put_contents|\bfwrite\s*\("         # file writes
+    r"|->\s*(?:insert|update|delete|replace)\s*\(|->query\s*\(\s*['\"]?\s*(?:INSERT|UPDATE|DELETE|REPLACE)"  # direct DB
 )
 
 # ---------------------------------------------------------------- entry points
@@ -121,23 +151,50 @@ def _analyze_handler(body: str) -> tuple[bool, list[str]]:
 _THIS_CALL_RE = re.compile(r"\$this->(\w+)\s*\(")
 
 
+def _guard_kinds(body: str, lookup: dict[str, str], depth: int = 1) -> set[str]:
+    """Which guard KINDS are present (directly or in a 1-hop helper the handler
+    calls). Distinguishing kinds is the point: a nonce is NOT authorization for a
+    logged-out caller, so nonce-only on a nopriv handler is still a finding."""
+    kinds: set[str] = set()
+    if CAP_RE.search(body):
+        kinds.add("capability")
+    if OWNERSHIP_RE.search(body):
+        kinds.add("ownership")
+    if LOGGEDIN_RE.search(body):
+        kinds.add("logged_in")
+    if NONCE_RE.search(body):
+        kinds.add("nonce")
+    if PWPROTECT_RE.search(body):
+        kinds.add("post_password")
+    if depth > 0:
+        for m in _THIS_CALL_RE.finditer(body):
+            callee = lookup.get(m.group(1), "")
+            if callee:
+                kinds |= _guard_kinds(callee, lookup, depth - 1)
+    return kinds
+
+
 def _is_guarded(body: str, lookup: dict[str, str], depth: int = 1) -> bool:
-    """Guard present directly, or inside a called helper method (common pattern:
-    handlers call a shared verify_and_get_params()/check_permission() that does
-    check_ajax_referer + current_user_can). Resolves callees 1 level deep."""
-    if GUARD_RE.search(body):
-        return True
-    if depth <= 0:
-        return False
-    for m in _THIS_CALL_RE.finditer(body):
-        callee = lookup.get(m.group(1), "")
-        if callee and _is_guarded(callee, lookup, depth - 1):
-            return True
-    return False
+    """Back-compat: any guard at all (used by the REST-read path)."""
+    return bool(_guard_kinds(body, lookup, depth))
+
+
+def _nonce_actions(body: str, lookup: dict[str, str], depth: int = 1) -> set[str]:
+    """Nonce action strings the handler verifies (literal args only)."""
+    acts: set[str] = set()
+    for m in NONCE_ACTION_RE.finditer(body):
+        acts.add(m.group(1) or m.group(2))
+    if depth > 0:
+        for m in _THIS_CALL_RE.finditer(body):
+            callee = lookup.get(m.group(1), "")
+            if callee:
+                acts |= _nonce_actions(callee, lookup, depth - 1)
+    return {a for a in acts if a}
 
 
 def scan_file(path: Path, root: Path, plugin: str, version: str,
-              global_funcs: dict[str, str] | None = None) -> list[Finding]:
+              global_funcs: dict[str, str] | None = None,
+              created_nonces: set[str] | None = None) -> list[Finding]:
     try:
         text = _strip_php_comments(path.read_text(encoding="utf-8", errors="replace"))
     except Exception:
@@ -146,12 +203,12 @@ def scan_file(path: Path, root: Path, plugin: str, version: str,
     funcs = _extract_functions(text)
     lookup = dict(global_funcs or {})
     lookup.update(funcs)  # same-file definitions win
+    created_nonces = created_nonces or set()
     findings: list[Finding] = []
 
-    def emit(action: str, handler: str, line: int, access: str):
+    def emit_unauth(action: str, handler: str, line: int, access: str):
         body = lookup.get(handler, "")
         if not body and handler:
-            # handler truly unresolved anywhere; note the exposed entry for review
             findings.append(Finding(
                 plugin=plugin, version=version, file=rel, line=line,
                 vuln_class="broken_access_control", engine="authz",
@@ -160,40 +217,59 @@ def scan_file(path: Path, root: Path, plugin: str, version: str,
                 message=f"{access} entry '{action}' -> {handler}() (handler unresolved; review authorization)",
             ))
             return
-        guarded = _is_guarded(body, lookup)
         has_sensitive, ops = _analyze_handler(body)
         if not has_sensitive:
             return
-        if guarded:
-            return  # a guard exists in the handler -> likely OK, skip to keep signal high
+        kinds = _guard_kinds(body, lookup)
+        # authorization that actually blocks a LOGGED-OUT caller (nonce does NOT):
+        effective = kinds & {"capability", "ownership", "logged_in", "post_password"}
+        if effective:
+            return  # a real authZ check gates unauthenticated access -> OK
+        if "nonce" in kinds:
+            acts = _nonce_actions(body, lookup)
+            public = bool(acts & created_nonces)
+            sev = "high" if public else "medium"
+            extra = (f" nonce action(s) {sorted(acts & created_nonces)} are minted via "
+                     "wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+                     if public else " (verify the nonce is not rendered on a public page).")
+            msg = (f"{access} handler {handler}() {', '.join(ops)} guarded ONLY by a nonce. "
+                   "For a logged-out caller a WordPress nonce is a shared/public CSRF token, "
+                   "NOT authorization — no capability/ownership check." + extra)
+        else:
+            sev = "high"
+            msg = (f"{access} handler {handler}() {', '.join(ops)} with NO authorization guard "
+                   "(no capability/ownership/login/nonce). Broken access control.")
         findings.append(Finding(
             plugin=plugin, version=version, file=rel, line=line,
             vuln_class="broken_access_control", engine="authz",
             sink=f"{access}:{action}", source="", code=f"{action} -> {handler}()",
-            sanitized=False, guards=[], severity_hint="high",
-            message=(f"{access} handler {handler}() {', '.join(ops)} with NO authorization guard "
-                     f"(no current_user_can/nonce/post_password_required). Possible broken access control."),
+            sanitized=False, guards=sorted(kinds), severity_hint=sev, message=msg,
         ))
 
     for m in NOPRIV_AJAX_RE.finditer(text):
-        emit(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-ajax")
+        emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-ajax")
     for m in ADMINPOST_NOPRIV_RE.finditer(text):
-        emit(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-admin-post")
+        emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-admin-post")
     for m in UNPROTECTED_ACTION_RE.finditer(text):
-        emit(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unprotected-ajax")
-    # authenticated ajax: only flag when it WRITES without a capability check
+        emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unprotected-ajax")
+    # authenticated ajax that WRITES: nonce/login are NOT a privilege boundary
+    # (any logged-in user has them) — require capability or ownership.
     for m in AUTHED_AJAX_RE.finditer(text):
         handler = _handler_name(m, 1)
         body = lookup.get(handler, "")
-        if body and SENSITIVE_WRITE.search(body) and not _is_guarded(body, lookup):
-            findings.append(Finding(
-                plugin=plugin, version=version, file=rel, line=_line_of(text, m.start()),
-                vuln_class="broken_access_control", engine="authz",
-                sink=f"authed-ajax:{m.group(1)}", source="", code=f"wp_ajax_{m.group(1)} -> {handler}()",
-                sanitized=False, guards=[], severity_hint="medium",
-                message=(f"Authenticated ajax {handler}() writes state with no capability/nonce guard "
-                         f"(any logged-in user). Possible privilege escalation / broken access control."),
-            ))
+        if body and SENSITIVE_WRITE.search(body):
+            kinds = _guard_kinds(body, lookup)
+            if not (kinds & {"capability", "ownership"}):
+                findings.append(Finding(
+                    plugin=plugin, version=version, file=rel,
+                    line=_line_of(text, m.start()),
+                    vuln_class="broken_access_control", engine="authz",
+                    sink=f"authed-ajax:{m.group(1)}", source="", code=f"wp_ajax_{m.group(1)} -> {handler}()",
+                    sanitized=False, guards=sorted(kinds), severity_hint="medium",
+                    message=(f"Authenticated ajax {handler}() writes state with no capability/ownership check "
+                             f"(guards={sorted(kinds) or 'none'}); any logged-in user (subscriber+) can invoke it. "
+                             "Possible privilege escalation / broken access control."),
+                ))
 
     # REST: public permission_callback + endpoint reads sensitive data
     if PERM_TRUE_METHOD_RE.search(text) or REST_PUBLIC_INLINE_RE.search(text):
@@ -212,6 +288,24 @@ def scan_file(path: Path, root: Path, plugin: str, version: str,
 
 
 _SKIP = {"vendor", "vendor_prefixed", "node_modules", "tests", "test", "build", "dist"}
+
+# nonce actions minted (rendered) anywhere in the plugin -> obtainable by whoever
+# loads that page. If a nopriv handler's only guard is one of these, the nonce is
+# a public token (issue #3: nonce-as-public-token).
+_CREATE_NONCE_RE = re.compile(r"(?:wp_create_nonce|wp_nonce_field|wp_nonce_url)\s*\(\s*['\"]([\w-]+)['\"]")
+
+
+def _created_nonce_actions(root: Path) -> set[str]:
+    acts: set[str] = set()
+    for php in root.rglob("*.php"):
+        if {p.lower() for p in php.parts} & _SKIP:
+            continue
+        try:
+            t = php.read_text(encoding="utf-8", errors="replace")
+        except Exception:
+            continue
+        acts.update(m.group(1) for m in _CREATE_NONCE_RE.finditer(t))
+    return acts
 
 
 def _plugin_function_map(root: Path) -> dict[str, str]:
@@ -233,9 +327,10 @@ def _plugin_function_map(root: Path) -> dict[str, str]:
 
 def scan_tree(root: Path, plugin: str, version: str) -> list[Finding]:
     global_funcs = _plugin_function_map(root)
+    created_nonces = _created_nonce_actions(root)
     findings: list[Finding] = []
     for php in root.rglob("*.php"):
         if {p.lower() for p in php.parts} & _SKIP:
             continue
-        findings.extend(scan_file(php, root, plugin, version, global_funcs))
+        findings.extend(scan_file(php, root, plugin, version, global_funcs, created_nonces))
     return findings

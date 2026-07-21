@@ -1,0 +1,117 @@
+# Vulnerability Scan Report — `bulk-edit-events` v1.1.40
+
+- Generated: 2026-07-18 02:02:00Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `9ce3b12445ec4ab4ddd76bdfd547348c31b7466b6ddcfe35f2cc2c95f3a422cc`
+- Engines: engine1=custom-taint (main), engine2=semgrep (cross-check)
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+| 🟡 likely_true_positive_semgrep | 2 |
+| ⚪ needs_review | 1 |
+| ⚫ likely_false_positive | 2 |
+
+## Findings (candidates / confirmed)
+
+### 🟡 SQLI — `modules/wp-sheet-editor/inc/ajax.php:355` (medium confidence)
+
+- **Verdict:** likely_true_positive_semgrep
+- **Sink:** `rt-wp-sqli-wpdb`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-sqli-wpdb`
+- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/wp-sheet-editor/inc/ajax.php
++++ b/modules/wp-sheet-editor/inc/ajax.php
+@@ -355 +355 @@
++// FIX: $wpdb->prepare( "... WHERE col = %s", $posts_found )   /* never interpolate raw */
+ $posts_found = $wpdb->get_results( $sql );
+```
+
+### 🟡 LFI — `modules/wp-sheet-editor/views/whats-new.php:27` (medium confidence)
+
+- **Verdict:** likely_true_positive_semgrep
+- **Sink:** `rt-wp-lfi-include`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-lfi-include`
+- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/wp-sheet-editor/views/whats-new.php
++++ b/modules/wp-sheet-editor/views/whats-new.php
+@@ -27 +27 @@
++// FIX: use an allowlist; validate_file($path) and restrict to a known base dir
+ include_once $path;
+```
+
+### ⚪ RCE — `modules/wp-sheet-editor/inc/api/helpers.php:2390` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/wp-sheet-editor/inc/api/helpers.php
++++ b/modules/wp-sheet-editor/inc/api/helpers.php
+@@ -2390 +2390 @@
++				// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $out ) + allowlist
+ 				$out = call_user_func( $column_settings['get_value_callback'], $post, $column_key, $column_settings );
+```
+
+## Cross-verified false positives
+
+### ⚫ SQLI — `modules/wp-sheet-editor/inc/api/data.php:432` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `wpdb->get_results`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/wp-sheet-editor/inc/api/data.php
++++ b/modules/wp-sheet-editor/inc/api/data.php
+@@ -432 +432 @@
++			// FIX: $wpdb->prepare( "... WHERE col = %s", $results )   /* never interpolate raw */
+ 			$results = $wpdb->get_results( $wpdb->prepare( "SELECT post_title FROM $wpdb->posts WHERE post_type = %s AND post_status IN ($statuses_in_query_placeholders) ORDER BY post_title ASC", array_merge( array( $post_type ), $statuses ) ), $output );
+```
+
+### ⚫ SQLI — `modules/wp-sheet-editor/inc/api/helpers.php:650` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `wpdb->get_row`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/wp-sheet-editor/inc/api/helpers.php
++++ b/modules/wp-sheet-editor/inc/api/helpers.php
+@@ -650 +650 @@
++			// FIX: $wpdb->prepare( "... WHERE col = %s", $out )   /* never interpolate raw */
+ 			$out = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_title = %s AND post_type = %s", $title, $post_type ), OBJECT );
+```
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          bulk-edit-events
+Version:         1.1.40
+Finding:         sqli via rt-wp-sqli-wpdb
+Status:          likely_true_positive_semgrep
+Candidates:      3  FalsePositives(x-verified): 2
+Root Cause:      $posts_found = $wpdb->get_results( $sql );
+Knowledge:       findings/failed.json updated
+Next Step:       dynamic PoC on top candidate
+======================================
+```

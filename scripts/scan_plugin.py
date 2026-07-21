@@ -30,13 +30,16 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slug", help="plugin slug (wordpress.org)")
     ap.add_argument("--no-semgrep", action="store_true", help="skip engine2 (semgrep)")
+    ap.add_argument("--no-dataflow", action="store_true",
+                    help="skip engine1b (interprocedural/second-order dataflow taint)")
     ap.add_argument("--force", action="store_true", help="re-download even if latest")
     ap.add_argument("--limit", type=int, default=None, help="max findings to print")
     args = ap.parse_args()
 
     print(f"Scanning {args.slug} ...")
     result = pipeline.scan_plugin(
-        args.slug, use_semgrep=not args.no_semgrep, force_fetch=args.force
+        args.slug, use_semgrep=not args.no_semgrep, force_fetch=args.force,
+        use_dataflow=not args.no_dataflow,
     )
     pipeline.print_diff_findings(result, limit=args.limit)
     print(f"\nKB summary: {kb.summary()}")

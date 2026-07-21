@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import config, wporg, scanner, semgrep_engine, verifier, kb, report, envinfo, authz
+from . import (config, wporg, scanner, dataflow, semgrep_engine, verifier, kb,
+               report, envinfo, authz, precision)
 
 
 def scan_plugin(
@@ -13,6 +14,7 @@ def scan_plugin(
     use_semgrep: bool = True,
     force_fetch: bool = False,
     verbose: bool = True,
+    use_dataflow: bool = True,
 ) -> dict:
     """Run the full pipeline for one plugin slug. Returns a result summary dict."""
     # 1. fetch latest (always confirms latest version via wp.org API)
@@ -29,16 +31,24 @@ def scan_plugin(
     if verbose and prior:
         print(f"  [kb] {len(prior)} prior record(s); {len(known_fps)} known FP fingerprint(s) globally")
 
-    # 3. engine 1 (main) + engine 2 (cross-check)
+    # 3. engine 1 (main) + engine 1b (dataflow) + engine 2 (cross-check)
     custom = scanner.scan_tree(root, slug, version)
+    df: list = []
+    if use_dataflow:
+        try:
+            df = dataflow.scan_tree(root, slug, version)
+        except Exception as e:  # noqa: BLE001 - never let engine1b crash a bulk run
+            if verbose:
+                print(f"  [warn] dataflow engine error: {e}")
     semgrep: list = []
     sg_err = ""
     if use_semgrep and semgrep_engine.available():
         semgrep, sg_err = semgrep_engine.scan_tree(root, slug, version)
     elif use_semgrep and verbose:
-        print("  [warn] semgrep image not available; running engine1 only")
+        print("  [warn] semgrep image not available; running engine1/1b only")
     if verbose:
         print(f"  [scan] engine1(custom)={len(custom)} candidates, "
+              f"engine1b(dataflow)={len(df)}, "
               f"engine2(semgrep)={len(semgrep)}{(' err='+sg_err) if sg_err else ''}")
 
     # 3b. engine 4 (access-control auditor) — catches missing-authorization bugs
@@ -48,9 +58,22 @@ def scan_plugin(
     if verbose:
         print(f"  [scan] engine4(authz)={len(authz_findings)} access-control candidate(s)")
 
-    # 4. cross-verify (taint engines) + fold in engine-4 candidates
-    vfs = verifier.cross_verify(custom, semgrep)
+    # 4. cross-verify (taint engines: custom + dataflow + semgrep) + fold in engine-4
+    vfs = verifier.cross_verify(custom, semgrep, df)
     vfs.extend(verifier.authz_to_verified(authz_findings))
+
+    # 4a. precision layer: auto-suppress recurring FP classes (vendor libs,
+    #     hardcoded-host SSRF, dead code, fully-wrapped sanitizers) and tag
+    #     access-control boundaries, so the automated pass emits fewer, better-
+    #     triaged candidates. Conservative — recall covered by semgrep + manual.
+    pcounts = precision.refine(vfs, root)
+    if verbose and (sum(v for k, v in pcounts.items() if k != "authz_tagged")):
+        print(f"  [precision] suppressed "
+              f"vendor={pcounts['vendor']} hardcoded_ssrf={pcounts['hardcoded_ssrf']} "
+              f"dead={pcounts['dead_code']} sanitized={pcounts['sanitized']} "
+              f"literal_read={pcounts['literal_read']} "
+              f"ownership_gated={pcounts['ownership_gated']} "
+              f"(authz-tagged {pcounts['authz_tagged']})")
 
     # 4b. learning: respect prior FP determinations (manual/dynamic/sanitized) so
     # a re-scan does not resurrect a known false positive as a fresh candidate.

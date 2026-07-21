@@ -76,6 +76,7 @@ def main() -> int:
             "ssrf": "http://host.docker.internal:<port>/<token> (callback)",
             "open_redirect": f"http://{dynamic.REDIR_HOST}/",
             "header_injection": f"http://{dynamic.REDIR_HOST}/",
+            "broken_access_control": "unauthenticated request (no session/nonce) to the nopriv handler",
         }.get(c.get("vuln_class"), "")
         kb.apply_dynamic(c["id"], dyn, payload)
         summary[dyn["verdict"]] = summary.get(dyn["verdict"], 0) + 1

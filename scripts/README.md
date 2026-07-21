@@ -4,14 +4,18 @@
 받아오고, 2개의 독립 정적 엔진 + 동적 PoC로 **오탐/정탐을 교차검증**하며, 성공·실패
 모두 `knowledge/`에 누적해 다음 스캔에서 참조(RAG)한다.
 
+> **역할 주의(2026-07 이후):** 아래 스크립트는 **정찰 지도 + 백스톱**이며, **1차 진단(engine1)의 주체는 Claude의 수동 코드리뷰**다. 즉 `scanner.py`(regex taint)는 판정자가 아니라 "어디를 볼지" 뽑는 engine0 정찰이고, semgrep/authz는 백스톱이다. 전체 절차는 워크스페이스 루트 [../DIAGNOSIS_PROTOCOL.md](../DIAGNOSIS_PROTOCOL.md) 참고. 이 문서의 표는 스크립트의 기계적 동작 설명이다.
+
 ## 엔진 구성
 
 | 엔진 | 파일 | 역할 |
 |---|---|---|
-| **engine 1 (메인)** | `rt/scanner.py` | 커스텀 taint-flow 스캐너 (정규식 기반, source→sink→sanitizer/guard). 넓게 잡고 diff 패치 제안 생성 |
+| **engine 1 (메인)** | `rt/scanner.py` | 커스텀 taint-flow 스캐너 (정규식, 단일행). 넓게 잡고 diff 패치 제안 생성 |
+| **engine 1b (함수간)** | `rt/dataflow.py` | 함수간(interprocedural)·다단계·문자열concat·2차(stored→read) taint. engine1이 못 보는 흐름 전담. `--no-dataflow`로 비활성 |
 | **engine 2 (교차)** | `rt/semgrep_engine.py` | Semgrep(Docker) AST/taint 분석. `docker/semgrep/rules/wp-taint.yml` 룰 사용. 독립된 2번째 판정 |
-| **engine 3 (확정)** | `rt/verifier.py` | 두 엔진 결과 상관 + 로컬 Docker 대상 동적 PoC(reflected XSS / SQLi 에러 프로브) |
-| **engine 4 (접근제어)** | `rt/authz.py` | 인가/접근제어 감사. 비인증 진입점(`wp_ajax_nopriv`/`protected=false`/`permission_callback=true`) + 민감 read/write + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. taint(1·2)가 못 보는 "누락된 검사" 부류 전담 |
+| **engine 3 (확정)** | `rt/verifier.py` + `rt/dynamic.py` | 엔진 결과 상관 + 로컬 Docker 동적 PoC(XSS/SQLi/SSRF/LFI/redirect + **BAC 미인증 프로버**) |
+| **engine 4 (접근제어)** | `rt/authz.py` | 인가/접근제어 감사. 비인증 진입점(`wp_ajax_nopriv`/`protected=false`/`permission_callback=true`) + 민감 read/write + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. **nonce≠인가**. taint(1·2)가 못 보는 "누락된 검사" 부류 전담 |
+| **engine 5 (n-day)** | `rt/versiondiff.py` | 최신 vs 직전 버전 diff → 조용히 추가된 인가가드/정제 또는 제거된 고위험 sink = 이전버전 n-day 후보 |
 
 ## 판정(verdict) 체계
 
@@ -20,6 +24,7 @@
 | `confirmed` | 동적 PoC로 실증됨 (정탐 확정) | findings.json |
 | `likely_true_positive` | 두 정적 엔진 합의 + guard 없음 | findings.json |
 | `likely_true_positive_semgrep` | semgrep만 탐지(interprocedural 추정) | findings.json |
+| `likely_true_positive_dataflow` | engine1b(함수간/2차 dataflow)만 탐지 — 단일행 엔진이 못 보는 흐름 | findings.json |
 | `inconclusive_authgated` | sink 도달하나 nonce/capability로 보호됨 | findings.json |
 | `needs_review` | 커스텀 엔진만 탐지, 미확증 | findings.json |
 | `authz_review` | engine4 접근제어 감사 탐지(비인증 진입점+민감동작+guard 없음) | findings.json |
@@ -49,6 +54,13 @@ bash scripts/install_target_plugin.sh wp-mail-smtp wordpress-seo
 # 2) KB에 저장된 정적 후보를 로컬 대상에 대해 동적 검증 → 결과를 KB에 학습
 python scripts/verify_dynamic.py wp-mail-smtp
 python scripts/verify_dynamic.py wordpress-seo --classes lfi,ssrf
+#    BAC(누락 인가)는 쿠키·논스 없는 미인증 프로버로 로그아웃 실행 여부를 확정
+python scripts/verify_dynamic.py some-plugin --classes broken_access_control
+
+# --- n-day 버전 diff (engine 5) ---
+# 최신 vs 직전 버전 diff로 '조용한' 보안패치(인가가드/정제 추가, 위험 sink 제거) 탐지
+python scripts/version_diff.py wordpress-seo
+python scripts/version_diff.py some-plugin --prev 1.4.5 --category missing_authz
 ```
 
 engine 3는 로컬 관리자로 로그인 → 진입점 자동 탐색(wp_ajax/admin-post/REST/admin
@@ -85,6 +97,8 @@ localhost/127.0.0.1/host.docker.internal 인지 검사한다. 그 외 호스트�
 
 ## 한계 (정직하게)
 
-- engine1은 파일 단위·주로 단일 라인 taint 추적 → 함수 경계를 넘는 흐름은 engine2(semgrep)가 보완
+- engine1은 파일 단위·주로 단일 라인 taint 추적 → 함수 경계를 넘는 흐름은 engine1b(dataflow)+engine2(semgrep)가 보완
+- engine1b(dataflow)도 완전한 PHP 파서가 아닌 경량 데이터흐름 모델 → 고재현·과탐 설계, 정밀도는 cross-verify+precision+수동이 담당
+- engine5(version_diff)는 악용 증명이 아니라 '조용한 보안수정' 리드 — 실제 n-day 여부는 이전버전에 대한 수동/동적 확정 필요
 - 동적 자동화는 플러그인별 엔드포인트 매핑이 필요해, 대량 모드에서는 정적 2엔진 합의를 1차 기준으로 하고 상위 후보만 동적 확정으로 승격
 - 정규식 특성상 engine1 단독은 과탐(over-report). 그래서 교차검증이 핵심.

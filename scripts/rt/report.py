@@ -11,6 +11,7 @@ VERDICT_EMOJI = {
     "confirmed": "🔴",
     "likely_true_positive": "🟠",
     "likely_true_positive_semgrep": "🟡",
+    "likely_true_positive_dataflow": "🟢",
     "inconclusive_authgated": "🔵",
     "needs_review": "⚪",
     "authz_review": "🟣",
@@ -40,15 +41,16 @@ def plugin_report(
     lines.append(f"- WordPress: {context.get('wordpress','?')}  |  PHP: {context.get('php','?')}"
                  f"  |  Image: {context.get('docker_image','?')}")
     lines.append(f"- Plugin SHA256: `{context.get('plugin_sha256','')}`")
-    lines.append(f"- Engines: engine1=custom-taint (main), engine2=semgrep (cross-check)")
+    lines.append(f"- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), "
+                 f"engine2=semgrep, engine4=authz")
     lines.append("")
     lines.append("## Summary")
     lines.append("")
     lines.append("| Verdict | Count |")
     lines.append("|---|---|")
     for verdict in ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
-                    "inconclusive_authgated", "authz_review", "needs_review",
-                    "likely_false_positive"]:
+                    "likely_true_positive_dataflow", "inconclusive_authgated",
+                    "authz_review", "needs_review", "likely_false_positive"]:
         n = sum(1 for v in vfs if v.verdict == verdict)
         if n:
             lines.append(f"| {VERDICT_EMOJI[verdict]} {verdict} | {n} |")

@@ -80,6 +80,65 @@ def get_latest_version(slug: str) -> str:
     return get_plugin_info(slug).version
 
 
+def get_versions(slug: str) -> dict[str, str]:
+    """Return {version -> download_link} for all published versions (wp.org keeps
+    old release zips). Used by the version-diff (n-day) engine."""
+    q = urllib.parse.urlencode({
+        "action": "plugin_information",
+        "request[slug]": slug,
+        "request[fields][versions]": "true",
+    })
+    data = _get_json(f"{API}?{q}")
+    if not data or data.get("error"):
+        raise LookupError(f"plugin not found on wp.org: {slug} ({data.get('error')})")
+    versions = data.get("versions", {}) or {}
+    # drop the "trunk" pseudo-version; keep real releases only
+    return {v: link for v, link in versions.items() if v.lower() != "trunk"}
+
+
+def _canonical_version_url(slug: str, version: str) -> str:
+    return f"https://downloads.wordpress.org/plugin/{slug}.{version}.zip"
+
+
+def download_plugin_version(slug: str, version: str, base: Path | None = None,
+                            force: bool = False) -> Path:
+    """Download+extract a SPECIFIC version into base/<slug>-<version>/ (kept
+    separate from the latest working copy). Returns the extracted plugin path.
+
+    Old-version zips are fetched from the canonical wp.org URL; only used by the
+    n-day version-diff analysis, sequential + polite like the rest of wporg.
+    """
+    base = base or config.PLUGINS_DIR
+    base.mkdir(parents=True, exist_ok=True)
+    dest_parent = base / f"{slug}-{version}"
+    dest = dest_parent / slug
+    if dest.exists() and not force:
+        return dest
+
+    # prefer the versions map link; fall back to the canonical URL
+    try:
+        link = get_versions(slug).get(version, "")
+    except Exception:
+        link = ""
+    link = link or _canonical_version_url(slug, version)
+
+    req = urllib.request.Request(link, headers={"User-Agent": config.USER_AGENT})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        blob = resp.read()
+    if dest_parent.exists():
+        shutil.rmtree(dest_parent)
+    dest_parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(blob)) as zf:
+        zf.extractall(dest_parent)
+    if not dest.exists():
+        # some zips extract to a differently-named top dir; take the sole child
+        children = [p for p in dest_parent.iterdir() if p.is_dir()]
+        if len(children) == 1:
+            return children[0]
+        raise RuntimeError(f"unexpected zip layout for {slug} {version}")
+    return dest
+
+
 def query_plugins(browse: str = "popular", per_page: int = 20, page: int = 1) -> list[dict]:
     """List plugins (browse = popular|new|updated|top-rated). Returns raw dicts."""
     q = urllib.parse.urlencode(

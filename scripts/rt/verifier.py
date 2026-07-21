@@ -7,8 +7,10 @@ true positives.
 
 Verdicts:
   confirmed                       dynamic PoC succeeded (true positive, proven)
-  likely_true_positive            both static engines agree, no auth guard
-  likely_true_positive_semgrep    semgrep taint flagged it (interprocedural), custom missed
+  likely_true_positive            >=2 independent engines agree, no auth guard
+  likely_true_positive_semgrep    semgrep taint flagged it (interprocedural), others missed
+  likely_true_positive_dataflow   custom dataflow engine (interprocedural/2nd-order) flagged
+                                  it alone — a flow the single-line pass cannot reach
   inconclusive_authgated          real sink but behind nonce/capability (CSRF/privesc angle)
   needs_review                    single-engine (custom-only) regex hit, unconfirmed
   likely_false_positive           sanitizer on the taint path / engines disagree toward safe
@@ -29,6 +31,7 @@ POSITIVE_VERDICTS = {
     "confirmed",
     "likely_true_positive",
     "likely_true_positive_semgrep",
+    "likely_true_positive_dataflow",   # engine 1b (interprocedural/2nd-order taint)
     "inconclusive_authgated",
     "needs_review",
     "authz_review",          # engine 4 (access-control auditor)
@@ -38,6 +41,7 @@ CONFIDENCE = {
     "confirmed": "high",
     "likely_true_positive": "high",
     "likely_true_positive_semgrep": "medium",
+    "likely_true_positive_dataflow": "medium",
     "inconclusive_authgated": "medium",
     "needs_review": "medium",
     "authz_review": "medium",
@@ -79,22 +83,23 @@ class VerifiedFinding:
         return asdict(self)
 
 
-def _cluster(custom: list[Finding], semgrep: list[Finding]) -> list[list[Finding]]:
-    """Correlate the two engines WITHOUT merging same-engine findings.
+def _cluster(custom: list[Finding], semgrep: list[Finding],
+             dataflow: list[Finding] | None = None) -> list[list[Finding]]:
+    """Correlate the engines WITHOUT merging same-engine findings.
 
-    Each custom (engine-1) finding seeds its own cluster. Each semgrep (engine-2)
-    finding attaches to the nearest custom finding of the same file+class within
-    LINE_TOLERANCE (corroboration); otherwise it stands alone (semgrep-only).
-    This keeps distinct adjacent sinks separate so an FP next to a TP is not
-    swallowed.
+    Each custom (engine-1) finding seeds its own cluster. Each secondary finding
+    (engine-2 semgrep, engine-1b dataflow) attaches to the nearest EXISTING
+    cluster of the same file+class within LINE_TOLERANCE (corroboration);
+    otherwise it starts a new standalone cluster (so a semgrep-only and a
+    dataflow-only hit at the same spot still merge). Distinct adjacent sinks stay
+    separate so an FP next to a TP is not swallowed.
     """
-    custom_clusters: list[list[Finding]] = [[f] for f in custom]
-    standalone: list[list[Finding]] = []
+    clusters: list[list[Finding]] = [[f] for f in custom]
 
-    for sf in semgrep:
+    for sf in list(semgrep) + list(dataflow or []):
         best = None
         best_dist = LINE_TOLERANCE + 1
-        for cc in custom_clusters:
+        for cc in clusters:
             cf = cc[0]
             if cf.file == sf.file and cf.vuln_class == sf.vuln_class:
                 d = abs(cf.line - sf.line)
@@ -103,61 +108,73 @@ def _cluster(custom: list[Finding], semgrep: list[Finding]) -> list[list[Finding
         if best is not None:
             best.append(sf)
         else:
-            standalone.append([sf])
-    return custom_clusters + standalone
+            clusters.append([sf])
+    return clusters
 
 
 def cross_verify(
     custom: list[Finding],
     semgrep: list[Finding],
+    dataflow: list[Finding] | None = None,
 ) -> list[VerifiedFinding]:
-    """Correlate the two static engines into per-issue verdicts."""
-    clusters = _cluster(custom, semgrep)
+    """Correlate the static engines (custom taint + semgrep + custom dataflow)
+    into per-issue verdicts. `dataflow` (engine 1b) is interprocedural/second-
+    order taint: a hit there is a real flow the single-line engine can't reach."""
+    clusters = _cluster(custom, semgrep, dataflow)
     out: list[VerifiedFinding] = []
 
     for group in clusters:
         engines = sorted({f.engine for f in group})
         has_custom = "custom" in engines
         has_semgrep = "semgrep" in engines
-        agreement = has_custom and has_semgrep
+        has_dataflow = "custom-df" in engines
+        n_engines = sum([has_custom, has_semgrep, has_dataflow])
+        agreement = n_engines >= 2
 
-        primary = next((f for f in group if f.engine == "custom"), group[0])
-        # semgrep-only findings carry no diff; synthesize one from the code line.
+        # prefer a custom finding as primary (carries diff/source); else df; else semgrep
+        primary = next((f for f in group if f.engine == "custom"),
+                       next((f for f in group if f.engine == "custom-df"), group[0]))
         diff = primary.diff or difffmt.unified(
             primary.file, primary.line, primary.code, primary.vuln_class
         )
         guards = sorted({g for f in group for g in f.guards})
-        # semgrep taint is precise: if it flagged, the sanitizer (if any) is NOT
-        # on the taint path, so treat as not-sanitized.
+        # taint-precise engines (semgrep, dataflow): if either flagged, the
+        # sanitizer (if any) is NOT on the taint path -> treat as not-sanitized.
         custom_sanitized = any(f.engine == "custom" and f.sanitized for f in group)
-        sanitized = custom_sanitized and not has_semgrep
+        sanitized = custom_sanitized and not has_semgrep and not has_dataflow
 
         auth_gated = ("capability" in guards) or ("nonce" in guards)
+        df_note = next((f.message for f in group if f.engine == "custom-df"), "")
 
-        # independent method records (this IS the cross-validation trail)
         methods = [
-            {
-                "method": "engine1_custom_taint",
-                "result": "hit" if has_custom else "miss",
-                "sanitizer_on_line": custom_sanitized,
-                "guards": guards,
-            },
-            {
-                "method": "engine2_semgrep_taint",
-                "result": "hit" if has_semgrep else "miss",
-            },
+            {"method": "engine1_custom_taint",
+             "result": "hit" if has_custom else "miss",
+             "sanitizer_on_line": custom_sanitized, "guards": guards},
+            {"method": "engine2_semgrep_taint",
+             "result": "hit" if has_semgrep else "miss"},
+            {"method": "engine1b_dataflow_taint",
+             "result": "hit" if has_dataflow else "miss",
+             "detail": df_note},
         ]
 
         if sanitized:
             verdict = "likely_false_positive"
-            rationale = "Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow."
+            rationale = "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow."
         elif agreement:
             if auth_gated:
                 verdict = "inconclusive_authgated"
-                rationale = f"Both engines agree input reaches {primary.sink}, but the code path is guarded ({', '.join(guards)}); exploitability likely needs CSRF/privilege context."
+                rationale = f"{n_engines} engines agree input reaches {primary.sink}, but the code path is guarded ({', '.join(guards)}); exploitability likely needs CSRF/privilege context."
             else:
                 verdict = "likely_true_positive"
-                rationale = f"Both independent engines agree tainted input reaches {primary.sink} with no sanitizer/guard on the path."
+                which = ", ".join(engines)
+                rationale = f"{n_engines} independent engines ({which}) agree tainted input reaches {primary.sink} with no sanitizer/guard on the path."
+                if has_dataflow and df_note:
+                    rationale += f" Dataflow: {df_note}"
+        elif has_dataflow and not has_custom and not has_semgrep:
+            verdict = "likely_true_positive_dataflow"
+            rationale = ("Interprocedural/second-order dataflow flagged this; the single-line custom "
+                         "pass and semgrep did not. This is exactly the cross-function flow the regex "
+                         "engine cannot model. " + (df_note or "")).strip()
         elif has_semgrep and not has_custom:
             verdict = "likely_true_positive_semgrep"
             rationale = "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review."
@@ -167,7 +184,7 @@ def cross_verify(
                 rationale = f"Custom engine only; sink is behind guards ({', '.join(guards)}). Needs second-engine or dynamic confirmation."
             else:
                 verdict = "needs_review"
-                rationale = "Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive."
+                rationale = "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive."
 
         out.append(
             VerifiedFinding(
@@ -195,7 +212,8 @@ def cross_verify(
     # rank: confirmed/high first
     order = {v: i for i, v in enumerate(
         ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
-         "inconclusive_authgated", "authz_review", "needs_review", "likely_false_positive"]
+         "likely_true_positive_dataflow", "inconclusive_authgated", "authz_review",
+         "needs_review", "likely_false_positive"]
     )}
     out.sort(key=lambda v: (order.get(v.verdict, 99), v.file, v.line))
     return out

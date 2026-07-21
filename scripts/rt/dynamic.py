@@ -224,6 +224,12 @@ def verify_finding(session: WPSession, finding: dict, plugin_root: Path,
     vclass = finding.get("vuln_class", "")
     fpath = plugin_root / finding.get("file", "")
     params = params_in_file(fpath) or GENERIC_PARAMS
+
+    # broken access control is confirmed by an UNAUTHENTICATED reach (not a taint
+    # reflection); handled specially with its own logged-out client.
+    if vclass == "broken_access_control":
+        return _verify_bac(session, finding, plugin_root, disc, params)
+
     eps = _endpoints(session.base, disc, params)
     result = {"method": f"dynamic_{vclass}", "confirmed": False, "verdict": "unreached",
               "endpoint": "", "param": "", "evidence": "", "tried": 0}
@@ -299,4 +305,121 @@ def _verify_ssrf(session, eps, params, nonces, result) -> dict:
             return result
     result["verdict"] = "not_confirmed"
     result["evidence"] = f"tried {result['tried']} combos, no SSRF callback received"
+    return result
+
+
+# --------------------------------------------------- broken access control
+# The confirmation question for BAC is NOT "does input reach a sink" but "does a
+# LOGGED-OUT request reach and execute a sensitive handler". So we attack with a
+# fresh cookie-less client and classify the response against WordPress's standard
+# unauthenticated-rejection baseline ("-1"/"0"/403/"forbidden"). If the real
+# action returns something OTHER than that baseline, the nopriv handler executed
+# without authorization -> broken access control (this is the mycred class).
+BAC_MARKER = f"rtbac{int(time.time())}"
+_REJECT_BODIES = {"-1", "0", "", "-1\n", "0\n"}
+_REJECT_SIGNS = ("forbidden", "not allowed", "no permission", "permission denied",
+                 "you do not have", "cheatin", "unauthorized", "invalid nonce",
+                 "security check", "access denied", "must be logged in", "please log in")
+
+
+def _unauth_request(url: str, method: str, data: dict) -> tuple[int, str, dict]:
+    """Cookie-less (unauthenticated) request — NO session, NO nonces. Local only."""
+    assert_local(url)
+    op = urllib.request.build_opener()          # fresh: no cookie processor
+    try:
+        if method == "GET":
+            sep = "&" if "?" in url else "?"
+            full = url + sep + urllib.parse.urlencode(data)
+            req = urllib.request.Request(full, headers={"User-Agent": config.USER_AGENT})
+        else:
+            body = urllib.parse.urlencode(data).encode()
+            req = urllib.request.Request(url, data=body,
+                                         headers={"User-Agent": config.USER_AGENT})
+        resp = op.open(req, timeout=20)
+        return resp.getcode(), resp.read().decode("utf-8", "replace"), dict(resp.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace"), dict(e.headers)
+    except Exception as e:  # noqa: BLE001
+        return 0, f"__error__:{e}", {}
+
+
+def _classify_bac(code: int, body: str, ctrl_body: str) -> str:
+    """rejected | executed | inconclusive, from an unauthenticated response."""
+    s = (body or "").strip()
+    low = s.lower()
+    if code in (401, 403):
+        return "rejected"
+    if s in _REJECT_BODIES:
+        return "rejected"
+    if any(sig in low for sig in _REJECT_SIGNS):
+        return "rejected"
+    if ctrl_body is not None and s == ctrl_body.strip():
+        return "rejected"          # identical to the nonexistent-action baseline
+    if code == 200 and s:
+        return "executed"          # handler produced real output for a logged-out caller
+    return "inconclusive"
+
+
+def _bac_targets(base: str, access: str, action: str, disc: dict) -> list[dict]:
+    if access in ("unauth-ajax", "unprotected-ajax", "authed-ajax"):
+        return [{"url": f"{base}/wp-admin/admin-ajax.php", "fixed": {"action": action},
+                 "label": f"ajax:{action}"}]
+    if access == "unauth-admin-post":
+        return [{"url": f"{base}/wp-admin/admin-post.php", "fixed": {"action": action},
+                 "label": f"admin-post:{action}"}]
+    if access.startswith("rest"):
+        return [{"url": f"{base}/wp-json/{r.lstrip('/')}", "fixed": {},
+                 "label": f"rest:{r}"} for r in disc.get("rest", [])[:20]]
+    return []
+
+
+def _verify_bac(session: WPSession, finding: dict, plugin_root: Path,
+                disc: dict, params: list[str]) -> dict:
+    result = {"method": "dynamic_broken_access_control", "confirmed": False,
+              "verdict": "unreached", "endpoint": "", "param": "", "evidence": "",
+              "tried": 0}
+    base = session.base
+    sink = finding.get("sink", "")
+    access, _, action = sink.partition(":")
+    # authed-ajax = low-privilege (subscriber+) write; a logged-OUT probe is the
+    # wrong test (WP returns -1 for it). Honest result: needs a subscriber session.
+    if access == "authed-ajax":
+        result["evidence"] = (f"'{action}' is an authenticated (subscriber+) action; a logged-out probe "
+                              "cannot confirm it. Verify with a low-privilege account (privilege "
+                              "escalation), not an unauthenticated request.")
+        return result
+    targets = _bac_targets(base, access, action, disc)
+    if not targets:
+        result["evidence"] = f"could not derive an unauth endpoint from sink '{sink}'"
+        return result
+
+    # baseline: what a rejected / nonexistent action looks like on THIS install
+    ctrl_url = f"{base}/wp-admin/admin-ajax.php"
+    _, ctrl_body, _ = _unauth_request(ctrl_url, "POST", {"action": f"__rt_absent_{BAC_MARKER}"})
+
+    for tgt in targets:
+        for method in ("POST", "GET"):
+            for pv in [None] + params[:8]:
+                data = dict(tgt["fixed"])
+                if pv:
+                    data[pv] = BAC_MARKER
+                result["tried"] += 1
+                code, body, _ = _unauth_request(tgt["url"], method, data)
+                if body.startswith("__error__:"):
+                    continue
+                verdict = _classify_bac(code, body, ctrl_body)
+                if verdict == "executed":
+                    snippet = body.strip().replace("\n", " ")[:160]
+                    result.update(
+                        confirmed=True, verdict="confirmed", endpoint=tgt["label"],
+                        param=pv or "",
+                        evidence=(f"LOGGED-OUT {method} to {tgt['label']} executed the handler "
+                                  f"(HTTP {code}, response differs from the auth-rejection baseline "
+                                  f"'-1'/'0'/403). Handler ran without authorization. "
+                                  f"resp[:160]={snippet!r}"))
+                    return result
+    result["verdict"] = "not_confirmed"
+    result["evidence"] = (f"tried {result['tried']} unauth combos; responses matched WordPress's "
+                          "rejection baseline (-1/0/403) -> an authorization check appears present "
+                          "(evidence toward false positive, not proof of safety)")
     return result

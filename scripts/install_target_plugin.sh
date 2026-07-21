@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 WS="$SCRIPT_DIR/.."
 ADMIN_PASS="${WP_ADMIN_PASS:-research_admin_pw}"
 
-cd "$WS/target/wordpress"
+cd "$WS/platforms/wordpress/target"
 
 echo "Setting admin password (local research session)..."
 docker compose exec -T wpcli wp user update admin --user_pass="$ADMIN_PASS" --skip-email >/dev/null 2>&1 || true

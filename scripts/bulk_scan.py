@@ -53,6 +53,8 @@ def main() -> int:
     ap.add_argument("--popular", type=int, metavar="N", help="scan top N popular plugins")
     ap.add_argument("--file", help="file with one slug per line")
     ap.add_argument("--no-semgrep", action="store_true", help="skip engine2 (semgrep)")
+    ap.add_argument("--no-dataflow", action="store_true",
+                    help="skip engine1b (interprocedural/second-order dataflow taint)")
     ap.add_argument("--force", action="store_true", help="re-download even if latest")
     args = ap.parse_args()
 
@@ -66,7 +68,8 @@ def main() -> int:
         print(f"[{i}/{len(slugs)}] {slug}")
         try:
             res = pipeline.scan_plugin(
-                slug, use_semgrep=not args.no_semgrep, force_fetch=args.force
+                slug, use_semgrep=not args.no_semgrep, force_fetch=args.force,
+                use_dataflow=not args.no_dataflow,
             )
             results.append(res)
         except Exception as e:  # noqa: BLE001 - keep the bulk run going

@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `wp-original-media-path` v2.4.2
+
+- Generated: 2026-07-20 16:35:13Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `51679a3e228e9c91419591a9878f691058e644add6cad2d4d2a6b7dc988130ee`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          wp-original-media-path
+Version:         2.4.2
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/failed.json updated
+Next Step:       no candidates; move on
+======================================
+```

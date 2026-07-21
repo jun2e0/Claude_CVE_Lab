@@ -17,7 +17,7 @@ echo "This will overwrite the CURRENT db/wp volumes with snapshot '$NAME'."
 read -r -p "Continue? [y/N] " ans
 [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "Aborted."; exit 1; }
 
-cd "$SCRIPT_DIR/../target/wordpress"
+cd "$SCRIPT_DIR/../platforms/wordpress/target"
 docker compose stop wordpress db wpcli
 
 docker run --rm \

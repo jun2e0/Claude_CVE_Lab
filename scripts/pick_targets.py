@@ -30,14 +30,15 @@ from rt import wporg, kb, config  # noqa: E402
 
 # Categories historically rich in WordPress plugin vulnerabilities.
 CATEGORIES = [
-    # frontend-output-heavy categories -> XSS / shortcode / widget-injection prone
-    "shortcode", "testimonial slider", "social share", "notification bar",
-    "countdown timer", "faq accordion", "tabs accordion", "pricing table",
-    "team members", "charts graphs", "google maps widget", "contact form",
-    "newsletter popup", "search filter", "related posts", "table of contents",
-    "star rating review", "popup modal", "banner slider", "marketing landing",
-    "post grid", "content protection", "comment system", "cookie consent",
-    "weather widget", "rss feed", "youtube gallery", "announcement",
+    # diverse vuln backgrounds: forms/import (SQLi,upload), access/auth (BAC,privesc),
+    # redirect/URL (open-redirect), db/code (SQLi,RCE), media (LFI,upload)
+    "quiz survey builder", "wp all import", "product feed", "wishlist compare",
+    "redirect manager", "url shortener", "database manager", "code snippets",
+    "activity log audit", "two factor login", "user role editor",
+    "content restriction membership", "ajax live search", "image optimizer",
+    "watermark image", "qr code generator", "webhook automation", "sms notification",
+    "store locator map", "video embed", "frontend dashboard", "custom admin menu",
+    "bulk edit", "duplicate post", "media replace", "advanced custom form",
 ]
 
 
