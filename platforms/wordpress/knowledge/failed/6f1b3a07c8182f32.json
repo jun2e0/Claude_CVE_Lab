@@ -1,0 +1,48 @@
+{
+  "id": "6f1b3a07c8182f32",
+  "target": "file-manager-advanced",
+  "version": "5.4.12",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "WARNING",
+  "file": "application/post-smtp-notice/recommend-post-smtp-base.php",
+  "line": 638,
+  "code": "$response = wp_remote_post(\"https://connect.postmansmtp.com/wp-json/update/v1/update?site_url={$site_url}&status={$status}&plugin_slug={$plugin_slug}\", array(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/application/post-smtp-notice/recommend-post-smtp-base.php\n+++ b/application/post-smtp-notice/recommend-post-smtp-base.php\n@@ -638 +638 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post(\"https://connect.postmansmtp.com/wp-json/update/v1/update?site_url={$site_url}&status={$status}&plugin_slug={$plugin_slug}\", array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a8c320ecac40398b7f84475a22fa9d0472697a70d06dea7352865b044cf008b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:41:16.154143+00:00",
+  "updated_at": "2026-07-17T09:20:22.177514+00:00",
+  "attempts": 1,
+  "history": [],
+  "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
+}

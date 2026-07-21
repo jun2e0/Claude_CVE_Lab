@@ -1,0 +1,56 @@
+{
+  "id": "03fe3b69a857f6d5",
+  "target": "software-license-manager",
+  "version": "4.5.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "low",
+  "severity_hint": "ERROR",
+  "file": "menu/slm-list-licenses-class.php",
+  "line": 251,
+  "code": "$data = $wpdb->get_results( $q, ARRAY_A );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/menu/slm-list-licenses-class.php\n+++ b/menu/slm-list-licenses-class.php\n@@ -251 +251 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $data )   /* never interpolate raw */\n $data = $wpdb->get_results( $q, ARRAY_A );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b413609bed018f75945735146aab3867950fb46779dc487f33b45859937a05dc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T16:20:54.853427+00:00",
+  "updated_at": "2026-07-17T16:31:58.797280+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T16:31:58.797280+00:00",
+      "engine": "manual",
+      "verdict": "needs_review",
+      "evidence": "Admin license WP_List_Table; $q built from $order_str + intval pagination in a menu/ admin page (manage_options). Admin-context => low severity even if $order_str proves injectable. Not fully traced; parked."
+    }
+  ],
+  "severity": "low",
+  "manual_review": "Admin license WP_List_Table; $q built from $order_str + intval pagination in a menu/ admin page (manage_options). Admin-context => low severity even if $order_str proves injectable. Not fully traced; parked."
+}

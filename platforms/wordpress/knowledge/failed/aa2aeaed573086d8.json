@@ -1,0 +1,61 @@
+{
+  "id": "aa2aeaed573086d8",
+  "target": "woocommerce-multilingual",
+  "version": "5.5.6",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/order-property-filter/class-wcml-payment-method-filter.php",
+  "line": 33,
+  "code": "$settings = maybe_unserialize( get_option( 'woocommerce_' . $payment_gateway->id . '_settings' ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches maybe_unserialize with no sanitizer/guard on the path.",
+  "diff": "--- a/classes/order-property-filter/class-wcml-payment-method-filter.php\n+++ b/classes/order-property-filter/class-wcml-payment-method-filter.php\n@@ -33 +33 @@\n+\t\t\t\t// FIX: json_decode($settings) OR unserialize($settings, ['allowed_classes' => false])\n \t\t\t\t$settings = maybe_unserialize( get_option( 'woocommerce_' . $payment_gateway->id . '_settings' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fcd613035736fb7ab0fb764e08bff025e5e98dd538e227b92fdd73cf1b809a5e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:50:48.298348+00:00",
+  "updated_at": "2026-07-17T09:09:38.262181+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T08:53:07.888639+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-17T09:09:38.262214+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: maybe_unserialize(get_option(woocommerce_<id>_settings)) — input is a WP OPTION value (server-managed, not attacker-controlled serialized data). gateway id is allowlisted to registered WC gateways. Standard maybe_unserialize(get_option()) pattern; injecting requires admin option write."
+    }
+  ],
+  "manual_review": "FP: maybe_unserialize(get_option(woocommerce_<id>_settings)) — input is a WP OPTION value (server-managed, not attacker-controlled serialized data). gateway id is allowlisted to registered WC gateways. Standard maybe_unserialize(get_option()) pattern; injecting requires admin option write."
+}

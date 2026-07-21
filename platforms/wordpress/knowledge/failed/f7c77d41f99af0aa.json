@@ -1,0 +1,48 @@
+{
+  "id": "f7c77d41f99af0aa",
+  "target": "schema-and-structured-data-for-wp",
+  "version": "1.62",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "WARNING",
+  "file": "admin_section/class-saswp-newsletter-popup.php",
+  "line": 49,
+  "code": "wp_remote_post( $api_url, array( 'timeout' => 15, 'sslverify' => false, 'body' => $api_params ) );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin_section/class-saswp-newsletter-popup.php\n+++ b/admin_section/class-saswp-newsletter-popup.php\n@@ -49 +49 @@\n+// FIX: wp_http_validate_url( $api_url ) + host allowlist before the request\n wp_remote_post( $api_url, array( 'timeout' => 15, 'sslverify' => false, 'body' => $api_params ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32fcd34ddea26a0df57790c49755d7a295f9738b6cd9a656590fe2b718c41c48",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:47:53.326922+00:00",
+  "updated_at": "2026-07-17T09:20:22.178083+00:00",
+  "attempts": 1,
+  "history": [],
+  "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
+}

@@ -1,0 +1,56 @@
+{
+  "id": "60b08ba5d098368b",
+  "target": "cm-map-locations",
+  "version": "2.1.8",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controller/RouteController.php",
+  "line": 296,
+  "code": "echo MapShortcode::shortcode($params);",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/controller/RouteController.php\n+++ b/controller/RouteController.php\n@@ -296 +296 @@\n+\t\t\t// FIX: esc_html( $params )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo MapShortcode::shortcode($params);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eb891d3cde3179105185a618cdce6e3a8f7cda9d66375b0a10db7c5425f8e30a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T17:45:04.048029+00:00",
+  "updated_at": "2026-07-17T18:07:45.089496+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T18:07:45.089496+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "cmloc_map_shortcode (wp_ajax + wp_ajax_nopriv, no nonce) echoes MapShortcode::shortcode($_POST['params']), BUT class com"
+    }
+  ],
+  "manual_review": "cmloc_map_shortcode (wp_ajax + wp_ajax_nopriv, no nonce) echoes MapShortcode::shortcode($_POST['params']), BUT class com\\cminds\\maplocations\\shortcode\\MapShortcode is NOT DEFINED anywhere in the plugin (only RouteMapShortcode exists). The static call triggers a fatal 'class not found' -> the echo never runs -> sink unreachable. Dead/broken handler (leftover Pro/renamed class ref). The unescaped $atts['width'] in shortcode-map.php is reached only via the author shortcode [cmloc-location-map] (author can already inject)."
+}

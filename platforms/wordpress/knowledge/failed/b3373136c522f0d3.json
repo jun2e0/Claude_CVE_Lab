@@ -1,0 +1,54 @@
+{
+  "id": "b3373136c522f0d3",
+  "target": "header-footer-elementor",
+  "version": "2.9.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "WARNING",
+  "file": "admin/class-hfe-addons-actions.php",
+  "line": 450,
+  "code": "$response = wp_remote_post( $url, [ 'timeout' => 60 ] );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/class-hfe-addons-actions.php\n+++ b/admin/class-hfe-addons-actions.php\n@@ -450 +450 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post( $url, [ 'timeout' => 60 ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d396350213fe576af56dd96bde1cf21f3fcb72bbd738e3880fb58cce04e227f0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-16T14:06:03.203546+00:00",
+  "updated_at": "2026-07-17T09:20:22.177557+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T02:32:11.148076+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    }
+  ],
+  "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
+}

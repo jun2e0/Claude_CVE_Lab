@@ -1,0 +1,53 @@
+{
+  "id": "cfc212959472fa27",
+  "target": "appointment-booking-calendar",
+  "version": "1.4.04",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "inc/cpabc_appointments_admin_int_calendar_list.inc.php",
+  "line": 19,
+  "code": "$wpdb->query( $wpdb->prepare( 'UPDATE `'.CPABC_APPOINTMENTS_CONFIG_TABLE_NAME.'` SET conwer=%d,`'.CPABC_TDEAPP_CONFIG_USER.'`=%s WHERE `'.CPABC_TDEAPP_CONFIG_ID.'`=%d', intval($_GET[\"owner\"]), sanitize_text_field($_GET[\"name\"]), intval($_GET['u']) ) );",
+  "source": "$_GET",
+  "sink": "wpdb->query",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.",
+  "diff": "--- a/inc/cpabc_appointments_admin_int_calendar_list.inc.php\n+++ b/inc/cpabc_appointments_admin_int_calendar_list.inc.php\n@@ -19 +19 @@\n-        $wpdb->query( $wpdb->prepare( 'UPDATE `'.CPABC_APPOINTMENTS_CONFIG_TABLE_NAME.'` SET conwer=%d,`'.CPABC_TDEAPP_CONFIG_USER.'`=%s WHERE `'.CPABC_TDEAPP_CONFIG_ID.'`=%d', intval($_GET[\"owner\"]), sanitize_text_field($_GET[\"name\"]), intval($_GET['u']) ) );           \n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n+        $wpdb->query( $wpdb->prepare( 'UPDATE `'.CPABC_APPOINTMENTS_CONFIG_TABLE_NAME.'` SET conwer=%d,`'.CPABC_TDEAPP_CONFIG_USER.'`=%s WHERE `'.CPABC_TDEAPP_CONFIG_ID.'`=%d', intval($_GET[\"owner\"]), sanitize_text_field($_GET[\"name\"]), intval($_GET['u']) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "07be6195d3ce7c895acfc04088476f633b589a094ee56aa5207d9e41145fb0e7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T05:11:30.016385+00:00",
+  "updated_at": "2026-07-17T05:11:30.016394+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,73 @@
+{
+  "id": "d32f63e622d229c1",
+  "target": "products-compare-for-woocommerce",
+  "version": "3.6.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "main.php",
+  "line": 471,
+  "code": "var br_compare_uri = \"<?php echo $br_compare_uri; ?>\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/main.php\n+++ b/main.php\n@@ -471 +471 @@\n+        // FIX: esc_html( $br_compare_uri )   /* or esc_attr / wp_kses_post depending on context */\n         var br_compare_uri = \"<?php echo $br_compare_uri; ?>\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "class": "xss",
+      "evidence": "Unauth. Cookie br_products_compare echoed unescaped into `var br_compare_uri=\"...\"` inside a <script> block (add_query_arg does not HTML-encode). Payload `</script><script>window.__XSS_FIRED=document.domain</script>` (quote-free -> survives WP magic-quotes, which only escapes \"'\\) breaks out into a NEW executing <script> element. Confirmed in a real browser: window.__XSS_FIRED===document.domain on GET /?page_id=14&compare=16 with the malicious cookie, no authentication.",
+      "severity": "low",
+      "severity_reason": "Injection channel is the br_products_compare COOKIE. The plugin never sets this cookie server-side from a request parameter (grep: only reads $_COOKIE, no setcookie from input); it is written only client-side by the plugin JS (jQuery.cookie) from clicked product IDs. So absent a separate cookie-injection / cookie-fixation / sibling-subdomain / chained same-origin-injection vector, this is practically self-XSS. Real missing-output-escaping bug worth patching, but NOT a one-click reflected XSS.",
+      "at": "2026-07-17T13:13:45.251103+00:00"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "class": "xss",
+    "evidence": "Unauth. Cookie br_products_compare echoed unescaped into `var br_compare_uri=\"...\"` inside a <script> block (add_query_arg does not HTML-encode). Payload `</script><script>window.__XSS_FIRED=document.domain</script>` (quote-free -> survives WP magic-quotes, which only escapes \"'\\) breaks out into a NEW executing <script> element. Confirmed in a real browser: window.__XSS_FIRED===document.domain on GET /?page_id=14&compare=16 with the malicious cookie, no authentication.",
+    "severity": "low",
+    "severity_reason": "Injection channel is the br_products_compare COOKIE. The plugin never sets this cookie server-side from a request parameter (grep: only reads $_COOKIE, no setcookie from input); it is written only client-side by the plugin JS (jQuery.cookie) from clicked product IDs. So absent a separate cookie-injection / cookie-fixation / sibling-subdomain / chained same-origin-injection vector, this is practically self-XSS. Real missing-output-escaping bug worth patching, but NOT a one-click reflected XSS.",
+    "at": "2026-07-17T13:13:45.251103+00:00"
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0d9d93f6c46acd46528313d6461b1ebf4fc02de5b087251823f23db77b0ad1f2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T11:38:31.870157+00:00",
+  "updated_at": "2026-07-17T13:13:45.338711+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T13:13:45.338745+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth. Cookie br_products_compare echoed unescaped into `var br_compare_uri=\"...\"` inside a <script> block (add_query_arg does not HTML-encode). Payload `</script><script>window.__XSS_FIRED=document.domain</script>` (quote-free -> survives WP magic-quotes, which only escapes \"'\\) breaks out into a NEW executing <script> element. Confirmed in a real browser: window.__XSS_FIRED===document.domain on GET /?page_id=14&compare=16 with the malicious cookie, no authentication."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

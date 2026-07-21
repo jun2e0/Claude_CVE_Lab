@@ -1,0 +1,53 @@
+{
+  "id": "9aeeed71a9eb01e7",
+  "target": "embed-peertube-playlist",
+  "version": "1.22",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "peertube-playlist.php",
+  "line": 219,
+  "code": "$res = $wpdb->query($wpdb->prepare( \"DELETE FROM \".$wpdb->prefix . \"playlists_peertube WHERE id=%d\", $_POST['id']));",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.",
+  "diff": "--- a/peertube-playlist.php\n+++ b/peertube-playlist.php\n@@ -219 +219 @@\n-\t\t\t$res = $wpdb->query($wpdb->prepare( \"DELETE FROM \".$wpdb->prefix . \"playlists_peertube WHERE id=%d\", $_POST['id']));\t\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $res )   /* never interpolate raw */\n+\t\t\t$res = $wpdb->query($wpdb->prepare( \"DELETE FROM \".$wpdb->prefix . \"playlists_peertube WHERE id=%d\", $_POST['id']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b947d1eaac6d42efb20cd46c2bc95105d3d3f6a3f08e10c8e998d0c42c6f6ce",
+  "os": "Windows 11",
+  "first_seen": "2026-07-18T01:58:32.321719+00:00",
+  "updated_at": "2026-07-18T01:58:32.321730+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,55 @@
+{
+  "id": "5e0daa771f01dc63",
+  "target": "sunshine-photo-cart",
+  "version": "3.6.11",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "ERROR",
+  "file": "includes/admin/options/shipping-methods.php",
+  "line": 225,
+  "code": "$wpdb->query( \"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%{$instance_id}'\" );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/admin/options/shipping-methods.php\n+++ b/includes/admin/options/shipping-methods.php\n@@ -225 +225 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n $wpdb->query( \"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%{$instance_id}'\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1116f62bc7b85b7986342d2708ab7ca310ad60cd88da8d0bd4ef8e17b6703742",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T05:19:33.723709+00:00",
+  "updated_at": "2026-07-17T09:15:47.507509+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T09:15:47.507510+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$id in LIKE quoted context, no wp_unslash -> magic-quotes escapes; nonce + admin."
+    }
+  ],
+  "manual_review": "$id in LIKE quoted context, no wp_unslash -> magic-quotes escapes; nonce + admin."
+}

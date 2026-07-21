@@ -1,0 +1,67 @@
+{
+  "id": "069ae204a1cecf47",
+  "target": "shopping-feed-for-google",
+  "version": "5.2.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:gsf_wp_action",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "shopping-feed-for-google.php",
+  "line": 42,
+  "code": "gsf_wp_action -> registerStoreGSF()",
+  "source": "",
+  "sink": "unauth-ajax:gsf_wp_action",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler registerStoreGSF() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler registerStoreGSF() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "method": "dynamic_broken_access_control",
+      "verdict": "confirmed",
+      "confirmed": true,
+      "endpoint": "ajax:gsf_wp_action (wp_ajax_nopriv)",
+      "param": "",
+      "evidence": "Unauthenticated POST (no cookies, no nonce) to /wp-admin/admin-ajax.php?action=gsf_wp_action executed registerStoreGSF(): woocommerce_api_enabled flipped no->yes and wp_gsf_shop_secret was overwritten (verified via before/after option oracle in local Docker; vendor register-store call intercepted locally via pre_http_request). Control with a bogus action produced no change. CWE-862 Missing Authorization; precondition WooCommerce active.",
+      "tried": 2
+    }
+  ],
+  "dynamic": {
+    "method": "dynamic_broken_access_control",
+    "verdict": "confirmed",
+    "confirmed": true,
+    "endpoint": "ajax:gsf_wp_action (wp_ajax_nopriv)",
+    "param": "",
+    "evidence": "Unauthenticated POST (no cookies, no nonce) to /wp-admin/admin-ajax.php?action=gsf_wp_action executed registerStoreGSF(): woocommerce_api_enabled flipped no->yes and wp_gsf_shop_secret was overwritten (verified via before/after option oracle in local Docker; vendor register-store call intercepted locally via pre_http_request). Control with a bogus action produced no change. CWE-862 Missing Authorization; precondition WooCommerce active.",
+    "tried": 2
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "291326ae41998d2baaef8cd97e9a58e3537e877be57fd5fb107bf83c14524348",
+  "os": "Windows 11",
+  "first_seen": "2026-07-19T07:46:56.856808+00:00",
+  "updated_at": "2026-07-19T08:31:55.032522+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-19T08:31:55.032602+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated POST (no cookies, no nonce) to /wp-admin/admin-ajax.php?action=gsf_wp_action executed registerStoreGSF(): woocommerce_api_enabled flipped no->yes and wp_gsf_shop_secret was overwritten (verified via before/after option oracle in local Docker; vendor register-store call intercepted locally via pre_http_request). Control with a bogus action produced no change. CWE-862 Missing Authorization; precondition WooCommerce active."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

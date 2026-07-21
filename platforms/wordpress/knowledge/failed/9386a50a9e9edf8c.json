@@ -1,0 +1,57 @@
+{
+  "id": "9386a50a9e9edf8c",
+  "target": "login-page-styler",
+  "version": "7.1.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "lpsReCaptcha.php",
+  "line": 45,
+  "code": "$response = wp_remote_get( 'https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptcha_secret . '&response=' . $recaptcha_response );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lpsReCaptcha.php\n+++ b/lpsReCaptcha.php\n@@ -45 +45 @@\n+\t\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t\t$response = wp_remote_get( 'https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptcha_secret . '&response=' . $recaptcha_response );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7cbaa1f78b77968d69b92b922c416e441b3e0a489006a9fc3759ab23e2516d62",
+  "os": "Windows 11",
+  "first_seen": "2026-07-19T08:06:05.277519+00:00",
+  "updated_at": "2026-07-19T08:06:05.277531+00:00",
+  "attempts": 1,
+  "history": []
+}

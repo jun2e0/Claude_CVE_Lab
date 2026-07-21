@@ -1,21 +1,31 @@
 """Knowledge base: persist every result (success AND failure), dedup, learn.
 
-Files (under knowledge/):
-  findings.json   positive candidates (Confirmed / Candidate)
-  failed.json     negatives (FalsePositive) and failed dynamic attempts
-  sources.json    catalog of taint sources seen (with counts + examples)
-  sinks.json      catalog of sinks seen
-  patches.json    class -> patch pattern + examples
-  payloads.json   payloads used in dynamic probes
-  techniques.json bypass techniques (seeded/curated)
+Layout — ONE JSON FILE PER RECORD, sharded into directories, so two researchers
+who add DIFFERENT records concurrently touch DIFFERENT files: git auto-merges,
+no conflict. Only editing the SAME record (same fingerprint / same catalog key)
+can conflict — rare, and it means genuinely the same fact.
 
-On re-scan the same issue (by fingerprint) is UPDATED in place (attempts++,
+  platforms/<platform>/knowledge/
+    findings/<id>.json    positive candidates / confirmed   (id = fingerprint)
+    failed/<id>.json      false positives + failed dynamic attempts
+    sources/<key>.json    catalog of taint sources seen
+    sinks/<key>.json      catalog of sinks seen
+  core/knowledge/
+    patches/<key>.json    class -> patch pattern + examples
+    payloads/<key>.json   payloads used in dynamic probes
+
+On re-scan the same record (by id/key) is UPDATED in place (attempts++,
 updated_at, history) — never duplicated, never deleted. This is the RAG the
-scanner consults on the next run to avoid repeating known false positives and
-to surface prior cases for the same plugin/author.
+scanner consults on the next run to avoid repeating known false positives and to
+surface prior cases for the same plugin/author.
+
+Legacy monolithic `*.json` (a single {entries:[...]} list) are still READ as a
+fallback until `migrate_shards()` converts them to per-record files; that keeps a
+mid-migration checkout working.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -27,14 +37,24 @@ from . import config
 from .rules import PATCH_HINT
 from .verifier import VerifiedFinding
 
-# Ecosystem-bound results -> platforms/<platform>/knowledge/
-FINDINGS = config.KNOWLEDGE_DIR / "findings.json"
-FAILED = config.KNOWLEDGE_DIR / "failed.json"
-SOURCES = config.KNOWLEDGE_DIR / "sources.json"
-SINKS = config.KNOWLEDGE_DIR / "sinks.json"
-# Cross-cutting knowledge -> core/knowledge/ (shared across ecosystems)
-PATCHES = config.SHARED_KB_DIR / "patches.json"
-PAYLOADS = config.SHARED_KB_DIR / "payloads.json"
+# per-record shard directories.  Ecosystem-bound -> platforms/<platform>/knowledge/
+FINDINGS_DIR = config.KNOWLEDGE_DIR / "findings"
+FAILED_DIR = config.KNOWLEDGE_DIR / "failed"
+SOURCES_DIR = config.KNOWLEDGE_DIR / "sources"
+SINKS_DIR = config.KNOWLEDGE_DIR / "sinks"
+# Cross-cutting -> core/knowledge/ (shared across ecosystems)
+PATCHES_DIR = config.SHARED_KB_DIR / "patches"
+PAYLOADS_DIR = config.SHARED_KB_DIR / "payloads"
+
+# legacy single-file locations, read-only until migrate_shards() renames them away
+_LEGACY = {
+    FINDINGS_DIR: config.KNOWLEDGE_DIR / "findings.json",
+    FAILED_DIR: config.KNOWLEDGE_DIR / "failed.json",
+    SOURCES_DIR: config.KNOWLEDGE_DIR / "sources.json",
+    SINKS_DIR: config.KNOWLEDGE_DIR / "sinks.json",
+    PATCHES_DIR: config.SHARED_KB_DIR / "patches.json",
+    PAYLOADS_DIR: config.SHARED_KB_DIR / "payloads.json",
+}
 
 STATUS_BY_VERDICT = {
     "confirmed": "Confirmed",
@@ -52,29 +72,29 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _load(path: Path) -> dict:
-    if path.exists():
+# ------------------------------------------------------------------ shard I/O
+def _read_json(path: Path) -> dict | None:
+    try:
         raw = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        # tolerate trailing-garbage corruption: parse the first complete value
         try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
-            # tolerate a trailing-garbage corruption (e.g. OneDrive sync during a
-            # non-atomic write): parse the first complete JSON value and continue.
             obj, _ = json.JSONDecoder().raw_decode(raw)
             return obj
-    return {"schema_version": "1.0", "description": "", "entries": []}
+        except ValueError:
+            return None
 
 
-def _save(path: Path, data: dict) -> None:
-    # atomic write: serialize to a temp file, then rename over the target so a
-    # reader (or a sync client like OneDrive) never sees a half-written file.
-    blob = json.dumps(data, indent=2, ensure_ascii=False)
-    # Defense-in-depth against a sync client racing the write (the workspace lived
-    # under OneDrive until 2026-07-17; kept generic in case it is ever synced again):
-    # such a client may lock the target (os.replace -> WinError 5 PermissionError) or
-    # move/consume the temp itself (WinError 2 FileNotFoundError). Retry the WHOLE write
-    # with a fresh, uniquely-named temp each attempt so a sync grab just triggers a
-    # clean retry instead of aborting the bulk run.
+def _atomic_write(path: Path, obj: dict) -> None:
+    """Serialize to a uniquely-named temp then rename over the target, so a reader
+    (or a sync client) never sees a half-written file. Retries the WHOLE write on a
+    transient lock so a bulk run is never aborted by a single grab."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    blob = json.dumps(obj, indent=2, ensure_ascii=False)
     for attempt in range(12):
         tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}.{attempt}")
         try:
@@ -91,18 +111,60 @@ def _save(path: Path, data: dict) -> None:
             time.sleep(0.3 * (attempt + 1))
 
 
+def _legacy_entries(dirp: Path) -> list[dict]:
+    lp = _LEGACY.get(dirp)
+    if lp and lp.exists():
+        data = _read_json(lp) or {}
+        return [e for e in data.get("entries", []) if e]
+    return []
+
+
+def _load_all(dirp: Path) -> list[dict]:
+    """All records in a shard dir (falls back to the legacy monolith pre-migration)."""
+    recs: list[dict] = []
+    if dirp.exists():
+        for p in sorted(dirp.glob("*.json")):
+            r = _read_json(p)
+            if r:
+                recs.append(r)
+    if not recs:
+        recs = _legacy_entries(dirp)
+    return recs
+
+
+def _read_record(dirp: Path, key: str) -> dict | None:
+    p = dirp / f"{key}.json"
+    return _read_json(p) if p.exists() else None
+
+
+def _write_record(dirp: Path, key: str, record: dict) -> None:
+    _atomic_write(dirp / f"{key}.json", record)
+
+
+def _delete_record(dirp: Path, key: str) -> None:
+    try:
+        (dirp / f"{key}.json").unlink()
+    except OSError:
+        pass
+
+
+def _catalog_key(key_fields: dict) -> str:
+    s = "|".join(f"{k}={key_fields[k]}" for k in sorted(key_fields))
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:16]
+
+
 # --------------------------------------------------------------------- learning
 def load_findings() -> list[dict]:
-    return _load(FINDINGS).get("entries", [])
+    return _load_all(FINDINGS_DIR)
 
 
 def load_failed() -> list[dict]:
-    return _load(FAILED).get("entries", [])
+    return _load_all(FAILED_DIR)
 
 
 def known_false_positives() -> set[str]:
     """Fingerprints previously judged FalsePositive — suppress/deprioritize."""
-    return {e["id"] for e in load_failed() if e.get("status") == "FalsePositive"}
+    return {e["id"] for e in load_failed() if e.get("status") == "FalsePositive" and e.get("id")}
 
 
 def prior_for_plugin(slug: str) -> list[dict]:
@@ -110,95 +172,80 @@ def prior_for_plugin(slug: str) -> list[dict]:
 
 
 def candidates_for_plugin(slug: str) -> list[dict]:
-    """Positive candidates (findings.json) for a plugin, for dynamic verification."""
+    """Positive candidates (findings) for a plugin, for dynamic verification."""
     return [e for e in load_findings() if e.get("target") == slug]
 
 
 def apply_dynamic(entry_id: str, dyn: dict, payload: str = "") -> str:
     """Fold a dynamic (engine 3) result into the stored finding and learn from it.
 
-    confirmed     -> promote to Confirmed in findings.json
+    confirmed     -> promote to Confirmed
     not_confirmed -> annotate (evidence toward FP) but keep; do not fake safety
     unreached     -> annotate inconclusive
     """
-    data = _load(FINDINGS)
-    for e in data["entries"]:
-        if e.get("id") == entry_id:
-            e["dynamic"] = dyn
-            e.setdefault("verification", []).append(dyn)
-            e["updated_at"] = _now()
-            e["attempts"] = e.get("attempts", 1) + 1
-            dv = dyn.get("verdict", "unreached")
-            e["dynamic_verdict"] = dv
-            if dv == "confirmed":
-                e["status"] = "Confirmed"
-                e["verdict"] = "confirmed"
-                e["confidence"] = "high"
-            e.setdefault("history", []).append(
-                {"at": _now(), "engine": "dynamic", "verdict": dv,
-                 "evidence": dyn.get("evidence", "")})
-            _save(FINDINGS, data)
-            if payload:
-                record_payload(e.get("vuln_class", ""), payload, dv,
-                               f"{e.get('target')}:{e.get('file')}:{e.get('line')}")
-            return dv
-    return "not_found"
+    e = _read_record(FINDINGS_DIR, entry_id)
+    if e is None:  # legacy fallback: materialize the record as a shard, then update
+        e = next((x for x in load_findings() if x.get("id") == entry_id), None)
+    if e is None:
+        return "not_found"
+    e["dynamic"] = dyn
+    e.setdefault("verification", []).append(dyn)
+    e["updated_at"] = _now()
+    e["attempts"] = e.get("attempts", 1) + 1
+    dv = dyn.get("verdict", "unreached")
+    e["dynamic_verdict"] = dv
+    if dv == "confirmed":
+        e["status"] = "Confirmed"
+        e["verdict"] = "confirmed"
+        e["confidence"] = "high"
+    e.setdefault("history", []).append(
+        {"at": _now(), "engine": "dynamic", "verdict": dv, "evidence": dyn.get("evidence", "")})
+    _write_record(FINDINGS_DIR, entry_id, e)
+    if payload:
+        record_payload(e.get("vuln_class", ""), payload, dv,
+                       f"{e.get('target')}:{e.get('file')}:{e.get('line')}")
+    return dv
 
 
 def mark_manual_fp(target: str, file: str, line: int, reason: str) -> str:
-    """Move a manually-reviewed false positive from findings.json to failed.json,
-    recording WHY (so future scans learn the pattern). Matches by target/file/line.
-    """
-    data = _load(FINDINGS)
-    moved = None
-    keep = []
-    for e in data["entries"]:
+    """Move a manually-reviewed false positive from findings to failed, recording
+    WHY (so future scans learn the pattern). Matches by target/file/line."""
+    match = None
+    for e in load_findings():
         if (e.get("target") == target and e.get("file") == file
                 and int(e.get("line", -1)) == int(line)):
-            moved = e
-        else:
-            keep.append(e)
-    if not moved:
+            match = e
+            break
+    if not match:
         return "not_found"
-    data["entries"] = keep
-    _save(FINDINGS, data)
-
-    moved["status"] = "FalsePositive"
-    moved["verdict"] = "manual_false_positive"
-    moved["confidence"] = "high"
-    moved["manual_review"] = reason
-    moved["updated_at"] = _now()
-    moved.setdefault("history", []).append(
+    fid = match.get("id")
+    _delete_record(FINDINGS_DIR, fid)
+    match["status"] = "FalsePositive"
+    match["verdict"] = "manual_false_positive"
+    match["confidence"] = "high"
+    match["manual_review"] = reason
+    match["updated_at"] = _now()
+    match.setdefault("history", []).append(
         {"at": _now(), "engine": "manual", "verdict": "false_positive", "evidence": reason})
-    fdata = _load(FAILED)
-    # dedup: if this id already exists in failed.json, update in place
-    for i, e in enumerate(fdata["entries"]):
-        if e.get("id") == moved["id"]:
-            fdata["entries"][i] = moved
-            _save(FAILED, fdata)
-            return "moved"
-    fdata["entries"].append(moved)
-    _save(FAILED, fdata)
+    _write_record(FAILED_DIR, fid, match)
     return "moved"
 
 
 def record_payload(vuln_class: str, payload: str, outcome: str, example: str) -> None:
-    data = _load(PAYLOADS)
-    for e in data["entries"]:
-        if e.get("vuln_class") == vuln_class and e.get("payload") == payload:
-            e["uses"] = e.get("uses", 0) + 1
-            e.setdefault("outcomes", {})
-            e["outcomes"][outcome] = e["outcomes"].get(outcome, 0) + 1
-            ex = e.setdefault("examples", [])
-            if example not in ex and len(ex) < 10:
-                ex.append(example)
-            _save(PAYLOADS, data)
-            return
-    data["entries"].append({
-        "vuln_class": vuln_class, "payload": payload, "uses": 1,
-        "outcomes": {outcome: 1}, "examples": [example],
-    })
-    _save(PAYLOADS, data)
+    key = _catalog_key({"vuln_class": vuln_class, "payload": payload})
+    e = _read_record(PAYLOADS_DIR, key)
+    if e is None:
+        e = next((x for x in _legacy_entries(PAYLOADS_DIR)
+                  if x.get("vuln_class") == vuln_class and x.get("payload") == payload), None)
+    if e is None:
+        e = {"vuln_class": vuln_class, "payload": payload, "uses": 0, "outcomes": {}, "examples": []}
+    e["uses"] = e.get("uses", 0) + 1
+    e.setdefault("outcomes", {})
+    e["outcomes"][outcome] = e["outcomes"].get(outcome, 0) + 1
+    ex = e.setdefault("examples", [])
+    if example not in ex and len(ex) < 10:
+        ex.append(example)
+    _write_record(PAYLOADS_DIR, key, e)
 
 
 def summary() -> dict:
@@ -251,35 +298,34 @@ def _entry_from(vf: VerifiedFinding, context: dict | None) -> dict:
     }
 
 
-def _upsert(path: Path, entry: dict) -> str:
-    data = _load(path)
-    entries = data["entries"]
-    for e in entries:
-        if e.get("id") == entry["id"]:
-            e["attempts"] = e.get("attempts", 1) + 1
-            e["updated_at"] = _now()
-            e.setdefault("history", []).append(
-                {"at": _now(), "verdict": entry["verdict"], "confidence": entry["confidence"]}
-            )
-            # A dynamically/manually CONFIRMED finding is authoritative: a later
-            # static re-scan must not downgrade it back to a candidate.
-            locked = e.get("status") == "Confirmed" or e.get("dynamic_verdict") == "confirmed"
-            refresh = ("rationale", "verification", "engines", "agreement", "code", "diff")
-            if not locked:
-                refresh = ("status", "verdict", "confidence") + refresh
-            for k in refresh:
-                e[k] = entry[k]
-            _save(path, data)
-            return "updated"
-    entries.append(entry)
-    _save(path, data)
+def _upsert(dirp: Path, entry: dict) -> str:
+    key = entry["id"]
+    e = _read_record(dirp, key)
+    if e is None:
+        e = next((x for x in _legacy_entries(dirp) if x.get("id") == key), None)
+    if e is not None:
+        e["attempts"] = e.get("attempts", 1) + 1
+        e["updated_at"] = _now()
+        e.setdefault("history", []).append(
+            {"at": _now(), "verdict": entry["verdict"], "confidence": entry["confidence"]})
+        # A dynamically/manually CONFIRMED finding is authoritative: a later static
+        # re-scan must not downgrade it back to a candidate.
+        locked = e.get("status") == "Confirmed" or e.get("dynamic_verdict") == "confirmed"
+        refresh = ("rationale", "verification", "engines", "agreement", "code", "diff")
+        if not locked:
+            refresh = ("status", "verdict", "confidence") + refresh
+        for k in refresh:
+            e[k] = entry[k]
+        _write_record(dirp, key, e)
+        return "updated"
+    _write_record(dirp, key, entry)
     return "added"
 
 
 def record(vf: VerifiedFinding, context: dict | None = None) -> str:
-    """Route a verified finding to findings.json or failed.json and update catalogs."""
+    """Route a verified finding to findings/ or failed/ and update the catalogs."""
     entry = _entry_from(vf, context)
-    target = FAILED if entry["status"] == "FalsePositive" else FINDINGS
+    target = FAILED_DIR if entry["status"] == "FalsePositive" else FINDINGS_DIR
     action = _upsert(target, entry)
     _catalog_source(vf)
     _catalog_sink(vf)
@@ -300,37 +346,71 @@ def record_all(vfs: list[VerifiedFinding], context: dict | None = None) -> dict:
 
 
 # --------------------------------------------------------------------- catalogs
-def _catalog_upsert(path: Path, key_fields: dict, example: str) -> None:
-    data = _load(path)
-    for e in data["entries"]:
-        if all(e.get(k) == v for k, v in key_fields.items()):
-            e["count"] = e.get("count", 0) + 1
-            ex = e.setdefault("examples", [])
-            if example not in ex and len(ex) < 10:
-                ex.append(example)
-            _save(path, data)
-            return
-    entry = dict(key_fields)
-    entry["count"] = 1
-    entry["examples"] = [example]
-    data["entries"].append(entry)
-    _save(path, data)
+def _catalog_upsert(dirp: Path, key_fields: dict, example: str) -> None:
+    key = _catalog_key(key_fields)
+    e = _read_record(dirp, key)
+    if e is None:
+        e = next((x for x in _legacy_entries(dirp)
+                  if all(x.get(k) == v for k, v in key_fields.items())), None)
+    if e is None:
+        e = dict(key_fields)
+        e["count"] = 0
+        e["examples"] = []
+    e["count"] = e.get("count", 0) + 1
+    ex = e.setdefault("examples", [])
+    if example not in ex and len(ex) < 10:
+        ex.append(example)
+    _write_record(dirp, key, e)
 
 
 def _catalog_source(vf: VerifiedFinding) -> None:
     if vf.source:
-        _catalog_upsert(SOURCES, {"value": vf.source},
+        _catalog_upsert(SOURCES_DIR, {"value": vf.source},
                         f"{vf.plugin}:{vf.file}:{vf.line}")
 
 
 def _catalog_sink(vf: VerifiedFinding) -> None:
-    _catalog_upsert(SINKS, {"sink": vf.sink, "vuln_class": vf.vuln_class},
+    _catalog_upsert(SINKS_DIR, {"sink": vf.sink, "vuln_class": vf.vuln_class},
                     f"{vf.plugin}:{vf.file}:{vf.line}")
 
 
 def _catalog_patch(vf: VerifiedFinding) -> None:
     if vf.verdict == "likely_false_positive":
         return
-    _catalog_upsert(PATCHES, {"vuln_class": vf.vuln_class,
-                              "patch": PATCH_HINT.get(vf.vuln_class, "")},
+    _catalog_upsert(PATCHES_DIR, {"vuln_class": vf.vuln_class,
+                                  "patch": PATCH_HINT.get(vf.vuln_class, "")},
                     f"{vf.plugin}:{vf.file}:{vf.line}")
+
+
+# --------------------------------------------------------------------- migration
+def migrate_shards() -> dict:
+    """One-time: convert legacy monolithic *.json into per-record shard files, then
+    rename the legacy file to `*.json.migrated` (gitignored). Idempotent."""
+    plans = [
+        (FINDINGS_DIR, lambda e: e.get("id")),
+        (FAILED_DIR, lambda e: e.get("id")),
+        (SOURCES_DIR, lambda e: _catalog_key({"value": e.get("value")})),
+        (SINKS_DIR, lambda e: _catalog_key({"sink": e.get("sink"), "vuln_class": e.get("vuln_class")})),
+        (PATCHES_DIR, lambda e: _catalog_key({"vuln_class": e.get("vuln_class"), "patch": e.get("patch")})),
+        (PAYLOADS_DIR, lambda e: _catalog_key({"vuln_class": e.get("vuln_class"), "payload": e.get("payload")})),
+    ]
+    counts: dict[str, int] = {}
+    for dirp, keyfn in plans:
+        legacy = _LEGACY[dirp]
+        if not legacy.exists():
+            continue
+        entries = _legacy_entries(dirp)
+        n = 0
+        for e in entries:
+            key = keyfn(e)
+            if not key:
+                continue
+            if not (dirp / f"{key}.json").exists():
+                _write_record(dirp, key, e)
+                n += 1
+        try:
+            legacy.replace(legacy.with_suffix(".json.migrated"))
+        except OSError:
+            pass
+        counts[dirp.name] = n
+    return counts

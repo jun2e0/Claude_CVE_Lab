@@ -1,0 +1,54 @@
+{
+  "id": "e80973b6194bf4bd",
+  "target": "contact-manager",
+  "version": "9.1.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "message-page.php",
+  "line": 529,
+  "code": "<td><textarea style=\"float: left; margin-right: 1em; width: 75%;\" name=\"message_custom_instructions\" id=\"message_custom_instructions\" rows=\"10\" cols=\"75\" onchange=\"this.setAttribute('data-changed', 'yes');\" <?php if (current_user_can('edit_plugins')) { echo 'placeholder=\"'.__('You can enter a PHP code or the path (relative to the directory in which your wp-config.php file is located) of a PHP file on your website. In the latter case, it\\'s the PHP code of this file that will be executed.', 'contact-manager').'\"'; } else { echo 'disabled=\"disabled\" title=\"'.__('You don\\'t have the capability required (edit_plugins) to change this code.', 'contact-manager').'\"'; } ?>><?php echo $_POST['message_custom_instructions']; ?></textarea>",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/message-page.php\n+++ b/message-page.php\n@@ -529 +529 @@\n+// FIX: esc_html( $_POST['message_custom_instructions'] )   /* or esc_attr / wp_kses_post depending on context */\n <td><textarea style=\"float: left; margin-right: 1em; width: 75%;\" name=\"message_custom_instructions\" id=\"message_custom_instructions\" rows=\"10\" cols=\"75\" onchange=\"this.setAttribute('data-changed', 'yes');\" <?php if (current_user_can('edit_plugins')) { echo 'placeholder=\"'.__('You can enter a PHP code or the path (relative to the directory in which your wp-config.php file is located) of a PHP file on your website. In the latter case, it\\'s the PHP code of this file that will be executed.', 'contact-manager').'\"'; } else { echo 'disabled=\"disabled\" title=\"'.__('You don\\'t have the capability required (edit_plugins) to change this code.', 'contact-manager').'\"'; } ?>><?php echo $_POST['message_custom_instructions']; ?></textarea>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5d365c3e74f3e7d27d6869b86ef22c6dbf35ff734f6d0cf1313a569ba713554",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T17:11:19.921494+00:00",
+  "updated_at": "2026-07-17T17:11:19.921503+00:00",
+  "attempts": 1,
+  "history": []
+}

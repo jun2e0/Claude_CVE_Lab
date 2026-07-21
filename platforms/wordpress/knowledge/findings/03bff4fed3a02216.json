@@ -1,0 +1,48 @@
+{
+  "id": "03bff4fed3a02216",
+  "target": "contact-manager",
+  "version": "9.1.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin-pages-functions.php",
+  "line": 52,
+  "code": "$body = wp_remote_retrieve_body(wp_remote_get('https://www.kleor.com/assistant.php?lang='.$lang.'&plugin=Contact%20Manager&version='.CONTACT_MANAGER_VERSION.'&page='.$page.'&context='.$context.'&submitted='.(isset($_POST['submit']) ? 'yes' : 'no').'&pages='.implode(',', contact_manager_admin_menu_pages()).'&pages_viewed='.($pages_viewed == array() ? 'none': implode(',', $pages_viewed)).'&answers='.$answers.'&device='.$GLOBALS['device_detected'].'&session='.urlencode(serialize($_SESSION['kleor_assistant_'.$ip])),",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches wp_remote with no sanitizer/guard on the path.",
+  "diff": "--- a/admin-pages-functions.php\n+++ b/admin-pages-functions.php\n@@ -52 +52 @@\n+// FIX: wp_http_validate_url( $body ) + host allowlist before the request\n $body = wp_remote_retrieve_body(wp_remote_get('https://www.kleor.com/assistant.php?lang='.$lang.'&plugin=Contact%20Manager&version='.CONTACT_MANAGER_VERSION.'&page='.$page.'&context='.$context.'&submitted='.(isset($_POST['submit']) ? 'yes' : 'no').'&pages='.implode(',', contact_manager_admin_menu_pages()).'&pages_viewed='.($pages_viewed == array() ? 'none': implode(',', $pages_viewed)).'&answers='.$answers.'&device='.$GLOBALS['device_detected'].'&session='.urlencode(serialize($_SESSION['kleor_assistant_'.$ip])),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5d365c3e74f3e7d27d6869b86ef22c6dbf35ff734f6d0cf1313a569ba713554",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T16:54:04.591455+00:00",
+  "updated_at": "2026-07-17T16:54:04.591470+00:00",
+  "attempts": 1,
+  "history": []
+}

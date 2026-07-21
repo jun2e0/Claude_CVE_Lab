@@ -1,0 +1,80 @@
+{
+  "id": "d5b449a3b53f91f5",
+  "target": "jetpack",
+  "version": "16.0.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class.frame-nonce-preview.php",
+  "line": 67,
+  "code": "$xml->query( 'jetpack.verifyFrameNonce', sanitize_key( $_GET['frame-nonce'] ) );",
+  "source": "$_GET",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches wpdb->query with no sanitizer/guard on the path.",
+  "diff": "--- a/class.frame-nonce-preview.php\n+++ b/class.frame-nonce-preview.php\n@@ -67 +67 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $xml )   /* never interpolate raw */\n \t\t$xml->query( 'jetpack.verifyFrameNonce', sanitize_key( $_GET['frame-nonce'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "dynamic_sqli",
+      "confirmed": false,
+      "verdict": "not_confirmed",
+      "endpoint": "",
+      "param": "",
+      "evidence": "tried 120 endpoint/param combos, no exploit signal",
+      "tried": 120
+    }
+  ],
+  "dynamic": {
+    "method": "dynamic_sqli",
+    "confirmed": false,
+    "verdict": "not_confirmed",
+    "endpoint": "",
+    "param": "",
+    "evidence": "tried 120 endpoint/param combos, no exploit signal",
+    "tried": 120
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4bc0a29ebc44da0172093328001bcf0fea622e26754aa71a067dc82b3236417d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-16T14:03:44.299939+00:00",
+  "updated_at": "2026-07-16T14:33:09.971812+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-16T14:25:08.303915+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "tried 120 endpoint/param combos, no exploit signal"
+    },
+    {
+      "at": "2026-07-16T14:33:09.971880+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$xml is Jetpack_IXR_Client (XML-RPC), ->query() is not a DB call; input is sanitize_key()d. Both static engines fooled by method name query()."
+    }
+  ],
+  "dynamic_verdict": "not_confirmed",
+  "manual_review": "$xml is Jetpack_IXR_Client (XML-RPC), ->query() is not a DB call; input is sanitize_key()d. Both static engines fooled by method name query()."
+}

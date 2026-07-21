@@ -1,0 +1,55 @@
+{
+  "id": "ec288696ac6b81c1",
+  "target": "contact-manager",
+  "version": "9.1.1",
+  "vuln_class": "rce",
+  "finding": "RCE via rt-wp-rce-exec",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/add-message.php",
+  "line": 285,
+  "code": "else { eval($instructions); } }",
+  "source": "",
+  "sink": "rt-wp-rce-exec",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/add-message.php\n+++ b/includes/add-message.php\n@@ -285 +285 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $instructions ) + allowlist\n else { eval($instructions); } }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "rules.rt-wp-rce-exec",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5d365c3e74f3e7d27d6869b86ef22c6dbf35ff734f6d0cf1313a569ba713554",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T16:54:56.482273+00:00",
+  "updated_at": "2026-07-17T17:31:42.217883+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T17:31:42.217929+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "eval($instructions) 'RCE': $instructions=kleor_format_instructions($message['message_custom_instructions']). For public (non-admin) submissions add-message.php:65-68 sets this field from contact_form_data() (ADMIN per-form config), NOT from $_POST. The 'PHP code'/'Execute custom instructions' fields are admin settings (form-page.php:573, options-page.php:634). Submitter cannot inject the code => admin-only feature, not unauth RCE."
+    }
+  ],
+  "manual_review": "eval($instructions) 'RCE': $instructions=kleor_format_instructions($message['message_custom_instructions']). For public (non-admin) submissions add-message.php:65-68 sets this field from contact_form_data() (ADMIN per-form config), NOT from $_POST. The 'PHP code'/'Execute custom instructions' fields are admin settings (form-page.php:573, options-page.php:634). Submitter cannot inject the code => admin-only feature, not unauth RCE."
+}

@@ -1,0 +1,62 @@
+{
+  "id": "5d0b0a86686c",
+  "target": "projectopia-core",
+  "version": "5.1.25.2",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauthenticated account takeover via nopriv pto_edit_client_contact (wp_set_password + wp_set_auth_cookie, no capability/ownership check)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/functions/client/client_functions.php",
+  "line": 386,
+  "code": "add_action('wp_ajax_nopriv_pto_edit_client_contact','pto_edit_client_contact'); ... wp_set_password($password2,$user_id); wp_set_auth_cookie($user_id,'','');",
+  "source": "$_POST[project_id],$_POST[key],$_POST[password2]",
+  "sink": "wp_set_password/wp_set_auth_cookie",
+  "guards": "nonce-only (PTO_GLOBAL_NONCE, public CSRF token) — no capability/ownership/is_user_logged_in",
+  "engines": [
+    "manual",
+    "authz"
+  ],
+  "agreement": "manual+dynamic",
+  "rationale": "nopriv AJAX sets arbitrary password + issues auth cookie for a user id chosen via attacker-controlled project_id+key; nonce is printed on public shortcode pages so it is not an auth boundary for logged-out users.",
+  "diff": "add is_user_logged_in() + current_user_can('edit_cqpim_clients')/ownership check; remove nopriv registration",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "unauth POST /wp-admin/admin-ajax.php action=pto_edit_client_contact -> {\"error\":false} + Set-Cookie wordpress_logged_in_*; wp_check_password: new attacker pass OK=yes, old pass OK=no"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "victim uid=3 password reset to attacker value unauthenticated; login cookie issued; PoC poc/projectopia_takeover_poc.py"
+  },
+  "dynamic_verdict": "confirmed",
+  "patch": "capability + ownership gate; remove wp_ajax_nopriv_",
+  "rule_id": "manual-authz",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-07-18T02:36:49.809501+00:00",
+  "updated_at": "2026-07-18T02:36:49.809501+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-18T02:36:49.809501+00:00",
+      "engine": "manual+dynamic",
+      "verdict": "confirmed",
+      "evidence": "CVSS 9.8 vector; scope caveat: targets cqpim_client users"
+    }
+  ],
+  "cwe": "CWE-862/CWE-640",
+  "related": [
+    "pto_remove_client_contact(nopriv wp_delete_user)",
+    "pto_client_add_contact(nopriv wp_create_user)"
+  ],
+  "cve": "CVE-2025-32648",
+  "cve_status": "already_published",
+  "cve_note": "Matches published CVE-2025-32648 (Unauthenticated Privilege Escalation via Account Takeover, CVSS 9.8, CWE-266). NVD affects through 5.1.24; Patchstack lists privesc+IDOR as <=5.1.25.2 (still unpatched in latest). Independent re-confirmation, NOT novel. Do not submit as new."
+}

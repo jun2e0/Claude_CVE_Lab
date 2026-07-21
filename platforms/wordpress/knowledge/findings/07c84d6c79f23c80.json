@@ -1,0 +1,59 @@
+{
+  "id": "07c84d6c79f23c80",
+  "target": "products-compare-for-woocommerce",
+  "version": "3.6.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "main.php",
+  "line": 485,
+  "code": "<div class=\"addthis_sharing_toolbox\" data-url=\"<?php echo $br_compare_uri; ?>\"></div>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/main.php\n+++ b/main.php\n@@ -485 +485 @@\n+        // FIX: esc_html( $br_compare_uri )   /* or esc_attr / wp_kses_post depending on context */\n         <div class=\"addthis_sharing_toolbox\" data-url=\"<?php echo $br_compare_uri; ?>\"></div>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_url() for URL context; esc_js()/wp_json_encode() for the JS-string; esc_attr() for data-url.",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0d9d93f6c46acd46528313d6461b1ebf4fc02de5b087251823f23db77b0ad1f2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T11:38:32.018890+00:00",
+  "updated_at": "2026-07-17T13:13:46.519215+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T13:13:46.519227+00:00",
+      "engine": "manual",
+      "verdict": "likely_true_positive",
+      "evidence": "data-url=\"<?php echo $br_compare_uri ?>\" HTML-attribute sink (shortcode, addthis atts). Same cookie root cause; breakout via `\">` (HTML attr ignores the magic-quotes backslash, the \" still closes attr). Requires addthis enabled. Static-confirmed, not individually fired."
+    }
+  ],
+  "severity": "low",
+  "severity_reason": "Injection channel is the br_products_compare COOKIE. The plugin never sets this cookie server-side from a request parameter (grep: only reads $_COOKIE, no setcookie from input); it is written only client-side by the plugin JS (jQuery.cookie) from clicked product IDs. So absent a separate cookie-injection / cookie-fixation / sibling-subdomain / chained same-origin-injection vector, this is practically self-XSS. Real missing-output-escaping bug worth patching, but NOT a one-click reflected XSS.",
+  "manual_review": "data-url=\"<?php echo $br_compare_uri ?>\" HTML-attribute sink (shortcode, addthis atts). Same cookie root cause; breakout via `\">` (HTML attr ignores the magic-quotes backslash, the \" still closes attr). Requires addthis enabled. Static-confirmed, not individually fired.",
+  "root_cause": "add_query_arg('compare', $_COOKIE['br_products_compare'], ...) echoed without esc_url/esc_js/esc_attr (main.php:458/505)."
+}

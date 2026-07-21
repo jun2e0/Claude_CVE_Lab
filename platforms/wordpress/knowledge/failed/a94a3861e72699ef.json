@@ -1,0 +1,52 @@
+{
+  "id": "a94a3861e72699ef",
+  "target": "logtivity",
+  "version": "3.3.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:logtivity_update_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "Core/Admin/Logtivity_Admin.php",
+  "line": 46,
+  "code": "logtivity_update_settings -> update()",
+  "source": "",
+  "sink": "unauth-ajax:logtivity_update_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler update() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['logtivity_update_settings'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler update() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['logtivity_update_settings'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ef2954245bedd06b168d91c460a516d2f04067567bb6ad0d86274e8b71489dd1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-19T08:01:58.065722+00:00",
+  "updated_at": "2026-07-19T08:16:19.553176+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-19T08:16:19.553192+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv update_settings is gated by wp_verify_nonce (admin-only nonce) AND explicit hasRole(administrator) check; not unauth-exploitable. authz FP: role check via ->hasRole() not in CAP_RE."
+    }
+  ],
+  "manual_review": "nopriv update_settings is gated by wp_verify_nonce (admin-only nonce) AND explicit hasRole(administrator) check; not unauth-exploitable. authz FP: role check via ->hasRole() not in CAP_RE."
+}

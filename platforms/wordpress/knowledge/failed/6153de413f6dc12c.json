@@ -1,0 +1,55 @@
+{
+  "id": "6153de413f6dc12c",
+  "target": "appointment-booking-calendar",
+  "version": "1.4.04",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "ERROR",
+  "file": "inc/cpabc_appointments_admin_int_bookings_list.inc.php",
+  "line": 153,
+  "code": "$events = $wpdb->get_results( \"SELECT \".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\".*,\".CPABC_APPOINTMENTS_TABLE_NAME.\".buffered_date,\".CPABC_APPOINTMENTS_TABLE_NAME.\".time FROM \".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\" LEFT JOIN  \".CPABC_APPOINTMENTS_TABLE_NAME.\" ON  \".CPABC_APPOINTMENTS_TABLE_NAME.\".id=\".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\".reference WHERE appointment_calendar_id=\".intval(CP_CALENDAR_ID).$cond.\" ORDER BY \".$orderby.\" \" );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/cpabc_appointments_admin_int_bookings_list.inc.php\n+++ b/inc/cpabc_appointments_admin_int_bookings_list.inc.php\n@@ -153 +153 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $events )   /* never interpolate raw */\n $events = $wpdb->get_results( \"SELECT \".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\".*,\".CPABC_APPOINTMENTS_TABLE_NAME.\".buffered_date,\".CPABC_APPOINTMENTS_TABLE_NAME.\".time FROM \".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\" LEFT JOIN  \".CPABC_APPOINTMENTS_TABLE_NAME.\" ON  \".CPABC_APPOINTMENTS_TABLE_NAME.\".id=\".CPABC_APPOINTMENTS_CALENDARS_TABLE_NAME.\".reference WHERE appointment_calendar_id=\".intval(CP_CALENDAR_ID).$cond.\" ORDER BY \".$orderby.\" \" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "07be6195d3ce7c895acfc04088476f633b589a094ee56aa5207d9e41145fb0e7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T05:11:10.407607+00:00",
+  "updated_at": "2026-07-17T09:15:47.507051+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T09:15:47.507076+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "esc_sql() on all search inputs + orderby allowlisted (id/datatime ASC/DESC)."
+    }
+  ],
+  "manual_review": "esc_sql() on all search inputs + orderby allowlisted (id/datatime ASC/DESC)."
+}

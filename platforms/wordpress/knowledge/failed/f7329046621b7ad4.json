@@ -1,0 +1,61 @@
+{
+  "id": "f7329046621b7ad4",
+  "target": "affiliate-toolkit-starter",
+  "version": "3.8.8",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/atkp_posttypes_shop.php",
+  "line": 1247,
+  "code": "$data = @unserialize($unval);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize",
+  "diff": "--- a/includes/atkp_posttypes_shop.php\n+++ b/includes/atkp_posttypes_shop.php\n@@ -1247 +1247 @@\n+// FIX: json_decode($data) OR unserialize($data, ['allowed_classes' => false])\n $data = @unserialize($unval);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "571f34faba27ce8816380e7b8362e74ea306f6625f0a47fcca8f5e406a048d3b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-19T07:48:49.401629+00:00",
+  "updated_at": "2026-07-19T08:15:58.547101+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-19T08:15:58.547147+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize($_POST[atkp_paste_settings]) is in list_detail_save save_post handler gated by wp_verify_nonce + shop-CPT edit capability; admin-level POI, not unauth."
+    }
+  ],
+  "manual_review": "unserialize($_POST[atkp_paste_settings]) is in list_detail_save save_post handler gated by wp_verify_nonce + shop-CPT edit capability; admin-level POI, not unauth."
+}

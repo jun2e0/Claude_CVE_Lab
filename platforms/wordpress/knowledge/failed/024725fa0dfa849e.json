@@ -1,0 +1,71 @@
+{
+  "id": "024725fa0dfa849e",
+  "target": "wp-mail-smtp",
+  "version": "4.9.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "WARNING",
+  "file": "src/Admin/SetupWizard.php",
+  "line": 1144,
+  "code": "wp_remote_post(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Admin/SetupWizard.php\n+++ b/src/Admin/SetupWizard.php\n@@ -1144 +1144 @@\n+// FIX: wp_http_validate_url( $input ) + host allowlist before the request\n wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5240bee143897459e89f6580d3b88771084e96f5ad052e5eea7eaf88c1559e41",
+  "os": "Windows 11",
+  "first_seen": "2026-07-16T13:20:10.761245+00:00",
+  "updated_at": "2026-07-17T09:20:22.178430+00:00",
+  "attempts": 5,
+  "history": [
+    {
+      "at": "2026-07-16T13:21:26.664185+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-16T13:32:30.655051+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "tried 374 combos, no SSRF callback received"
+    },
+    {
+      "at": "2026-07-16T14:00:11.948459+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-17T02:23:52.185692+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    }
+  ],
+  "dynamic_verdict": "not_confirmed",
+  "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
+}

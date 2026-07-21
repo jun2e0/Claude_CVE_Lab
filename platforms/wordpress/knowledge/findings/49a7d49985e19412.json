@@ -1,0 +1,50 @@
+{
+  "id": "49a7d49985e19412",
+  "target": "mobile-login-woocommerce",
+  "version": "2.7.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:xoo_ml_request_otp",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/class-xoo-ml-verification.php",
+  "line": 22,
+  "code": "xoo_ml_request_otp -> request_otp()",
+  "source": "",
+  "sink": "unauth-ajax:xoo_ml_request_otp",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler request_otp() reads/renders post content or meta with NO authorization guard (no current_user_can/nonce/post_password_required). Possible broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler request_otp() reads/renders post content or meta with NO authorization guard (no current_user_can/nonce/post_password_required). Possible broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b18f302d2afd3ca68b62565fb90247fc84ae3cef0308ed3648c8ef0faa93f244",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T13:37:20.732219+00:00",
+  "updated_at": "2026-07-17T14:07:48.713988+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T14:07:48.714020+00:00",
+      "engine": "manual",
+      "verdict": "needs_review",
+      "evidence": "OTP-login flow reviewed (class-xoo-ml-verification.php + class-xoo-ml-otp-handler.php). Weaknesses: (1) OTP bucket + rate-limit counter stored in a GLOBAL option xoo_ml_otp_users keyed by client IP that is attacker-spoofable via X-Forwarded-For (geolocation get_default_ip_address prefers HTTP_X_FORWARDED_FOR); (2) OTP default 4 digits via non-CSPRNG rand(1000,9999); (3) nopriv submit endpoint, OTP state has no per-session/nonce binding. BUT: the OTP and its incorrect-counter live in the SAME IP bucket, so rotating the IP loses the OTP, and per-OTP guesses stay capped by otp-incorrect-limit (ban resets only after ban_time and re-request rolls a new OTP). No clean one-shot unauth account-takeover from static review. Verdict: weakness / needs-review, NOT confirmed. Do not inflate."
+    }
+  ],
+  "manual_review": "OTP-login flow reviewed (class-xoo-ml-verification.php + class-xoo-ml-otp-handler.php). Weaknesses: (1) OTP bucket + rate-limit counter stored in a GLOBAL option xoo_ml_otp_users keyed by client IP that is attacker-spoofable via X-Forwarded-For (geolocation get_default_ip_address prefers HTTP_X_FORWARDED_FOR); (2) OTP default 4 digits via non-CSPRNG rand(1000,9999); (3) nopriv submit endpoint, OTP state has no per-session/nonce binding. BUT: the OTP and its incorrect-counter live in the SAME IP bucket, so rotating the IP loses the OTP, and per-OTP guesses stay capped by otp-incorrect-limit (ban resets only after ban_time and re-request rolls a new OTP). No clean one-shot unauth account-takeover from static review. Verdict: weakness / needs-review, NOT confirmed. Do not inflate."
+}

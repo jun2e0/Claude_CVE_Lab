@@ -1,0 +1,61 @@
+{
+  "id": "c1598aa0798c73ef",
+  "target": "gotmls",
+  "version": "4.23.90",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "index.php",
+  "line": 1667,
+  "code": "if (GOTMLS_strlen($chksum[0]) == 32 && GOTMLS_strlen($chksum[1]) == 32 && is_file($file) && (($filesize = @filesize($file)) == GOTMLS_load_contents($TXT = @file_get_contents($file))) && md5($TXT) == $chksum[0] && GOTMLS_write_quarantine($file, \"whitelist\", \"pending\"))",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches file_get_contents with no sanitizer/guard on the path.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -1667 +1667 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($chksum[0]) and restrict to a known base dir\n \t\t\t\tif (GOTMLS_strlen($chksum[0]) == 32 && GOTMLS_strlen($chksum[1]) == 32 && is_file($file) && (($filesize = @filesize($file)) == GOTMLS_load_contents($TXT = @file_get_contents($file))) && md5($TXT) == $chksum[0] && GOTMLS_write_quarantine($file, \"whitelist\", \"pending\"))\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2faa1ba00cd998689724999672db43b1fac81bdc4f98e56de0823bcfc51d0ded",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:30:08.298232+00:00",
+  "updated_at": "2026-07-17T09:05:52.919407+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T08:38:15.145833+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-17T09:05:52.919444+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: file_get_contents($file) with user path BUT gated by md5(contents)==user-supplied chksum (attacker must already know target md5 -> circular) and contents are NOT returned (only whitelist-added message). Nonce + capability gated. Not an arbitrary file read."
+    }
+  ],
+  "manual_review": "FP: file_get_contents($file) with user path BUT gated by md5(contents)==user-supplied chksum (attacker must already know target md5 -> circular) and contents are NOT returned (only whitelist-added message). Nonce + capability gated. Not an arbitrary file read."
+}

@@ -1,0 +1,62 @@
+{
+  "id": "713682dca97a59c6",
+  "target": "gs-woocommerce-products-slider",
+  "version": "3.0.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/shortcode-builder/builder.php",
+  "line": 705,
+  "code": "$wpdb->query(\"DELETE FROM {$wpdb->prefix}gs_woo_slider WHERE ID IN($ids)\");",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both engines agree input reaches wpdb->query, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/shortcode-builder/builder.php\n+++ b/includes/shortcode-builder/builder.php\n@@ -705 +705 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n         $wpdb->query(\"DELETE FROM {$wpdb->prefix}gs_woo_slider WHERE ID IN($ids)\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e2a717b10190a8ea458a68285091c98b52086d32da84e4231ca4e26ab650f1aa",
+  "os": "Windows 11",
+  "first_seen": "2026-07-18T03:48:05.847418+00:00",
+  "updated_at": "2026-07-18T04:09:37.562990+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-18T04:09:37.563009+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: $ids = implode(',', array_map('absint', $ids)) -> integers only; also check_admin_referer + current_user_can('manage_options')."
+    }
+  ],
+  "manual_review": "FP: $ids = implode(',', array_map('absint', $ids)) -> integers only; also check_admin_referer + current_user_can('manage_options')."
+}

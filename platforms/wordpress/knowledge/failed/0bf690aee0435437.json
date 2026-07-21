@@ -1,0 +1,55 @@
+{
+  "id": "0bf690aee0435437",
+  "target": "woocommerce",
+  "version": "10.9.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "ERROR",
+  "file": "src/Internal/StockNotifications/Admin/NotificationCreatePage.php",
+  "line": 76,
+  "code": "$notification_ids = \\WC_Data_Store::load( 'stock_notification' )->query( $posted_data );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Internal/StockNotifications/Admin/NotificationCreatePage.php\n+++ b/src/Internal/StockNotifications/Admin/NotificationCreatePage.php\n@@ -76 +76 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $notification_ids )   /* never interpolate raw */\n $notification_ids = \\WC_Data_Store::load( 'stock_notification' )->query( $posted_data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6e58fc3ba9b18d1c9aee6b0227d3c3c09e4fe2c1332823bd2e0ac54ffcff64a9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-16T13:53:57.463197+00:00",
+  "updated_at": "2026-07-17T09:15:47.507659+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-17T09:15:47.507661+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "WC_Data_Store::load(...)->query($posted_data) abstraction (prepared internally), admin."
+    }
+  ],
+  "manual_review": "WC_Data_Store::load(...)->query($posted_data) abstraction (prepared internally), admin."
+}

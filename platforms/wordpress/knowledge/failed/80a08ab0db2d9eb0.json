@@ -1,0 +1,52 @@
+{
+  "id": "80a08ab0db2d9eb0",
+  "target": "woo-coupon-usage",
+  "version": "8.0.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "inc/functions/functions-urls.php",
+  "line": 763,
+  "code": "$click_record = $wpdb->get_row($wpdb->prepare(\"SELECT id, page FROM $table_name WHERE couponid = %d AND ipaddress = %s ORDER BY id DESC LIMIT 1\", $couponid, $ipaddress)); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/inc/functions/functions-urls.php\n+++ b/inc/functions/functions-urls.php\n@@ -763 +763 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $click_record )   /* never interpolate raw */\n             $click_record = $wpdb->get_row($wpdb->prepare(\"SELECT id, page FROM $table_name WHERE couponid = %d AND ipaddress = %s ORDER BY id DESC LIMIT 1\", $couponid, $ipaddress)); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3dff3077003e04617117a24e6f6831435135bfc18ddee8d5e6bc8c15a8d4aebc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-20T15:39:21.231615+00:00",
+  "updated_at": "2026-07-20T15:39:21.231624+00:00",
+  "attempts": 1,
+  "history": []
+}

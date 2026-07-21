@@ -102,7 +102,7 @@ def plugin_report(
     lines.append(f"Status:          {top.verdict if top else 'clean'}")
     lines.append(f"Candidates:      {len(positives)}  FalsePositives(x-verified): {len(fps)}")
     lines.append(f"Root Cause:      {(top.code if top else '-')[:80]}")
-    lines.append(f"Knowledge:       findings/failed.json updated")
+    lines.append(f"Knowledge:       findings/ + failed/ shards updated")
     lines.append(f"Next Step:       {'dynamic PoC on top candidate' if top else 'no candidates; move on'}")
     lines.append("======================================")
     lines.append("```")

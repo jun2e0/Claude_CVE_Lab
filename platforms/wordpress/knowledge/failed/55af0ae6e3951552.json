@@ -1,0 +1,48 @@
+{
+  "id": "55af0ae6e3951552",
+  "target": "sunshine-photo-cart",
+  "version": "3.6.11",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "medium",
+  "severity_hint": "WARNING",
+  "file": "includes/admin/install.php",
+  "line": 666,
+  "code": "$response     = wp_remote_post( 'https://www.sunshinephotocart.com/wp-json/gh/v4/webhooks/121-webhook-listener?token=t5YM9nJ', $args );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/admin/install.php\n+++ b/includes/admin/install.php\n@@ -666 +666 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response     = wp_remote_post( 'https://www.sunshinephotocart.com/wp-json/gh/v4/webhooks/121-webhook-listener?token=t5YM9nJ', $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1116f62bc7b85b7986342d2708ab7ca310ad60cd88da8d0bd4ef8e17b6703742",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T05:19:32.936876+00:00",
+  "updated_at": "2026-07-17T09:20:22.178220+00:00",
+  "attempts": 1,
+  "history": [],
+  "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
+}

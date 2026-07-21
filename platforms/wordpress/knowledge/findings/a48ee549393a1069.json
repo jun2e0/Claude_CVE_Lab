@@ -1,0 +1,86 @@
+{
+  "id": "a48ee549393a1069",
+  "target": "mipl-stockist-store-locator",
+  "version": "1.3.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "include/class-mipl-stockist-stores.php",
+  "line": 367,
+  "code": "$nearest_store_ids = $wpdb->get_col($query);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/include/class-mipl-stockist-stores.php\n+++ b/include/class-mipl-stockist-stores.php\n@@ -367 +367 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $nearest_store_ids )   /* never interpolate raw */\n $nearest_store_ids = $wpdb->get_col($query);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "class": "sqli",
+      "evidence": "Unauthenticated time-based blind SQLi CONFIRMED in-browser/local. mipl_get_stores_html() is hooked to init when POST mipl_action=miplsl_load_store; it reads $latitude/$longitude/$distance via sanitize_text_field(wp_unslash($_POST[...])) (wp_unslash STRIPS WP magic-quotes; sanitize_text_field does NOT escape SQL) and concatenates them UNESCAPED into a quoted distance query (class-mipl-stockist-stores.php:352, executed by $wpdb->get_col at :355). PoC: unauth POST with mipl_sl_distance=\"999999' AND SLEEP(3)-- -\" -> 3.08s vs 0.11s benign. Guard is only a nonce (mipl_sl_filter_nonce/mipl_sl_filter_action) which is a CSRF token rendered on the public store-locator shortcode page and identical for all logged-out users, so it does not stop an unauth attacker.",
+      "severity": "high",
+      "severity_reason": "Blind SQLi reachable unauthenticated (nonce harvestable from the public [mipl_stockist_store_locator] page). Escalatable from SLEEP to full DB read (wp_users hashes, secret keys). Preconditions typical for a deployed locator: (1) the shortcode/widget on a public page to harvest the anon nonce; (2) >=1 row in wp_mipl_store_locator (the HAVING/SELECT expression needs a row to evaluate). Injectable params: mipl_sl_distance (clean HAVING breakout), mipl_sl_current_location_latitude/longitude (same source, nested-paren context).",
+      "root_cause": "sanitize_text_field(wp_unslash($_POST['mipl_sl_distance'|'mipl_sl_current_location_latitude'|'mipl_sl_current_location_longitude'])) interpolated unescaped into a $wpdb->get_col() query (class-mipl-stockist-stores.php:318-320,352). wp_unslash removes the magic-quotes protection; sanitize_text_field is not an SQL sanitizer.",
+      "patch": "Use $wpdb->prepare() with %f/%d placeholders for latitude/longitude/distance (they are numeric), or cast with floatval()/(float). Do NOT rely on sanitize_text_field for SQL. Also gate with a capability check if the endpoint is not meant for the public.",
+      "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (blind read; ~7.5 High)",
+      "at": "2026-07-17T17:59:17.769246+00:00"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "class": "sqli",
+    "evidence": "Unauthenticated time-based blind SQLi CONFIRMED in-browser/local. mipl_get_stores_html() is hooked to init when POST mipl_action=miplsl_load_store; it reads $latitude/$longitude/$distance via sanitize_text_field(wp_unslash($_POST[...])) (wp_unslash STRIPS WP magic-quotes; sanitize_text_field does NOT escape SQL) and concatenates them UNESCAPED into a quoted distance query (class-mipl-stockist-stores.php:352, executed by $wpdb->get_col at :355). PoC: unauth POST with mipl_sl_distance=\"999999' AND SLEEP(3)-- -\" -> 3.08s vs 0.11s benign. Guard is only a nonce (mipl_sl_filter_nonce/mipl_sl_filter_action) which is a CSRF token rendered on the public store-locator shortcode page and identical for all logged-out users, so it does not stop an unauth attacker.",
+    "severity": "high",
+    "severity_reason": "Blind SQLi reachable unauthenticated (nonce harvestable from the public [mipl_stockist_store_locator] page). Escalatable from SLEEP to full DB read (wp_users hashes, secret keys). Preconditions typical for a deployed locator: (1) the shortcode/widget on a public page to harvest the anon nonce; (2) >=1 row in wp_mipl_store_locator (the HAVING/SELECT expression needs a row to evaluate). Injectable params: mipl_sl_distance (clean HAVING breakout), mipl_sl_current_location_latitude/longitude (same source, nested-paren context).",
+    "root_cause": "sanitize_text_field(wp_unslash($_POST['mipl_sl_distance'|'mipl_sl_current_location_latitude'|'mipl_sl_current_location_longitude'])) interpolated unescaped into a $wpdb->get_col() query (class-mipl-stockist-stores.php:318-320,352). wp_unslash removes the magic-quotes protection; sanitize_text_field is not an SQL sanitizer.",
+    "patch": "Use $wpdb->prepare() with %f/%d placeholders for latitude/longitude/distance (they are numeric), or cast with floatval()/(float). Do NOT rely on sanitize_text_field for SQL. Also gate with a capability check if the endpoint is not meant for the public.",
+    "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (blind read; ~7.5 High)",
+    "at": "2026-07-17T17:59:17.769246+00:00"
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "86dae40c21691a542ef57afa36f54a7dfeeb14b339bf576852846da1ee981cbd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T17:42:24.860643+00:00",
+  "updated_at": "2026-07-17T17:59:17.886019+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T17:59:17.886039+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated time-based blind SQLi CONFIRMED in-browser/local. mipl_get_stores_html() is hooked to init when POST mipl_action=miplsl_load_store; it reads $latitude/$longitude/$distance via sanitize_text_field(wp_unslash($_POST[...])) (wp_unslash STRIPS WP magic-quotes; sanitize_text_field does NOT escape SQL) and concatenates them UNESCAPED into a quoted distance query (class-mipl-stockist-stores.php:352, executed by $wpdb->get_col at :355). PoC: unauth POST with mipl_sl_distance=\"999999' AND SLEEP(3)-- -\" -> 3.08s vs 0.11s benign. Guard is only a nonce (mipl_sl_filter_nonce/mipl_sl_filter_action) which is a CSRF token rendered on the public store-locator shortcode page and identical for all logged-out users, so it does not stop an unauth attacker."
+    },
+    {
+      "at": "2026-07-17T18:18:07.793780+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Data-extraction PoC (poc/mipl_sqli_poc.py): unauth time-based blind SQLi extracted @@version=8.0.46, CURRENT_USER=wordpress@%, admin user_login=admin, admin user_pass=$wp$2y$10$/Ym5uUQiUV0xuo... (full DB read incl. password hash). Patchstack doc: reports/patchstack_submission_mipl_sqli.md"
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "exploit_poc": "poc/mipl_sqli_poc.py",
+  "data_extraction_confirmed": true
+}

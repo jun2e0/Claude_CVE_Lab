@@ -1,0 +1,60 @@
+{
+  "id": "ccfe9cba4b893e07",
+  "target": "picu",
+  "version": "3.8.0",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "backend/includes/picu-helper.php",
+  "line": 888,
+  "code": "if ( file_put_contents( $full_path, $proof_file_content ) === false ) {",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $post_id)]: taint reaches file_put_contents",
+  "diff": "--- a/backend/includes/picu-helper.php\n+++ b/backend/includes/picu-helper.php\n@@ -888 +888 @@\n+// FIX: sanitize_file_name( basename( $full_path ) ) + base-dir containment check\n if ( file_put_contents( $full_path, $proof_file_content ) === false ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $post_id)]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c427cb724b8aeb83fe4bd7d386c86b3c896e2c47eaf99ac477018774adeb5a8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-20T14:45:36.524288+00:00",
+  "updated_at": "2026-07-20T15:09:24.307492+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-20T15:09:24.307527+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file_put_contents path = sys_get_temp_dir()+sanitize_file_name(name); no traversal, server-controlled dir. Not attacker path."
+    }
+  ],
+  "manual_review": "file_put_contents path = sys_get_temp_dir()+sanitize_file_name(name); no traversal, server-controlled dir. Not attacker path."
+}

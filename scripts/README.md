@@ -21,14 +21,14 @@
 
 | verdict | 의미 | 저장 위치 |
 |---|---|---|
-| `confirmed` | 동적 PoC로 실증됨 (정탐 확정) | findings.json |
-| `likely_true_positive` | 두 정적 엔진 합의 + guard 없음 | findings.json |
-| `likely_true_positive_semgrep` | semgrep만 탐지(interprocedural 추정) | findings.json |
-| `likely_true_positive_dataflow` | engine1b(함수간/2차 dataflow)만 탐지 — 단일행 엔진이 못 보는 흐름 | findings.json |
-| `inconclusive_authgated` | sink 도달하나 nonce/capability로 보호됨 | findings.json |
-| `needs_review` | 커스텀 엔진만 탐지, 미확증 | findings.json |
-| `authz_review` | engine4 접근제어 감사 탐지(비인증 진입점+민감동작+guard 없음) | findings.json |
-| `likely_false_positive` | sanitizer가 taint 경로에 존재 → 오탐 | failed.json |
+| `confirmed` | 동적 PoC로 실증됨 (정탐 확정) | findings/ |
+| `likely_true_positive` | 두 정적 엔진 합의 + guard 없음 | findings/ |
+| `likely_true_positive_semgrep` | semgrep만 탐지(interprocedural 추정) | findings/ |
+| `likely_true_positive_dataflow` | engine1b(함수간/2차 dataflow)만 탐지 — 단일행 엔진이 못 보는 흐름 | findings/ |
+| `inconclusive_authgated` | sink 도달하나 nonce/capability로 보호됨 | findings/ |
+| `needs_review` | 커스텀 엔진만 탐지, 미확증 | findings/ |
+| `authz_review` | engine4 접근제어 감사 탐지(비인증 진입점+민감동작+guard 없음) | findings/ |
+| `likely_false_positive` | sanitizer가 taint 경로에 존재 → 오탐 | failed/ |
 
 "교차검증": 각 후보는 최소 2개의 독립 방법(engine1 taint + engine2 semgrep, 가능 시 engine3 동적)으로 판정되며, 판정 근거는 각 엔트리의 `verification` 필드에 기록된다.
 

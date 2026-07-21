@@ -1,0 +1,54 @@
+{
+  "id": "c72ff086c0c49ed5",
+  "target": "contact-manager",
+  "version": "9.1.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "message-page.php",
+  "line": 225,
+  "code": "<td><textarea style=\"padding: 0 0.25em; height: 1.75em; width: 25%;\" name=\"commission_amount\" id=\"commission_amount\" rows=\"1\" cols=\"25\" onchange=\"<?php if (!isset($_GET['id'])) { echo \"this.setAttribute('data-changed', 'yes'); \"; } ?>kleor_update_form(this.form);\"><?php echo number_format((float) $_POST['commission_amount'], 2, '.', ''); ?></textarea> <span style=\"vertical-align: 25%;\"><?php echo $currency_code; ?></span>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/message-page.php\n+++ b/message-page.php\n@@ -225 +225 @@\n-<td><textarea style=\"padding: 0 0.25em; height: 1.75em; width: 25%;\" name=\"commission_amount\" id=\"commission_amount\" rows=\"1\" cols=\"25\" onchange=\"<?php if (!isset($_GET['id'])) { echo \"this.setAttribute('data-changed', 'yes'); \"; } ?>kleor_update_form(this.form);\"><?php echo number_format((float) $_POST['commission_amount'], 2, '.', ''); ?></textarea> <span style=\"vertical-align: 25%;\"><?php echo $currency_code; ?></span> \n+// FIX: esc_html( $_GET['id'] )   /* or esc_attr / wp_kses_post depending on context */\n+<td><textarea style=\"padding: 0 0.25em; height: 1.75em; width: 25%;\" name=\"commission_amount\" id=\"commission_amount\" rows=\"1\" cols=\"25\" onchange=\"<?php if (!isset($_GET['id'])) { echo \"this.setAttribute('data-changed', 'yes'); \"; } ?>kleor_update_form(this.form);\"><?php echo number_format((float) $_POST['commission_amount'], 2, '.', ''); ?></textarea> <span style=\"vertical-align: 25%;\"><?php echo $currency_code; ?></span>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5d365c3e74f3e7d27d6869b86ef22c6dbf35ff734f6d0cf1313a569ba713554",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T17:06:59.254044+00:00",
+  "updated_at": "2026-07-17T17:06:59.254054+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,52 @@
+{
+  "id": "a865a732c9d04ca8",
+  "target": "dynamic-qr-code",
+  "version": "1.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "sos/wp/functions.php",
+  "line": 208,
+  "code": "error_log( \"[$plug] $context\" . print_r( $log, true ) );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $log)]: taint reaches print_r",
+  "diff": "--- a/sos/wp/functions.php\n+++ b/sos/wp/functions.php\n@@ -208 +208 @@\n+// FIX: esc_html( $plug )   /* or esc_attr / wp_kses_post depending on context */\n error_log( \"[$plug] $context\" . print_r( $log, true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $log)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10ecc64e0bbd0aded263135bca5f853bd3c0329b26ceaea03f8087234454e87c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-20T16:33:46.464321+00:00",
+  "updated_at": "2026-07-20T16:33:46.464331+00:00",
+  "attempts": 1,
+  "history": []
+}

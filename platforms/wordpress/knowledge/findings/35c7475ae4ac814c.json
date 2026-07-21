@@ -1,0 +1,54 @@
+{
+  "id": "35c7475ae4ac814c",
+  "target": "contact-manager",
+  "version": "9.1.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "table-page.php",
+  "line": 186,
+  "code": "if ($sorting_method == 'basic') { $items = $wpdb->get_results(\"SELECT * FROM $table_name WHERE $date_criteria $selection_criteria $search_criteria ORDER BY \".$_GET['orderby'].\" \".strtoupper($_GET['order']).\" LIMIT $start, $limit\", OBJECT); }",
+  "source": "$_GET",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both engines agree input reaches wpdb->get_results, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/table-page.php\n+++ b/table-page.php\n@@ -186 +186 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $sorting_method )   /* never interpolate raw */\n if ($sorting_method == 'basic') { $items = $wpdb->get_results(\"SELECT * FROM $table_name WHERE $date_criteria $selection_criteria $search_criteria ORDER BY \".$_GET['orderby'].\" \".strtoupper($_GET['order']).\" LIMIT $start, $limit\", OBJECT); }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5d365c3e74f3e7d27d6869b86ef22c6dbf35ff734f6d0cf1313a569ba713554",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T17:12:00.613945+00:00",
+  "updated_at": "2026-07-17T17:12:00.613955+00:00",
+  "attempts": 1,
+  "history": []
+}

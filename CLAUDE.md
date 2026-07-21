@@ -46,7 +46,7 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 로컬 Docker 동적 PoC로 실증(confirmed/not_confirmed). **BAC는 쿠키·논스 없는 미인증 프로버**로 로그아웃 실행 여부를 표준 거부 baseline과 대조해 자동확정.
 - **engine 4 (백스톱, 접근제어):** `rt/authz.py` — 비인증 진입점 + 민감동작 + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. taint가 못 보는 "누락된 검사" 부류 전담. **nonce≠인가**(미인증 진입점의 공개 nonce 탐지).
 - **engine 5 (n-day, 버전 diff):** `rt/versiondiff.py` — 최신 vs 직전 버전 diff로 **조용히 추가된 인가가드/정제** 또는 **제거된 고위험 sink**를 잡아 이전버전 n-day 후보를 만든다.
-- 결과(성공/실패 모두)는 `platforms/<platform>/knowledge/*.json`(생태계별 결과: findings/failed/sinks/sources/versions)과 `core/knowledge/*.json`(교차지식: techniques/payloads/patches)에 fingerprint 기반으로 누적·갱신되어 다음 스캔에서 자동 참조된다. Claude 수동 판정은 `kb.mark_manual_fp()`(오탐) / `apply_dynamic()`(확정)으로 기록.
+- 결과(성공/실패 모두)는 **레코드-단위 파일**로 저장된다 — `platforms/<platform>/knowledge/{findings,failed,sinks,sources}/<key>.json`(생태계별)과 `core/knowledge/{patches,payloads}/` + `techniques.json`(교차지식). fingerprint(=파일명) 기반 누적·갱신되어 다음 스캔에서 자동 참조되고, **파일-per-레코드라 협업자가 동시에 기록해도 git 충돌이 없다**(같은 finding을 둘 다 고칠 때만 충돌). Claude 수동 판정은 `kb.mark_manual_fp()`(오탐) / `apply_dynamic()`(확정)으로 기록.
 - 리포트는 `platforms/<platform>/reports/<slug>_<version>.md`에 **diff 형식 패치 제안 + 근거**로 생성된다.
 
 ---
@@ -82,7 +82,7 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 
 - 저장소: **private** GitHub `jun2e0/Claude_CVE_Lab` (친구와 공유). 기본 브랜치 `main`.
 - **작업 전 `git pull`** — 협업자가 올린 KB(지식)·툴킷 변경을 먼저 받는다(충돌 방지). 진단 대상 코드는 GitHub이 아니라 wordpress.org에서 취득한다.
-- **작업 후 `git commit` + `git push`** — 갱신된 KB(`core/knowledge/`, `platforms/*/knowledge/`)·리포트·툴킷을 공유한다. 공유되는 "학습"은 RAG용 JSON이지 모델 가중치가 아니다.
+- **작업 후 `git commit` + `git push`** — 갱신된 KB(`core/knowledge/`, `platforms/*/knowledge/`)·리포트·툴킷을 공유한다. 공유되는 "학습"은 RAG용 JSON이지 모델 가중치가 아니다. KB는 **레코드-단위 파일**(`findings/<id>.json` 등)이라 둘이 서로 다른 취약점을 올려도 다른 파일 → **동시 push 충돌 없음**.
 - **`poc/`(확정 익스플로잇)·`plugins/`·`themes/`·`snapshots/`·`__pycache__`는 올리지 않는다**(gitignore). 특히 `poc/`는 미패치 0-day라 히스토리에서도 제거됨 → 저장소는 **반드시 private 유지**, `git push --all`/`--mirror` 금지(로컬 백업 ref 유출 방지).
 
 ---
@@ -163,12 +163,12 @@ Patch 가능성을 분석한다.
 ```
 Claude_CVE_Lab/                     # 저장소 루트 (private GitHub: jun2e0/Claude_CVE_Lab)
     core/                           # ── 모든 생태계 공용
-        knowledge/                  #   교차지식(RAG): techniques / payloads / patches.json
+        knowledge/                  #   교차지식(RAG, 레코드-단위 파일): techniques.json · payloads/ · patches/
     platforms/
         wordpress/                  # ── WordPress 생태계 (격리)
             target/                 #   Docker 스택 (docker-compose.yml, internal-secret/)
             plugins/  themes/       #   다운로드한 대상 (gitignore — 재취득)
-            knowledge/              #   WP 결과 KB: findings/failed/sinks/sources/versions.json
+            knowledge/              #   WP 결과 KB(레코드-단위 파일): findings/<id>.json · failed/ · sinks/ · sources/ (+ versions.json)
             reports/                #   자동 스캔 로그 <slug>_<version>.md (+ _bulk_summary_*)
     poc/                            # ── 확정 취약점 패키지 (gitignore, GitHub 미업로드)
         wp_<slug>_<ver>_<type>/     #   submit.md / poc.py / VERIFY.md / helper.php

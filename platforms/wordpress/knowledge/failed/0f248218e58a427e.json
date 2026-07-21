@@ -1,0 +1,61 @@
+{
+  "id": "0f248218e58a427e",
+  "target": "gotmls",
+  "version": "4.23.90",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "index.php",
+  "line": 1628,
+  "code": "if ($trashed = $wpdb->query($action[$_REQUEST[\"alter\"]].\" WHERE `post_type` = 'GOTMLS_quarantine' AND `post_status` = 'trash'\")) {",
+  "source": "$_REQUEST",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "Both independent engines agree tainted input reaches wpdb->query with no sanitizer/guard on the path.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -1628 +1628 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $trashed )   /* never interpolate raw */\n \t\tif ($trashed = $wpdb->query($action[$_REQUEST[\"alter\"]].\" WHERE `post_type` = 'GOTMLS_quarantine' AND `post_status` = 'trash'\")) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2faa1ba00cd998689724999672db43b1fac81bdc4f98e56de0823bcfc51d0ded",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:30:07.247039+00:00",
+  "updated_at": "2026-07-17T09:05:51.605223+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-17T08:38:14.269950+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-17T09:05:51.605310+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: $wpdb->query($action[$_REQUEST[alter]]) uses request var only as an ALLOWLISTED array key (isset($action[key]) with keys RESTORE/DELETE -> hardcoded queries); input never enters SQL string. Nonce (empty_trash) + GOTMLS_kill_invalid_user() capability gate."
+    }
+  ],
+  "manual_review": "FP: $wpdb->query($action[$_REQUEST[alter]]) uses request var only as an ALLOWLISTED array key (isset($action[key]) with keys RESTORE/DELETE -> hardcoded queries); input never enters SQL string. Nonce (empty_trash) + GOTMLS_kill_invalid_user() capability gate."
+}

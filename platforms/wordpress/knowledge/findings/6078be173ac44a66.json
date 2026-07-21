@@ -1,0 +1,53 @@
+{
+  "id": "6078be173ac44a66",
+  "target": "woo-coupon-usage",
+  "version": "8.0.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/admin/tools/admin-bulk-import-export.php",
+  "line": 266,
+  "code": "$data = $wpdb->get_results(\"SELECT * FROM `{$table_name}`\", ARRAY_A); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/inc/admin/tools/admin-bulk-import-export.php\n+++ b/inc/admin/tools/admin-bulk-import-export.php\n@@ -266 +266 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $data )   /* never interpolate raw */\n $data = $wpdb->get_results(\"SELECT * FROM `{$table_name}`\", ARRAY_A); // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3dff3077003e04617117a24e6f6831435135bfc18ddee8d5e6bc8c15a8d4aebc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-20T15:37:22.834911+00:00",
+  "updated_at": "2026-07-20T15:37:22.834922+00:00",
+  "attempts": 1,
+  "history": []
+}

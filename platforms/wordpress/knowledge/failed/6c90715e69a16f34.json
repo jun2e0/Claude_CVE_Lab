@@ -1,0 +1,61 @@
+{
+  "id": "6c90715e69a16f34",
+  "target": "admin-optimizer",
+  "version": "2.4.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "sections/export-import/export-import.php",
+  "line": 319,
+  "code": "$raw_contents = file_get_contents( $import_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/sections/export-import/export-import.php\n+++ b/sections/export-import/export-import.php\n@@ -319 +319 @@\n+\t\t// FIX: use an allowlist; validate_file($raw_contents) and restrict to a known base dir\n \t\t$raw_contents = file_get_contents( $import_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "30781b40419dd2faf58a37b03d4e5b29bfe16f4ea5f123e9896d8bc55e0d039d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-18T03:38:07.814411+00:00",
+  "updated_at": "2026-07-18T04:10:28.613480+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-18T04:10:28.613504+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: file_get_contents($_FILES['file']['tmp_name']) - PHP upload temp path (server-controlled), not a user-supplied path; nonce-guarded. Not LFI."
+    }
+  ],
+  "manual_review": "FP: file_get_contents($_FILES['file']['tmp_name']) - PHP upload temp path (server-controlled), not a user-supplied path; nonce-guarded. Not LFI."
+}
