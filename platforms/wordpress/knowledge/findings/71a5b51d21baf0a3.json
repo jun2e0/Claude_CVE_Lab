@@ -1,0 +1,58 @@
+{
+  "id": "71a5b51d21baf0a3",
+  "target": "eventprime-event-calendar-management",
+  "version": "4.3.4.4",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/class-ep-ajax.php",
+  "line": 414,
+  "code": "$event_seats_current_details = maybe_unserialize( get_post_meta( absint( $data['ep_event_booking_event_id'] ), 'em_seat_data', true  ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches maybe_unserialize, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-ep-ajax.php\n+++ b/includes/class-ep-ajax.php\n@@ -414 +414 @@\n-                $event_seats_current_details = maybe_unserialize( get_post_meta( absint( $data['ep_event_booking_event_id'] ), 'em_seat_data', true  ) ); \n+                // FIX: json_decode($event_seats_current_details) OR unserialize($event_seats_current_details, ['allowed_classes' => false])\n+                $event_seats_current_details = maybe_unserialize( get_post_meta( absint( $data['ep_event_booking_event_id'] ), 'em_seat_data', true  ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abc878cb1f43913f92d0710165e5f1513f8b68d6531607a688bb866b7b8aba62",
+  "os": "Windows 11",
+  "first_seen": "2026-07-21T15:33:19.360906+00:00",
+  "updated_at": "2026-07-21T15:33:19.360914+00:00",
+  "attempts": 1,
+  "history": []
+}

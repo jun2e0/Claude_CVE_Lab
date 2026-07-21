@@ -1,0 +1,56 @@
+{
+  "id": "88b6b510a0a3c031",
+  "target": "buddypress-media",
+  "version": "4.7.11",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "app/main/controllers/template/RTMediaTemplate.php",
+  "line": 942,
+  "code": "$comments = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM $wpdb->comments WHERE comment_ID = %d limit 100\", $id ), ARRAY_A ); // phpcs:ignore",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/app/main/controllers/template/RTMediaTemplate.php\n+++ b/app/main/controllers/template/RTMediaTemplate.php\n@@ -942 +942 @@\n+\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $comments )   /* never interpolate raw */\n \t\t\t\t\t$comments = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM $wpdb->comments WHERE comment_ID = %d limit 100\", $id ), ARRAY_A ); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b530d820f6b97c83f548f62e78fab7557886f912c52884bfdf30eab1e0246184",
+  "os": "Windows 11",
+  "first_seen": "2026-07-21T15:34:36.109006+00:00",
+  "updated_at": "2026-07-21T15:34:36.109015+00:00",
+  "attempts": 1,
+  "history": []
+}

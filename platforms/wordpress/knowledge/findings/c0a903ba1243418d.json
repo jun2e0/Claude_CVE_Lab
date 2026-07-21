@@ -1,0 +1,58 @@
+{
+  "id": "c0a903ba1243418d",
+  "target": "eventprime-event-calendar-management",
+  "version": "4.3.4.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/class-ep-user-controller.php",
+  "line": 562,
+  "code": "$response = json_decode( file_get_contents( \"https://www.google.com/recaptcha/api/siteverify?secret=\".$ep_functions->ep_get_global_settings( 'google_recaptcha_secret_key' ).\"&response=\".$_POST['g-recaptcha-response'].\"&remoteip=\".$_SERVER['REMOTE_ADDR'] ), true );",
+  "source": "$_POST",
+  "sink": "file_get_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-ep-user-controller.php\n+++ b/includes/class-ep-user-controller.php\n@@ -562 +562 @@\n+                // FIX: use an allowlist; validate_file($response) and restrict to a known base dir\n                 $response = json_decode( file_get_contents( \"https://www.google.com/recaptcha/api/siteverify?secret=\".$ep_functions->ep_get_global_settings( 'google_recaptcha_secret_key' ).\"&response=\".$_POST['g-recaptcha-response'].\"&remoteip=\".$_SERVER['REMOTE_ADDR'] ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abc878cb1f43913f92d0710165e5f1513f8b68d6531607a688bb866b7b8aba62",
+  "os": "Windows 11",
+  "first_seen": "2026-07-21T15:33:19.435494+00:00",
+  "updated_at": "2026-07-21T15:33:19.435502+00:00",
+  "attempts": 1,
+  "history": []
+}
