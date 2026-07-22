@@ -1,0 +1,52 @@
+{
+  "id": "5b0d3256774b1257",
+  "target": "seo-redirection",
+  "version": "9.18",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:customAddUpdate",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "seo-redirection.php",
+  "line": 881,
+  "code": "wp_ajax_customAddUpdate -> WPSR_customAddUpdate_callback()",
+  "source": "",
+  "sink": "authed-ajax:customAddUpdate",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax WPSR_customAddUpdate_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax WPSR_customAddUpdate_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a712ced5a24190303c60904ed166e8b625169e3cca0abcb5bcda8a15c1e1abed",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:54:25.448039+00:00",
+  "updated_at": "2026-07-22T09:14:14.595245+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T09:14:14.595260+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "WPSR_customAddUpdate_callback verifies wp_verify_nonce($nonce,'seoredirection') but no current_user_can; however the 'seoredirection' nonce is rendered ONLY on the add_options_page('manage_options') admin pages (localize at :870 carries NO nonce) -> non-admins cannot obtain a valid nonce -> not subscriber-reachable, CSRF blocked. Defense-in-depth gap only."
+    }
+  ],
+  "manual_review": "WPSR_customAddUpdate_callback verifies wp_verify_nonce($nonce,'seoredirection') but no current_user_can; however the 'seoredirection' nonce is rendered ONLY on the add_options_page('manage_options') admin pages (localize at :870 carries NO nonce) -> non-admins cannot obtain a valid nonce -> not subscriber-reachable, CSRF blocked. Defense-in-depth gap only."
+}

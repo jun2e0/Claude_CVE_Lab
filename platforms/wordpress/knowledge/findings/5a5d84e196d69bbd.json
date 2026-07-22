@@ -1,0 +1,52 @@
+{
+  "id": "5a5d84e196d69bbd",
+  "target": "wp-to-twitter",
+  "version": "5.0.9",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "wp-to-twitter-shorteners.php",
+  "line": 381,
+  "code": "require_once dirname( get_option( 'yourlspath' ) ) . '/load-yourls.php';",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $remote/$short_url); second-order stored->read]: taint reaches include/require",
+  "diff": "--- a/wp-to-twitter-shorteners.php\n+++ b/wp-to-twitter-shorteners.php\n@@ -381 +381 @@\n+// FIX: use an allowlist; validate_file($input) and restrict to a known base dir\n require_once dirname( get_option( 'yourlspath' ) ) . '/load-yourls.php';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $remote/$short_url); second-order stored->read]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e1f8d13ed8e96071ec334150a16574103489cc3ee45765d39993dda6b44d3580",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:58:13.259749+00:00",
+  "updated_at": "2026-07-22T08:58:13.259761+00:00",
+  "attempts": 1,
+  "history": []
+}

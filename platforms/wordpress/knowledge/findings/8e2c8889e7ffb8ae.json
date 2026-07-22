@@ -1,0 +1,38 @@
+{
+  "id": "8e2c8889e7ffb8ae",
+  "source": "manual-diagnosis",
+  "target": "product-variations-swatches-for-woocommerce",
+  "version": "1.1.17",
+  "vuln_class": "broken_access_control",
+  "cwe": "CWE-862 + CWE-352",
+  "file": "includes/compatible/dokan.php",
+  "line": 13,
+  "sink": "delete_post_meta/update_post_meta on $_POST[post_id] (priority-9 pre-hook)",
+  "source_input": "$_POST[post_id], $_POST[data]",
+  "guards": [
+    "none (no nonce, no cap) — relies on Dokan's later priority-10 handler"
+  ],
+  "severity_hint": "low-medium",
+  "status": "Confirmed",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "broken_access_control",
+  "rationale": "save_swatches_settings() is add_action()'d to wp_ajax_dokan_save_attributes at PRIORITY 9, i.e. BEFORE Dokan's own handler (default priority 10) validates the nonce/capability. The callback reads $_POST['post_id'] and parse_str($_POST['data']) and then delete_post_meta / update_post_meta('_vi_woo_product_variation_swatches_product_attribute') on that post_id with NO nonce and NO capability/ownership check (the code even carries a phpcs:ignore WordPress.Security.NonceVerification.Missing). Because it runs at priority 9, it commits its write BEFORE Dokan's priority-10 auth check -> any logged-in user (subscriber+/any Dokan vendor) can delete or overwrite the swatch-attribute meta of an ARBITRARY product post_id they do not own. Same mechanism as metasync -> matches learned pattern [bac-csrf-early-priority-hook-runs-before-main-handler-auth]. CONFIG-DEPENDENT: only fires when Dokan (multi-vendor) is active (the action is Dokan's). IMPACT LOW-MEDIUM: limited to product-variation-swatch meta tampering across vendors/products (data integrity), not RCE/disclosure. Code-confirmed; dynamic PoC pending (needs Dokan).",
+  "code": "add_action('wp_ajax_dokan_save_attributes', [$this,'save_swatches_settings'], 9); // no nonce/cap; runs before Dokan's priority-10 check",
+  "refs": [
+    "https://wordpress.org/plugins/product-variations-swatches-for-woocommerce/"
+  ],
+  "first_seen": "2026-07-22T09:14:11Z",
+  "updated_at": "2026-07-22T09:14:11Z",
+  "history": [
+    {
+      "at": "2026-07-22T09:14:11Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "priority-9 hook on wp_ajax_dokan_save_attributes writes post meta on arbitrary post_id with no nonce/cap before Dokan's priority-10 auth."
+    }
+  ]
+}

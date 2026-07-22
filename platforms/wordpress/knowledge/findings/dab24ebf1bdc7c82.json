@@ -1,0 +1,57 @@
+{
+  "id": "dab24ebf1bdc7c82",
+  "target": "login-with-ajax",
+  "version": "4.5.1",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "admin/notices/admin-notices.php",
+  "line": 178,
+  "code": "if( empty($_REQUEST['nonce']) || !wp_verify_nonce($_REQUEST['nonce'], $_REQUEST['action'].$_REQUEST['notice'].get_current_user_id() ) ) die('Invalid Nonce');",
+  "source": "$_REQUEST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/notices/admin-notices.php\n+++ b/admin/notices/admin-notices.php\n@@ -178 +178 @@\n+\t\t// FIX: esc_html( $_REQUEST['nonce'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif( empty($_REQUEST['nonce']) || !wp_verify_nonce($_REQUEST['nonce'], $_REQUEST['action'].$_REQUEST['notice'].get_current_user_id() ) ) die('Invalid Nonce');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "061da0deb3f6a8fd053901d7445fa78d2aca35af4b94f258a1e123ddb588398b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:57:11.672245+00:00",
+  "updated_at": "2026-07-22T08:57:11.672254+00:00",
+  "attempts": 1,
+  "history": []
+}

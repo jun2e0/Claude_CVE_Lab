@@ -1,0 +1,57 @@
+{
+  "id": "48565786cc5f8454",
+  "target": "estatik",
+  "version": "4.3.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/classes/pages/admin/class-migration-page.php",
+  "line": 100,
+  "code": "$response['post_ids'] = $wpdb->get_col( \"SELECT ID FROM {$wpdb->posts} WHERE post_type='properties'\" );",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb->get_col, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/classes/pages/admin/class-migration-page.php\n+++ b/includes/classes/pages/admin/class-migration-page.php\n@@ -100 +100 @@\n+\t\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $response['post_ids'] )   /* never interpolate raw */\n \t\t\t\t\t\t$response['post_ids'] = $wpdb->get_col( \"SELECT ID FROM {$wpdb->posts} WHERE post_type='properties'\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2a3d9c406770678eef82a04c07aad547b34eff072a950209cc8ec8eba37a30d8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:53:20.197799+00:00",
+  "updated_at": "2026-07-22T08:53:20.197809+00:00",
+  "attempts": 1,
+  "history": []
+}
