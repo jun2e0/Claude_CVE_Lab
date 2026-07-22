@@ -1,0 +1,36 @@
+{
+  "id": "c3292ebc694e52b0",
+  "source": "manual-diagnosis",
+  "target": "inavii-social-feed-for-elementor",
+  "version": "3.0.4",
+  "vuln_class": "weak_randomness",
+  "cwe": "CWE-330",
+  "file": "includes/Legacy/RestApi/RestApiPublicAuthToken.php",
+  "line": 18,
+  "sink": "sha1(rand(20,30)) -> public auth token",
+  "source_input": "n/a (token generation)",
+  "guards": [],
+  "severity_hint": "low",
+  "status": "Confirmed",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "weak_randomness",
+  "rationale": "RestApiPublicAuthToken::get() generates the public REST auth token as sha1((string) rand(20,30)) -> the token can only be one of 11 precomputable values (sha1('20')..sha1('30')). It gates the Legacy front feed endpoints inavii/v1/front/feed and front/feed/loadMore via RestApiPublicAuth::isAuthorized (strict === against the option, so not type-jugglable, but the value space is 11). An unauthenticated attacker brute-forces all 11 in <1s (header Inavii-SF-Auth-Token). Matches learned pattern [weak-prng-for-security-token]. IMPACT = LOW: the gated endpoints render PUBLIC feed content (cached social posts) and take feed_id; no private data, no SSRF (reads LegacyFeedCacheReader, not a live attacker-URL fetch). The powerful admin routes (account, AccessToken, app/settings, delete/allData) default to current_user_can('manage_options') and are NOT gated by this token. V2 API (PublicRequestKey) correctly uses hash_hmac+hash_equals. Reported low / not independently submittable; recorded as a real-world hit validating the weak-prng-for-security-token pattern learned from the CVE study (DoLogin CVE-2026-14495).",
+  "code": "$token = sha1( (string) rand( 20, 30 ) );  update_option('inavii_social_feed_public_auth_token', $token);",
+  "refs": [
+    "https://wordpress.org/plugins/inavii-social-feed-for-elementor/"
+  ],
+  "first_seen": "2026-07-22T08:00:10Z",
+  "updated_at": "2026-07-22T08:00:10Z",
+  "history": [
+    {
+      "at": "2026-07-22T08:00:10Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "sha1(rand(20,30)) = 11-value token space; gates public feed render only (low impact)."
+    }
+  ]
+}
