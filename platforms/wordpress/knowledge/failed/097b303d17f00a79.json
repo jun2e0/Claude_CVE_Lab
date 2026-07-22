@@ -1,0 +1,52 @@
+{
+  "id": "097b303d17f00a79",
+  "target": "woocommerce-paypal-payments",
+  "version": "4.1.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "modules/ppcp-wc-gateway/src/Processor/OrderProcessor.php",
+  "line": 296,
+  "code": "$rows_inserted = $wpdb->query($wpdb->prepare(\"INSERT INTO {$table} ({$id_column}, meta_key, meta_value)\\n\\t\\t\\t\\tSELECT %d, '_ppcp_processing', %d\\n\\t\\t\\t\\tFROM (SELECT 1) AS dummy\\n\\t\\t\\t\\tWHERE NOT EXISTS (\\n\\t\\t\\t\\t\\tSELECT 1 FROM {$table} AS t WHERE t.{$id_column} = %d AND t.meta_key = '_ppcp_processing'\\n\\t\\t\\t\\t)\", $order_id, $expiration, $order_id));",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/modules/ppcp-wc-gateway/src/Processor/OrderProcessor.php\n+++ b/modules/ppcp-wc-gateway/src/Processor/OrderProcessor.php\n@@ -296 +296 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $rows_inserted )   /* never interpolate raw */\n         $rows_inserted = $wpdb->query($wpdb->prepare(\"INSERT INTO {$table} ({$id_column}, meta_key, meta_value)\\n\\t\\t\\t\\tSELECT %d, '_ppcp_processing', %d\\n\\t\\t\\t\\tFROM (SELECT 1) AS dummy\\n\\t\\t\\t\\tWHERE NOT EXISTS (\\n\\t\\t\\t\\t\\tSELECT 1 FROM {$table} AS t WHERE t.{$id_column} = %d AND t.meta_key = '_ppcp_processing'\\n\\t\\t\\t\\t)\", $order_id, $expiration, $order_id));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f29417d41df19acc0be50557580c74736271b56d1a65883fcd8b1ef15ea6f91a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T13:15:13.774656+00:00",
+  "updated_at": "2026-07-22T13:15:13.774725+00:00",
+  "attempts": 1,
+  "history": []
+}

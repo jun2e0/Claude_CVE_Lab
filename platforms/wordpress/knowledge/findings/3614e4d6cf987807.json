@@ -1,0 +1,40 @@
+{
+  "id": "3614e4d6cf987807",
+  "source": "manual-diagnosis",
+  "target": "autoptimize",
+  "version": "3.1.15.1",
+  "vuln_class": "open_redirect",
+  "cwe": "CWE-601",
+  "file": "classes/autoptimizeCache.php",
+  "line": 709,
+  "sink": "wp_redirect($fallback_target,302)  (NOT wp_safe_redirect)",
+  "source_input": "$_SERVER['REQUEST_URI'] (unauthenticated, front-end template_redirect)",
+  "guards": [
+    "none (unauth)",
+    "precondition: <cachedir>/js|css/autoptimize_fallback.* exists",
+    "option autoptimize_cache_fallback default '1'"
+  ],
+  "severity_hint": "low",
+  "status": "plausible",
+  "verdict": "likely_true_positive",
+  "confidence": "medium",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "open_redirect",
+  "rationale": "wordpress_notfound_fallback() is hooked to template_redirect (UNAUTHENTICATED, front-end) whenever autoptimizeCache::do_fallback() is true (option autoptimize_cache_fallback default '1'). It reads $original_request = strtok($_SERVER['REQUEST_URI'],'?') and, for a 404 whose path contains 'wp-content/cache/autoptimize' and ends in _<32hex>.(js|css), builds $fallback_target = preg_replace('/(.*)_(?:[a-z0-9]{32})\\.(js|css)$/','${1}_fallback.${2}',$original_request) and calls wp_redirect($fallback_target,302) -- NOT wp_safe_redirect, so the host is not validated. Because the greedy (.*) preserves the whole prefix of REQUEST_URI, a protocol-relative request such as GET //evil.com/wp-content/cache/autoptimize/js/x_<32hex>.js yields $fallback_target='//evil.com/wp-content/cache/autoptimize/js/x_fallback.js' -> browser follows Location: //evil.com/... off-site => unauthenticated open redirect (CWE-601). PRECONDITION: the local fallback file <AUTOPTIMIZE_CACHE_DIR>/js/autoptimize_fallback.js (or css) must exist (created once the fallback path has been exercised). RESIDUAL DOUBT: redirect_canonical also runs at template_redirect prio 10 and REQUEST_URI '//evil.com' normalization is server-dependent -> needs a dynamic PoC in the lab to confirm the Location header actually goes off-site. Pattern: unvalidated wp_redirect with request-derived host smuggled as protocol-relative //host via the REQUEST_URI path. SEVERITY low (open redirect; conditional on fallback file; phishing/redirect only).",
+  "code": "wp_redirect( $fallback_target, 302 ); // $fallback_target derived from REQUEST_URI, host not validated",
+  "refs": [
+    "https://wordpress.org/plugins/autoptimize/"
+  ],
+  "first_seen": "2026-07-22T13:24:01Z",
+  "updated_at": "2026-07-22T13:24:01Z",
+  "history": [
+    {
+      "at": "2026-07-22T13:24:01Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "unauth template_redirect 404 fallback uses wp_redirect (not safe) on REQUEST_URI-derived target preserving protocol-relative //host; dynamic PoC pending."
+    }
+  ]
+}
