@@ -186,6 +186,22 @@
       "why_engines_miss": "An auth check exists, but it trusts spoofable input (a request header) and/or the misconfiguration path fails OPEN instead of closed. Detecting it needs trust-boundary reasoning (HTTP headers are attacker-controlled unless a trusted proxy strips/sets them) and spotting fail-open defaults, not sink/guard presence.",
       "detection_hint": "Flag any auth path that derives identity from $_SERVER['HTTP_*']/getallheaders() (X-Remote-User, X-Forwarded-User, mail, eppn, uid) to establish a session. Verify (a) the header is trusted ONLY when a shared secret / anti-spoofing key is present, and (b) the code FAILS CLOSED (denies) when that key is absent/misconfigured. Also flag IP/identity from X-Forwarded-For used for auth decisions.",
       "example": "shibboleth 2.5.4: HTTP header identity mode enabled without an anti-spoofing key does not fail closed -> any request carrying identity headers is treated as authenticated (CVE-2026-12281, CWE-287)."
+    },
+    {
+      "name": "sqli-order-by-column-injection-not-parameterizable",
+      "vuln_class": "sqli",
+      "pattern": "A request parameter naming a SORT COLUMN or DIRECTION (orderby, order_by, sort, sort_field, order, dir, column) is interpolated into the ORDER BY clause / a column position of a SQL query. $wpdb->prepare()'s %s/%d CANNOT parameterize a column name or ASC/DESC, so developers interpolate it raw -> SQLi. Commonly on list/search/export/admin-table endpoints, sometimes low/no auth.",
+      "why_engines_miss": "prepare() is often present elsewhere in the query so it 'looks parameterized', but the orderby/column slot is raw -- a place prepare fundamentally cannot cover. Requires spotting that a column/direction (not a value) comes from input.",
+      "detection_hint": "Flag any orderby/order_by/sort/sort_field/order/dir/column request param reaching ORDER BY or a column/table-name slot without an ALLOWLIST of permitted columns + a fixed ASC/DESC map. The only safe fix is allowlisting; prepare does not help. Confirm with time-based (SLEEP) or boolean/UNION.",
+      "example": "seo-booster 7.3.1 sort_field (CVE-2026-15458) & orderby (CVE-2026-15445); dc-woocommerce-multi-vendor 5.0.9 order_by (CVE-2026-12941) -- all ORDER BY column injection."
+    },
+    {
+      "name": "wp-query-arg-sqli-untrusted-param",
+      "vuln_class": "sqli",
+      "pattern": "A plugin/theme passes UNTRUSTED request input into a WP_Query / get_posts / WP_User_Query argument that core builds into SQL assuming it was pre-sanitized -- notably author__not_in / author__in / post__in / post__not_in / post_parent__in (expected to be arrays of ints) or a raw orderby / meta_query key. A crafted string in place of the int-array injects SQL.",
+      "why_engines_miss": "The sink is WP_Query (a normal high-level API), not a $wpdb string, so $wpdb-focused taint/semgrep miss it. The bug is handing raw request input to an arg core assumes is a sanitized int array.",
+      "detection_hint": "Flag WP_Query/get_posts/WP_User_Query calls whose author__not_in/author__in/post__in/post__not_in/post_parent__in/orderby/meta_query args derive from request input without absint / array_map('intval') / allowlist. Core hardened author__not_in in 6.8.6/6.9.5/7.0.2 but plugins passing raw input remain the trigger.",
+      "example": "WordPress core 6.8.x<6.8.6: author__not_in of WP_Query not properly sanitised -> SQLi when a plugin/theme passes untrusted input (CVE-2026-60137, CWE-89)."
     }
   ]
 }
