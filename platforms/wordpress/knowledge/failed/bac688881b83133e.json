@@ -1,0 +1,52 @@
+{
+  "id": "bac688881b83133e",
+  "target": "paid-member-subscriptions",
+  "version": "3.0.8",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "includes/features/discount-codes/includes/class-discount-code.php",
+  "line": 236,
+  "code": "wp_redirect( admin_url( 'post.php?action=edit&post=' . $new_id ) );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [interprocedural (param $post_id)]: taint reaches wp_redirect",
+  "diff": "--- a/includes/features/discount-codes/includes/class-discount-code.php\n+++ b/includes/features/discount-codes/includes/class-discount-code.php\n@@ -236 +236 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $new_id, home_url() ) )\n wp_redirect( admin_url( 'post.php?action=edit&post=' . $new_id ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [interprocedural (param $post_id)]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "320ef56383b3e211acdc243cbb25adeeb10697b3b6a48eb9ab84f4cc4f8a7119",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T09:41:31.596521+00:00",
+  "updated_at": "2026-07-22T09:41:31.596530+00:00",
+  "attempts": 1,
+  "history": []
+}

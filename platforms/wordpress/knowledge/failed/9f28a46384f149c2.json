@@ -1,0 +1,60 @@
+{
+  "id": "9f28a46384f149c2",
+  "target": "wp-compress-image-optimizer",
+  "version": "7.10.09",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "addons/v2/v2-callback.php",
+  "line": 2739,
+  "code": "$resp = wp_remote_get($bytes_url, [",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/addons/v2/v2-callback.php\n+++ b/addons/v2/v2-callback.php\n@@ -2739 +2739 @@\n+// FIX: wp_http_validate_url( $resp ) + host allowlist before the request\n $resp = wp_remote_get($bytes_url, [\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4ebb5df19699272cc4a0d1a688ee6668c17fa3a8469e1aade3280e6de77af236",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T09:51:01.970042+00:00",
+  "updated_at": "2026-07-22T09:58:48.688352+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T09:58:48.688365+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST routes are __return_true but the handler verifies an HMAC signature (wpc_v2_verify_hmac($sig,$body,60)) before the SSRF/path sinks; $bytes_url/$output_path come from the HMAC-signed body. Not attacker-forgeable."
+    }
+  ],
+  "manual_review": "REST routes are __return_true but the handler verifies an HMAC signature (wpc_v2_verify_hmac($sig,$body,60)) before the SSRF/path sinks; $bytes_url/$output_path come from the HMAC-signed body. Not attacker-forgeable."
+}

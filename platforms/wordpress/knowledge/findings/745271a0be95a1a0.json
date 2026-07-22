@@ -1,0 +1,57 @@
+{
+  "id": "745271a0be95a1a0",
+  "target": "shortpixel-adaptive-images",
+  "version": "3.11.5",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/actions/page.actions.class.php",
+  "line": 32,
+  "code": "$response = call_user_func( [ Actions::class, 'handle' . $page ], isset( $data ) ? $data : null );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/actions/page.actions.class.php\n+++ b/includes/actions/page.actions.class.php\n@@ -32 +32 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $response ) + allowlist\n \t\t\t\t$response = call_user_func( [ Actions::class, 'handle' . $page ], isset( $data ) ? $data : null );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f4f7edc9c3bdcbf0892906de0bc7fba0c26d77f3bc544898e0aa865a5758f088",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T09:51:36.073199+00:00",
+  "updated_at": "2026-07-22T09:51:36.073209+00:00",
+  "attempts": 1,
+  "history": []
+}
