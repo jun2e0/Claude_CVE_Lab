@@ -122,6 +122,14 @@
       "detection_hint": "Flag sanitize_text_field/sanitize_textarea_field(wp_unslash(...)) (or plain wp_unslash) whose result lands in a $wpdb string query. The presence of wp_unslash is the tell that magic-quotes protection was removed.",
       "reachability": "Watch for handlers gated only by a nonce (check_ajax_referer/wp_verify_nonce) with NO capability check: for logged-out users the nonce is a public CSRF token rendered on the shortcode/widget page and identical for all anon users, so the endpoint is effectively unauthenticated. Also check how the handler is registered (custom action param like mipl_action=... gating an init hook).",
       "example": "mipl-stockist-store-locator 1.3.4 mipl_get_stores_html (class-mipl-stockist-stores.php:318-320,352) -> CONFIRMED unauth time-based blind SQLi via mipl_sl_distance/latitude/longitude."
+    },
+    {
+      "name": "bac-authz-keyed-on-post-status-not-capability",
+      "vuln_class": "broken_access_control",
+      "pattern": "A block/shortcode render callback (or endpoint) that exposes sensitive data (form submissions, private/members content, tokens) decides authorization by POST STATUS or a design-intent flag ('publish' == public) instead of the acting user's capability. A capability check may exist but is gated to a narrow branch (draft/preview / non-published). Any low-privileged role that can PUBLISH posts (Author) can then trigger the 'make it public' path that only an admin should be able to choose.",
+      "why_engines_miss": "No tainted input->dangerous-sink, so taint engines (1/2) are blind. Engine 4 hunts for MISSING guards on unauth/low-priv handlers, but here a guard EXISTS — it just has the wrong CONDITION (post_status!=publish), so the handler looks guarded. The bug is the guard's predicate leaving the author-publish branch un-checked, which needs reading the branch logic, not just presence/absence of a guard.",
+      "detection_hint": "When a renderer/endpoint exposes private data and its capability check is wrapped in `if ($post->post_status !== 'publish')` / draft / preview, ask: can a low-priv author reach the UN-gated (published) branch by simply publishing a post with this block/shortcode? Treat any 'publicly display private data' toggle reachable via author-can-publish as broken access control. Also flag authorization decided by content state (post_status/visibility) rather than by current_user_can.",
+      "example": "ninja-forms 3.14.8 blocks/bootstrap.php:59-77 submissions-table render_callback -> Author publishes a post with the block -> unauthenticated visitors get a form-scoped token and read stored submissions (CVE-2026-65050, CWE-862)."
     }
   ]
 }
