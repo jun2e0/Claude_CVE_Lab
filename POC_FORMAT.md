@@ -56,13 +56,12 @@ poc/
 ### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan 제출양식, 영문 값 + 한글 병기)
 일반 advisory가 아니라 **두 플랫폼 제출 폼에 그대로 옮겨 담도록** 필드별로 맞춘 문서. 아래 순서 고정:
 1. 제목 `# Submission Pack — <plugin> ≤ <ver> · <요약>` + `### Patchstack + WPScan · English & 한국어 (one document)`
-2. 공개원칙 경고(EN+KO): 벤더 선통지 → 패치/~90일 유예, 제출 값은 영어, 한국어는 이해용
-3. `## 0. Shared facts / 공통 정보` 표 — Component/Slug/WordPress.org/Affected/Class(CWE)/Access(권한요건)/Precondition/**CVSS 3.1 벡터+점수**/File(:line)/Researcher + One-line 요약(EN+KO)
-4. `# A. PATCHSTACK — English` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class(A01 등) · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix) · Checkboxes
-5. `# A′. PATCHSTACK — 한국어 설명` — 필드→값 표(값은 영어로 제출) + 한글 설명/재현/원인
-6. `# B. WPSCAN — English` — 폼 필드별: Title · Vulnerability type · Affected plugin(s) · Affected theme(s)(플러그인이면 비움) · Min Required Access · Published date · Description · PoC(cURL) · Reference URLs · Checkboxes
-7. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
-8. `## Pre-submit checklist / 제출 전 체크리스트` (EN+KO)
+2. `## 0. Shared facts / 공통 정보` 표 — Component/Slug/WordPress.org/Affected/Class(CWE)/Access(권한요건)/Precondition/**CVSS 3.1 벡터+점수**/File(:line)/Researcher + One-line 요약(EN+KO)
+3. `# A. PATCHSTACK — English` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class(A01 등) · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix) · Checkboxes
+4. `# A′. PATCHSTACK — 한국어 설명` — 필드→값 표(값은 영어로 제출) + 한글 설명/재현/원인
+5. `# B. WPSCAN — English` — 폼 필드별: Title · Vulnerability type · Affected plugin(s) · Affected theme(s)(플러그인이면 비움) · Min Required Access · Published date · Description · PoC(cURL) · Reference URLs · Checkboxes
+6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
+- 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
 - 분리형도 허용: 원하면 `submit_patchstack_EN.md`/`_KO.md`/`submit_wpscan_EN.md`/`_KO.md` 4파일로 쪼개도 내용 동일.
 
