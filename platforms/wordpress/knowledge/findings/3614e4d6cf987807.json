@@ -15,9 +15,9 @@
     "option autoptimize_cache_fallback default '1'"
   ],
   "severity_hint": "low",
-  "status": "plausible",
-  "verdict": "likely_true_positive",
-  "confidence": "medium",
+  "status": "partially_confirmed",
+  "verdict": "confirmed_sink_conditionally_exploitable",
+  "confidence": "high",
   "engines": [
     "engine1-manual"
   ],
@@ -28,13 +28,36 @@
     "https://wordpress.org/plugins/autoptimize/"
   ],
   "first_seen": "2026-07-22T13:24:01Z",
-  "updated_at": "2026-07-22T13:24:01Z",
+  "updated_at": "2026-07-22T13:54:00Z",
   "history": [
     {
       "at": "2026-07-22T13:24:01Z",
       "engine": "engine1-manual",
       "verdict": "likely_true_positive",
       "evidence": "unauth template_redirect 404 fallback uses wp_redirect (not safe) on REQUEST_URI-derived target preserving protocol-relative //host; dynamic PoC pending."
+    },
+    {
+      "at": "2026-07-22T13:54:00Z",
+      "engine": "engine3-dynamic",
+      "verdict": "confirmed_sink_conditionally_exploitable",
+      "evidence": "Unit test: handler emits //evil.com 302 (off-site). Default-config HTTP test: redirect_canonical pre-empts with same-host 301. Low-sev conditional open redirect."
     }
-  ]
+  ],
+  "dynamic": {
+    "at": "2026-07-22T13:54:00Z",
+    "lab": "local docker wordpress:latest, Apache 2.4.68, PHP 8.3",
+    "sink_unit_test": {
+      "method": "hooked wp_redirect filter + forced is_404 at template_redirect prio 8 + called autoptimizeCache::wordpress_notfound_fallback() directly with REQUEST_URI=//evil.com/wp-content/cache/autoptimize/js/x_<32a>.js and fallback file present",
+      "result": "AO_REDIRECT_LOCATION=//evil.com/wp-content/cache/autoptimize/js/x_fallback.js ; STATUS=302 ; OFFSITE=YES",
+      "conclusion": "SINK CONFIRMED: the handler computes a protocol-relative off-site 302 from the attacker-controlled REQUEST_URI host (wp_redirect, no host validation)."
+    },
+    "default_config_test": {
+      "method": "same crafted request with core redirect_canonical ENABLED (stock config)",
+      "result": "Location: http://localhost:8080/evil.com/wp-content/cache/autoptimize/js/x_<32a>.js/  (301, SAME-HOST; // collapsed to /, kept original filename not _fallback)",
+      "conclusion": "redirect_canonical (core, template_redirect, registered before autoptimize) PRE-EMPTS the handler and normalizes //host to a same-site path -> attacker gets a harmless same-origin redirect on a stock install."
+    },
+    "request_uri_probe": "confirmed //evil.com survives intact in $_SERVER['REQUEST_URI'] (Apache did not merge the leading //).",
+    "net": "Exploitable off-site open redirect ONLY where core redirect_canonical is absent/removed (some headless/SEO/custom setups) AND the autoptimize fallback file exists AND the request 404s. On a default WP install it is neutralized by redirect_canonical. Severity LOW."
+  },
+  "fix": "Use wp_safe_redirect() instead of wp_redirect() at autoptimizeCache.php:709 (defense-in-depth; closes it regardless of redirect_canonical)."
 }
