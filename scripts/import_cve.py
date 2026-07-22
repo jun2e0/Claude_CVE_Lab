@@ -36,6 +36,22 @@ CWE_CLASS = {
     "CWE-266": "privilege_escalation", "CWE-268": "privilege_escalation",
 }
 
+# "different angle" map: classes we deliberately excluded / never learned in the T1+T2 runs.
+OTHER_CWE_CLASS = {
+    "CWE-352": "csrf",
+    "CWE-601": "open_redirect",
+    "CWE-200": "info_disclosure", "CWE-213": "info_disclosure",
+    "CWE-359": "info_disclosure", "CWE-538": "info_disclosure",
+    "CWE-611": "xxe",
+    "CWE-1336": "ssti", "CWE-1334": "ssti",
+    "CWE-362": "race_condition", "CWE-367": "race_condition",
+    "CWE-330": "weak_randomness", "CWE-338": "weak_randomness", "CWE-331": "weak_randomness",
+    "CWE-697": "type_juggling",
+    "CWE-522": "credential_exposure", "CWE-312": "credential_exposure",
+    "CWE-319": "credential_exposure", "CWE-256": "credential_exposure",
+    "CWE-798": "hardcoded_credentials",
+}
+
 NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
 
@@ -123,8 +139,11 @@ def main():
     ap.add_argument("--resolve", action="store_true", help="pre-resolve missing wp.org slugs (slow)")
     ap.add_argument("--offset-days", type=int, default=0, dest="offset_days",
                     help="shift the window back N days (e.g. 120 = the previous 120-day window)")
+    ap.add_argument("--other", action="store_true",
+                    help="different angle: filter to the classes we excluded/never learned (CSRF/redirect/info-disc/XXE/SSTI/race/crypto/type-juggling/creds)")
     a = ap.parse_args()
 
+    cmap = OTHER_CWE_CLASS if a.other else CWE_CLASS
     raw = fetch(a.days, a.keyword, a.offset_days)
     rows = []
     for v in raw:
@@ -134,7 +153,7 @@ def main():
             continue  # skip themes/core
         cwes = [dd["value"] for w in cve.get("weaknesses", [])
                 for dd in w.get("description", []) if dd["value"].startswith("CWE-")]
-        cls = next((CWE_CLASS[c] for c in cwes if c in CWE_CLASS), None)
+        cls = next((cmap[c] for c in cwes if c in cmap), None)
         if not cls:
             continue  # not one of our target classes
         name = ""
@@ -148,7 +167,7 @@ def main():
         rows.append({
             "cve": cve["id"],
             "published": cve.get("published", ""),
-            "cwe": next((c for c in cwes if c in CWE_CLASS), cwes[0] if cwes else ""),
+            "cwe": next((c for c in cwes if c in cmap), cwes[0] if cwes else ""),
             "vuln_class": cls,
             "slug": _slug(cve),
             "plugin_name": name,
