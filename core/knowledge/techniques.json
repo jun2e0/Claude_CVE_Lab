@@ -202,6 +202,29 @@
       "why_engines_miss": "The sink is WP_Query (a normal high-level API), not a $wpdb string, so $wpdb-focused taint/semgrep miss it. The bug is handing raw request input to an arg core assumes is a sanitized int array.",
       "detection_hint": "Flag WP_Query/get_posts/WP_User_Query calls whose author__not_in/author__in/post__in/post__not_in/post_parent__in/orderby/meta_query args derive from request input without absint / array_map('intval') / allowlist. Core hardened author__not_in in 6.8.6/6.9.5/7.0.2 but plugins passing raw input remain the trigger.",
       "example": "WordPress core 6.8.x<6.8.6: author__not_in of WP_Query not properly sanitised -> SQLi when a plugin/theme passes untrusted input (CVE-2026-60137, CWE-89)."
+    },
+    {
+      "name": "file-upload-tp-missing-extension-mime-allowlist",
+      "vuln_class": "file_upload",
+      "pattern": "An upload handler saves a request-supplied file WITHOUT an extension/MIME ALLOWLIST (no wp_check_filetype_and_ext against an image/media whitelist; a blocklist that misses .phtml/.php5/.pht/.phar; or the save path lets the attacker choose the final extension). Result: webshell / arbitrary PHP upload -> RCE. Frequently reachable unauth (wp_ajax_nopriv upload) or by low-priv.",
+      "why_engines_miss": "Inverse of file-upload-fp-wp_check_filetype-extension-whitelist. TRUE positive when there is NO allowlist, a blocklist-only check, an attacker-chosen final extension, or double-extension not neutralized. Requires following to the ACTUAL save and the executable path, not just seeing an upload call.",
+      "detection_hint": "For upload handlers, confirm: sanitize_file_name + wp_check_filetype_and_ext against an explicit media allowlist + die on empty/other ext, and a save dir where the final extension can't be attacker-controlled. Missing any -> likely real upload->RCE. Check auth level (nopriv?).",
+      "example": "profilepress/wp-user-avatar 4.16.18 arbitrary file upload (CVE-2026-13352); customer-reviews-woocommerce 5.113.0 unauth media upload, no auth/cap/nonce (CVE-2026-12684)."
+    },
+    {
+      "name": "object-injection-tp-untrusted-input-with-pop-chain",
+      "vuln_class": "deserialize",
+      "pattern": "unserialize()/maybe_unserialize() runs on ATTACKER-CONTROLLABLE bytes -- raw request input, OR data an attacker can store via a public endpoint (public form field, settable user meta) that is later re-deserialized -- and a POP gadget chain exists (plugin/dependency/core). Unauth PHP Object Injection -> file write/delete, SQLi, or RCE via the chain.",
+      "why_engines_miss": "TRUE-positive counterpart to the object-injection-fp-* patterns. Real (not magic-quotes/get_option FP) ONLY when the deserialized bytes are attacker-controlled: unserialize(wp_unslash($_POST)), or a value stored via a public endpoint and re-deserialized without re-serialization. Verify the write-path of the stored value AND a usable gadget (__destruct/__wakeup).",
+      "example": "newsletters 4.15: deserializes untrusted input stored through a public form -> unauth PHP object injection via a POP chain (CVE-2026-12583, CWE-502)."
+    },
+    {
+      "name": "path-traversal-unvalidated-path-file-op",
+      "vuln_class": "path_traversal",
+      "pattern": "A request-supplied value (filename, path, 'family'/'file'/'tmp_name'/'path' param, form file-field value) is used to build a filesystem path for a file operation -- READ (file_get_contents/fopen/readfile/attach-to-email), WRITE/APPEND (fwrite/file_put_contents/move_uploaded_file), or DELETE (unlink) -- WITHOUT confining it to a safe base dir (no realpath()+prefix check, no basename/sanitize_file_name, ../ and absolute paths and null bytes not stripped).",
+      "why_engines_miss": "The file-op functions are legitimate; the flaw is the missing base-dir containment on a request-derived path. Regex taint may miss cross-function path building. Rate severity by OPERATION: read=source/secret disclosure, write/append=webshell/log staging, delete=integrity/DoS; and by auth level.",
+      "detection_hint": "Flag any file op whose path derives from request input without realpath()-startswith-allowed-base AND basename()/sanitize_file_name(). ../, leading /, and %00 must be neutralized. Follow request param -> path build -> file op across functions.",
+      "example": "bit-form 3.1.0 form file-field -> unauth arbitrary READ to email (CVE-2026-13693); gravityforms 2.10.4 gform_uploaded_files unauth (CVE-2026-12997); uncanny-automator 7.3.1.4 fr_token -> arbitrary DELETE (CVE-2026-15008); ninja-forms-excel-export 3.3.6 spreadsheet_export_tmp_name -> arbitrary WRITE (CVE-2026-15160)."
     }
   ]
 }
