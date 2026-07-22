@@ -170,6 +170,22 @@
       "why_engines_miss": "No dangerous sink; a user-controlled value (role/tier/plan/level/user_type) flows to wp_insert_user(['role'=>..])/set_role/add_role/update_user_meta with no allowlist check. Requires recognizing that a request param determines the assigned privilege.",
       "detection_hint": "On registration/profile-update handlers, flag any request param named role/tier/membership/level/plan/user_type that reaches set_role/add_role/wp_insert_user(role=)/update_user_meta without being validated against the form's allowed set. 'User picks their own role/tier.'",
       "example": "user-registration 5.2.3: public registration does not validate the submitted membership tier against the form's allowed tiers before assigning that tier's role -> unauth registers into an arbitrary privileged tier (CVE-2026-11961, CWE-269)."
+    },
+    {
+      "name": "arbitrary-option-update-via-unvalidated-settings-endpoint",
+      "vuln_class": "privilege_escalation",
+      "pattern": "A settings/save endpoint (REST/AJAX) calls update_option()/update_site_option()/update_user_meta() with an option NAME and/or a bulk settings array taken from the request WITHOUT allowlisting which keys may be written (and often with a weak/absent capability check). An attacker writes a security-critical option -- default_role, users_can_register, wp_user_roles, admin_email, siteurl, active_plugins -- to escalate privilege or take over the site.",
+      "why_engines_miss": "update_option is a legitimate call so taint sees no dangerous sink; engine4 may see SOME guard and pass it. The defect is the missing ALLOWLIST on the option key/value (attacker controls WHICH option) combined with insufficient capability. Requires recognizing the blast radius of an arbitrary option write.",
+      "detection_hint": "Flag settings/save endpoints where the option NAME or a bulk settings array originates from the request and reaches update_option/update_site_option without an allowlist, especially if reachable by low-priv/unauth. Then ask which security options become writable (default_role, users_can_register, user_roles, admin_email, siteurl). Arbitrary option write == site takeover.",
+      "example": "wpfunnels 3.12.8: update_settings() REST callback fails to validate the settings written -> arbitrary option update -> privilege escalation (CVE-2026-15103, CWE-269)."
+    },
+    {
+      "name": "trust-client-supplied-identity-header-fail-open",
+      "vuln_class": "auth_bypass",
+      "pattern": "An authentication integration (SSO / reverse-proxy / header-identity mode: Shibboleth, X-Remote-User, X-Forwarded-User, mail/eppn/uid headers) trusts a CLIENT-SUPPLIED HTTP header as the authenticated identity, and/or FAILS OPEN when a required anti-spoofing key/shared secret is missing or misconfigured -- treating any request that carries identity headers as an authenticated session. An attacker sends the header directly and is logged in as any user.",
+      "why_engines_miss": "An auth check exists, but it trusts spoofable input (a request header) and/or the misconfiguration path fails OPEN instead of closed. Detecting it needs trust-boundary reasoning (HTTP headers are attacker-controlled unless a trusted proxy strips/sets them) and spotting fail-open defaults, not sink/guard presence.",
+      "detection_hint": "Flag any auth path that derives identity from $_SERVER['HTTP_*']/getallheaders() (X-Remote-User, X-Forwarded-User, mail, eppn, uid) to establish a session. Verify (a) the header is trusted ONLY when a shared secret / anti-spoofing key is present, and (b) the code FAILS CLOSED (denies) when that key is absent/misconfigured. Also flag IP/identity from X-Forwarded-For used for auth decisions.",
+      "example": "shibboleth 2.5.4: HTTP header identity mode enabled without an anti-spoofing key does not fail closed -> any request carrying identity headers is treated as authenticated (CVE-2026-12281, CWE-287)."
     }
   ]
 }
