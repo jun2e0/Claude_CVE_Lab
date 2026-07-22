@@ -1,0 +1,38 @@
+{
+  "id": "58483617ef23c8aa",
+  "source": "manual-diagnosis",
+  "target": "metorik-helper",
+  "version": "2.1.5",
+  "vuln_class": "weak_randomness",
+  "cwe": "CWE-330",
+  "file": "inc/cart-data.php",
+  "line": 207,
+  "sink": "md5(time().rand(100,10000)) -> cart recovery token",
+  "source_input": "n/a (token generation)",
+  "guards": [
+    "remote validation by Metorik cloud API (limits brute-force)"
+  ],
+  "severity_hint": "low-medium",
+  "status": "Confirmed",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "weak_randomness",
+  "rationale": "generate_cart_token() returns md5( time() . rand(100, 10000) ) -> the cart-recovery token is derived from a predictable timestamp and a non-CSPRNG rand() over only 9,901 values (100..10000). The token identifies a shopper's abandoned cart and is consumed by the PUBLIC (permission_callback=__return_true) REST endpoint recover_cart_callback, which restore_cart()s the cart contents AND the customer email/billing_email into the session before redirecting to checkout. A predictable/low-entropy security token protecting cart + customer PII. Matches learned pattern [weak-prng-for-security-token]. PRACTICAL SEVERITY LOW-MEDIUM: the token is validated REMOTELY by the Metorik cloud API (restore_cart fetches cart data from Metorik by token), so an attacker cannot brute-force offline and online brute-force is rate-limited by Metorik; but the token is genuinely predictable (should use wp_generate_password/random_bytes) and, combined with a known cart-creation time, narrows the space to ~9,901 * time-window guesses. 2nd in-the-wild hit of the pattern (after inavii-social-feed sha1(rand(20,30))).",
+  "code": "return md5( time() . rand( 100, 10000 ) );  // cart recovery token",
+  "refs": [
+    "https://wordpress.org/plugins/metorik-helper/"
+  ],
+  "first_seen": "2026-07-22T10:46:23Z",
+  "updated_at": "2026-07-22T10:46:23Z",
+  "history": [
+    {
+      "at": "2026-07-22T10:46:23Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "cart recovery token md5(time().rand(100,10000)) -> predictable/low-entropy; gates cart+customer email via public recover endpoint; remote-validated."
+    }
+  ]
+}
