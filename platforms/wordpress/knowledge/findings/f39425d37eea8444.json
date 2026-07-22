@@ -1,0 +1,52 @@
+{
+  "id": "f39425d37eea8444",
+  "target": "geodirectory",
+  "version": "2.8.167",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/admin/settings/class-geodir-settings-cpt-cf.php",
+  "line": 2238,
+  "code": "$alter_result = $wpdb->query( $meta_field_add );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $field)]: taint reaches wpdb->query",
+  "diff": "--- a/includes/admin/settings/class-geodir-settings-cpt-cf.php\n+++ b/includes/admin/settings/class-geodir-settings-cpt-cf.php\n@@ -2238 +2238 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $alter_result )   /* never interpolate raw */\n $alter_result = $wpdb->query( $meta_field_add );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $field)]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "541841946f40cdba1ca5eb331c36a5d2efc15c1dd21b44d762d8116b8165e686",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:14:20.502886+00:00",
+  "updated_at": "2026-07-22T08:14:20.502895+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,52 @@
+{
+  "id": "ceabc84dc7cbb69a",
+  "target": "wp-data-access",
+  "version": "5.5.77",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "WPDataAccess/CSV_Files/WPDA_CSV_Import.php",
+  "line": 627,
+  "code": "unlink( WPDA::get_plugin_upload_dir() . $oldrow[0]->csv_real_file_name ); // phpcs:ignore",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/WPDataAccess/CSV_Files/WPDA_CSV_Import.php\n+++ b/WPDataAccess/CSV_Files/WPDA_CSV_Import.php\n@@ -627 +627 @@\n+// FIX: sanitize_file_name( basename( $oldrow[0] ) ) + base-dir containment check\n unlink( WPDA::get_plugin_upload_dir() . $oldrow[0]->csv_real_file_name ); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10c2c23195f8c8609c7ea4dc4a7e64a3cf7c0b5ae295dbcb7891978c5faf747f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:13:01.355158+00:00",
+  "updated_at": "2026-07-22T08:13:01.355168+00:00",
+  "attempts": 1,
+  "history": []
+}

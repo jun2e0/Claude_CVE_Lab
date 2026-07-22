@@ -1,0 +1,36 @@
+{
+  "id": "eab050e66cf092fa",
+  "source": "manual-diagnosis",
+  "target": "acf-frontend-form-element",
+  "version": "3.29.9",
+  "vuln_class": "broken_access_control",
+  "cwe": "CWE-862",
+  "file": "main/frontend/fields/general/class-delete-object.php",
+  "line": 115,
+  "sink": "wp_trash_post/wp_delete_post/wp_delete_user/wp_delete_term",
+  "source_input": "request",
+  "guards": [],
+  "severity_hint": "medium",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "broken_access_control",
+  "rationale": "delete_object() (wp_ajax + wp_ajax_nopriv frontend_admin/delete_object) skips the per-object capability check when $allowed_by_settings is true: `if(!current_user_can('edit_post',$id) && !$allowed_by_settings)`. $allowed_by_settings becomes true whenever the configured delete form loads and passes the frontend_admin/show_form filter (lines 48-64). So a delete form reachable by a lower-priv or logged-out (nopriv) visitor deletes its target post/user/term/product WITHOUT the user owning it. NONCE fea_delete_<key> is rendered in the page (obtainable). LIMIT: the target object id comes from fea_decrypt($_POST['_acf_objects']) which is AES-256-CBC keyed on wp_hash('fea_encrypt') (site secret) -> the attacker CANNOT forge an arbitrary object id, only replay the form's own encoded target. => real capability-bypass (relies on form 'allowed' setting instead of user capability) but CONFIG-DEPENDENT (needs an admin-published delete form on a public/low-priv page) and NOT arbitrary-object. Severity low-medium; UNCONFIRMED (would need a specific form config to demonstrate dynamically). Matches [engine4-broken-access-control-audit]; cousin of the 'nonce!=authz' family.",
+  "code": "if ( ! current_user_can( 'edit_post', $post_id ) && ! $allowed_by_settings ) { wp_send_json_error(...); }",
+  "refs": [
+    "https://wordpress.org/plugins/acf-frontend-form-element/"
+  ],
+  "first_seen": "2026-07-22T08:28:30Z",
+  "updated_at": "2026-07-22T08:28:30Z",
+  "history": [
+    {
+      "at": "2026-07-22T08:28:30Z",
+      "engine": "engine1-manual",
+      "verdict": "needs_review",
+      "evidence": "delete_object() (wp_ajax + wp_ajax_nopriv frontend_admin/delete_object) skips the per-object capability check when $allowed_by_settings is true: `if(!current_user_can('edit_post',$id) && !$allowed_by_"
+    }
+  ]
+}

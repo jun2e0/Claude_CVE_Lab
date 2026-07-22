@@ -1,0 +1,53 @@
+{
+  "id": "d47a97063c15942a",
+  "target": "wp-data-access",
+  "version": "5.5.77",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "WPDataAccess/Query_Builder/WPDA_Query_Builder.php",
+  "line": 387,
+  "code": "$wpdadb->query( $wpda_sqlquery );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->query with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query",
+  "diff": "--- a/WPDataAccess/Query_Builder/WPDA_Query_Builder.php\n+++ b/WPDataAccess/Query_Builder/WPDA_Query_Builder.php\n@@ -387 +387 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdadb )   /* never interpolate raw */\n $wpdadb->query( $wpda_sqlquery );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10c2c23195f8c8609c7ea4dc4a7e64a3cf7c0b5ae295dbcb7891978c5faf747f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:13:00.924966+00:00",
+  "updated_at": "2026-07-22T08:13:00.924974+00:00",
+  "attempts": 1,
+  "history": []
+}

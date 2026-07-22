@@ -1,0 +1,52 @@
+{
+  "id": "bce90ded60ee338e",
+  "target": "gamipress",
+  "version": "7.9.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/functions/user-earnings.php",
+  "line": 323,
+  "code": "return $wpdb->get_var( \"SELECT ue.date FROM {$user_earnings} AS ue WHERE {$where} ORDER BY ue.date DESC LIMIT 1\" );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $query)]: taint reaches wpdb->get_var",
+  "diff": "--- a/includes/functions/user-earnings.php\n+++ b/includes/functions/user-earnings.php\n@@ -323 +323 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->get_var( \"SELECT ue.date FROM {$user_earnings} AS ue WHERE {$where} ORDER BY ue.date DESC LIMIT 1\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $query)]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ce803219cffa56719440ab2ea9f42336e1ab96d7ecd0a14c4b90e9c844a528c8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:10:34.355597+00:00",
+  "updated_at": "2026-07-22T08:10:34.355609+00:00",
+  "attempts": 1,
+  "history": []
+}

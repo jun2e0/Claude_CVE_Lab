@@ -1,0 +1,52 @@
+{
+  "id": "f51fe3ebc5a4f55c",
+  "target": "geodirectory",
+  "version": "2.8.167",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/admin/class-geodir-admin-import-export.php",
+  "line": 895,
+  "code": "$all_objects         = $wpdb->get_results( $cols_sql );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $per_page/$post_type)]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/admin/class-geodir-admin-import-export.php\n+++ b/includes/admin/class-geodir-admin-import-export.php\n@@ -895 +895 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $all_objects )   /* never interpolate raw */\n $all_objects         = $wpdb->get_results( $cols_sql );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $per_page/$post_type)]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "541841946f40cdba1ca5eb331c36a5d2efc15c1dd21b44d762d8116b8165e686",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:14:20.334150+00:00",
+  "updated_at": "2026-07-22T08:14:20.334161+00:00",
+  "attempts": 1,
+  "history": []
+}

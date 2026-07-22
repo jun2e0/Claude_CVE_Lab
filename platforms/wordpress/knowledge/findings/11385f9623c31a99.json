@@ -1,0 +1,52 @@
+{
+  "id": "11385f9623c31a99",
+  "target": "wp-data-access",
+  "version": "5.5.77",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "WPDataAccess/Data_Dictionary/WPDA_Dictionary_Lists.php",
+  "line": 247,
+  "code": "$indexes_dbs = $wpdadb->get_results(",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $schema_name/$table_name)]: taint reaches wpdb->get_results",
+  "diff": "--- a/WPDataAccess/Data_Dictionary/WPDA_Dictionary_Lists.php\n+++ b/WPDataAccess/Data_Dictionary/WPDA_Dictionary_Lists.php\n@@ -247 +247 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $indexes_dbs )   /* never interpolate raw */\n $indexes_dbs = $wpdadb->get_results(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $schema_name/$table_name)]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10c2c23195f8c8609c7ea4dc4a7e64a3cf7c0b5ae295dbcb7891978c5faf747f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:13:01.437829+00:00",
+  "updated_at": "2026-07-22T08:13:01.437842+00:00",
+  "attempts": 1,
+  "history": []
+}

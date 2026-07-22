@@ -1,0 +1,61 @@
+{
+  "id": "1417c317235d5e1a",
+  "target": "wp-data-access",
+  "version": "5.5.77",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "WPDataAccess/API/WPDA_AI.php",
+  "line": 178,
+  "code": "$sql_cmd = $wpdadb->get_results( \"SHOW CREATE TABLE `{$table_name}`\", 'ARRAY_N' );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/WPDataAccess/API/WPDA_AI.php\n+++ b/WPDataAccess/API/WPDA_AI.php\n@@ -178 +178 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $sql_cmd )   /* never interpolate raw */\n $sql_cmd = $wpdadb->get_results( \"SHOW CREATE TABLE `{$table_name}`\", 'ARRAY_N' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10c2c23195f8c8609c7ea4dc4a7e64a3cf7c0b5ae295dbcb7891978c5faf747f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:13:00.880461+00:00",
+  "updated_at": "2026-07-22T08:28:30.773538+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T08:28:30.773563+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Route permission_callback=__return_true BUT the handler (hints) internally checks current_user_can_access()=current_user_is_admin() + token before the sink; and $table_name comes from the DB dictionary, not user input. Admin-only, not injectable."
+    }
+  ],
+  "manual_review": "Route permission_callback=__return_true BUT the handler (hints) internally checks current_user_can_access()=current_user_is_admin() + token before the sink; and $table_name comes from the DB dictionary, not user input. Admin-only, not injectable."
+}
