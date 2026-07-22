@@ -138,6 +138,22 @@
       "why_engines_miss": "There is no tainted-input -> dangerous-sink flow (the read/write DB calls are legitimate), so taint engines (1/2) are blind. Engine 4 catches missing guards, but a login/nonce gate LOOKS like a guard, so an IDOR (guard present but NOT object-scoped) slips past presence/absence checks. Detecting it requires reading whether the handler compares the object's owner to current_user (or checks a per-object capability), not just whether some guard exists.",
       "detection_hint": "For any authenticated handler that reads/writes by an id pulled from $_POST/$_GET/$_REQUEST/filter_input, ask: is there an OWNERSHIP or per-object capability check on that id? If the only gate is login+nonce and the id is trusted, it is IDOR. Prime suspects: export/download/view/update/delete handlers taking form_id/order_id/activity_id/booking_id/key.",
       "example": "READ: ninja-forms-excel-export 3.3.6 spreadsheet_export_form_id -> Subscriber downloads any form's stored submissions/PII as XLSX (CVE-2026-15159, CWE-639). WRITE: buddypress-media 4.7.11 rtm_change_activity_privacy -> Subscriber changes ANY activity's privacy by activity_id with no ownership check (CWE-639, dynamically confirmed in lab)."
+    },
+    {
+      "name": "multisite-site-scoped-cap-for-network-action",
+      "vuln_class": "broken_access_control",
+      "pattern": "On WordPress Multisite a handler performs a NETWORK-WIDE effect (delete/migrate all sites' data, drop shared tables, write a network option, loop get_sites/switch_to_blog) but its authorization is a SITE-SCOPED current_user_can. A subsite Administrator legitimately holds that per-site capability and can therefore trigger the network-wide action. Unsafe multisite defaults amplify the blast radius.",
+      "why_engines_miss": "The guard EXISTS (current_user_can), so presence/absence audits pass; the defect is a SCOPE mismatch — a site-level capability authorizing a network-level effect. Requires understanding multisite capability scoping and the action's blast radius, not just guard presence.",
+      "detection_hint": "On multisite-aware plugins, flag handlers whose effect spans all sites (get_sites/switch_to_blog loops, network option writes, shared-table drops, 'migration' routines) but whose guard is a per-site current_user_can rather than is_super_admin()/manage_network. Ask: what is the blast radius vs the scope of the checked capability?",
+      "example": "ninja-forms 3.14.8 (Multisite): a subsite Administrator triggers network-wide deletion of ALL Ninja Forms data via a site-scoped capability check + unsafe migration defaults (CVE-2026-65049, CWE-862)."
+    },
+    {
+      "name": "predictable-or-public-value-used-as-security-token",
+      "vuln_class": "auth_bypass",
+      "pattern": "A security-critical token (password-reset token, email/verify token, workflow token) is set to a PREDICTABLE or PUBLICLY-VISIBLE value instead of a secret random one — e.g. the reset token IS the session id ('sid')/user id/email/timestamp/sequential id, rendered in the page or URL. Anyone who can observe or guess the value completes the protected step -> account takeover / privilege escalation.",
+      "why_engines_miss": "No injection sink; it is a logic/crypto flaw in token GENERATION or COMPARISON (non-secret source, guessable value, loose == compare). Needs tracing where the token value originates and whether an attacker can see or brute-force it — invisible to taint and to guard-presence audits.",
+      "detection_hint": "Trace every security token to its SOURCE. Red flags: reset/verify token == session id / user id / email / timestamp / sequential id; token stored in a client-visible place (URL, hidden field, cookie the server also trusts); loose == compare; short OTP with no rate limit + plaintext storage. A token must be secret, random, single-use, and rate-limited.",
+      "example": "easy-form-builder 4.0.11: password recovery uses the publicly-visible 'sid' as the reset token (wp_emsfb_temp_links) -> unauthenticated privesc to Administrator (CVE-2026-13439, CWE-640). (Related OTP-brute variant: social-login 1.4.1 CVE-2026-13142 -> see otp-login-bypass-review-checklist.)"
     }
   ]
 }
