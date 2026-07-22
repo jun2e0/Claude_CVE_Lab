@@ -154,6 +154,22 @@
       "why_engines_miss": "No injection sink; it is a logic/crypto flaw in token GENERATION or COMPARISON (non-secret source, guessable value, loose == compare). Needs tracing where the token value originates and whether an attacker can see or brute-force it — invisible to taint and to guard-presence audits.",
       "detection_hint": "Trace every security token to its SOURCE. Red flags: reset/verify token == session id / user id / email / timestamp / sequential id; token stored in a client-visible place (URL, hidden field, cookie the server also trusts); loose == compare; short OTP with no rate limit + plaintext storage. A token must be secret, random, single-use, and rate-limited.",
       "example": "easy-form-builder 4.0.11: password recovery uses the publicly-visible 'sid' as the reset token (wp_emsfb_temp_links) -> unauthenticated privesc to Administrator (CVE-2026-13439, CWE-640). (Related OTP-brute variant: social-login 1.4.1 CVE-2026-13142 -> see otp-login-bypass-review-checklist.)"
+    },
+    {
+      "name": "oauth-bearer-token-not-bound-to-identity",
+      "vuln_class": "auth_bypass",
+      "pattern": "An integration (OAuth / API / MCP / SSO) accepts a bearer/access token as an authenticated session but does NOT bind the token to a specific WordPress user or privilege level -- any valid token is treated as a fixed high-priv identity (often admin). An attacker who obtains ANY valid token (e.g. by completing a public OAuth flow, or reusing a token minted for a low-priv purpose) acts with that privilege.",
+      "why_engines_miss": "The token IS validated so the endpoint looks authenticated and guard-presence audits pass; the defect is the MISSING binding token->specific-user/role. Detecting it means tracing what identity/capabilities a validated token resolves to, not whether a check exists.",
+      "detection_hint": "For any bearer/OAuth/API-token/MCP auth, check: does the token map to a SPECIFIC user id and THEIR capabilities, or does 'any valid token' grant a fixed (admin) identity? Flag 'accept any valid token as admin', tokens not scoped to a user, and public OAuth/SSO flows that yield privileged sessions.",
+      "example": "ai-copilot 1.5.4: OAuth access tokens not bound to a WP user; any valid token accepted as an administrator session -> unauth completes the public OAuth flow and executes privileged MCP tools as admin (CVE-2026-9810, CWE-287)."
+    },
+    {
+      "name": "self-assigned-role-or-tier-from-registration-input",
+      "vuln_class": "privilege_escalation",
+      "pattern": "A public registration/profile handler assigns a user ROLE or membership TIER from a request parameter WITHOUT validating it against an allowlist of form-permitted values. The attacker submits an arbitrary or high-privilege role/tier and self-escalates.",
+      "why_engines_miss": "No dangerous sink; a user-controlled value (role/tier/plan/level/user_type) flows to wp_insert_user(['role'=>..])/set_role/add_role/update_user_meta with no allowlist check. Requires recognizing that a request param determines the assigned privilege.",
+      "detection_hint": "On registration/profile-update handlers, flag any request param named role/tier/membership/level/plan/user_type that reaches set_role/add_role/wp_insert_user(role=)/update_user_meta without being validated against the form's allowed set. 'User picks their own role/tier.'",
+      "example": "user-registration 5.2.3: public registration does not validate the submitted membership tier against the form's allowed tiers before assigning that tier's role -> unauth registers into an arbitrary privileged tier (CVE-2026-11961, CWE-269)."
     }
   ]
 }
