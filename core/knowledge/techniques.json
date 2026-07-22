@@ -241,6 +241,30 @@
       "why_engines_miss": "Source is an unauth request (header/IP/search) and the sink is a separate admin-side render, a second-order flow across store+read that file-local taint misses. High impact because it runs in wp-admin.",
       "detection_hint": "Trace unauth-plantable data (request headers, IP, search, tracked events, public form fields) to any wp-admin render (analytics/logs/entries/list-tables) and check for esc_html/esc_attr. Unauth-plant + admin-view = high-severity stored XSS.",
       "example": "slimstat-analytics 5.5.0: visitor-controlled geolocation value echoed unescaped in the admin analytics reports (CVE-2026-12592)."
+    },
+    {
+      "name": "rce-arbitrary-callable-or-method-from-request",
+      "vuln_class": "rce",
+      "pattern": "A handler invokes a function or object METHOD whose NAME comes from the request -- call_user_func($_REQUEST[..]), $obj->{$_POST['method']}(), [$obj,$var](), a router mapping a request 'action'/'method' key to an arbitrary callable, or user keys mapped into an internal placeholder/dispatch -- WITHOUT an allowlist of permitted callables. An attacker calls arbitrary plugin/WP/PHP functions -> RCE / privileged actions.",
+      "why_engines_miss": "call_user_func / dynamic dispatch is a legitimate pattern; the flaw is the callable NAME being attacker-controlled. This is the TRUE-positive opposite of the common FP where the callable is a HARDCODED map value and only the DATA arg is tainted (e.g. buddypress call_user_func($fixed_cb,$data)). Here the name/key itself is request input.",
+      "detection_hint": "Flag call_user_func/call_user_func_array / $obj->$var() / [$obj,$var]() / variable-variables where the function/method name derives from request input without an allowlist. Suspect routers with action=>method maps that accept arbitrary method names, and 'key -> placeholder' mappers.",
+      "example": "reviewx 2.2.12 arbitrary method calls in a REST controller (CVE-2025-10679); kali-forms 2.4.9 form_process maps user keys into internal placeholders -> code exec (CVE-2026-3584)."
+    },
+    {
+      "name": "rce-do_shortcode-on-user-input",
+      "vuln_class": "rce",
+      "pattern": "do_shortcode() / apply_shortcodes() (or a shortcode-rendering helper) is called on ATTACKER-CONTROLLED input, letting the attacker execute ARBITRARY registered shortcodes with chosen attributes. Depending on installed plugins, shortcodes become gadgets (file include, DB/form actions, privileged operations, code-exec). Often reachable unauth/low-priv via an AJAX/search endpoint with no capability check.",
+      "why_engines_miss": "do_shortcode is legitimate for rendering trusted content; the vuln is feeding it RAW request input. Any registered shortcode across all active plugins becomes an attacker-usable gadget, so impact depends on the installed set.",
+      "detection_hint": "Flag do_shortcode()/apply_shortcodes() whose argument derives from request input (search term, message, field) reachable by low/no auth. Enumerate installed shortcodes as potential gadgets; missing capability check on the endpoint raises severity.",
+      "example": "task-manager 3.0.2 arbitrary shortcode execution via 'search' AJAX, missing capability check in callback_search() (CVE-2026-4004); ARForms 1.7.2 arbitrary shortcode execution (CVE-2024-13785)."
+    },
+    {
+      "name": "ssrf-user-controlled-url-to-outbound-request",
+      "vuln_class": "ssrf",
+      "pattern": "A request parameter (url, endpoint, callback, target, host) flows into an outbound request -- wp_remote_get/post, curl_exec, file_get_contents('http..'), WP_Http -- WITHOUT host/scheme validation (no wp_http_validate_url, no host allowlist, no loopback/link-local/private-range block). Reachable via AJAX/REST, sometimes unauth. Attacker reaches internal services (169.254.169.254 metadata, localhost admin, internal APIs), scans the internal network, or exfiltrates.",
+      "why_engines_miss": "Generalized TRUE-positive counterpart to ssrf-fp-fixed-host-api-integration (fixed host = FP) and broader than ssrf-via-nonce-gated-url-proxy (a proxy that echoes the body). Real whenever the attacker controls the HOST/scheme and there is no allowlist/validation. Rate by auth level and whether the response is reflected (blind vs full-read SSRF).",
+      "detection_hint": "Flag wp_remote_*/curl_exec/file_get_contents where the URL HOST derives from request input without wp_http_validate_url + a host allowlist + private-range blocking. Admin-only SSRF is lower severity than unauth; a reflected body is worse than blind.",
+      "example": "performance-monitor 1.0.6 /curl_data 'url' param (CVE-2026-1648); mimetypes-link-icons 3.2.20 (CVE-2026-1313); wowoptin/optin 1.4.29 unauth REST integration-action (CVE-2026-4302). Proxy-echo variant: content-syndication-toolkit redux_p (CVE-2026-3478) -> ssrf-via-nonce-gated-url-proxy."
     }
   ]
 }

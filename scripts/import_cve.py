@@ -92,8 +92,8 @@ def resolve_slug(name):
     return slug
 
 
-def fetch(days, keyword):
-    end = datetime.utcnow()
+def fetch(days, keyword, offset_days=0):
+    end = datetime.utcnow() - timedelta(days=offset_days)
     start = end - timedelta(days=days)
     out = []
     idx = 0
@@ -121,9 +121,11 @@ def main():
     ap.add_argument("--keyword", default="wordpress plugin")
     ap.add_argument("--out", default="cve_backlog.json")
     ap.add_argument("--resolve", action="store_true", help="pre-resolve missing wp.org slugs (slow)")
+    ap.add_argument("--offset-days", type=int, default=0, dest="offset_days",
+                    help="shift the window back N days (e.g. 120 = the previous 120-day window)")
     a = ap.parse_args()
 
-    raw = fetch(a.days, a.keyword)
+    raw = fetch(a.days, a.keyword, a.offset_days)
     rows = []
     for v in raw:
         cve = v["cve"]
