@@ -141,40 +141,62 @@ def main():
                     help="shift the window back N days (e.g. 120 = the previous 120-day window)")
     ap.add_argument("--other", action="store_true",
                     help="different angle: filter to the classes we excluded/never learned (CSRF/redirect/info-disc/XXE/SSTI/race/crypto/type-juggling/creds)")
+    ap.add_argument("--classes", default="",
+                    help="comma list of vuln_class to keep (e.g. xxe,ssti,type_juggling). Narrows the CWE map result to only these classes -- use for rare classes that need many windows to accumulate.")
+    ap.add_argument("--windows", type=int, default=1,
+                    help="sweep N consecutive --days windows going back from --offset-days, deduping by CVE (accumulate rare classes across history). NVD caps each window at 120 days.")
     a = ap.parse_args()
 
     cmap = OTHER_CWE_CLASS if a.other else CWE_CLASS
-    raw = fetch(a.days, a.keyword, a.offset_days)
-    rows = []
-    for v in raw:
-        cve = v["cve"]
-        desc = _english(cve)
-        if "plugin" not in desc.lower():
-            continue  # skip themes/core
-        cwes = [dd["value"] for w in cve.get("weaknesses", [])
-                for dd in w.get("description", []) if dd["value"].startswith("CWE-")]
-        cls = next((cmap[c] for c in cwes if c in cmap), None)
-        if not cls:
-            continue  # not one of our target classes
-        name = ""
-        for pat in (r"The (.+?) plugin for WordPress",
-                    r"The (.+?) (?:plugin|Plugin)\b",
-                    r"^(.+?) (?:plugin )?for WordPress"):
-            m = re.search(pat, desc)
-            if m:
-                name = m.group(1).strip()
-                break
-        rows.append({
-            "cve": cve["id"],
-            "published": cve.get("published", ""),
-            "cwe": next((c for c in cwes if c in cmap), cwes[0] if cwes else ""),
-            "vuln_class": cls,
-            "slug": _slug(cve),
-            "plugin_name": name,
-            "affected_version": _version(desc),
-            "desc": desc,
-            "refs": [r["url"] for r in cve.get("references", [])][:4],
-        })
+    want = {c.strip() for c in a.classes.split(",") if c.strip()}  # empty = keep all mapped classes
+
+    def build_rows(raw):
+        out = []
+        for v in raw:
+            cve = v["cve"]
+            desc = _english(cve)
+            if "plugin" not in desc.lower():
+                continue  # skip themes/core
+            cwes = [dd["value"] for w in cve.get("weaknesses", [])
+                    for dd in w.get("description", []) if dd["value"].startswith("CWE-")]
+            cls = next((cmap[c] for c in cwes if c in cmap), None)
+            if not cls:
+                continue  # not one of our target classes
+            if want and cls not in want:
+                continue  # narrowed to specific rare classes
+            name = ""
+            for pat in (r"The (.+?) plugin for WordPress",
+                        r"The (.+?) (?:plugin|Plugin)\b",
+                        r"^(.+?) (?:plugin )?for WordPress"):
+                m = re.search(pat, desc)
+                if m:
+                    name = m.group(1).strip()
+                    break
+            out.append({
+                "cve": cve["id"],
+                "published": cve.get("published", ""),
+                "cwe": next((c for c in cwes if c in cmap), cwes[0] if cwes else ""),
+                "vuln_class": cls,
+                "slug": _slug(cve),
+                "plugin_name": name,
+                "affected_version": _version(desc),
+                "desc": desc,
+                "refs": [r["url"] for r in cve.get("references", [])][:4],
+            })
+        return out
+
+    import time
+    seen, rows = set(), []
+    for w in range(max(1, a.windows)):
+        off = a.offset_days + w * a.days
+        print(f"[window {w+1}/{a.windows}] offset_days={off}")
+        for r in build_rows(fetch(a.days, a.keyword, off)):
+            if r["cve"] in seen:
+                continue
+            seen.add(r["cve"])
+            rows.append(r)
+        if a.windows > 1:
+            time.sleep(6)  # respect NVD rate limit (5 req / 30s) across windows
     rows.sort(key=lambda r: r["published"], reverse=True)
     rows = rows[: a.limit]
 
