@@ -225,6 +225,22 @@
       "why_engines_miss": "The file-op functions are legitimate; the flaw is the missing base-dir containment on a request-derived path. Regex taint may miss cross-function path building. Rate severity by OPERATION: read=source/secret disclosure, write/append=webshell/log staging, delete=integrity/DoS; and by auth level.",
       "detection_hint": "Flag any file op whose path derives from request input without realpath()-startswith-allowed-base AND basename()/sanitize_file_name(). ../, leading /, and %00 must be neutralized. Follow request param -> path build -> file op across functions.",
       "example": "bit-form 3.1.0 form file-field -> unauth arbitrary READ to email (CVE-2026-13693); gravityforms 2.10.4 gform_uploaded_files unauth (CVE-2026-12997); uncanny-automator 7.3.1.4 fr_token -> arbitrary DELETE (CVE-2026-15008); ninja-forms-excel-export 3.3.6 spreadsheet_export_tmp_name -> arbitrary WRITE (CVE-2026-15160)."
+    },
+    {
+      "name": "stored-xss-gutenberg-block-attribute-render",
+      "vuln_class": "xss",
+      "pattern": "A Gutenberg block's render_callback (or dynamic save output) echoes a block ATTRIBUTE (url, alt, caption, style, className, custom text) into HTML/attributes WITHOUT esc_attr/esc_url/wp_kses_post. Block attributes live in post_content and are editable by anyone who can edit that post (Contributor+), and server-side render often skips the kses applied to classic content -> stored XSS.",
+      "why_engines_miss": "The value flows attributes[...] -> render_callback echo across the block API; file-local regex taint may not connect the block attribute source to the echo. The tell is $attributes[...] reaching output unescaped inside a register_block_type render_callback.",
+      "detection_hint": "In register_block_type render_callback / block render.php, flag any $attributes[...] / $block['attrs'][...] echoed into HTML or an attribute without esc_attr/esc_url/wp_kses_post. Contributor-editable => stored XSS.",
+      "example": "spectra / ultimate-addons-for-gutenberg uagb/image block -> stored XSS via block attribute (CVE-2026-12900)."
+    },
+    {
+      "name": "stored-xss-visitor-data-echoed-in-admin-dashboard",
+      "vuln_class": "xss",
+      "pattern": "UNAUTHENTICATED visitor-controlled data (User-Agent, Referer, geolocation, IP / X-Forwarded-For, search term, tracked event, form entry, log line) is stored and later echoed UNESCAPED in a wp-admin screen (analytics, logs, entries, list tables). The attacker never authenticates; the payload fires when an ADMIN views the report -> stored XSS executing in admin context (often full compromise).",
+      "why_engines_miss": "Source is an unauth request (header/IP/search) and the sink is a separate admin-side render, a second-order flow across store+read that file-local taint misses. High impact because it runs in wp-admin.",
+      "detection_hint": "Trace unauth-plantable data (request headers, IP, search, tracked events, public form fields) to any wp-admin render (analytics/logs/entries/list-tables) and check for esc_html/esc_attr. Unauth-plant + admin-view = high-severity stored XSS.",
+      "example": "slimstat-analytics 5.5.0: visitor-controlled geolocation value echoed unescaped in the admin analytics reports (CVE-2026-12592)."
     }
   ]
 }
