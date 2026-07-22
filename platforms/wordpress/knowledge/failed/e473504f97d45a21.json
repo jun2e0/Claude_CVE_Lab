@@ -1,0 +1,56 @@
+{
+  "id": "e473504f97d45a21",
+  "target": "s2member",
+  "version": "260508",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "src/includes/classes/files-in.inc.php",
+  "line": 248,
+  "code": "wp_redirect(add_query_arg(urlencode_deep(array('_s2member_seeking' => array('type' => 'file', 'file' => $req['file_download'], '_uri' => base64_encode($_SERVER['REQUEST_URI'])), 's2member_seeking' => 'file-'.$req['file_download'])), get_page_link($GLOBALS['WS_PLUGIN__']['s2member']['o']['file_download_limit_exceeded_page'])), apply_filters('ws_plugin__s2member_content_redirect_status', 301, get_defined_vars())).exit();",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/includes/classes/files-in.inc.php\n+++ b/src/includes/classes/files-in.inc.php\n@@ -248 +248 @@\n+\t\t\t\t\t\t\t\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $req['file_download'], home_url() ) )\n \t\t\t\t\t\t\t\t\t\twp_redirect(add_query_arg(urlencode_deep(array('_s2member_seeking' => array('type' => 'file', 'file' => $req['file_download'], '_uri' => base64_encode($_SERVER['REQUEST_URI'])), 's2member_seeking' => 'file-'.$req['file_download'])), get_page_link($GLOBALS['WS_PLUGIN__']['s2member']['o']['file_download_limit_exceeded_page'])), apply_filters('ws_plugin__s2member_content_redirect_status', 301, get_defined_vars())).exit();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "91cb4afd09ccbfc6f9cdbe85f1be83b99a9b392ed177ab866ed4a5895f7ca034",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:09:17.286143+00:00",
+  "updated_at": "2026-07-22T07:09:17.286153+00:00",
+  "attempts": 1,
+  "history": []
+}

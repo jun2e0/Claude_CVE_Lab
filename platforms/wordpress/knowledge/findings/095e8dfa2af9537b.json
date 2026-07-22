@@ -1,0 +1,69 @@
+{
+  "id": "095e8dfa2af9537b",
+  "target": "metasync",
+  "version": "2.6.18",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:meta_sync_save_seo_controls",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "google-index/class-google-index-admin.php",
+  "line": 35,
+  "code": "wp_ajax_meta_sync_save_seo_controls -> process_google_index_settings()",
+  "source": "",
+  "sink": "authed-ajax:meta_sync_save_seo_controls",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax process_google_index_settings() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax process_google_index_settings() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "engine1 manual review + engine3 dynamic (local Docker WP 7.0.1, metasync 2.6.18 active alone). A subscriber-role user (rtsub) with a valid login cookie but NO admin nonce POSTed to admin-ajax.php action=meta_sync_save_settings, once with google_index_clear_config=1 and once with google_index_service_account_json=<attacker service account>. The MAIN handler (Metasync_Settings_Registration::meta_sync_save_settings, priority 10) returned {\"success\":false,\"message\":\"Invalid nonce\"} — yet the option 'google_index_service_account' was first DELETED (RT_SENTINEL_12345 -> gone) and then OVERWRITTEN with attacker data (project_id=ATTACKER-PROJECT, attacker auth_uri/token_uri). Root cause: Google_Index_Admin::process_google_index_settings is hooked to the SAME wp_ajax_ action at priority 5 and performs its state change (delete_option/update_option) with NO nonce and NO capability check, so it commits BEFORE the priority-10 handler's nonce+cap check runs. => Broken Access Control (subscriber, CWE-862) + CSRF (no nonce, CWE-352). Injected token_uri is later contacted by the plugin's OAuth flow (SSRF/credential-substitution potential).",
+      "target": "metasync",
+      "version": "2.6.18",
+      "cwe": "CWE-862 + CWE-352",
+      "severity": "medium",
+      "auth_required": "subscriber (or unauthenticated via CSRF against an admin)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "engine1 manual review + engine3 dynamic (local Docker WP 7.0.1, metasync 2.6.18 active alone). A subscriber-role user (rtsub) with a valid login cookie but NO admin nonce POSTed to admin-ajax.php action=meta_sync_save_settings, once with google_index_clear_config=1 and once with google_index_service_account_json=<attacker service account>. The MAIN handler (Metasync_Settings_Registration::meta_sync_save_settings, priority 10) returned {\"success\":false,\"message\":\"Invalid nonce\"} — yet the option 'google_index_service_account' was first DELETED (RT_SENTINEL_12345 -> gone) and then OVERWRITTEN with attacker data (project_id=ATTACKER-PROJECT, attacker auth_uri/token_uri). Root cause: Google_Index_Admin::process_google_index_settings is hooked to the SAME wp_ajax_ action at priority 5 and performs its state change (delete_option/update_option) with NO nonce and NO capability check, so it commits BEFORE the priority-10 handler's nonce+cap check runs. => Broken Access Control (subscriber, CWE-862) + CSRF (no nonce, CWE-352). Injected token_uri is later contacted by the plugin's OAuth flow (SSRF/credential-substitution potential).",
+    "target": "metasync",
+    "version": "2.6.18",
+    "cwe": "CWE-862 + CWE-352",
+    "severity": "medium",
+    "auth_required": "subscriber (or unauthenticated via CSRF against an admin)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "14eb15fe55e0d92c1af1b9ddf0d6c378f218eaa2271082a50f8d8fc58ec607a9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:10:19.819253+00:00",
+  "updated_at": "2026-07-22T07:43:02.095707+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-22T07:43:02.095716+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "engine1 manual review + engine3 dynamic (local Docker WP 7.0.1, metasync 2.6.18 active alone). A subscriber-role user (rtsub) with a valid login cookie but NO admin nonce POSTed to admin-ajax.php action=meta_sync_save_settings, once with google_index_clear_config=1 and once with google_index_service_account_json=<attacker service account>. The MAIN handler (Metasync_Settings_Registration::meta_sync_save_settings, priority 10) returned {\"success\":false,\"message\":\"Invalid nonce\"} — yet the option 'google_index_service_account' was first DELETED (RT_SENTINEL_12345 -> gone) and then OVERWRITTEN with attacker data (project_id=ATTACKER-PROJECT, attacker auth_uri/token_uri). Root cause: Google_Index_Admin::process_google_index_settings is hooked to the SAME wp_ajax_ action at priority 5 and performs its state change (delete_option/update_option) with NO nonce and NO capability check, so it commits BEFORE the priority-10 handler's nonce+cap check runs. => Broken Access Control (subscriber, CWE-862) + CSRF (no nonce, CWE-352). Injected token_uri is later contacted by the plugin's OAuth flow (SSRF/credential-substitution potential)."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

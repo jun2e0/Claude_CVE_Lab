@@ -1,0 +1,52 @@
+{
+  "id": "9cd1426a29e09b54",
+  "target": "custom-registration-form-builder-with-submission-manager",
+  "version": "6.0.9.5",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/class_rm_dbmanager.php",
+  "line": 2967,
+  "code": "$published_pages = maybe_unserialize($wpdb->get_var($wpdb->prepare(\"SELECT published_pages FROM $table_name WHERE form_id = %d\", $form_id)));",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $form_id)]: taint reaches maybe_unserialize",
+  "diff": "--- a/includes/class_rm_dbmanager.php\n+++ b/includes/class_rm_dbmanager.php\n@@ -2967 +2967 @@\n+// FIX: json_decode($published_pages) OR unserialize($published_pages, ['allowed_classes' => false])\n $published_pages = maybe_unserialize($wpdb->get_var($wpdb->prepare(\"SELECT published_pages FROM $table_name WHERE form_id = %d\", $form_id)));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $form_id)]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ce5a5bc909873b2790b36a4bfc5e3e99d12c1d42b6a82fb1951754f0795deba",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:07:19.871434+00:00",
+  "updated_at": "2026-07-22T07:07:19.871468+00:00",
+  "attempts": 1,
+  "history": []
+}

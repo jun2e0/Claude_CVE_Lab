@@ -1,0 +1,53 @@
+{
+  "id": "3d96c875e8cde07c",
+  "target": "custom-registration-form-builder-with-submission-manager",
+  "version": "6.0.9.5",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "services/class_rm_user_services.php",
+  "line": 889,
+  "code": "$response = wp_remote_get('https://graph.instagram.com/v12.0/me?fields=id,username&access_token='.sanitize_text_field($_POST['token']));",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). 2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/services/class_rm_user_services.php\n+++ b/services/class_rm_user_services.php\n@@ -889 +889 @@\n+                // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n                 $response = wp_remote_get('https://graph.instagram.com/v12.0/me?fields=id,username&access_token='.sanitize_text_field($_POST['token']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ce5a5bc909873b2790b36a4bfc5e3e99d12c1d42b6a82fb1951754f0795deba",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:07:19.833352+00:00",
+  "updated_at": "2026-07-22T07:07:19.833361+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,52 @@
+{
+  "id": "799e60fcb3e39191",
+  "target": "metasync",
+  "version": "2.6.18",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:metasync_update_dev_password",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-metasync-dev-panel.php",
+  "line": 71,
+  "code": "wp_ajax_metasync_update_dev_password -> ajax_update_dev_password()",
+  "source": "",
+  "sink": "authed-ajax:metasync_update_dev_password",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_update_dev_password() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_update_dev_password() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "14eb15fe55e0d92c1af1b9ddf0d6c378f218eaa2271082a50f8d8fc58ec607a9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:10:19.773522+00:00",
+  "updated_at": "2026-07-22T07:43:03.116962+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T07:43:03.116976+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax_update_dev_password DOES gate on check_ajax_referer + Metasync::current_user_has_plugin_access() (admin-only by default) + dev-panel session auth; engine4 missed the custom cap wrapper."
+    }
+  ],
+  "manual_review": "ajax_update_dev_password DOES gate on check_ajax_referer + Metasync::current_user_has_plugin_access() (admin-only by default) + dev-panel session auth; engine4 missed the custom cap wrapper."
+}

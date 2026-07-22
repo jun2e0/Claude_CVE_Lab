@@ -1,0 +1,52 @@
+{
+  "id": "88af552ef2c847ae",
+  "target": "wp-sheet-editor-bulk-spreadsheet-editor-for-posts-and-pages",
+  "version": "2.27.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:vgse_save_data",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/wp-sheet-editor/inc/ajax.php",
+  "line": 725,
+  "code": "wp_ajax_vgse_save_data -> save_rows()",
+  "source": "",
+  "sink": "authed-ajax:vgse_save_data",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_rows() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_rows() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0dfe81aaae77a44294f5c3a2347448cdcf131dce5d5d5ff4b8311ee0715fbddf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T07:11:56.025923+00:00",
+  "updated_at": "2026-07-22T07:43:04.085192+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T07:43:04.085208+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_rows gates on verify_sheet_permissions_from_request('edit') + per-row WP_Sheet_Editor_Helpers::current_user_can('edit_post',$id); engine4 missed the wrapper."
+    }
+  ],
+  "manual_review": "save_rows gates on verify_sheet_permissions_from_request('edit') + per-row WP_Sheet_Editor_Helpers::current_user_can('edit_post',$id); engine4 missed the wrapper."
+}
