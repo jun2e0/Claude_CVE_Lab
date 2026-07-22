@@ -1,0 +1,59 @@
+{
+  "id": "586e0058e91d2a1c",
+  "target": "all-in-one-wp-security-and-firewall",
+  "version": "5.4.9",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/simba-tfa/includes/tfa_frontend.php",
+  "line": 38,
+  "code": "if (empty($_POST) || empty($_POST['subaction']) || !isset($_POST['nonce']) || !is_user_logged_in() || !wp_verify_nonce($_POST['nonce'], 'tfa_frontend_nonce')) die('Security check');",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches die/exit, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/simba-tfa/includes/tfa_frontend.php\n+++ b/includes/simba-tfa/includes/tfa_frontend.php\n@@ -38 +38 @@\n+\t\t// FIX: esc_html( $_POST )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif (empty($_POST) || empty($_POST['subaction']) || !isset($_POST['nonce']) || !is_user_logged_in() || !wp_verify_nonce($_POST['nonce'], 'tfa_frontend_nonce')) die('Security check');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "38ce37d24ac8e3415621bf4120499bd6f7c96506cbedfd63f8e7e3b83ed35497",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T11:55:32.981798+00:00",
+  "updated_at": "2026-07-22T11:55:32.981815+00:00",
+  "attempts": 1,
+  "history": []
+}
