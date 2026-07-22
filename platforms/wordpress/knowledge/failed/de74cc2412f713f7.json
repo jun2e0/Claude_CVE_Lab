@@ -1,0 +1,52 @@
+{
+  "id": "de74cc2412f713f7",
+  "target": "restaurant-reservations",
+  "version": "2.7.23",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:rtb_cancel_reservations",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Ajax.class.php",
+  "line": 68,
+  "code": "wp_ajax_rtb_cancel_reservations -> cancel_reservation()",
+  "source": "",
+  "sink": "authed-ajax:rtb_cancel_reservations",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax cancel_reservation() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax cancel_reservation() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "744b0cc0bb7dcb7b07d2309a201ac448dec9338bac811a8c404419ac5834d7eb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T10:15:32.930386+00:00",
+  "updated_at": "2026-07-22T10:30:27.413303+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T10:30:27.413316+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "cancel_reservation (nopriv) requires booking_email == booking->email AND booking_code == booking->cancellation_code (a secret token e-mailed to the booker). Proper ownership verification; not an unauth IDOR."
+    }
+  ],
+  "manual_review": "cancel_reservation (nopriv) requires booking_email == booking->email AND booking_code == booking->cancellation_code (a secret token e-mailed to the booker). Proper ownership verification; not an unauth IDOR."
+}

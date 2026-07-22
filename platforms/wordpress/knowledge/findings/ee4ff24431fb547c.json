@@ -1,0 +1,54 @@
+{
+  "id": "ee4ff24431fb547c",
+  "target": "agile-store-locator",
+  "version": "1.6.11",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/setting.php",
+  "line": 87,
+  "code": "$c = $wpdb->get_results(\"SELECT count(*) AS 'count' FROM {$prefix}settings WHERE `type` = '{$type}'\");",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/admin/setting.php\n+++ b/includes/admin/setting.php\n@@ -87 +87 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $c )   /* never interpolate raw */\n             $c = $wpdb->get_results(\"SELECT count(*) AS 'count' FROM {$prefix}settings WHERE `type` = '{$type}'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b4a1c90005bbaeda5ada65d6c7ff0cf7dae93e0447bfe33aca4b8617e6c815e1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T10:16:32.020219+00:00",
+  "updated_at": "2026-07-22T10:16:32.020228+00:00",
+  "attempts": 1,
+  "history": []
+}

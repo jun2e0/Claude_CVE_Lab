@@ -1,0 +1,52 @@
+{
+  "id": "6ba935811765f303",
+  "target": "frontend-reset-password",
+  "version": "1.3.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/settings/common/rest-endpoints/class-error-logs-endpoint.php",
+  "line": 128,
+  "code": "$content = file_get_contents( $full_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/settings/common/rest-endpoints/class-error-logs-endpoint.php\n+++ b/includes/settings/common/rest-endpoints/class-error-logs-endpoint.php\n@@ -128 +128 @@\n+// FIX: use an allowlist; validate_file($content) and restrict to a known base dir\n $content = file_get_contents( $full_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eda00916bcfd9ba657f6b5caa85338f3f4b1d7abba4611c0af1cae734627c846",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T10:18:11.333759+00:00",
+  "updated_at": "2026-07-22T10:18:11.333768+00:00",
+  "attempts": 1,
+  "history": []
+}

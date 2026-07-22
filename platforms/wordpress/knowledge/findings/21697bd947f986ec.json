@@ -1,0 +1,38 @@
+{
+  "id": "21697bd947f986ec",
+  "source": "manual-diagnosis",
+  "target": "mb-custom-post-type",
+  "version": "2.12.1",
+  "vuln_class": "broken_access_control",
+  "cwe": "CWE-862 + CWE-352",
+  "file": "src/Ajax.php",
+  "line": 8,
+  "sink": "migrate_post_types/migrate_taxonomies (wp_insert_post CPT defs)",
+  "source_input": "trigger only (data from get_option cptui_*)",
+  "guards": [
+    "none (no nonce, no cap)"
+  ],
+  "severity_hint": "low",
+  "status": "Confirmed",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "broken_access_control",
+  "rationale": "migrate_post_types()/migrate_taxonomies() (wp_ajax_mbcpt_migrate_post_types / _taxonomies, authenticated subscriber+) run with NO nonce and NO capability check (guards=none). They read get_option(\"cptui_post_types\") / \"cptui_taxonomies\") and create Meta Box CPT/taxonomy definitions from it. Any logged-in user (subscriber+), or CSRF against a logged-in admin, can trigger the migration. => Broken Access Control (CWE-862) + CSRF (CWE-352). SEVERITY LOW: the migration operates on the EXISTING admin CPT UI config (get_option), NOT attacker-supplied data, so no arbitrary injection; impact is triggering an unintended migration (duplicate/overwritten CPT definition posts). Code-confirmed. Matches engine4-broken-access-control-audit / csrf-missing-nonce-on-state-changing-handler.",
+  "code": "add_action('wp_ajax_mbcpt_migrate_post_types',[$this,'migrate_post_types']); // no nonce/cap in handler",
+  "refs": [
+    "https://wordpress.org/plugins/mb-custom-post-type/"
+  ],
+  "first_seen": "2026-07-22T10:30:24Z",
+  "updated_at": "2026-07-22T10:30:24Z",
+  "history": [
+    {
+      "at": "2026-07-22T10:30:24Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "subscriber+/CSRF triggers CPT/taxonomy migration, no nonce/cap; operates on existing admin config."
+    }
+  ]
+}

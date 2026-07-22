@@ -1,0 +1,60 @@
+{
+  "id": "9ef7654b379a6380",
+  "target": "charitable",
+  "version": "1.8.11.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/api/class-charitable-api-route-campaign-css.php",
+  "line": 178,
+  "code": "include $template_file;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/api/class-charitable-api-route-campaign-css.php\n+++ b/includes/api/class-charitable-api-route-campaign-css.php\n@@ -178 +178 @@\n+// FIX: use an allowlist; validate_file($template_file) and restrict to a known base dir\n include $template_file;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50a534fec1b5eb12ed28a93bd2dd527a18e1462a0c7e88aa0b732ca0eacb9835",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T10:14:17.668528+00:00",
+  "updated_at": "2026-07-22T10:30:25.416627+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T10:30:25.416649+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "\"unauth LFI include $template_file\" is a FP: the REST route registers the template arg with sanitize_callback=>sanitize_file_name (strips /, neutralizes ..) AND the route regex is (?P<template>[a-zA-Z0-9-_]+) (no dot/slash). Path traversal blocked. Dataflow engine did not model the REST args sanitize_callback."
+    }
+  ],
+  "manual_review": "\"unauth LFI include $template_file\" is a FP: the REST route registers the template arg with sanitize_callback=>sanitize_file_name (strips /, neutralizes ..) AND the route regex is (?P<template>[a-zA-Z0-9-_]+) (no dot/slash). Path traversal blocked. Dataflow engine did not model the REST args sanitize_callback."
+}

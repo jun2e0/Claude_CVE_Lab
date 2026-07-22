@@ -1,0 +1,60 @@
+{
+  "id": "a268443a0110fe20",
+  "target": "gpt3-ai-content-generator",
+  "version": "2.4.56",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/stt/class-aipkit-stt-manager.php",
+  "line": 242,
+  "code": "$audio_data_binary = file_get_contents($tmp_name);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/classes/stt/class-aipkit-stt-manager.php\n+++ b/classes/stt/class-aipkit-stt-manager.php\n@@ -242 +242 @@\n+// FIX: use an allowlist; validate_file($audio_data_binary) and restrict to a known base dir\n $audio_data_binary = file_get_contents($tmp_name);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2aba6aac26f5f2a1759267ca9583a205b9f5bf727fb6129529ee6ad7c0c2e59a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T10:09:03.124451+00:00",
+  "updated_at": "2026-07-22T10:30:26.737677+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-22T10:30:26.737689+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "\"unauth LFI file_get_contents\" reads $_FILES[...][tmp_name] (server-managed upload temp path, not attacker-controlled) after an extension allowlist (webm/wav/mp3/ogg). Not LFI."
+    }
+  ],
+  "manual_review": "\"unauth LFI file_get_contents\" reads $_FILES[...][tmp_name] (server-managed upload temp path, not attacker-controlled) after an extension allowlist (webm/wav/mp3/ogg). Not LFI."
+}
