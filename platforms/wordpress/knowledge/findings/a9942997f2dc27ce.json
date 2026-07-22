@@ -1,0 +1,39 @@
+{
+  "id": "a9942997f2dc27ce",
+  "source": "manual-diagnosis",
+  "target": "duplicate-page-or-post",
+  "version": "2.7.0",
+  "vuln_class": "broken_access_control",
+  "cwe": "CWE-862 + CWE-639",
+  "file": "admin/admin.php",
+  "line": 296,
+  "sink": "wp_insert_post (duplicate of arbitrary post_id)",
+  "source_input": "$_GET[post_id]",
+  "guards": [
+    "edit_posts (general, NOT per-post edit_post)",
+    "nonce (static, not post-bound)"
+  ],
+  "severity_hint": "medium",
+  "status": "Confirmed",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual"
+  ],
+  "finding": "broken_access_control",
+  "rationale": "duplicate_post_or_page() (admin_action_wpdevart_duplicate_post_page) checks current_user_can('edit_posts') [GENERAL cap, Contributor+] + check_admin_referer('wpdevart_clone_post_page_nonce') [STATIC nonce, not bound to post_id], then duplicates get_post($_GET['post_id']) WITHOUT current_user_can('edit_post', $post_id). => Contributor+ can duplicate ANY post/page by id, including other users' private/draft/pending/password-protected posts (unauthorized action; CWE-862, IDOR CWE-639). The row-action link generator (admin.php:28) DOES check edit_post per-post, but the action handler does not, and the static nonce is reusable across post_ids (obtained from the attacker's own post's duplicate link). DISCLOSURE IMPACT IS CONFIG-DEPENDENT: defaults are copy_author=1 & copy_status=1, so the copy is owned by the ORIGINAL author with the original (private) status -> attacker cannot read it (BAC/unauthorized-duplication only). If the admin sets copy_author=0 ('assign duplicates to me'), get_author() returns current_user->ID -> attacker OWNS the copy (with copied content incl. post_password) -> reads arbitrary private/draft content (Medium confidentiality). Matches engine4-broken-access-control-audit (missing per-object capability check). Code-confirmed; dynamic PoC pending.",
+  "code": "if(!current_user_can('edit_posts')) wp_die(); check_admin_referer('wpdevart_clone_post_page_nonce'); $post_id=sanitize_text_field($_GET['post_id']); $original_post=get_post($post_id); // NO edit_post check on target",
+  "refs": [
+    "https://wordpress.org/plugins/duplicate-page-or-post/"
+  ],
+  "first_seen": "2026-07-22T08:39:14Z",
+  "updated_at": "2026-07-22T08:39:14Z",
+  "history": [
+    {
+      "at": "2026-07-22T08:39:14Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "missing per-post edit_post check on $_GET[post_id]; Contributor+ duplicates arbitrary posts; content disclosure when copy_author=0."
+    }
+  ]
+}
