@@ -171,14 +171,14 @@ Claude_CVE_Lab/                     # 저장소 루트 (private GitHub: jun2e0/C
             knowledge/              #   WP 결과 KB(레코드-단위 파일): findings/<id>.json · failed/ · sinks/ · sources/ (+ versions.json)
             reports/                #   자동 스캔 로그 <slug>_<version>.md (+ _bulk_summary_*)
     poc/                            # ── 확정 취약점 패키지 (gitignore, GitHub 미업로드)
-        wp_<slug>_<ver>_<type>/     #   submit.md / poc.py / VERIFY.md / helper.php
+        wp_<slug>_<ver>_<type>/     #   submit.md / poc.py / VERIFY.md / helper.php (양식은 POC_FORMAT.md)
     scripts/                        # ── 툴킷 (생태계 공용 엔진)
         rt/                         #   config·scanner·dataflow·semgrep_engine·verifier·dynamic·authz·versiondiff·precision·triage·kb·report·wporg...
         scan_plugin.py  bulk_scan.py  verify_dynamic.py  version_diff.py
         bootstrap-wp.sh  install_target_plugin.sh  snapshot.sh  restore.sh
         tests/
     snapshots/                      # Docker 볼륨 백업 (gitignore)
-    CLAUDE.md  DIAGNOSIS_PROTOCOL.md  .gitignore
+    CLAUDE.md  DIAGNOSIS_PROTOCOL.md  POC_FORMAT.md  .gitignore
 ```
 
 경로는 전부 `config.py`(`WORKSPACE = parents[2]`, `PLATFORM_DIR`, `SHARED_KB_DIR`)에서 해석되므로 폴더를 옮기거나 이름을 바꿔도 상대적으로 유지된다.
