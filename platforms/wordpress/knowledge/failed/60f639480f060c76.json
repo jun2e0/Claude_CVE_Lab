@@ -1,0 +1,52 @@
+{
+  "id": "60f639480f060c76",
+  "target": "cf7-google-sheets-connector",
+  "version": "5.1.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:gscf7_dismiss_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-gs-service.php",
+  "line": 63,
+  "code": "wp_ajax_gscf7_dismiss_notice -> gscf7_dismiss_notice_callback()",
+  "source": "",
+  "sink": "authed-ajax:gscf7_dismiss_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax gscf7_dismiss_notice_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax gscf7_dismiss_notice_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e7b4f344f4c43d3767f9a47ab62facdc17209eab99c8e6a12cf651aaee32e69f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T12:14:36.559053+00:00",
+  "updated_at": "2026-07-23T12:28:53.996611+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T12:28:53.996648+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "all these wp_ajax_ handlers (verify/deactivate integration, save_service_account_json_cf7, save_gs_cf7db_setting, ...) gate on check_ajax_referer('gs-ajax-nonce','security'); the nonce is rendered on the CF7 admin editor panel / plugin settings (CF7 admin capability, admin) -> not low-priv reachable."
+    }
+  ],
+  "manual_review": "all these wp_ajax_ handlers (verify/deactivate integration, save_service_account_json_cf7, save_gs_cf7db_setting, ...) gate on check_ajax_referer('gs-ajax-nonce','security'); the nonce is rendered on the CF7 admin editor panel / plugin settings (CF7 admin capability, admin) -> not low-priv reachable."
+}

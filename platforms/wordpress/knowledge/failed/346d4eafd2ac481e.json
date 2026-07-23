@@ -1,0 +1,52 @@
+{
+  "id": "346d4eafd2ac481e",
+  "target": "ibtana-ecommerce-product-addons",
+  "version": "0.4.7.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ajaxregister",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "addons/ibtana-mega-menu/inc/admin/class-iepa-mm-shortcodes.php",
+  "line": 17,
+  "code": "ajaxregister -> ajax_register()",
+  "source": "",
+  "sink": "unauth-ajax:ajaxregister",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_register() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ajax-register-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_register() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ajax-register-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8125dd4d460becd1bca4236b4c756b15b32a57a80e127f424079947de727da7d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T12:13:44.239970+00:00",
+  "updated_at": "2026-07-23T12:28:34.723994+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T12:28:34.724012+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Ibtana mega-menu admin AJAX (imma_*/iepa_mm_*): each gates on check_ajax_referer('iepa-mm-ajax-nonce') (one on a per-widget nonce); the nonce is rendered on the nav-menu editing screen (edit_theme_options) -> not low-priv reachable. Mega-menu widget management (nav-menu feature)."
+    }
+  ],
+  "manual_review": "Ibtana mega-menu admin AJAX (imma_*/iepa_mm_*): each gates on check_ajax_referer('iepa-mm-ajax-nonce') (one on a per-widget nonce); the nonce is rendered on the nav-menu editing screen (edit_theme_options) -> not low-priv reachable. Mega-menu widget management (nav-menu feature)."
+}
