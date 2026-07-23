@@ -1,0 +1,60 @@
+{
+  "id": "ab23896f04311ece",
+  "target": "webp-express",
+  "version": "0.25.15",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/classes/WCFMApi.php",
+  "line": 264,
+  "code": "$handle = @fopen($path, 'r');",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $info/$path)]: taint reaches fopen",
+  "diff": "--- a/lib/classes/WCFMApi.php\n+++ b/lib/classes/WCFMApi.php\n@@ -264 +264 @@\n+// FIX: use an allowlist; validate_file($handle) and restrict to a known base dir\n $handle = @fopen($path, 'r');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $info/$path)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "04f761cf421f2895bf2ec00a743deb30412229a1e9b7f0b546defbd9662a0ef5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:25:57.255261+00:00",
+  "updated_at": "2026-07-23T02:35:00.560890+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T02:35:00.560903+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "setMime fopen LFI reached via WCFMApi which check_ajax_referer('webpexpress-wcfm-nonce') (admin settings-page nonce). The unauth webp-on-demand serving path uses realpath() containment (ConvertHelperIndependent: strpos($sourceResolved, realpath($rootPath))). Hardened since old CVEs."
+    }
+  ],
+  "manual_review": "setMime fopen LFI reached via WCFMApi which check_ajax_referer('webpexpress-wcfm-nonce') (admin settings-page nonce). The unauth webp-on-demand serving path uses realpath() containment (ConvertHelperIndependent: strpos($sourceResolved, realpath($rootPath))). Hardened since old CVEs."
+}

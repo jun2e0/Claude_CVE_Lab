@@ -1,0 +1,60 @@
+{
+  "id": "4d8e6b814bf34109",
+  "target": "templately",
+  "version": "3.6.8",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Core/Importer/Utils/Utils.php",
+  "line": 57,
+  "code": "return file_get_contents( $file, ...$args );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/Core/Importer/Utils/Utils.php\n+++ b/includes/Core/Importer/Utils/Utils.php\n@@ -57 +57 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n return file_get_contents( $file, ...$args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c8fdce2f3529bb6ea5703dca0cc9b7603b0ee1272f726d0bdc43167f9fe48c97",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:23:58.777945+00:00",
+  "updated_at": "2026-07-23T02:34:57.954244+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T02:34:57.954260+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Utils::file_get_contents (is_file+is_readable then read) LFI reached only via WXR parsers in the FullSiteImport flow, which requires current_user_can('install_plugins')&&install_themes (admin). $file is the import package path, not arbitrary. SSRF Helper:192 fetches Templately cloud templates (admin import)."
+    }
+  ],
+  "manual_review": "Utils::file_get_contents (is_file+is_readable then read) LFI reached only via WXR parsers in the FullSiteImport flow, which requires current_user_can('install_plugins')&&install_themes (admin). $file is the import package path, not arbitrary. SSRF Helper:192 fetches Templately cloud templates (admin import)."
+}
