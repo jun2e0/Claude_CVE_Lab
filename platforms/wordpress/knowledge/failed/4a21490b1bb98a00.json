@@ -1,0 +1,65 @@
+{
+  "id": "4a21490b1bb98a00",
+  "target": "forminator",
+  "version": "1.55.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "admin/pages/integrations-page.php",
+  "line": 230,
+  "code": "$output = call_user_func( $callback, $query_args );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/pages/integrations-page.php\n+++ b/admin/pages/integrations-page.php\n@@ -230 +230 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $output ) + allowlist\n \t\t$output = call_user_func( $callback, $query_args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4104e2a611a427a2a2c4fa9fab4ad6af71742b27adb1a22d857f40401cf1a0c2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:38:20.642372+00:00",
+  "updated_at": "2026-07-23T00:49:45.553450+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T00:49:45.553464+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($callback) 'RCE' FP: $callback = $addon->get_integration_section_callback($section) -- an addon-object method array (is_array+is_callable checked), $section only selects among the addon's own section methods. Admin integrations page (manage_options)."
+    }
+  ],
+  "manual_review": "call_user_func($callback) 'RCE' FP: $callback = $addon->get_integration_section_callback($section) -- an addon-object method array (is_array+is_callable checked), $section only selects among the addon's own section methods. Admin integrations page (manage_options)."
+}

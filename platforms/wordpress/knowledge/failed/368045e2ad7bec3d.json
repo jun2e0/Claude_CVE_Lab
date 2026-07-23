@@ -1,0 +1,60 @@
+{
+  "id": "368045e2ad7bec3d",
+  "target": "mainwp-child",
+  "version": "6.1.4",
+  "vuln_class": "rce",
+  "finding": "RCE via eval",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "class/class-mainwp-utility.php",
+  "line": 101,
+  "code": "$result = eval( $code ); // phpcs:ignore Squiz.PHP.Eval, Generic.PHP.ForbiddenFunctions.Found -- Required: executes user-defined PHP snippets stored in WordPress options by the MainWP Code Snippets Extension. Code is sourced from the database, not raw HTTP input; caller guards against execution during snippet management actions; output is buffered and errors handled via error_get_last(). No PHP alternative exists for dynamic code execution.",
+  "source": "",
+  "sink": "eval",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $code)]: taint reaches eval",
+  "diff": "--- a/class/class-mainwp-utility.php\n+++ b/class/class-mainwp-utility.php\n@@ -101 +101 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result = eval( $code ); // phpcs:ignore Squiz.PHP.Eval, Generic.PHP.ForbiddenFunctions.Found -- Required: executes user-defined PHP snippets stored in WordPress options by the MainWP Code Snippets Extension. Code is sourced from the database, not raw HTTP input; caller guards against execution during snippet management actions; output is buffered and errors handled via error_get_last(). No PHP alternative exists for dynamic code execution.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $code)]: taint reaches eval"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3f741d647beb3cd806f55f8588686dd1f1b55a20b7cb718e711d11c1f0d0db8c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:32:33.623192+00:00",
+  "updated_at": "2026-07-23T00:49:43.647142+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T00:49:43.647159+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "eval($code) 'RCE' is by-design: MainWP Code Snippets. parse_init() authenticates EVERY request via MainWP_Connect::auth($mainwpsignature,...) (RSA signature vs parent pubkey) and returns before init_call_functions() if invalid. execute_snippet runs snippets from option mainwp_ext_code_snippets, written only by the authenticated parent's save_snippet callable. unserialize at pagespeed.php:650 is on stored gpi_options (post-auth). Whole surface gated by signature auth."
+    }
+  ],
+  "manual_review": "eval($code) 'RCE' is by-design: MainWP Code Snippets. parse_init() authenticates EVERY request via MainWP_Connect::auth($mainwpsignature,...) (RSA signature vs parent pubkey) and returns before init_call_functions() if invalid. execute_snippet runs snippets from option mainwp_ext_code_snippets, written only by the authenticated parent's save_snippet callable. unserialize at pagespeed.php:650 is on stored gpi_options (post-auth). Whole surface gated by signature auth."
+}

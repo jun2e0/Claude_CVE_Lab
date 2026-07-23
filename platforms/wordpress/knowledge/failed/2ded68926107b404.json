@@ -1,0 +1,60 @@
+{
+  "id": "2ded68926107b404",
+  "target": "better-wp-security",
+  "version": "10.0.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/lib/debug.php",
+  "line": 27,
+  "code": "$data = unserialize( serialize( $data ) );",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize",
+  "diff": "--- a/core/lib/debug.php\n+++ b/core/lib/debug.php\n@@ -27 +27 @@\n+// FIX: json_decode($data) OR unserialize($data, ['allowed_classes' => false])\n $data = unserialize( serialize( $data ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2f31d71b90f25bec8b61bd334c25880aad042ce0cd0485b3eff19a251e99839b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:32:09.424458+00:00",
+  "updated_at": "2026-07-23T00:49:46.811628+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T00:49:46.811641+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize(serialize($data)) is a deep-copy idiom cloning a live in-memory var for debug print_r -- input is serialize() of a trusted variable, NOT attacker bytes. Classic dataflow FP for object injection."
+    }
+  ],
+  "manual_review": "unserialize(serialize($data)) is a deep-copy idiom cloning a live in-memory var for debug print_r -- input is serialize() of a trusted variable, NOT attacker bytes. Classic dataflow FP for object injection."
+}

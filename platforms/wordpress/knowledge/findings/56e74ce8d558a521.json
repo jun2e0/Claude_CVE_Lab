@@ -1,0 +1,57 @@
+{
+  "id": "56e74ce8d558a521",
+  "target": "royal-elementor-addons",
+  "version": "1.7.1064",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "classes/modules/forms/wpr-send-webhook.php",
+  "line": 56,
+  "code": "$response = wp_remote_post( trim(get_option('wpr_webhook_url_' . $_POST['wpr_form_id'])), $args );",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/modules/forms/wpr-send-webhook.php\n+++ b/classes/modules/forms/wpr-send-webhook.php\n@@ -56 +56 @@\n+\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t$response = wp_remote_post( trim(get_option('wpr_webhook_url_' . $_POST['wpr_form_id'])), $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "46d59ec6b599a3be0251b72fafff75bdb12c432f7e84b71a1e8ecb7d310c9670",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:36:46.428095+00:00",
+  "updated_at": "2026-07-23T00:36:46.428105+00:00",
+  "attempts": 1,
+  "history": []
+}

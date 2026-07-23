@@ -1,0 +1,52 @@
+{
+  "id": "008f0cd88072bf76",
+  "target": "woocommerce-gateway-stripe",
+  "version": "10.8.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/connect/class-wc-stripe-connect-api.php",
+  "line": 196,
+  "code": "$response      = wp_remote_request( $url, $args );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $path)]: taint reaches wp_remote",
+  "diff": "--- a/includes/connect/class-wc-stripe-connect-api.php\n+++ b/includes/connect/class-wc-stripe-connect-api.php\n@@ -196 +196 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response      = wp_remote_request( $url, $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $path)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99f90ddf375c10695068f67ce5ec0ca4b0fe105530beeed9db7685d2c57ac445",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:31:41.527239+00:00",
+  "updated_at": "2026-07-23T00:31:41.527248+00:00",
+  "attempts": 1,
+  "history": []
+}

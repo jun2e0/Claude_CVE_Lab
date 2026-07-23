@@ -1,0 +1,57 @@
+{
+  "id": "93731635a6fe14ab",
+  "target": "royal-elementor-addons",
+  "version": "1.7.1064",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "classes/modules/wpr-load-more-tweets.php",
+  "line": 405,
+  "code": "$response[$key] = wp_remote_get('https://api.twitter.com/1.1/statuses/user_timeline.json?screen_name=' . $value['twitter_feed_account_name'] . '&count='. ($settings['number_of_posts'] + $_POST['next_post_index']) .'&tweet_mode=extended', [",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/modules/wpr-load-more-tweets.php\n+++ b/classes/modules/wpr-load-more-tweets.php\n@@ -405 +405 @@\n+            // FIX: wp_http_validate_url( $response[$key] ) + host allowlist before the request\n             $response[$key] = wp_remote_get('https://api.twitter.com/1.1/statuses/user_timeline.json?screen_name=' . $value['twitter_feed_account_name'] . '&count='. ($settings['number_of_posts'] + $_POST['next_post_index']) .'&tweet_mode=extended', [\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "46d59ec6b599a3be0251b72fafff75bdb12c432f7e84b71a1e8ecb7d310c9670",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:36:46.488433+00:00",
+  "updated_at": "2026-07-23T00:36:46.488441+00:00",
+  "attempts": 1,
+  "history": []
+}

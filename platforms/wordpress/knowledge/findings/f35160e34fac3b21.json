@@ -1,0 +1,40 @@
+{
+  "id": "f35160e34fac3b21",
+  "source": "manual-diagnosis",
+  "target": "coming-soon",
+  "version": "6.20.5",
+  "vuln_class": "path_traversal",
+  "cwe": "CWE-22 + CWE-200",
+  "file": "app/functions-openai.php",
+  "line": 337,
+  "sink": "file_get_contents($local_path) with str_replace-built path, no realpath containment",
+  "source_input": "$_REQUEST['image'] -> sanitize_text_field (keeps ../ and /)",
+  "guards": [
+    "check_ajax_referer('seedprod_nonce')",
+    "current_user_can('edit_others_posts') [Editor+]"
+  ],
+  "severity_hint": "medium",
+  "status": "Confirmed-code",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "engines": [
+    "engine1-manual",
+    "engine1b-dataflow"
+  ],
+  "finding": "path_traversal",
+  "rationale": "seedprod_lite_load_image_bytes($image_url) builds a LOCAL file path with NO containment check: $is_local = 0===strpos($image_url,$upload_dir['baseurl']); $local_path = str_replace($upload_dir['baseurl'],$upload_dir['basedir'],$image_url); if($is_local && file_exists($local_path)) return file_get_contents($local_path). The str_replace only swaps the URL prefix -> any '../' in the remainder survives. Callers (functions-openai.php:241 and :437, the AI-image feature) pass $image_url = sanitize_text_field(wp_unslash($_REQUEST['image'])) (sanitize_text_field does NOT strip '../' or '/'). So image=<uploads_baseurl>/../../wp-config.php => $local_path=<uploads_basedir>/../../wp-config.php -> file_get_contents reads ABSPATH/wp-config.php (DB creds + AUTH salts). AUTH GATE: each caller is guarded by check_ajax_referer('seedprod_nonce') + current_user_can(apply_filters('seedprod_lpage_capability','edit_others_posts')) -> requires the Editor role (edit_others_posts) plus a valid seedprod_nonce (both available to Editors who can open the SeedProd builder). NOT unauthenticated. The REMOTE branch is safe (wp_safe_remote_get blocks SSRF); only the LOCAL branch is traversable. IMPACT: authenticated (Editor) arbitrary file read -> read wp-config.php (DB credentials, WP salts) => privilege escalation from Editor to full site compromise. SEVERITY medium. FIX: after building $local_path, realpath() it and require str_starts_with(realpath($local_path), realpath($upload_dir['basedir'])) before file_get_contents. Code-confirmed; dynamic PoC next.",
+  "code": "$local_path = str_replace($upload_dir['baseurl'],$upload_dir['basedir'],$image_url); ... return file_get_contents($local_path);",
+  "refs": [
+    "https://wordpress.org/plugins/coming-soon/"
+  ],
+  "first_seen": "2026-07-23T00:49:42Z",
+  "updated_at": "2026-07-23T00:49:42Z",
+  "history": [
+    {
+      "at": "2026-07-23T00:49:42Z",
+      "engine": "engine1-manual",
+      "verdict": "likely_true_positive",
+      "evidence": "Editor-gated AI-image handler passes $_REQUEST[image] to a local file read whose path is built by str_replace(baseurl->basedir) with no realpath containment; ../ traversal reads wp-config.php."
+    }
+  ]
+}
