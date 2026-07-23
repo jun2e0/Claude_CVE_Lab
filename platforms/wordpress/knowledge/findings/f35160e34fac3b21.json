@@ -13,9 +13,9 @@
     "check_ajax_referer('seedprod_nonce')",
     "current_user_can('edit_others_posts') [Editor+]"
   ],
-  "severity_hint": "medium",
-  "status": "Confirmed-code",
-  "verdict": "likely_true_positive",
+  "severity_hint": "informational",
+  "status": "not_exploitable_dead_code",
+  "verdict": "confirmed_sink_but_unreachable",
   "confidence": "high",
   "engines": [
     "engine1-manual",
@@ -28,13 +28,36 @@
     "https://wordpress.org/plugins/coming-soon/"
   ],
   "first_seen": "2026-07-23T00:49:42Z",
-  "updated_at": "2026-07-23T00:49:42Z",
+  "updated_at": "2026-07-23T01:10:43Z",
   "history": [
     {
       "at": "2026-07-23T00:49:42Z",
       "engine": "engine1-manual",
       "verdict": "likely_true_positive",
       "evidence": "Editor-gated AI-image handler passes $_REQUEST[image] to a local file read whose path is built by str_replace(baseurl->basedir) with no realpath containment; ../ traversal reads wp-config.php."
+    },
+    {
+      "at": "2026-07-23T01:10:43Z",
+      "engine": "engine3-dynamic+reachability",
+      "verdict": "confirmed_sink_but_unreachable",
+      "evidence": "Unit test read wp-config.php via ../ (sink vulnerable). Registration analysis: the two caller functions are unregistered, uncalled dead code in Lite (handlers exist only in Pro build). Not exploitable in coming-soon."
     }
-  ]
+  ],
+  "dynamic": {
+    "at": "2026-07-23T01:10:43Z",
+    "lab": "local docker wordpress:latest",
+    "sink_unit_test": {
+      "method": "mu-plugin require_once functions-openai.php; called seedprod_lite_load_image_bytes('<uploads_baseurl>/../../wp-config.php')",
+      "result": "read OK, bytes_len=5922 (== wp-config.php size); contains DB_NAME/DB_USER/DB_PASSWORD/AUTH_KEY/AUTH_SALT define() keys",
+      "conclusion": "SINK CONFIRMED vulnerable: str_replace(baseurl->basedir) preserves ../ and there is no realpath containment, so file_get_contents reads ABSPATH/wp-config.php."
+    },
+    "reachability": {
+      "method": "static: grep for add_action registering the two caller functions + any dynamic dispatch (call_user_func / variable-function / register_rest_route / 'seedprod_lite_'. concat); grep for any inbound reference to the functions",
+      "result": "The ONLY callers of seedprod_lite_load_image_bytes are seedprod_lite_generate_image_open_ai_variations() (line 232) and seedprod_lite_generate_image_open_ai_edit_image() (line 413). NEITHER is registered via add_action('wp_ajax_...'), NEITHER is called anywhere, and there is no dynamic dispatcher. The vue-backend JS that references these action names lives under the shared plugins/seedprod-pro/ build path -> the handlers are wired up only in SeedProd PRO, not in Lite (coming-soon).",
+      "conclusion": "In coming-soon (SeedProd LITE) the vulnerable functions are DEAD/UNREACHABLE code. No entry point routes to them -> the traversal is NOT exploitable in the distributed Lite plugin."
+    },
+    "net": "NOT a live vulnerability in coming-soon (Lite). The sink is genuinely traversable (proven) but its only callers are orphaned/unregistered functions. Would become a real authenticated (Editor) arbitrary file read ONLY if SeedProd Pro registers these handlers against the same unfixed sink (Pro code not in scope / not reviewed). Reported downgrade honestly.",
+    "honesty_note": "Original code-only assessment assumed the callers (which carry check_ajax_referer + current_user_can) were live AJAX handlers; runtime/registration analysis showed they are not registered in Lite. Dynamic verification of the SINK succeeded but reachability killed exploitability."
+  },
+  "fix": "Two parts: (1) remove the dead functions or register+fix them; (2) in seedprod_lite_load_image_bytes(), realpath($local_path) and require str_starts_with(realpath($local_path), realpath($upload_dir['basedir'])) before file_get_contents. Relevant regardless, since Pro likely shares this sink."
 }

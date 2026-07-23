@@ -5,7 +5,9 @@
 - Pipeline: engine0 recon + engine1b dataflow + engine4 authz (semgrep skipped for speed) → **engine1 = Claude manual review** (T1 full / T2 flow-slice / T3 spot-check)
 
 ## Outcome
-**1 real finding** — coming-soon (SeedProd Lite): authenticated (Editor) path-traversal arbitrary file read. Everything else FP / well-defended.
+**0 exploitable findings.** The one candidate (coming-soon path traversal) was dynamically verified at the sink but proved **unreachable dead code** in the Lite plugin. Everything else FP / well-defended.
+
+> **Correction after dynamic verification:** the coming-soon path-traversal SINK is genuinely vulnerable (a mu-plugin unit test read `wp-config.php` via `../`), BUT its only callers (`seedprod_lite_generate_image_open_ai_variations/_edit_image`) are **unregistered, uncalled dead code** in SeedProd Lite — no `add_action('wp_ajax_...')`, no dynamic dispatch, and the JS that references them lives in the shared `seedprod-pro` build path. So it is **not exploitable in the distributed Lite plugin** (would only be live if SeedProd Pro wires these handlers to the same unfixed sink — Pro not in scope). Honest downgrade: informational, not a live vuln.
 
 | Tier | Plugins | Result |
 |---|---|---|
