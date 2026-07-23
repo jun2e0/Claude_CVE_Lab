@@ -1,0 +1,58 @@
+{
+  "id": "e2bb42c8cf4d3fee",
+  "target": "blog2social",
+  "version": "9.0.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/Ajax/Post.php",
+  "line": 2522,
+  "code": "$res = $wpdb->get_results($wpdb->prepare(\"SELECT * FROM {$wpdb->prefix}b2s_posts LEFT JOIN {$wpdb->prefix}b2s_posts_sched_details ON {$wpdb->prefix}b2s_posts.sched_details_id = {$wpdb->prefix}b2s_posts_sched_details.id LEFT JOIN {$wpdb->prefix}b2s_posts_network_details ON {$wpdb->prefix}b2s_posts.network_details_id = {$wpdb->prefix}b2s_posts_network_details.id WHERE {$wpdb->prefix}b2s_posts.sched_details_id > 0 AND {$wpdb->prefix}b2s_posts.post_id = %d AND {$wpdb->prefix}b2s_posts_network_details.network_id IN (\" . implode(',', json_decode(B2S_PLUGIN_NETWORK_META_TAGS, true)['og']) . \") AND sched_date_utc > %s\", $post['post_id'], gmdate('Y-m-d H:i:s')));",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/Ajax/Post.php\n+++ b/includes/Ajax/Post.php\n@@ -2522 +2522 @@\n+                        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $res )   /* never interpolate raw */\n                         $res = $wpdb->get_results($wpdb->prepare(\"SELECT * FROM {$wpdb->prefix}b2s_posts LEFT JOIN {$wpdb->prefix}b2s_posts_sched_details ON {$wpdb->prefix}b2s_posts.sched_details_id = {$wpdb->prefix}b2s_posts_sched_details.id LEFT JOIN {$wpdb->prefix}b2s_posts_network_details ON {$wpdb->prefix}b2s_posts.network_details_id = {$wpdb->prefix}b2s_posts_network_details.id WHERE {$wpdb->prefix}b2s_posts.sched_details_id > 0 AND {$wpdb->prefix}b2s_posts.post_id = %d AND {$wpdb->prefix}b2s_posts_network_details.network_id IN (\" . implode(',', json_decode(B2S_PLUGIN_NETWORK_META_TAGS, true)['og']) . \") AND sched_date_utc > %s\", $post['post_id'], gmdate('Y-m-d H:i:s')));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bdd449c2b2d473fde05a29b691cca09a4e56f227fe9372ab82a86356660c099e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:33:22.459641+00:00",
+  "updated_at": "2026-07-23T04:33:22.459650+00:00",
+  "attempts": 1,
+  "history": []
+}

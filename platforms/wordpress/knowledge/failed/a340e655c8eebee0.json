@@ -1,0 +1,58 @@
+{
+  "id": "a340e655c8eebee0",
+  "target": "blog2social",
+  "version": "9.0.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/Ajax/Get.php",
+  "line": 527,
+  "code": "$networkDetailsIdSelect = $wpdb->get_col($wpdb->prepare(\"SELECT postNetworkDetails.id FROM {$wpdb->prefix}b2s_posts_network_details AS postNetworkDetails WHERE postNetworkDetails.network_auth_id = %s\", sanitize_text_field(wp_unslash($_POST['networkAuthId']))));",
+  "source": "$_POST",
+  "sink": "wpdb->get_col",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/Ajax/Get.php\n+++ b/includes/Ajax/Get.php\n@@ -527 +527 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $networkDetailsIdSelect )   /* never interpolate raw */\n             $networkDetailsIdSelect = $wpdb->get_col($wpdb->prepare(\"SELECT postNetworkDetails.id FROM {$wpdb->prefix}b2s_posts_network_details AS postNetworkDetails WHERE postNetworkDetails.network_auth_id = %s\", sanitize_text_field(wp_unslash($_POST['networkAuthId']))));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bdd449c2b2d473fde05a29b691cca09a4e56f227fe9372ab82a86356660c099e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:33:22.103412+00:00",
+  "updated_at": "2026-07-23T04:33:22.103421+00:00",
+  "attempts": 1,
+  "history": []
+}

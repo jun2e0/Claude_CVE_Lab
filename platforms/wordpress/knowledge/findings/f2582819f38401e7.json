@@ -1,0 +1,53 @@
+{
+  "id": "f2582819f38401e7",
+  "target": "blog2social",
+  "version": "9.0.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Loader.php",
+  "line": 1419,
+  "code": "if (isset($_GET['page']) && !empty($_GET['page']) && in_array(sanitize_text_field(wp_unslash($_GET['page'])), unserialize(B2S_PLUGIN_PAGE_SLUG))) {",
+  "source": "$_GET",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize",
+  "diff": "--- a/includes/Loader.php\n+++ b/includes/Loader.php\n@@ -1419 +1419 @@\n+            // FIX: json_decode($_GET['page']) OR unserialize($_GET['page'], ['allowed_classes' => false])\n             if (isset($_GET['page']) && !empty($_GET['page']) && in_array(sanitize_text_field(wp_unslash($_GET['page'])), unserialize(B2S_PLUGIN_PAGE_SLUG))) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bdd449c2b2d473fde05a29b691cca09a4e56f227fe9372ab82a86356660c099e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:33:21.689099+00:00",
+  "updated_at": "2026-07-23T04:33:21.689108+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,60 @@
+{
+  "id": "a8ab6f71cb8b6d5a",
+  "target": "wp-ultimate-csv-importer",
+  "version": "8.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "uploadModules/DesktopUpload.php",
+  "line": 342,
+  "code": "unlink($path);",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/uploadModules/DesktopUpload.php\n+++ b/uploadModules/DesktopUpload.php\n@@ -342 +342 @@\n+// FIX: sanitize_file_name( basename( $path ) ) + base-dir containment check\n unlink($path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6ddd268dcb814365aa6cb7adc96652e2d447d378e3f723de55b01b21c407c787",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:32:51.132367+00:00",
+  "updated_at": "2026-07-23T04:45:25.339563+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T04:45:25.339587+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All handlers are wp_ajax_ (no nopriv) + check_ajax_referer('smack-ultimate-csv-importer','securekey') + current_user_can (create_users/manage_options). The path-traversal/file-upload candidates are the admin CSV/media import feature (admin tool). Nonce is admin-page-only."
+    }
+  ],
+  "manual_review": "All handlers are wp_ajax_ (no nopriv) + check_ajax_referer('smack-ultimate-csv-importer','securekey') + current_user_can (create_users/manage_options). The path-traversal/file-upload candidates are the admin CSV/media import feature (admin tool). Nonce is admin-page-only."
+}

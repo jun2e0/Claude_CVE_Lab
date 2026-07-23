@@ -1,0 +1,52 @@
+{
+  "id": "c564e6a1579892b2",
+  "target": "blog2social",
+  "version": "9.0.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/B2S/Api/Get.php",
+  "line": 23,
+  "code": "return wp_remote_retrieve_body(wp_remote_get($url, $args));",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote",
+  "diff": "--- a/includes/B2S/Api/Get.php\n+++ b/includes/B2S/Api/Get.php\n@@ -23 +23 @@\n+// FIX: wp_http_validate_url( $url ) + host allowlist before the request\n return wp_remote_retrieve_body(wp_remote_get($url, $args));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bdd449c2b2d473fde05a29b691cca09a4e56f227fe9372ab82a86356660c099e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:33:21.715136+00:00",
+  "updated_at": "2026-07-23T04:33:21.715145+00:00",
+  "attempts": 1,
+  "history": []
+}

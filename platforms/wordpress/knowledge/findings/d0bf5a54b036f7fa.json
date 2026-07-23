@@ -1,0 +1,52 @@
+{
+  "id": "d0bf5a54b036f7fa",
+  "target": "print-my-blog",
+  "version": "3.27.17",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "src/PrintMyBlog/controllers/Admin.php",
+  "line": 1093,
+  "code": "$this->notification_manager->addTextNotificationForCurrentUser( OneTimeNotification::TYPE_SUCCESS, sprintf( __( 'Design \"%s\" successfully saved.', 'print-my-blog' ), $design->getWpPost()->post_title ) );",
+  "source": "",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print",
+  "diff": "--- a/src/PrintMyBlog/controllers/Admin.php\n+++ b/src/PrintMyBlog/controllers/Admin.php\n@@ -1093 +1093 @@\n+// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n $this->notification_manager->addTextNotificationForCurrentUser( OneTimeNotification::TYPE_SUCCESS, sprintf( __( 'Design \"%s\" successfully saved.', 'print-my-blog' ), $design->getWpPost()->post_title ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c786a87ed3ebc48f5f541a908464bde3117f9c10e2c3e8181a3d476233d31661",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:35:33.725585+00:00",
+  "updated_at": "2026-07-23T04:35:33.725596+00:00",
+  "attempts": 1,
+  "history": []
+}

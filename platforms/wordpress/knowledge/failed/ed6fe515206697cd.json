@@ -1,0 +1,60 @@
+{
+  "id": "ed6fe515206697cd",
+  "target": "powerpress",
+  "version": "11.16.10",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "powerpressadmin.php",
+  "line": 4580,
+  "code": "echo \"{$MediaInfo['length']}\\n\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/powerpressadmin.php\n+++ b/powerpressadmin.php\n@@ -4580 +4580 @@\n+// FIX: esc_html( $MediaInfo['length'] )   /* or esc_attr / wp_kses_post depending on context */\n echo \"{$MediaInfo['length']}\\n\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4588451c09dec54acdf79e7d833a458a886d461c09a0581f317e1aac7e9cb77",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:34:54.593969+00:00",
+  "updated_at": "2026-07-23T04:45:26.738307+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T04:45:26.738324+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All XSS/SSRF/LFI candidates are in powerpressadmin*.php / episode metabox (admin episode+settings editing); AJAX handlers are wp_ajax_ + current_user_can('manage_options'); no nopriv. SSRF mt.php is admin podcast-host import. Admin-gated."
+    }
+  ],
+  "manual_review": "All XSS/SSRF/LFI candidates are in powerpressadmin*.php / episode metabox (admin episode+settings editing); AJAX handlers are wp_ajax_ + current_user_can('manage_options'); no nopriv. SSRF mt.php is admin podcast-host import. Admin-gated."
+}
