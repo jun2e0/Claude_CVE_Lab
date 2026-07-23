@@ -1,0 +1,67 @@
+{
+  "id": "9ba841255c3973ee",
+  "target": "italy-cookie-choices",
+  "version": "2.5.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/Settings.php",
+  "line": 1623,
+  "code": "$settings = ( array ) json_decode( file_get_contents( $import_file ) );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/Settings.php\n+++ b/admin/Settings.php\n@@ -1623 +1623 @@\n+\t\t// FIX: use an allowlist; validate_file($settings) and restrict to a known base dir\n \t\t$settings = ( array ) json_decode( file_get_contents( $import_file ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d4b9f66341cba6d3992a017e996cd29556eff5bcdadc53062739208d404d6ead",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T09:15:05.708071+00:00",
+  "updated_at": "2026-07-23T09:23:38.610757+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T09:23:38.610771+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "json_decode(file_get_contents($import_file)) where $import_file = $_FILES['icc_import_file']['tmp_name'] (PHP upload temp path, not attacker path); extension forced to .json; admin settings import (options-general.php page). Upload tmp_name read, not LFI."
+    }
+  ],
+  "manual_review": "json_decode(file_get_contents($import_file)) where $import_file = $_FILES['icc_import_file']['tmp_name'] (PHP upload temp path, not attacker path); extension forced to .json; admin settings import (options-general.php page). Upload tmp_name read, not LFI."
+}

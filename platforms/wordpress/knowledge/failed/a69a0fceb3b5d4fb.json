@@ -1,0 +1,64 @@
+{
+  "id": "a69a0fceb3b5d4fb",
+  "target": "themify-popup",
+  "version": "1.4.5",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/themify-metabox/includes/themify-metabox-core.php",
+  "line": 572,
+  "code": "$currentSwatches = unserialize( get_option( 'themify_saved_' . $type, serialize( array() ) ) );",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/includes/themify-metabox/includes/themify-metabox-core.php\n+++ b/includes/themify-metabox/includes/themify-metabox-core.php\n@@ -572 +572 @@\n+\t\t\t\t\t// FIX: json_decode($currentSwatches) OR unserialize($currentSwatches, ['allowed_classes' => false])\n \t\t\t\t\t$currentSwatches = unserialize( get_option( 'themify_saved_' . $type, serialize( array() ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5a51c3ec90e131aa7aaeaa5d7ad271180ae615f16431e217bacd949e0a71a97b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T09:11:34.060151+00:00",
+  "updated_at": "2026-07-23T09:23:27.498647+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T09:23:27.498661+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize/maybe_unserialize(get_option('themify_saved_colors'|'themify_saved_gradients', ...)) — the plugin's OWN stored color-swatch option, not attacker bytes. (The import path that DOES unserialize an uploaded file uses unserialize($data, ['allowed_classes'=>false]) -> no object injection.)"
+    }
+  ],
+  "manual_review": "unserialize/maybe_unserialize(get_option('themify_saved_colors'|'themify_saved_gradients', ...)) — the plugin's OWN stored color-swatch option, not attacker bytes. (The import path that DOES unserialize an uploaded file uses unserialize($data, ['allowed_classes'=>false]) -> no object injection.)"
+}

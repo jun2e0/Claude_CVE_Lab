@@ -1,0 +1,50 @@
+{
+  "id": "c51ca29b8abb7734",
+  "target": "woo-gift-cards-lite",
+  "version": "3.2.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:skip_onboarding_popup",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-makewebbetter-onboarding-helper.php",
+  "line": 138,
+  "code": "wp_ajax_skip_onboarding_popup -> skip_onboarding_popup()",
+  "source": "",
+  "sink": "authed-ajax:skip_onboarding_popup",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax skip_onboarding_popup() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax skip_onboarding_popup() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "38ae3ca2666c11cb55972aba199342ed8f2fe7d99bdbfe0ec24b2c89d3bb70c5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T09:15:35.727366+00:00",
+  "updated_at": "2026-07-23T09:23:42.763992+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T09:23:42.764006+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "MakeWebBetter onboarding helper: send_onboarding_data is gated by check_ajax_referer('wps_onboarding_nonce') whose nonce renders only in the admin onboarding popup (not low-priv reachable) and only POSTs telemetry to MakeWebBetter; skip_onboarding_popup is nopriv+no-nonce but only update_option('onboarding-data-skipped', time()) — a single cosmetic flag dismissing the admin onboarding popup, negligible impact (no data/privilege/meaningful integrity). Unauth-write smell, nil impact."
+    }
+  ],
+  "manual_review": "MakeWebBetter onboarding helper: send_onboarding_data is gated by check_ajax_referer('wps_onboarding_nonce') whose nonce renders only in the admin onboarding popup (not low-priv reachable) and only POSTs telemetry to MakeWebBetter; skip_onboarding_popup is nopriv+no-nonce but only update_option('onboarding-data-skipped', time()) — a single cosmetic flag dismissing the admin onboarding popup, negligible impact (no data/privilege/meaningful integrity). Unauth-write smell, nil impact."
+}

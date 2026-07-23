@@ -1,0 +1,61 @@
+{
+  "id": "691c640e5fe9a38a",
+  "target": "music-player-for-elementor",
+  "version": "2.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "classes/core/load-music-player-for-elementor.php",
+  "line": 219,
+  "code": "$fileContent = file_get_contents($filepath);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/classes/core/load-music-player-for-elementor.php\n+++ b/classes/core/load-music-player-for-elementor.php\n@@ -219 +219 @@\n+// FIX: use an allowlist; validate_file($fileContent) and restrict to a known base dir\n $fileContent = file_get_contents($filepath);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b9001e18cd7f21736f964f4492cc3b5d915ea085c1905ea769e467f9e8d5aee",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T09:14:58.219079+00:00",
+  "updated_at": "2026-07-23T09:23:37.907047+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T09:23:37.907054+00:00",
+      "engine": "engine1-manual",
+      "verdict": "plausible_candidate",
+      "evidence": "REVIEWED — authenticated (Author+/edit_posts) BLIND path traversal (CWE-22). import_mpfe_template() (load-music-player-for-elementor.php:188) gates on check_ajax_referer('mpfe_import_nonce') + current_user_can('edit_posts') + Elementor active, then: $filename=$_POST['filename'] (UNSANITIZED, :216) -> $filepath = MPFE_DIR_PATH.'templates/'.$filename -> file_get_contents($filepath) (:219). No basename/realpath check, so filename=../../../../wp-config.php traverses out and reads arbitrary files. HOWEVER the content is NOT reflected: it is base64'd and handed to Elementor templates_manager->import_template(), which rejects non-template data and returns only a generic error message (no file content). So impact is limited to a blind read / file-existence oracle (distinct 'Could not load the template file' vs Elementor parse error), and potential import of a valid-JSON target as a viewable template. Authenticated Author+ + Elementor required. Real CWE-22 but low severity (no direct disclosure). NOT dynamically confirmed; kept open as a Candidate pending engine3."
+    }
+  ],
+  "manual_review": "REVIEWED — authenticated (Author+/edit_posts) BLIND path traversal (CWE-22). import_mpfe_template() (load-music-player-for-elementor.php:188) gates on check_ajax_referer('mpfe_import_nonce') + current_user_can('edit_posts') + Elementor active, then: $filename=$_POST['filename'] (UNSANITIZED, :216) -> $filepath = MPFE_DIR_PATH.'templates/'.$filename -> file_get_contents($filepath) (:219). No basename/realpath check, so filename=../../../../wp-config.php traverses out and reads arbitrary files. HOWEVER the content is NOT reflected: it is base64'd and handed to Elementor templates_manager->import_template(), which rejects non-template data and returns only a generic error message (no file content). So impact is limited to a blind read / file-existence oracle (distinct 'Could not load the template file' vs Elementor parse error), and potential import of a valid-JSON target as a viewable template. Authenticated Author+ + Elementor required. Real CWE-22 but low severity (no direct disclosure). NOT dynamically confirmed; kept open as a Candidate pending engine3.",
+  "manual_verdict": "blind_authenticated_path_traversal"
+}
