@@ -1,0 +1,60 @@
+{
+  "id": "7ea1fa2d19585063",
+  "target": "woocommerce-pos",
+  "version": "1.9.10",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Templates.php",
+  "line": 445,
+  "code": "'content'           => file_get_contents( $file_path ),",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $template_id/$type)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/Templates.php\n+++ b/includes/Templates.php\n@@ -445 +445 @@\n+// FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir\n 'content'           => file_get_contents( $file_path ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $template_id/$type)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f19e5a4ab4c085f85df85ebc020b2fd335f76fb1d5a69c3277a5aebfdc7f8c63",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:11:42.269505+00:00",
+  "updated_at": "2026-07-23T05:25:14.679420+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T05:25:14.679435+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file_get_contents($file_path) LFI FP: get_template(int $template_id) requires a wcpos_template post; $file_path via get_virtual_template_path uses realpath() containment (real_directory/real_path check ~line 533); all Templates REST routes have get/update/preview_item_permissions_check callbacks (authed POS access)."
+    }
+  ],
+  "manual_review": "file_get_contents($file_path) LFI FP: get_template(int $template_id) requires a wcpos_template post; $file_path via get_virtual_template_path uses realpath() containment (real_directory/real_path check ~line 533); all Templates REST routes have get/update/preview_item_permissions_check callbacks (authed POS access)."
+}

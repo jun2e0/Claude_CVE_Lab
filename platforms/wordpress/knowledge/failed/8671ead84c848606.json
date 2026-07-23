@@ -1,0 +1,60 @@
+{
+  "id": "8671ead84c848606",
+  "target": "mainwp",
+  "version": "6.1.4",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "modules/logs/classes/class-log-filter-input.php",
+  "line": 113,
+  "code": "$result          = call_user_func( $filter_callback, $var_value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $var_value)]: taint reaches call_user_func",
+  "diff": "--- a/modules/logs/classes/class-log-filter-input.php\n+++ b/modules/logs/classes/class-log-filter-input.php\n@@ -113 +113 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result          = call_user_func( $filter_callback, $var_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $var_value)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a3bb796c654cde75efc6cfd89c7b3e067eba4976fc6acc591f8104491f0ed9f3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:14:50.922702+00:00",
+  "updated_at": "2026-07-23T05:25:13.258700+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T05:25:13.258716+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($filter_callback) RCE FP: $filter must be a key in static::$filter_callbacks (throws if not) -> allowlisted filter_var-style sanitizer, not user callable. Public REST permission_callback=__return_true but v1 callbacks validate the consumer API key in-handler + a sensitive-field projection strips signing creds from responses (WC-style REST auth). Dashboard is admin."
+    }
+  ],
+  "manual_review": "call_user_func($filter_callback) RCE FP: $filter must be a key in static::$filter_callbacks (throws if not) -> allowlisted filter_var-style sanitizer, not user callable. Public REST permission_callback=__return_true but v1 callbacks validate the consumer API key in-handler + a sensitive-field projection strips signing creds from responses (WC-style REST auth). Dashboard is admin."
+}

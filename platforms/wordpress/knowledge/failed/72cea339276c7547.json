@@ -1,0 +1,52 @@
+{
+  "id": "72cea339276c7547",
+  "target": "dokan-lite",
+  "version": "5.0.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:dokan_login_user",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Ajax.php",
+  "line": 56,
+  "code": "dokan_login_user -> login_user()",
+  "source": "",
+  "sink": "unauth-ajax:dokan_login_user",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler login_user() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dokan_reviews'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler login_user() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dokan_reviews'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bf13ce35eaa187f40fd43915bb74a4f0a7f9c26ee741cdcb9bdceaeff864e2ed",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:15:43.327179+00:00",
+  "updated_at": "2026-07-23T05:25:12.556159+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T05:25:12.556184+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Marketplace with 8 nopriv AJAX + 13 public REST, all sound: dokan_login_user delegates to wp_signon() (real password check, no bypass); json_search_product/seller_listing_search use sanitize_text_field + WP query APIs (meta_query LIKE / get_terms / WC product search = parameterized); public REST ProductController/StoreController expose public marketplace listings; VendorDashboard sensitive routes (sales/orders/balance) are is_user_logged_in + dokan_get_current_user_id() (own data, no IDOR), only /preferences is __return_true and returns site-level public config (currency/timezone/title/favicon + AI-configured booleans)."
+    }
+  ],
+  "manual_review": "Marketplace with 8 nopriv AJAX + 13 public REST, all sound: dokan_login_user delegates to wp_signon() (real password check, no bypass); json_search_product/seller_listing_search use sanitize_text_field + WP query APIs (meta_query LIKE / get_terms / WC product search = parameterized); public REST ProductController/StoreController expose public marketplace listings; VendorDashboard sensitive routes (sales/orders/balance) are is_user_logged_in + dokan_get_current_user_id() (own data, no IDOR), only /preferences is __return_true and returns site-level public config (currency/timezone/title/favicon + AI-configured booleans)."
+}
