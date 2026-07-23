@@ -1,0 +1,67 @@
+{
+  "id": "fb305156da446242",
+  "target": "wp-popups-lite",
+  "version": "2.2.0.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/includes/admin/class-tools.php",
+  "line": 462,
+  "code": "$popups = json_decode( file_get_contents( $_FILES['file']['tmp_name'] ), true );",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/includes/admin/class-tools.php\n+++ b/src/includes/admin/class-tools.php\n@@ -462 +462 @@\n+\t\t\t// FIX: use an allowlist; validate_file($popups) and restrict to a known base dir\n \t\t\t$popups = json_decode( file_get_contents( $_FILES['file']['tmp_name'] ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "29e8fb4476eaa6dada9106e13cdf48d7390c828fd63f3101afdf6fc6e582bd9e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:42:32.308977+00:00",
+  "updated_at": "2026-07-23T07:53:31.627047+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:31.627061+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "settings/tools import candidate is inconclusive_authgated (admin manage_options tools); admin import/settings."
+    }
+  ],
+  "manual_review": "settings/tools import candidate is inconclusive_authgated (admin manage_options tools); admin import/settings."
+}

@@ -1,0 +1,67 @@
+{
+  "id": "d8776e4ddef21f95",
+  "target": "content-aware-sidebars",
+  "version": "3.21.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "admin/sidebar-edit.php",
+  "line": 105,
+  "code": "wp_redirect(get_edit_post_link($post_id, 'url'));",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_redirect, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/sidebar-edit.php\n+++ b/admin/sidebar-edit.php\n@@ -105 +105 @@\n+                // FIX: wp_safe_redirect( wp_validate_redirect( $post_id, home_url() ) )\n                 wp_redirect(get_edit_post_link($post_id, 'url'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c66693a6935a4e1700e6a68d955fa9f264cedb76698f0958c020db62d5e59e19",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:43:45.172038+00:00",
+  "updated_at": "2026-07-23T07:53:39.600252+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:39.600266+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sidebar-edit: wp_redirect(get_edit_post_link($post_id)) internal admin URL + check_admin_referer; setcookie('wp-saving-post',$post_id) internal post-lock. Admin, not open-redirect/injection."
+    }
+  ],
+  "manual_review": "sidebar-edit: wp_redirect(get_edit_post_link($post_id)) internal admin URL + check_admin_referer; setcookie('wp-saving-post',$post_id) internal post-lock. Admin, not open-redirect/injection."
+}

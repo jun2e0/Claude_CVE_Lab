@@ -1,0 +1,64 @@
+{
+  "id": "785749c6409626d9",
+  "target": "content-aware-sidebars",
+  "version": "3.21.3",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/sidebar-edit.php",
+  "line": 214,
+  "code": "setcookie('wp-saving-post', $post_id . '-saved', time() + DAY_IN_SECONDS, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl());",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/admin/sidebar-edit.php\n+++ b/admin/sidebar-edit.php\n@@ -214 +214 @@\n+                        // FIX: strip CR/LF and sanitize before header( $post_id )\n                         setcookie('wp-saving-post', $post_id . '-saved', time() + DAY_IN_SECONDS, ADMIN_COOKIE_PATH, COOKIE_DOMAIN, is_ssl());\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c66693a6935a4e1700e6a68d955fa9f264cedb76698f0958c020db62d5e59e19",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:43:45.188736+00:00",
+  "updated_at": "2026-07-23T07:53:38.861226+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:38.861239+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sidebar-edit: wp_redirect(get_edit_post_link($post_id)) internal admin URL + check_admin_referer; setcookie('wp-saving-post',$post_id) internal post-lock. Admin, not open-redirect/injection."
+    }
+  ],
+  "manual_review": "sidebar-edit: wp_redirect(get_edit_post_link($post_id)) internal admin URL + check_admin_referer; setcookie('wp-saving-post',$post_id) internal post-lock. Admin, not open-redirect/injection."
+}

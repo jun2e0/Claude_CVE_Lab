@@ -1,0 +1,61 @@
+{
+  "id": "02b576b871116a2a",
+  "target": "woocommerce-delivery-notes",
+  "version": "7.2.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/frontend/class-frontend.php",
+  "line": 95,
+  "code": "if ( isset( $_GET[ $endpoint ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- frontend print endpoint, no nonce applicable",
+  "source": "$_GET",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print",
+  "diff": "--- a/includes/frontend/class-frontend.php\n+++ b/includes/frontend/class-frontend.php\n@@ -95 +95 @@\n+\t\t// FIX: esc_html( $_GET[ $endpoint ] )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif ( isset( $_GET[ $endpoint ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- frontend print endpoint, no nonce applicable\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9d47ff78762875e0a2d15d8fb51a18e3ae7b03327e4910960201b92429f5061e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:44:02.559215+00:00",
+  "updated_at": "2026-07-23T07:53:40.300985+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:40.300999+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "parse_request: $wp->query_vars[$endpoint]=sanitize_text_field($_GET[$endpoint]) for the print endpoint; sanitized, later used to look up an order (print auth checked separately). No XSS."
+    }
+  ],
+  "manual_review": "parse_request: $wp->query_vars[$endpoint]=sanitize_text_field($_GET[$endpoint]) for the print endpoint; sanitized, later used to look up an order (print auth checked separately). No XSS."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "d8a6c4f31d357b49",
+  "target": "woocommerce-product-addon",
+  "version": "34.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Files/Handler.php",
+  "line": 379,
+  "code": "die( UploadErrors::get_message_response( $error ) );",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/src/Files/Handler.php\n+++ b/src/Files/Handler.php\n@@ -379 +379 @@\n+// FIX: esc_html( $error )   /* or esc_attr / wp_kses_post depending on context */\n die( UploadErrors::get_message_response( $error ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4f5a0f86a689c424746755120f26ee79e3ef9e420f2dfd2ce4839c1a3c8e1a23",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:40:06.825296+00:00",
+  "updated_at": "2026-07-23T07:53:06.732580+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:06.732594+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "PPOM nopriv file upload is hardened: sanitize_file_name (no traversal) + wp_check_filetype_and_ext(allowed_mime_types w/o php) + explicit denylist php,phtml,exe,shtml + empty-ext rejection + wp_unique_filename + hashed name. No unauth RCE/LFI; error die() outputs a message, not reflected."
+    }
+  ],
+  "manual_review": "PPOM nopriv file upload is hardened: sanitize_file_name (no traversal) + wp_check_filetype_and_ext(allowed_mime_types w/o php) + explicit denylist php,phtml,exe,shtml + empty-ext rejection + wp_unique_filename + hashed name. No unauth RCE/LFI; error die() outputs a message, not reflected."
+}

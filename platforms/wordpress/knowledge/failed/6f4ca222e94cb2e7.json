@@ -1,0 +1,65 @@
+{
+  "id": "6f4ca222e94cb2e7",
+  "target": "eventon-lite",
+  "version": "2.5.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/post_types/ajde_events.php",
+  "line": 295,
+  "code": "if (isset($_GET['mode']) && $_GET['mode']=='excerpt') echo apply_filters('the_excerpt', $post->post_excerpt);",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/post_types/ajde_events.php\n+++ b/includes/admin/post_types/ajde_events.php\n@@ -295 +295 @@\n+\t\t\t\t\t// FIX: esc_html( $_GET['mode'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\tif (isset($_GET['mode']) && $_GET['mode']=='excerpt') echo apply_filters('the_excerpt', $post->post_excerpt);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "08fbb84ae6831b2c757ac82ca6e35f215e8085c2695ede9e5098e50a3a264113",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T07:41:24.942636+00:00",
+  "updated_at": "2026-07-23T07:53:18.259295+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:53:18.259310+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin event metabox: echoed $mBOX['id'] is an internal metabox id; admin event editing."
+    }
+  ],
+  "manual_review": "admin event metabox: echoed $mBOX['id'] is an internal metabox id; admin event editing."
+}
