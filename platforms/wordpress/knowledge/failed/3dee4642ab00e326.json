@@ -1,0 +1,61 @@
+{
+  "id": "3dee4642ab00e326",
+  "target": "mainwp",
+  "version": "6.1.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "pages/page-mainwp-manage-sites.php",
+  "line": 2314,
+  "code": "<div class=\"<?php echo $is_page_setup ? 'four' : 'two'; ?> wide column\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/pages/page-mainwp-manage-sites.php\n+++ b/pages/page-mainwp-manage-sites.php\n@@ -2314 +2314 @@\n+                    // FIX: esc_html( $is_page_setup )   /* or esc_attr / wp_kses_post depending on context */\n                     <div class=\"<?php echo $is_page_setup ? 'four' : 'two'; ?> wide column\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a3bb796c654cde75efc6cfd89c7b3e067eba4976fc6acc591f8104491f0ed9f3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:14:50.794437+00:00",
+  "updated_at": "2026-07-23T07:29:37.979619+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:29:37.979632+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "MainWP dashboard page (add_submenu_page manage_options / mainwp_current_user_can): the flagged echo is a literal/boolean ternary ($x?'literal':'') or intval()/esc'd value, not user reflection. Admin-context, VDP-inadmissible even if reflected."
+    }
+  ],
+  "manual_review": "MainWP dashboard page (add_submenu_page manage_options / mainwp_current_user_can): the flagged echo is a literal/boolean ternary ($x?'literal':'') or intval()/esc'd value, not user reflection. Admin-context, VDP-inadmissible even if reflected."
+}

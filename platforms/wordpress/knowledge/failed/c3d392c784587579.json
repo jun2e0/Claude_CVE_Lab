@@ -1,0 +1,60 @@
+{
+  "id": "c3d392c784587579",
+  "target": "mainwp",
+  "version": "6.1.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/rest-api/controller/version2/class-mainwp-rest-users-controller.php",
+  "line": 714,
+  "code": "$websites = $this->db->query( $this->db->get_sql_websites_by_group_id( $group->id ) );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/rest-api/controller/version2/class-mainwp-rest-users-controller.php\n+++ b/includes/rest-api/controller/version2/class-mainwp-rest-users-controller.php\n@@ -714 +714 @@\n+                // FIX: $wpdb->prepare( \"... WHERE col = %s\", $websites )   /* never interpolate raw */\n                 $websites = $this->db->query( $this->db->get_sql_websites_by_group_id( $group->id ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a3bb796c654cde75efc6cfd89c7b3e067eba4976fc6acc591f8104491f0ed9f3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:14:51.511784+00:00",
+  "updated_at": "2026-07-23T07:29:56.192951+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:29:56.192964+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_sql_websites_by_group_id($group->id) where $group->id is an internal DB id from get_group_by_name(); REST v2 API-key gated. No user SQLi."
+    }
+  ],
+  "manual_review": "get_sql_websites_by_group_id($group->id) where $group->id is an internal DB id from get_group_by_name(); REST v2 API-key gated. No user SQLi."
+}

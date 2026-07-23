@@ -1,0 +1,52 @@
+{
+  "id": "d9657ec091206c27",
+  "target": "mediavine-control-panel",
+  "version": "2.10.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:mv_disable_adtext",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/AdsTxt.php",
+  "line": 54,
+  "code": "wp_ajax_mv_disable_adtext -> disable_ad_text_ajax()",
+  "source": "",
+  "sink": "authed-ajax:mv_disable_adtext",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax disable_ad_text_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax disable_ad_text_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9998f2f9517787fd8d821ff6b56f5c967034e46602a7cb627fd4919711b8057b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T05:15:58.952465+00:00",
+  "updated_at": "2026-07-23T07:30:06.326073+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T07:30:06.326087+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ads.txt AJAX (wp_ajax_mv_adtext etc., authed) use check_ajax_referer('write-ad-text'); the nonce renders only on the admin settings page. Missing explicit current_user_can is a defense-in-depth smell but nonce is admin-rendered -> not low-priv exploitable. create_rewrites serves public ads.txt."
+    }
+  ],
+  "manual_review": "ads.txt AJAX (wp_ajax_mv_adtext etc., authed) use check_ajax_referer('write-ad-text'); the nonce renders only on the admin settings page. Missing explicit current_user_can is a defense-in-depth smell but nonce is admin-rendered -> not low-priv exploitable. create_rewrites serves public ads.txt."
+}
