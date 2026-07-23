@@ -66,6 +66,7 @@ poc/
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
+- **제출처는 최소권한으로 고른다 (2026-07-23):** **Patchstack** 은 XSS/CSRF 등을 보통 **Unauthenticated/Subscriber/Customer** 스코프만 바운티로 받고 **Contributor+ 는 스코프 밖**(Pre-requisite 드롭다운에 Contributor 자체가 없음). 그러니 **Contributor+ XSS 는 Patchstack 말고 WPScan(Contributor/Author 받는 CNA)** 으로. 이때 **권한요건을 낮춰 끼워맞추지 말 것** — 정직한 최소권한 그대로 두고 제출처를 바꾼다. submit.md 상단에 venue 를 명시. (진짜로 Subscriber/Unauth 로 트리거 가능한 다른 진입점이 있는지는 코드로 먼저 전수확인: 그 sink 메타를 쓰는 모든 update_post_meta + 모든 wp_ajax(nopriv 포함) + REST.)
 - 분리형도 허용: 원하면 `submit_patchstack_EN.md`/`_KO.md`/`submit_wpscan_EN.md`/`_KO.md` 4파일로 쪼개도 내용 동일.
 
 ### 3-4. poc.py — 자동 익스플로잇 (영문)
