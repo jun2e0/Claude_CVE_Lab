@@ -1,0 +1,59 @@
+{
+  "id": "13d4ece5dfba61c5",
+  "target": "awesome-support",
+  "version": "6.3.9",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "includes/functions-post.php",
+  "line": 188,
+  "code": "wp_redirect( wp_sanitize_redirect( home_url( isset( $_POST['_wp_http_referer']) ? sanitize_text_field( wp_unslash( $_POST['_wp_http_referer'] ) ) : \"\" ) ) );",
+  "source": "$_POST",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/functions-post.php\n+++ b/includes/functions-post.php\n@@ -188 +188 @@\n+\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $_POST['_wp_http_referer'], home_url() ) )\n \t\t\twp_redirect( wp_sanitize_redirect( home_url( isset( $_POST['_wp_http_referer']) ? sanitize_text_field( wp_unslash( $_POST['_wp_http_referer'] ) ) : \"\" ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39b31717f8eae2662def6f78274fdc43db2c91d3e56fdc95344081a8b2c09902",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:15:06.753573+00:00",
+  "updated_at": "2026-07-23T04:15:06.753582+00:00",
+  "attempts": 1,
+  "history": []
+}

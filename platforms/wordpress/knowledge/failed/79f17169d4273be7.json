@@ -1,0 +1,67 @@
+{
+  "id": "79f17169d4273be7",
+  "target": "business-profile",
+  "version": "2.3.20",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class-custom-post-types.php",
+  "line": 1041,
+  "code": "$new = call_user_func( $sanitizer, wp_unslash( $_POST[ $key ] ) ); // Input var okay.",
+  "source": "$_POST",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-custom-post-types.php\n+++ b/includes/class-custom-post-types.php\n@@ -1041 +1041 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $new ) + allowlist\n \t\t\t\t$new = call_user_func( $sanitizer, wp_unslash( $_POST[ $key ] ) ); // Input var okay.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "55fec4ff5b6be221ed242a3bb1859452b4ea026567c2b3a15ebd295d394228b4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T04:14:36.042610+00:00",
+  "updated_at": "2026-07-23T04:23:07.792609+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T04:23:07.792622+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "RCE/file-upload candidates classified authgated (admin CPT/custom-fields management, manage_options). Contact-info plugin admin settings."
+    }
+  ],
+  "manual_review": "RCE/file-upload candidates classified authgated (admin CPT/custom-fields management, manage_options). Contact-info plugin admin settings."
+}
