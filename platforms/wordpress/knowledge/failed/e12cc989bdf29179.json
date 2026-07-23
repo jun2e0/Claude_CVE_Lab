@@ -1,0 +1,60 @@
+{
+  "id": "e12cc989bdf29179",
+  "target": "automattic-for-agencies-client",
+  "version": "0.8.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "jetpack_vendor/automattic/jetpack-connection/src/class-client.php",
+  "line": 268,
+  "code": "return wp_remote_request( $url, $args );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $args/$url)]: taint reaches wp_remote",
+  "diff": "--- a/jetpack_vendor/automattic/jetpack-connection/src/class-client.php\n+++ b/jetpack_vendor/automattic/jetpack-connection/src/class-client.php\n@@ -268 +268 @@\n+// FIX: wp_http_validate_url( $url ) + host allowlist before the request\n return wp_remote_request( $url, $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $args/$url)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2fb416eb9b35cde4037105a1284ce736904683cc52eddcc10b1cba7cd0cfbeae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:07:49.578317+00:00",
+  "updated_at": "2026-07-23T08:28:28.987910+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:28.987924+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Vendored Automattic Jetpack library (jetpack_vendor/): class-client.php wp_remote_request targets are signed WPCOM API endpoints built from Jetpack constants, not attacker URLs; jetpack-sync class-plugins/themes file ops are validate_file()-allowlisted to the site's own registered plugin/theme files and run only inside Jetpack's authenticated blog-token sync flow; tracks-client header + identity-crisis are library internals. Not attacker-reachable here. Vendored SDK FP."
+    }
+  ],
+  "manual_review": "Vendored Automattic Jetpack library (jetpack_vendor/): class-client.php wp_remote_request targets are signed WPCOM API endpoints built from Jetpack constants, not attacker URLs; jetpack-sync class-plugins/themes file ops are validate_file()-allowlisted to the site's own registered plugin/theme files and run only inside Jetpack's authenticated blog-token sync flow; tracks-client header + identity-crisis are library internals. Not attacker-reachable here. Vendored SDK FP."
+}

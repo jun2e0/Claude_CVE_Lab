@@ -1,0 +1,61 @@
+{
+  "id": "2414e49435d778a0",
+  "target": "ip-geo-block",
+  "version": "3.0.17.4",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "classes/class-ip-geo-block.php",
+  "line": 84,
+  "code": "self::$wp_path[ $key ] = IP_Geo_Block_Util::slashit( substr( parse_url( call_user_func( $val ), PHP_URL_PATH ), $len ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/classes/class-ip-geo-block.php\n+++ b/classes/class-ip-geo-block.php\n@@ -84 +84 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $wp_path[ $key ] ) + allowlist\n \t\t\tself::$wp_path[ $key ] = IP_Geo_Block_Util::slashit( substr( parse_url( call_user_func( $val ), PHP_URL_PATH ), $len ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "09346f3174ae65a0769628afdd1ffd61003fe8ec6f1b3af0cfff5c28a7cb1c48",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:10:01.104021+00:00",
+  "updated_at": "2026-07-23T08:28:41.338394+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:41.338409+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($val) where $val iterates hardcoded literals 'admin_url'/'plugins_url'/'get_theme_root_uri', not user input."
+    }
+  ],
+  "manual_review": "call_user_func($val) where $val iterates hardcoded literals 'admin_url'/'plugins_url'/'get_theme_root_uri', not user input."
+}

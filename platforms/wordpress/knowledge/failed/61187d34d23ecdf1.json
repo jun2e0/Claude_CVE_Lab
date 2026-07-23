@@ -1,0 +1,60 @@
+{
+  "id": "61187d34d23ecdf1",
+  "target": "uncanny-learndash-toolkit",
+  "version": "3.8.0.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/includes/custom-walker-nav-menu.php",
+  "line": 172,
+  "code": "<input type=\"checkbox\" id=\"edit-menu-item-target-<?php echo $item_id; ?>\" value=\"_blank\" name=\"menu-item-target[<?php echo $item_id; ?>]\"<?php checked( $item->target, '_blank' ); ?> />",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/includes/custom-walker-nav-menu.php\n+++ b/src/includes/custom-walker-nav-menu.php\n@@ -172 +172 @@\n+\t\t\t\t\t\t// FIX: esc_html( $item_id )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t<input type=\"checkbox\" id=\"edit-menu-item-target-<?php echo $item_id; ?>\" value=\"_blank\" name=\"menu-item-target[<?php echo $item_id; ?>]\"<?php checked( $item->target, '_blank' ); ?> />\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "63cb5ba9e3c7e9e35f87e6a3c3d9783a256635b36e0005aa9b28369b7d6c17d0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:11:07.903411+00:00",
+  "updated_at": "2026-07-23T08:28:51.581420+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:51.581435+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "WP-core Walker_Nav_Menu_Edit copy rendering the wp-admin nav-menus.php editor (edit_theme_options); unescaped echoes are int $item_id / internal computed $classes / literal style strings; user data ($item->title/url/etc.) is esc_attr/esc_html'd. Admin-only, VDP-inadmissible."
+    }
+  ],
+  "manual_review": "WP-core Walker_Nav_Menu_Edit copy rendering the wp-admin nav-menus.php editor (edit_theme_options); unescaped echoes are int $item_id / internal computed $classes / literal style strings; user data ($item->title/url/etc.) is esc_attr/esc_html'd. Admin-only, VDP-inadmissible."
+}

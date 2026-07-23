@@ -1,0 +1,60 @@
+{
+  "id": "5d57e7eba8b7c92a",
+  "target": "top-10",
+  "version": "4.4.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/admin/settings/class-metabox-api.php",
+  "line": 200,
+  "code": "$post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/admin/settings/class-metabox-api.php\n+++ b/includes/admin/settings/class-metabox-api.php\n@@ -200 +200 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $post_meta[ $id ] ) + allowlist\n $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7877b01b4ff3ca14e7c528b313ee7063dde2cdadf81460c9e18974915637736e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:08:24.338550+00:00",
+  "updated_at": "2026-07-23T08:28:33.803640+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:33.803654+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($sanitize_callback,$value) where $sanitize_callback = [$settings_sanitize,\"sanitize_{$type}_field\"] with $type = registered field type; sanitizer dispatch DI, $value is the arg. Post-save metabox gated by tptn_meta_box nonce + manage_options."
+    }
+  ],
+  "manual_review": "call_user_func($sanitize_callback,$value) where $sanitize_callback = [$settings_sanitize,\"sanitize_{$type}_field\"] with $type = registered field type; sanitizer dispatch DI, $value is the arg. Post-save metabox gated by tptn_meta_box nonce + manage_options."
+}

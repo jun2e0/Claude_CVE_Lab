@@ -1,0 +1,60 @@
+{
+  "id": "9f585e6703e8e207",
+  "target": "automattic-for-agencies-client",
+  "version": "0.8.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "jetpack_vendor/automattic/jetpack-connection/src/identity-crisis/class-identity-crisis.php",
+  "line": 931,
+  "code": "$wp_config = $path ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/jetpack_vendor/automattic/jetpack-connection/src/identity-crisis/class-identity-crisis.php\n+++ b/jetpack_vendor/automattic/jetpack-connection/src/identity-crisis/class-identity-crisis.php\n@@ -931 +931 @@\n+\t\t// FIX: use an allowlist; validate_file($wp_config) and restrict to a known base dir\n \t\t$wp_config = $path ? file_get_contents( $path ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2fb416eb9b35cde4037105a1284ce736904683cc52eddcc10b1cba7cd0cfbeae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:07:49.723209+00:00",
+  "updated_at": "2026-07-23T08:28:27.628100+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:27.628114+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Vendored Automattic Jetpack library (jetpack_vendor/): class-client.php wp_remote_request targets are signed WPCOM API endpoints built from Jetpack constants, not attacker URLs; jetpack-sync class-plugins/themes file ops are validate_file()-allowlisted to the site's own registered plugin/theme files and run only inside Jetpack's authenticated blog-token sync flow; tracks-client header + identity-crisis are library internals. Not attacker-reachable here. Vendored SDK FP."
+    }
+  ],
+  "manual_review": "Vendored Automattic Jetpack library (jetpack_vendor/): class-client.php wp_remote_request targets are signed WPCOM API endpoints built from Jetpack constants, not attacker URLs; jetpack-sync class-plugins/themes file ops are validate_file()-allowlisted to the site's own registered plugin/theme files and run only inside Jetpack's authenticated blog-token sync flow; tracks-client header + identity-crisis are library internals. Not attacker-reachable here. Vendored SDK FP."
+}

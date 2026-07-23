@@ -1,0 +1,60 @@
+{
+  "id": "2e4507ff8e0d3c39",
+  "target": "real-time-auto-find-and-replace",
+  "version": "1.9.3",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "core/actions/RTAFAR_CustomAjax.php",
+  "line": 160,
+  "code": "$result = call_user_func( $callable, $data );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/core/actions/RTAFAR_CustomAjax.php\n+++ b/core/actions/RTAFAR_CustomAjax.php\n@@ -160 +160 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result = call_user_func( $callable, $data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19c2a3ae93f7992f66f5a6844700a4a93f97db625b773e3d941d3ba57dfe0a50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:09:00.268479+00:00",
+  "updated_at": "2026-07-23T08:28:35.831392+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:35.831412+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($callable,$data) where $callable comes only from the allowed_methods() whitelist (user 'method' is a lookup key; unknown -> bail) and $data is the argument not the callable; gated by check_ajax_referer(SECURE_AUTH_SALT,'cs_token') + per-method current_user_can('manage_options')."
+    }
+  ],
+  "manual_review": "call_user_func($callable,$data) where $callable comes only from the allowed_methods() whitelist (user 'method' is a lookup key; unknown -> bail) and $data is the argument not the callable; gated by check_ajax_referer(SECURE_AUTH_SALT,'cs_token') + per-method current_user_can('manage_options')."
+}

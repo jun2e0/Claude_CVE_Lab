@@ -1,0 +1,61 @@
+{
+  "id": "b2b49937f03c89b9",
+  "target": "ip-geo-block",
+  "version": "3.0.17.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class-ip-geo-block.php",
+  "line": 62,
+  "code": "file_exists( $key = IP_Geo_Block_Util::unslashit( $settings['api_dir'] ) . '/drop-in.php' ) and include( $key );",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/classes/class-ip-geo-block.php\n+++ b/classes/class-ip-geo-block.php\n@@ -62 +62 @@\n+\t\t// FIX: use an allowlist; validate_file($key) and restrict to a known base dir\n \t\tfile_exists( $key = IP_Geo_Block_Util::unslashit( $settings['api_dir'] ) . '/drop-in.php' ) and include( $key );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "09346f3174ae65a0769628afdd1ffd61003fe8ec6f1b3af0cfff5c28a7cb1c48",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:10:01.082867+00:00",
+  "updated_at": "2026-07-23T08:28:42.717326+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:42.717339+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "include($settings['api_dir'].'/drop-in.php') — api_dir is the plugin's own admin-configured option (drop-in mechanism), not attacker input."
+    }
+  ],
+  "manual_review": "include($settings['api_dir'].'/drop-in.php') — api_dir is the plugin's own admin-configured option (drop-in mechanism), not attacker input."
+}

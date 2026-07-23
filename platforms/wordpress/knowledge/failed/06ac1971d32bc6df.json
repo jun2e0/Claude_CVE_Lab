@@ -1,0 +1,61 @@
+{
+  "id": "06ac1971d32bc6df",
+  "target": "ip-geo-block",
+  "version": "3.0.17.4",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/class-ip-geo-block-logs.php",
+  "line": 471,
+  "code": "$posts['FILES'] = str_replace( PHP_EOL, ' ', print_r( $_FILES, TRUE ) );",
+  "source": "$_FILES",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/classes/class-ip-geo-block-logs.php\n+++ b/classes/class-ip-geo-block-logs.php\n@@ -471 +471 @@\n+\t\t\t\t// FIX: esc_html( $posts['FILES'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t$posts['FILES'] = str_replace( PHP_EOL, ' ', print_r( $_FILES, TRUE ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "09346f3174ae65a0769628afdd1ffd61003fe8ec6f1b3af0cfff5c28a7cb1c48",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:10:01.047881+00:00",
+  "updated_at": "2026-07-23T08:28:40.655400+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:40.655416+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$_FILES print_r stored raw into the request log, but format_logs() (class-admin-ajax.php:150) applies array_map('esc_html',$row) to every field before it is rendered in the DataTables access-log; log-injection stored-XSS is neutralized by esc_html on output."
+    }
+  ],
+  "manual_review": "$_FILES print_r stored raw into the request log, but format_logs() (class-admin-ajax.php:150) applies array_map('esc_html',$row) to every field before it is rendered in the DataTables access-log; log-injection stored-XSS is neutralized by esc_html on output."
+}

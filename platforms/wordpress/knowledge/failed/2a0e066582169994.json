@@ -1,0 +1,60 @@
+{
+  "id": "2a0e066582169994",
+  "target": "nimble-builder",
+  "version": "3.3.8",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "inc/czr-base-fmk/czr-base-fmk.php",
+  "line": 732,
+  "code": "$html .= call_user_func_array( $input_data[ 'tmpl_callback' ], array( $input_data ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/czr-base-fmk/czr-base-fmk.php\n+++ b/inc/czr-base-fmk/czr-base-fmk.php\n@@ -732 +732 @@\n+                    // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $html ) + allowlist\n                     $html .= call_user_func_array( $input_data[ 'tmpl_callback' ], array( $input_data ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "599ec6cb417c2d3e65485f328d0a7cf67885f86cb066b323bdf54eb29d8be0bd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T08:08:12.087021+00:00",
+  "updated_at": "2026-07-23T08:28:31.079567+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T08:28:31.079582+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func_array($input_data['tmpl_callback'],...) where $tmpl_map is looked up from $this->registered_modules (developer-registered control map); attacker only selects module_type/requested_tmpl, cannot inject tmpl_callback. Entry ac_set_ajax_czr_tmpl gated by current_user_can('customize') + check_ajax_referer. Developer-callback DI, admin-gated."
+    }
+  ],
+  "manual_review": "call_user_func_array($input_data['tmpl_callback'],...) where $tmpl_map is looked up from $this->registered_modules (developer-registered control map); attacker only selects module_type/requested_tmpl, cannot inject tmpl_callback. Entry ac_set_ajax_czr_tmpl gated by current_user_can('customize') + check_ajax_referer. Developer-callback DI, admin-gated."
+}
