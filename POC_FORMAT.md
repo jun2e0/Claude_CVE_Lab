@@ -70,7 +70,14 @@ poc/
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
-- **제출처는 최소권한으로 고른다 (2026-07-23):** **Patchstack** 은 XSS/CSRF 등을 보통 **Unauthenticated/Subscriber/Customer** 스코프만 바운티로 받고 **Contributor+ 는 스코프 밖**(Pre-requisite 드롭다운에 Contributor 자체가 없음). 그러니 **Contributor+ XSS 는 Patchstack 말고 WPScan(Contributor/Author 받는 CNA)** 으로. 이때 **권한요건을 낮춰 끼워맞추지 말 것** — 정직한 최소권한 그대로 두고 제출처를 바꾼다. submit.md 상단에 venue 를 명시. (진짜로 Subscriber/Unauth 로 트리거 가능한 다른 진입점이 있는지는 코드로 먼저 전수확인: 그 sink 메타를 쓰는 모든 update_post_meta + 모든 wp_ajax(nopriv 포함) + REST.)
+- **제출처 선택 — Patchstack 바운티 스코프 (2026-06-01 개정, 폼 직접 확인 2026-07-24):** Patchstack **유료 바운티**는 매우 좁다. 우리가 뽑는 "인증된 저임팩트 미인가" 류는 대부분 **스코프 밖**이니 헷갈리지 말 것.
+  - **권한(Pre-requisite):** **Unauthenticated / Subscriber / Customer (및 그 이하 커스텀롤)만.** **Contributor 이상은 전부 리젝** (Subscriber/Customer 초과 커스텀롤도 리젝).
+  - **받는 타입 + 조건(하나라도 충족):** SQLi · 임의 파일 업로드/삭제/다운로드(**경로+확장자 완전제어**) · RCE · PHP Object Injection · 설정변경(**사이트에 유의미한 영향**) · 권한상승(**최소 Contributor 획득**) · LFI/RFI(**경로+확장자 완전제어**) · **BAC(민감객체 접근 — API키/시크릿/비번해시/백업·SQL, 임팩트 입증)** · **IDOR(유의미한 보안영향;** 단순 PII·첨부/티켓/이벤트/주문/예약은 mVDP만) · **CSRF(위 accepted write 액션 중 하나로 이어져야)** · **XSS(사이트 전역 stored 또는 JS실행 reflected만; contributor-level·HTML-only·nonce끼는 reflected 리젝)** · DoS(전체 사이트 크래시/디페이스).
+  - **명시적 리젝(중요):** contributor-level stored XSS / **비민감 객체 BAC** / accepted write 로 안 이어지는 CSRF / **admin-notice dismiss 만 하는 CSRF·access-control** / multi-step CSRF / Contributor 미만 권한상승 / 유의미영향 없는 설정변경 / open redirect(원천 제외) / blind SSRF / race condition(<7.1) / AC:H 필요건.
+  - **설치수:** **1,000 미만이면 CVSS 8.5+ 아니면 mVDP만.**
+  - **⇒ venue 판단:** 위 조건 다 통과하면 Patchstack 바운티; **아니면 (a) WPScan**(Contributor/Author 받고 저임팩트 BAC/CSRF·XSS 도 CVE 발급) **또는 (b) Patchstack mVDP**(해당 소프트가 mVDP 등록 시, 조율만·상금 없음). **권한/임팩트를 부풀려 끼워맞추지 말 것** — 정직하게 두고 제출처를 바꾼다. submit.md 상단에 venue 명시.
+  - **Patchstack 폼 필드 순서:** Submitter(name/email/website) → Component type(dropdown) · Affected component · Component slug · Component link · **Prefix**(dropdown, 기본 `≤`) · **Affected version(s)** · **Pre-requisite**(dropdown) · **OWASP 2021 Vulnerability class**(dropdown) · **OWASP 2021 Vulnerability type**(dropdown) · Vulnerability description(1–2문장) · How to reproduce · Additional information · 파일첨부(최대 5개/100MB) · 동의 체크. (WPScan 과 달리 **Affected version 칸이 따로 있음**, PoC 는 "How to reproduce"에 넣고 첨부로.)
+  - **진짜 Subscriber/Unauth 로 트리거되는지 코드로 전수확인:** 그 sink 를 쓰는 모든 `update_post_meta`/write + 모든 `wp_ajax`(nopriv 포함) + REST 라우트.
 - 분리형도 허용: 원하면 `submit_patchstack_EN.md`/`_KO.md`/`submit_wpscan_EN.md`/`_KO.md` 4파일로 쪼개도 내용 동일.
 
 ### 3-4. poc.py — 자동 익스플로잇 (영문)
