@@ -4,9 +4,9 @@
   "version": "2.3.0",
   "vuln_class": "xss",
   "finding": "XSS via echo",
-  "status": "Candidate",
-  "verdict": "inconclusive_authgated",
-  "confidence": "medium",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "classes/hooks/class-hook-page-install.php",
   "line": 125,
@@ -51,7 +51,7 @@
   "plugin_sha256": "ce03119c425943a763369052383646ff202f83883284b93fdd1d5523334dc2f4",
   "os": "Windows 11",
   "first_seen": "2026-07-23T12:15:43.571422+00:00",
-  "updated_at": "2026-07-23T12:29:07.081459+00:00",
+  "updated_at": "2026-07-23T12:38:27.515458+00:00",
   "attempts": 1,
   "history": [
     {
@@ -59,8 +59,14 @@
       "engine": "engine1-manual",
       "verdict": "plausible_candidate",
       "evidence": "REVIEWED — reflected XSS (CWE-79). classes/hooks/class-hook-page-install.php echoes $cur_step = isset($_GET['step']) ? $_GET['step'] : 1 UNESCAPED into HTML attributes (<div class='rp4wp-step rp4wp-step-<?php echo $cur_step ?>' rel='<?php echo $cur_step ?>'>) at ~:125. The rp4wp_install page is registered via add_submenu_page('',...,'edit_posts','rp4wp_install',...) so it renders for any Contributor+ (edit_posts), NOT just admins. A crafted wp-admin/admin.php?page=rp4wp_install&step='><script>... URL reflects into the attribute (single-quote breakout) and executes in the victim's session on load (no nonce gates page render). An attacker can target any edit_posts user, incl. an admin who clicks the link. CVSS ~6.1 (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L). NOT dynamically confirmed; kept open pending engine3."
+    },
+    {
+      "at": "2026-07-23T12:38:27.515471+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "CORRECTED to FP after dynamic test. The reflected echo of $_GET[step] at ~:125 is inside RP4WP_Hook_Page_Install::content(), which at its START (:51-55) does wp_verify_nonce($_GET[rp4wp_nonce], NONCE_INSTALL) and wp_die(\"Woah!...\") on failure. The vulnerable div renders only AFTER that nonce passes. An attacker cannot forge the victim's install nonce, so a crafted admin.php?page=rp4wp_install&step=<payload> link (without a valid rp4wp_nonce) hits wp_die before the reflection (verified: response contains \"Woah\", no rp4wp-step div, no raw <script>). Reachable only by the legitimate wizard user with their own nonce = self-XSS, not exploitable. Initial engine1 review over-called this by reading the function body from :110 and missing the :51-55 nonce gate."
     }
   ],
-  "manual_review": "REVIEWED — reflected XSS (CWE-79). classes/hooks/class-hook-page-install.php echoes $cur_step = isset($_GET['step']) ? $_GET['step'] : 1 UNESCAPED into HTML attributes (<div class='rp4wp-step rp4wp-step-<?php echo $cur_step ?>' rel='<?php echo $cur_step ?>'>) at ~:125. The rp4wp_install page is registered via add_submenu_page('',...,'edit_posts','rp4wp_install',...) so it renders for any Contributor+ (edit_posts), NOT just admins. A crafted wp-admin/admin.php?page=rp4wp_install&step='><script>... URL reflects into the attribute (single-quote breakout) and executes in the victim's session on load (no nonce gates page render). An attacker can target any edit_posts user, incl. an admin who clicks the link. CVSS ~6.1 (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L). NOT dynamically confirmed; kept open pending engine3.",
+  "manual_review": "CORRECTED to FP after dynamic test. The reflected echo of $_GET[step] at ~:125 is inside RP4WP_Hook_Page_Install::content(), which at its START (:51-55) does wp_verify_nonce($_GET[rp4wp_nonce], NONCE_INSTALL) and wp_die(\"Woah!...\") on failure. The vulnerable div renders only AFTER that nonce passes. An attacker cannot forge the victim's install nonce, so a crafted admin.php?page=rp4wp_install&step=<payload> link (without a valid rp4wp_nonce) hits wp_die before the reflection (verified: response contains \"Woah\", no rp4wp-step div, no raw <script>). Reachable only by the legitimate wizard user with their own nonce = self-XSS, not exploitable. Initial engine1 review over-called this by reading the function body from :110 and missing the :51-55 nonce gate.",
   "manual_verdict": "reflected_xss_editposts"
 }

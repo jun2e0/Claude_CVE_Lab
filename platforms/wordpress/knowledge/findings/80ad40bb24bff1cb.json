@@ -4,9 +4,9 @@
   "version": "8.26",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:update_dont_share",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "wp-linkedin-auto-publish.php",
   "line": 1797,
@@ -25,9 +25,18 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "Authenticated ajax wp_linkedin_autopublish_update_dont_share_option() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "Subscriber rtsub (current_user_can(edit_post,62)=false) POSTed action=update_dont_share&postID=62&dontShareAction=update to admin-ajax.php with NO nonce -> handler returned \"success\" and _dont_share_post_linkedin on admin-owned post 62 went empty->\"yes\". Confirmed authenticated Missing Authorization + CSRF (no check_ajax_referer, no current_user_can). wp-linkedin-auto-publish 8.26."
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "evidence": "Subscriber rtsub (current_user_can(edit_post,62)=false) POSTed action=update_dont_share&postID=62&dontShareAction=update to admin-ajax.php with NO nonce -> handler returned \"success\" and _dont_share_post_linkedin on admin-owned post 62 went empty->\"yes\". Confirmed authenticated Missing Authorization + CSRF (no check_ajax_referer, no current_user_can). wp-linkedin-auto-publish 8.26."
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -36,16 +45,23 @@
   "plugin_sha256": "541ab305341c27967700b40f5466096e3b8a445c9d254debe871b0fa65484e64",
   "os": "Windows 11",
   "first_seen": "2026-07-23T12:16:22.290691+00:00",
-  "updated_at": "2026-07-23T12:29:13.243917+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-23T12:38:26.387599+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-23T12:29:13.243935+00:00",
       "engine": "engine1-manual",
       "verdict": "plausible_candidate",
       "evidence": "REVIEWED — authenticated Missing Authorization + CSRF (CWE-862/CWE-352). wp_ajax_update_dont_share -> wp_linkedin_autopublish_update_dont_share_option() (wp-linkedin-auto-publish.php:1780) has NO check_ajax_referer and NO current_user_can. It reads $post=intval($_POST['postID']) (attacker-chosen) and $_POST['dontShareAction'], then update_post_meta($post,'_dont_share_post_linkedin','yes') (action=='update') or delete_post_meta($post,'_dont_share_post_linkedin') (else). add_action is wp_ajax_ (authenticated, subscriber+). So ANY logged-in user can set/clear the LinkedIn auto-share suppression flag on ANY post, and the absence of a nonce makes it CSRF-able against higher-priv users (an attacker page can make a logged-in admin's browser fire it). Impact: force-enable or suppress LinkedIn auto-sharing of arbitrary posts (integrity of the share flag). Constrained value (fixed meta key / 'yes' or delete). CVSS ~4-5. NOT dynamically confirmed; kept open pending engine3."
+    },
+    {
+      "at": "2026-07-23T12:38:26.387616+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber rtsub (current_user_can(edit_post,62)=false) POSTed action=update_dont_share&postID=62&dontShareAction=update to admin-ajax.php with NO nonce -> handler returned \"success\" and _dont_share_post_linkedin on admin-owned post 62 went empty->\"yes\". Confirmed authenticated Missing Authorization + CSRF (no check_ajax_referer, no current_user_can). wp-linkedin-auto-publish 8.26."
     }
   ],
   "manual_review": "REVIEWED — authenticated Missing Authorization + CSRF (CWE-862/CWE-352). wp_ajax_update_dont_share -> wp_linkedin_autopublish_update_dont_share_option() (wp-linkedin-auto-publish.php:1780) has NO check_ajax_referer and NO current_user_can. It reads $post=intval($_POST['postID']) (attacker-chosen) and $_POST['dontShareAction'], then update_post_meta($post,'_dont_share_post_linkedin','yes') (action=='update') or delete_post_meta($post,'_dont_share_post_linkedin') (else). add_action is wp_ajax_ (authenticated, subscriber+). So ANY logged-in user can set/clear the LinkedIn auto-share suppression flag on ANY post, and the absence of a nonce makes it CSRF-able against higher-priv users (an attacker page can make a logged-in admin's browser fire it). Impact: force-enable or suppress LinkedIn auto-sharing of arbitrary posts (integrity of the share flag). Constrained value (fixed meta key / 'yes' or delete). CVSS ~4-5. NOT dynamically confirmed; kept open pending engine3.",
-  "manual_verdict": "unauth_missing_authorization_csrf"
+  "manual_verdict": "unauth_missing_authorization_csrf",
+  "dynamic_verdict": "confirmed"
 }

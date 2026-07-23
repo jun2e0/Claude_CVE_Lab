@@ -17,6 +17,7 @@
 3. **스스로 "고위험"이라 지목한 대상은 recon 신호 유무와 무관하게 반드시 리뷰한다.** (실패 사례: onelogin-saml-sso를 "SAML 인증우회 고위험"이라 지목해놓고 nopriv grep에 안 떴다는 이유로 건너뜀 → 표면상 T1급인데 미리뷰.)
 4. **이름 기반 우선순위 금지.** 헤더/구조를 먼저 확인하라(사례: `mailster`를 "뉴스레터 SQLi"로 지목했으나 실제는 admin 전용 "Compatibility Tester"였음).
 5. **절차를 바꾸면 리포트에 명시한다.** 조용한 방법 전환은 커버리지 저하를 숨긴다.
+6. **flagged sink의 enclosing 함수/핸들러는 "정의부터" 읽어라(싱크 줄부터 X).** 인증 게이트(`check_ajax_referer`/`current_user_can`/`wp_verify_nonce`)는 보통 함수 **최상단**에 있다. 스캐너가 준 줄번호부터만 읽으면 그 위의 게이트를 놓쳐 **과대판정(FP를 실제로 오인)**한다. (실패 사례 2026-07-23 라운드18: related-posts-for-wp 반영 XSS를 `content()` 본문 `:110`부터 읽어 "edit_posts 반영 XSS"로 과대판정 → 동적검증에서 함수 `:51`의 `wp_verify_nonce(NONCE_INSTALL)` 게이트 발견, 실제로는 nonce로 막혀 exploit 불가. 반대 실패도 있음: 게이트가 "있는 줄 알았는데" 실제로 없었던 wp-linkedin `update_dont_share`는 확정.) **애매하면 동적검증으로 결론낸다** — code review 과대/과소판정을 잡는 최종 심판은 engine3.
 
 ---
 

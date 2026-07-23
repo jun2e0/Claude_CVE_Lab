@@ -5,11 +5,10 @@
 - **Recon:** engine0/1b/4 via `bulk_scan.py --no-semgrep` — **90 candidates** (largest round)
 - **Gate:** `coverage_reconcile.py` → **PASS (UNREAD=0)**
 
-## Outcome (first)
+## Outcome (first) — after engine3 dynamic verification
 
-- **2 NEW reviewed findings (not yet dynamically confirmed), kept open as Candidates:**
-  1. **wp-linkedin-auto-publish** — authenticated **Missing Authorization + CSRF** (CWE-862/352) on `_dont_share_post_linkedin` post meta.
-  2. **related-posts-for-wp** — **reflected XSS** (CWE-79) on the `edit_posts`-level install wizard via `$_GET['step']`.
+- **1 CONFIRMED finding:** **wp-linkedin-auto-publish** — authenticated **Missing Authorization + CSRF** (CWE-862/352) on `_dont_share_post_linkedin` post meta. Dynamically reproduced; PoC package at `poc/wp_wp-linkedin-auto-publish_8.26_missing-authorization-csrf-post-meta/`.
+- **1 candidate CORRECTED to false positive after dynamic test:** **related-posts-for-wp** reflected XSS — the vulnerable `echo $_GET['step']` is inside `content()`, which at its **start (:51-55)** runs `wp_verify_nonce($_GET['rp4wp_nonce'], NONCE_INSTALL)` and `wp_die()`s on failure. An attacker cannot forge the victim's install nonce, so a crafted link hits `wp_die` before the reflection (verified: response contains "Woah", no `rp4wp-step` div). **Initial engine1 review over-called this by reading the function body from :110 and missing the :51-55 nonce gate — the dynamic test caught it.**
 - **88 pipeline candidates → false positive** + 5 auto-FP solo hits spot-checked (T3) → FP.
 
 ## Tiering (all 30 assigned)
@@ -24,11 +23,11 @@
 - **Gap:** **NO `check_ajax_referer`, NO `current_user_can`.** Reads `$post = intval($_POST['postID'])` and `$_POST['dontShareAction']`, then `update_post_meta($post,'_dont_share_post_linkedin','yes')` (update) or `delete_post_meta($post,'_dont_share_post_linkedin')` (else).
 - **Impact:** any logged-in user (subscriber+) can set/clear the LinkedIn auto-share suppression flag on **any** post; the missing nonce also makes it **CSRF-able** against an admin. Force-enable or suppress LinkedIn auto-sharing of arbitrary posts (integrity of the share flag). Constrained value. CVSS ~4–5.
 
-## Finding 2 — related-posts-for-wp (v2.3.0)
+## ~~Finding 2~~ — related-posts-for-wp (v2.3.0) — FALSE POSITIVE (corrected)
 
-- **Sink:** `classes/hooks/class-hook-page-install.php:~125` echoes `$cur_step = isset($_GET['step']) ? $_GET['step'] : 1` **unescaped** into HTML attributes: `<div class='rp4wp-step rp4wp-step-<?php echo $cur_step ?>' rel='<?php echo $cur_step ?>'>`.
-- **Reach:** the install page is `add_submenu_page('', …, 'edit_posts', 'rp4wp_install', …)` → renders for any **Contributor+**, not just admins. No nonce gates page render.
-- **Impact:** crafted `wp-admin/admin.php?page=rp4wp_install&step='><script>…` reflects (single-quote attribute breakout) and executes in the victim's session; an attacker can target any `edit_posts` user, including an admin who clicks the link. CVSS ~6.1 (`AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N`).
+- The reflected `echo $cur_step` (`$_GET['step']`) at `class-hook-page-install.php:~125` is real, BUT `content()` begins (:51-55) with `wp_verify_nonce($_GET['rp4wp_nonce'], NONCE_INSTALL)` → `wp_die('Woah!…')` on failure. The vulnerable div renders only after that nonce passes.
+- **Not exploitable:** an attacker cannot forge the victim's install nonce, so a crafted `?page=rp4wp_install&step=<payload>` link (no valid `rp4wp_nonce`) triggers `wp_die` before the reflection. Only the legitimate wizard user (with their own nonce) reaches it = self-XSS.
+- **Lesson:** the initial review read the function body from `:110` and missed the nonce gate at the function's `:51` start. **Always read a flagged sink's enclosing handler from its definition, not from the sink line** — the auth gate is usually at the top. Dynamic verification is what caught this over-call.
 
 ## Why the 88 were FP (by class)
 
