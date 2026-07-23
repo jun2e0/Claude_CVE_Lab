@@ -63,6 +63,10 @@ poc/
 3. `# A. PATCHSTACK — English` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class(A01 등) · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix) · Checkboxes
 4. `# A′. PATCHSTACK — 한국어 설명` — 필드→값 표(값은 영어로 제출) + 한글 설명/재현/원인
 5. `# B. WPSCAN — English` — 폼 필드별: Title · Vulnerability type · Affected plugin(s) · Affected theme(s)(플러그인이면 비움) · Min Required Access · Published date · Description · PoC(cURL) · Reference URLs · Checkboxes
+   - **wpscan.com/submit 실제 드롭다운 값 (2026-07-24 폼 직접 확인 — 임의 라벨 쓰지 말고 이 enum 그대로):**
+     - **Vulnerability type\***: `AUTHBYPASS · BYPASS · CSRF · FPD · LFI · MULTI · RCE · REDIRECT · RFI · SQLI · SSRF · UNKNOWN · UPLOAD · XSS · XXE · DOS · PRIVESC · OBJECT INJECTION · BACKDOOR · TRAVERSAL · INJECTION · SENSITIVE DATA DISCLOSURE · IDOR · ACCESS CONTROLS · INSUFFICIENT CRYPTOGRAPHY · FILE DELETION · CROSS FRAME SCRIPTING · CSV INJECTION · CONTENT INJECTION · FILE DOWNLOAD · RACE CONDITION · COMMAND INJECTION · NO AUTHORISATION · INCORRECT AUTHORISATION · TAB NABBING · CACHE POISONING · SPOOFING` (매핑: stored/reflected XSS→`XSS`, 미인가(nonce·cap 둘 다 없음)→`NO AUTHORISATION`, 인가검사 오류→`INCORRECT AUTHORISATION`, 경로순회→`TRAVERSAL`, 미인증 우회→`AUTHBYPASS`).
+     - **Min Required Access\***: `Unauthenticated · Subscriber · Contributor · Author · Editor · Admin · Custom` (Patchstack과 달리 **Contributor·Author 있음** → Contributor XSS 는 여기로).
+     - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
