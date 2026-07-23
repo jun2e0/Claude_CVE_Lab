@@ -7,7 +7,7 @@
 
 ## Outcome (first)
 
-- **1 plausible NEW finding (not yet dynamically confirmed):** `wp-scheduled-posts` — authenticated **Broken Access Control / IDOR** (CWE-862). Kept as an **open reviewed Candidate**, not FP.
+- **1 NEW CONFIRMED finding (engine3 dynamic):** `wp-scheduled-posts` 5.3.2 (free) — authenticated **Broken Access Control / IDOR** (CWE-862). Dynamically reproduced in local Docker; PoC package built at `poc/wp_wp-scheduled-posts_5.3.2_authenticated-bac-idor-social-meta/`.
 - **66 pipeline candidates → false positive** (each read, rationale recorded in KB `failed/`).
 - **10 auto-suppressed authz/dataflow solo hits** spot-checked (T3) → all FP.
 - No clean unauth RCE/SQLi/SSRF.
@@ -25,8 +25,9 @@
 - **Sink:** `update_post_meta($args['id'], '_selected_social_profile' | '_facebook_share_type' | '_linkedin_share_type' | '_pinterest_share_type' | …)` with `$args['id'] = $_POST['id']` (attacker-chosen post), Admin.php:1403/1410/1418/1426/1434…
 - **Nonce reachability:** the `wpsp-el-editor` nonce is emitted by `wp_nonce_field('wpsp-el-editor')` on the `elementor/editor/footer` hook (Admin.php:462). It is **not post-bound**, so any user with `edit_posts` + Elementor editor access can mint it and reuse it against arbitrary post IDs.
 - **Preconditions:** Elementor active + attacker authenticated with `edit_posts` (Author/Contributor-with-Elementor).
-- **Impact (honest):** cross-post write of *constrained* values (literals `custom`/`default`; `_selected_social_profile` = filtered subset of the site's own configured social profiles). Integrity-only tampering with other users' social-share config — **not** RCE/SQLi. Est. CVSS ~4–5 (Medium-low), CWE-862.
-- **Status:** manually reviewed, **kept open as Candidate**. Needs engine3 dynamic verification (lab must have Elementor + a low-priv user) before it can be called Confirmed.
+- **Impact (honest):** cross-post write of *constrained* values (literals `custom`/`default`; `_selected_social_profile` = filtered subset of the site's own configured social profiles). Integrity-only tampering with other users' social-share config — **not** RCE/SQLi. CVSS 3.1 **4.3** (Medium) `AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N`, CWE-862.
+- **Status: CONFIRMED (engine3).** Local Docker repro: Author `rtauthor` (`current_user_can('edit_post',59)=false`) scraped a real `wpsp-el-editor` nonce from the Elementor editor footer of their own post, POSTed `wpsp_el_editor_form` with `id=59` (admin-owned) → handler returned `{"success":true,"id":59}` and `_facebook_share_type`/`_linkedin_share_type` on post 59 went empty→`custom`, owner unchanged. KB shard `a4ed7eb16a2ea913` → status=Confirmed. PoC package (4 files) under `poc/`.
+- **Lab note:** wp-scheduled-posts bundles Composer libs (symfony/guzzle/league) that redeclare-conflict with other active plugins → won't co-activate in the crowded lab; verified in an isolated set (Elementor + target only), then the lab's original 17-plugin active set was restored.
 
 ## Why the other 66 were FP (by class)
 
@@ -42,4 +43,4 @@
 
 ## Cumulative (rounds 6–15, ~300 plugins this session)
 
-0 clean-exploitable unauth findings; established that WP.org popular/established plugins are broadly hardened. Real bugs cluster in **missing-authorization / IDOR** patterns invisible to taint (this round's wp-scheduled-posts; earlier metasync BAC), not in any install band.
+First CONFIRMED new finding of the multi-round sweep: **wp-scheduled-posts authenticated BAC/IDOR** (this round). Consistent with the thesis that on WP.org's hardened popular plugins the real bugs are **missing-authorization / IDOR** patterns invisible to taint (also earlier metasync BAC), not unauth RCE/SQLi and not tied to any install band. The 3-tier + coverage-gate protocol surfaced it via the authz recon signal on a T2 plugin, and manual review (Claude=engine1) distinguished it from the 66 same-round FPs by tracing the nonce's reachability + the missing `edit_post` check.
