@@ -5,12 +5,13 @@
 - **Recon:** engine0/1b/4 via `bulk_scan.py --no-semgrep` — 58 candidates
 - **Gate:** `coverage_reconcile.py` → **PASS (UNREAD=0)**
 
-## Outcome (first)
+## Outcome (first) — after engine3 dynamic verification
 
-- **2 NEW reviewed findings (not yet dynamically confirmed), both in `webpushr-web-push-notifications` v4.39.0, kept open as Candidates:**
-  1. **Contributor+ → Admin stored XSS** (CWE-79) via the post notification metabox (title/body).
-  2. **Missing Authorization** (CWE-862) on `wp_ajax_webpushr_test_notification` — no nonce/cap; triggers a push-notification send + arbitrary post_meta write.
+- **2 NEW CONFIRMED findings, both in `webpushr-web-push-notifications` v4.39.0.** PoC package: `poc/wp_webpushr-web-push-notifications_4.39.0_stored-xss-and-missing-auth/`.
+  1. **Contributor+ → Admin stored XSS** (CWE-79) via the post notification metabox. End-to-end confirmed: Contributor `rtcontrib` HTTP-saved `webpushr_notification_title='RTX'><script>...</script>` (302, no sanitization); the admin edit screen reflected `<script>RT_XSS_MARK</script>` **unescaped** in the title input value. CVSS ~6.4.
+  2. **Missing Authorization** (CWE-862 + CSRF) on `wp_ajax_webpushr_test_notification`. Confirmed: Subscriber `rtsub` POSTed `post_id=<admin post>` with **no nonce** → handler ran (200), wrote `webpushr_notification_preview=1` on the admin-owned post + invoked `post_published_notification()`. CVSS ~4.3.
 - **55 pipeline candidates → false positive** + T3 auto-FP solo hits spot-checked → FP.
+- Lab note: webpushr's metabox only renders the title/body fields when connected to the webpushr service (segments); the disconnected lab fataled at the segment loop, worked around with a `pre_http_request` stub (empty segments = configured-install behavior), then removed. Original 17-plugin set restored.
 
 ## Tiering (all 30 assigned)
 

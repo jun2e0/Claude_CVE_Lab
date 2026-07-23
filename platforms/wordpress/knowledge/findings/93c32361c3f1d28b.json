@@ -4,9 +4,9 @@
   "version": "4.39.0",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:webpushr_test_notification",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "push.php",
   "line": 66,
@@ -25,9 +25,18 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "Authenticated ajax webpushr_test_notification() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "Subscriber rtsub POSTed action=webpushr_test_notification&post_id=65 to admin-ajax with NO nonce; handler ran (200) and wrote webpushr_notification_preview=1 on admin-owned post 65 and invoked post_published_notification(publish,draft,...). Missing authorization confirmed (no check_ajax_referer, no current_user_can). Any logged-in user can write the meta + trigger the push-send path; also CSRF-able."
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "evidence": "Subscriber rtsub POSTed action=webpushr_test_notification&post_id=65 to admin-ajax with NO nonce; handler ran (200) and wrote webpushr_notification_preview=1 on admin-owned post 65 and invoked post_published_notification(publish,draft,...). Missing authorization confirmed (no check_ajax_referer, no current_user_can). Any logged-in user can write the meta + trigger the push-send path; also CSRF-able."
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -36,16 +45,23 @@
   "plugin_sha256": "11b24e6535475020b0c2d3e5da4c87477e3e831339f16676be20f4ae02e63952",
   "os": "Windows 11",
   "first_seen": "2026-07-23T13:35:29.061346+00:00",
-  "updated_at": "2026-07-23T13:49:08.063868+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-23T14:10:23.221864+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-23T13:49:08.063875+00:00",
       "engine": "engine1-manual",
       "verdict": "plausible_candidate",
       "evidence": "REVIEWED — authenticated Missing Authorization (CWE-862). wp_ajax_webpushr_test_notification -> webpushr_test_notification() (include/webpushr_functions.php:436) has NO check_ajax_referer and NO current_user_can. It does update_post_meta($_POST['post_id'],'webpushr_notification_preview',1) on an attacker-chosen post and calls post_published_notification('publish','draft',get_post($_POST['post_id']),true) — which passes its own new_status=='publish' guard and proceeds to trigger a web-push notification send for that post. wp_ajax_ (authenticated, subscriber+). So any logged-in user can (a) write the webpushr_notification_preview meta on arbitrary posts and (b) trigger a push-notification send. Exact recipient scope (all subscribers vs a preview/test device) needs dynamic confirmation, but it is an unauthenticated-of-privilege push trigger + arbitrary post_meta write with no nonce (also CSRF-able). Kept open pending engine3."
+    },
+    {
+      "at": "2026-07-23T14:10:23.221876+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber rtsub POSTed action=webpushr_test_notification&post_id=65 to admin-ajax with NO nonce; handler ran (200) and wrote webpushr_notification_preview=1 on admin-owned post 65 and invoked post_published_notification(publish,draft,...). Missing authorization confirmed (no check_ajax_referer, no current_user_can). Any logged-in user can write the meta + trigger the push-send path; also CSRF-able."
     }
   ],
   "manual_review": "REVIEWED — authenticated Missing Authorization (CWE-862). wp_ajax_webpushr_test_notification -> webpushr_test_notification() (include/webpushr_functions.php:436) has NO check_ajax_referer and NO current_user_can. It does update_post_meta($_POST['post_id'],'webpushr_notification_preview',1) on an attacker-chosen post and calls post_published_notification('publish','draft',get_post($_POST['post_id']),true) — which passes its own new_status=='publish' guard and proceeds to trigger a web-push notification send for that post. wp_ajax_ (authenticated, subscriber+). So any logged-in user can (a) write the webpushr_notification_preview meta on arbitrary posts and (b) trigger a push-notification send. Exact recipient scope (all subscribers vs a preview/test device) needs dynamic confirmation, but it is an unauthenticated-of-privilege push trigger + arbitrary post_meta write with no nonce (also CSRF-able). Kept open pending engine3.",
-  "manual_verdict": "missing_authorization_push_send"
+  "manual_verdict": "missing_authorization_push_send",
+  "dynamic_verdict": "confirmed"
 }
