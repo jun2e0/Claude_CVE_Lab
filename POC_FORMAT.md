@@ -10,6 +10,8 @@
 
 확정 취약점 하나당 `poc/` 안에 폴더 하나. 그 안에 **정확히 4개 파일**.
 
+> **취약점당 1폴더 — 같은 플러그인에서 여러 건이 나와도 각각 별도 폴더로 분리한다.** 서로 다른 CWE·엔드포인트·제출단위이기 때문(예: webpushr 4.39.0 → `..._contributor-stored-xss/` + `..._subscriber-missing-authorization/` 2개). helper/VERIFY 인프라가 겹쳐도 분리한다. 각 `submit.md` 상단에서 "이 플러그인의 다른 건은 별도 접수"로 교차 안내한다.
+
 ```
 poc/
 └─ wp_<slug>_<version>_<vulntype>/     # 예: wp_buddypress-media_4.7.11_authenticated-idor-activity-privacy
@@ -52,6 +54,7 @@ poc/
 - **인증** 취약점: 버튼이 서버측 `wp_remote_*`로 공격자 로그인→세션 nonce→익스플로잇 수행
   - ⚠ 컨테이너 내부 루프백은 **`http://host.docker.internal:8080`** 사용(포트매핑 `8080:80`이라 `localhost:8080`은 컨테이너 안에서 안 닿음)
 - 파일명 관례: mu-plugin은 `rt_<slug>_verify_helper.php`
+- **테스트는 "눈에 보이게" 만든다 (2026-07-23 피드백).** XSS PoC 페이로드는 조용한 표식(`<script>MARKER</script>`)이 아니라 **`<script>alert(document.domain)</script>` 처럼 로드 시 팝업이 뜨는 것**을 쓴다 — 확인하는 사람이 성공을 즉시 시각적으로 안다. (helper 뿐 아니라 poc.py 도 같은 페이로드로 통일; poc.py 는 그 문자열이 응답에 미이스케이프로 있는지로 판정.) 저장형 XSS 는 "① 심기 버튼을 다시 누르면 페이로드가 덮어써짐"을 헬퍼 안내문에 명시. XSS 외 취약점도 상태표(🟢/🔴)로 결과를 한눈에 보이게.
 
 ### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan 제출양식, 영문 값 + 한글 병기)
 일반 advisory가 아니라 **두 플랫폼 제출 폼에 그대로 옮겨 담도록** 필드별로 맞춘 문서. 아래 순서 고정:
