@@ -1,0 +1,56 @@
+{
+  "id": "a62bd7e125a34a07",
+  "target": "postmark-approved-wordpress-plugin",
+  "version": "1.19.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "postmark.php",
+  "line": 170,
+  "code": "$result = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM $table ORDER BY log_entry_date DESC LIMIT %d OFFSET %d\", 10, $_POST['offset'] ) );",
+  "source": "$_POST",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/postmark.php\n+++ b/postmark.php\n@@ -170 +170 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result )   /* never interpolate raw */\n \t\t$result = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM $table ORDER BY log_entry_date DESC LIMIT %d OFFSET %d\", 10, $_POST['offset'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d7920790d76e59a79c95e6e9ab2beba77a41c191022a90960c82d3873ec11729",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T03:21:17.212861+00:00",
+  "updated_at": "2026-07-23T03:21:17.212870+00:00",
+  "attempts": 1,
+  "history": []
+}

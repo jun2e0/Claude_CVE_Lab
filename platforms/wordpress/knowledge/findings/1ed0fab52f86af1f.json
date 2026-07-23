@@ -1,0 +1,52 @@
+{
+  "id": "1ed0fab52f86af1f",
+  "target": "wp-recipe-maker",
+  "version": "10.7.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/admin/import/class-wprm-import-wpultimaterecipe.php",
+  "line": 223,
+  "code": "$ingredients = isset( $post_meta['recipe_ingredients'] ) ? maybe_unserialize( $post_meta['recipe_ingredients'][0] ) : array();",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $id)]: taint reaches maybe_unserialize",
+  "diff": "--- a/includes/admin/import/class-wprm-import-wpultimaterecipe.php\n+++ b/includes/admin/import/class-wprm-import-wpultimaterecipe.php\n@@ -223 +223 @@\n+// FIX: json_decode($ingredients) OR unserialize($ingredients, ['allowed_classes' => false])\n $ingredients = isset( $post_meta['recipe_ingredients'] ) ? maybe_unserialize( $post_meta['recipe_ingredients'][0] ) : array();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $id)]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "715ccb6a39a0b2a97d5ed7241d601d4d5321972d62564a30903a6fd4a063af14",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T03:25:16.338341+00:00",
+  "updated_at": "2026-07-23T03:25:16.338350+00:00",
+  "attempts": 1,
+  "history": []
+}

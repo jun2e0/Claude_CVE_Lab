@@ -1,0 +1,60 @@
+{
+  "id": "22998d0fb79dba32",
+  "target": "user-registration",
+  "version": "5.2.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/functions-ur-core.php",
+  "line": 3871,
+  "code": "$matched = $wpdb->get_var(",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $login_page_id)]: taint reaches wpdb->get_var",
+  "diff": "--- a/includes/functions-ur-core.php\n+++ b/includes/functions-ur-core.php\n@@ -3871 +3871 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $matched )   /* never interpolate raw */\n $matched = $wpdb->get_var(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $login_page_id)]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bde859b4f4784f0d3455559d7dcce4daa86631affae9c7b8e5e2ff7a7c48fbda",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T03:22:36.228763+00:00",
+  "updated_at": "2026-07-23T03:33:12.719510+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T03:33:12.719557+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ur_find_my_account_in_page/ur_find_lost_password_in_page interpolate {$page_id} into $wpdb->prepare() with NO placeholder (prepare is a no-op) -> unsafe function. BUT every caller gates the arg: is_numeric() at class-ur-ajax.php:1055/1087/1995/2025 and functions-ur-core.php:8386/8394; absint() at class-ur-ajax.php:2692; option/page-id ints elsewhere. All admin (manage_options)+nonce. Not reachable with injection. open-redirect form-handler:869 targets local account/login permalink; LFI functions-ur-core:1254 is the internal UR field-class autoloader path (file_exists, not user input)."
+    }
+  ],
+  "manual_review": "ur_find_my_account_in_page/ur_find_lost_password_in_page interpolate {$page_id} into $wpdb->prepare() with NO placeholder (prepare is a no-op) -> unsafe function. BUT every caller gates the arg: is_numeric() at class-ur-ajax.php:1055/1087/1995/2025 and functions-ur-core.php:8386/8394; absint() at class-ur-ajax.php:2692; option/page-id ints elsewhere. All admin (manage_options)+nonce. Not reachable with injection. open-redirect form-handler:869 targets local account/login permalink; LFI functions-ur-core:1254 is the internal UR field-class autoloader path (file_exists, not user input)."
+}
