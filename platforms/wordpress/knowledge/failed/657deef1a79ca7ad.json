@@ -1,0 +1,61 @@
+{
+  "id": "657deef1a79ca7ad",
+  "target": "inpost-for-woocommerce",
+  "version": "1.9.3",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/InspireLabs/WoocommerceInpost/EasyPack_Webhook.php",
+  "line": 127,
+  "code": "\\wc_get_logger()->debug( print_r( $webhook_body, true ), array( 'source' => 'inpost-pl-webhook' ) );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/src/InspireLabs/WoocommerceInpost/EasyPack_Webhook.php\n+++ b/src/InspireLabs/WoocommerceInpost/EasyPack_Webhook.php\n@@ -127 +127 @@\n+\t\t\t\t// FIX: esc_html( $webhook_body )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\\wc_get_logger()->debug( print_r( $webhook_body, true ), array( 'source' => 'inpost-pl-webhook' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "703d86af418ad03dac272fa44bc3ad9b409df5ea40eece144f20fb40ed0b6f6d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T10:43:37.593294+00:00",
+  "updated_at": "2026-07-23T11:04:27.264810+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T11:04:27.264830+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wc_get_logger()->debug(print_r($webhook_body,true)) writes the shipping webhook body to the WooCommerce log files (wc-logs/), NOT to an HTML page; the WC log viewer esc_html's content. Not XSS. The webhook itself is validated by IP + verify_organisation_id."
+    }
+  ],
+  "manual_review": "wc_get_logger()->debug(print_r($webhook_body,true)) writes the shipping webhook body to the WooCommerce log files (wc-logs/), NOT to an HTML page; the WC log viewer esc_html's content. Not XSS. The webhook itself is validated by IP + verify_organisation_id."
+}
