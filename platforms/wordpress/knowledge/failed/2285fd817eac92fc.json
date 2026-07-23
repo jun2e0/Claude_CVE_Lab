@@ -1,0 +1,60 @@
+{
+  "id": "2285fd817eac92fc",
+  "target": "yith-woocommerce-wishlist",
+  "version": "4.17.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 449,
+  "code": "$elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/plugin-fw/includes/class-yit-metabox.php\n+++ b/plugin-fw/includes/class-yit-metabox.php\n@@ -449 +449 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $elements_value[ $key ] ) + allowlist\n $elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d106f74366884fc010471c29354ecf625f7f7f8808dcec2a8a967b63e7d88cfd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T01:42:46.254441+00:00",
+  "updated_at": "2026-07-23T01:52:17.962771+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T01:52:17.962791+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($field['yith-sanitize-callback']) 'RCE' FP: callback comes from the metabox FIELD DEFINITION (developer code, is_callable checked), a sanitize-callback DI pattern, not user input."
+    }
+  ],
+  "manual_review": "call_user_func($field['yith-sanitize-callback']) 'RCE' FP: callback comes from the metabox FIELD DEFINITION (developer code, is_callable checked), a sanitize-callback DI pattern, not user input."
+}

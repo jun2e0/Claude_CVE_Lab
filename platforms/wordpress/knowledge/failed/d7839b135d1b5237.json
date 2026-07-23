@@ -1,0 +1,60 @@
+{
+  "id": "d7839b135d1b5237",
+  "target": "ocean-extra",
+  "version": "2.5.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/panel/classes/importers/class-settings-importer.php",
+  "line": 24,
+  "code": "$raw  = file_get_contents( $file );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/panel/classes/importers/class-settings-importer.php\n+++ b/includes/panel/classes/importers/class-settings-importer.php\n@@ -24 +24 @@\n+// FIX: use an allowlist; validate_file($raw) and restrict to a known base dir\n $raw  = file_get_contents( $file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "95f134e4e6686f302549bdd39e2a7010cfc45da007fceb7d8f27d49e01da5b71",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T01:40:19.566473+00:00",
+  "updated_at": "2026-07-23T01:52:14.026908+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T01:52:14.026929+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Demo-import LFI/SSRF cluster all admin-gated: owp_ajax_import_* handlers check current_user_can('manage_options')+nonce (demos.php:976/1202/1248/1297/1337/1377). process_import_file unserializes with ['allowed_classes'=>false]; get_remote uses wp_remote_get but $url is admin-supplied demo URL. menu-icons functions.php:48 call_user_func_array($sanitize_cb) default 'wp_kses_data' -> sanitizer DI, not user callable."
+    }
+  ],
+  "manual_review": "Demo-import LFI/SSRF cluster all admin-gated: owp_ajax_import_* handlers check current_user_can('manage_options')+nonce (demos.php:976/1202/1248/1297/1337/1377). process_import_file unserializes with ['allowed_classes'=>false]; get_remote uses wp_remote_get but $url is admin-supplied demo URL. menu-icons functions.php:48 call_user_func_array($sanitize_cb) default 'wp_kses_data' -> sanitizer DI, not user callable."
+}
