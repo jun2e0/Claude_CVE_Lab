@@ -1,0 +1,53 @@
+{
+  "id": "3df48c53bf73f817",
+  "target": "ghostkit",
+  "version": "3.6.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "classes/class-rest.php",
+  "line": 645,
+  "code": "$feed = wp_remote_get( 'https://api.instagram.com/v1/users/self/media/recent/?access_token=' . $access_token . '&count=' . $count );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/classes/class-rest.php\n+++ b/classes/class-rest.php\n@@ -645 +645 @@\n+\t\t\t// FIX: wp_http_validate_url( $feed ) + host allowlist before the request\n \t\t\t$feed = wp_remote_get( 'https://api.instagram.com/v1/users/self/media/recent/?access_token=' . $access_token . '&count=' . $count );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ad8952a2fe41e500bafb3bcd64cdf651e02e8f40b5d4bb42de3e9ea47cd1317a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T13:36:23.332135+00:00",
+  "updated_at": "2026-07-23T13:36:23.332145+00:00",
+  "attempts": 1,
+  "history": []
+}

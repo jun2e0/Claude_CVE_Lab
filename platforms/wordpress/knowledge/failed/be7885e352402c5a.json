@@ -1,0 +1,53 @@
+{
+  "id": "be7885e352402c5a",
+  "target": "ghostkit",
+  "version": "3.6.1",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "settings/index.php",
+  "line": 122,
+  "code": "wp_redirect( ghostkit()->go_pro_link() . '?utm_source=plugin&utm_medium=' . esc_attr( $medium ) . '&utm_campaign=go_pro&utm_content=' . GHOSTKIT_VERSION );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/settings/index.php\n+++ b/settings/index.php\n@@ -122 +122 @@\n+            // FIX: wp_safe_redirect( wp_validate_redirect( $medium, home_url() ) )\n             wp_redirect( ghostkit()->go_pro_link() . '?utm_source=plugin&utm_medium=' . esc_attr( $medium ) . '&utm_campaign=go_pro&utm_content=' . GHOSTKIT_VERSION );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ad8952a2fe41e500bafb3bcd64cdf651e02e8f40b5d4bb42de3e9ea47cd1317a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T13:36:23.357182+00:00",
+  "updated_at": "2026-07-23T13:36:23.357193+00:00",
+  "attempts": 1,
+  "history": []
+}

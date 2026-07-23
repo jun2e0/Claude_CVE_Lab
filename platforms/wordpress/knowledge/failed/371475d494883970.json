@@ -1,0 +1,52 @@
+{
+  "id": "371475d494883970",
+  "target": "webpushr-web-push-notifications",
+  "version": "4.39.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "include/save_settings.php",
+  "line": 23,
+  "code": "$result \t= wp_remote_post('https://api.webpushr.com/v1/authentication/wordpress_new',$request);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/include/save_settings.php\n+++ b/include/save_settings.php\n@@ -23 +23 @@\n+// FIX: wp_http_validate_url( $result ) + host allowlist before the request\n $result \t= wp_remote_post('https://api.webpushr.com/v1/authentication/wordpress_new',$request);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "11b24e6535475020b0c2d3e5da4c87477e3e831339f16676be20f4ae02e63952",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T13:35:28.829589+00:00",
+  "updated_at": "2026-07-23T13:35:28.829602+00:00",
+  "attempts": 1,
+  "history": []
+}
