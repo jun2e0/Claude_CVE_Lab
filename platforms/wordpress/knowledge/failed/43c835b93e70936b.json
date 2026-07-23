@@ -1,0 +1,61 @@
+{
+  "id": "43c835b93e70936b",
+  "target": "webpushr-web-push-notifications",
+  "version": "4.39.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "include/webpushr_functions.php",
+  "line": 495,
+  "code": "echo \"<input type='checkbox' \" . ( ( ((! get_option( 'wpp_default_for_post' ) || get_option( 'wpp_default_for_post' ) == 'on') && $post->post_status != 'publish' && $post->post_status != 'future') || ((! get_option( 'wpp_default_for_post_update' ) || get_option( 'wpp_default_for_post_update' ) == 'on') && $post->post_status == 'publish') || ( get_post_meta($post->ID,'wpp_send_notification_for_new_post',true) && $post->post_status == 'future')  ) ? \"checked='checked'\" : \"\") .\" value='1'  name='wpp_send_new_post_notification' id='wpp_send_new_post_notification' /> Send Web Push Notification</label>\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/include/webpushr_functions.php\n+++ b/include/webpushr_functions.php\n@@ -495 +495 @@\n+\t\t\t// FIX: esc_html( $post )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo \"<input type='checkbox' \" . ( ( ((! get_option( 'wpp_default_for_post' ) || get_option( 'wpp_default_for_post' ) == 'on') && $post->post_status != 'publish' && $post->post_status != 'future') || ((! get_option( 'wpp_default_for_post_update' ) || get_option( 'wpp_default_for_post_update' ) == 'on') && $post->post_status == 'publish') || ( get_post_meta($post->ID,'wpp_send_notification_for_new_post',true) && $post->post_status == 'future')  ) ? \"checked='checked'\" : \"\") .\" value='1'  name='wpp_send_new_post_notification' id='wpp_send_new_post_notification' /> Send Web Push Notification</label>\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "11b24e6535475020b0c2d3e5da4c87477e3e831339f16676be20f4ae02e63952",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T13:35:28.794023+00:00",
+  "updated_at": "2026-07-23T13:49:03.956396+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-23T13:49:03.956408+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "webpushr metabox/setup output: echoes the plugin's own public key option, literal checked='checked' flags, or API-sourced segment titles ($seg['title']) in the admin post-edit metabox — config/literal/admin-API data, not request reflection. (The genuine title/body stored-XSS lines :513/:517 are kept open separately.)"
+    }
+  ],
+  "manual_review": "webpushr metabox/setup output: echoes the plugin's own public key option, literal checked='checked' flags, or API-sourced segment titles ($seg['title']) in the admin post-edit metabox — config/literal/admin-API data, not request reflection. (The genuine title/body stored-XSS lines :513/:517 are kept open separately.)"
+}
