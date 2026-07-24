@@ -1,0 +1,61 @@
+{
+  "id": "112e9b46ec54606d",
+  "target": "advanced-dynamic-pricing-for-woocommerce",
+  "version": "4.13.2",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "BaseVersion/Includes/AdminExtensions/AdminPage/Tabs/Tools.php",
+  "line": 112,
+  "code": "header(\"Content-Disposition: attachment; filename=advanced-dynamic-json-{$export}.json\");",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/BaseVersion/Includes/AdminExtensions/AdminPage/Tabs/Tools.php\n+++ b/BaseVersion/Includes/AdminExtensions/AdminPage/Tabs/Tools.php\n@@ -112 +112 @@\n+        // FIX: strip CR/LF and sanitize before header( $export )\n         header(\"Content-Disposition: attachment; filename=advanced-dynamic-json-{$export}.json\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ee788c00686c21d2e4c142495ce6e682f134d54a9749e02ee0e4d2ab407d7bc0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:10:08.573423+00:00",
+  "updated_at": "2026-07-24T08:22:00.607088+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.607097+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: Tools.php file()/header = admin bulk-range CSV import/export (wp_verify_nonce gated, reads the admin's own uploaded CSV). adp_notice_dismiss = notice dismiss nil-impact. ReporterAjax fwrite = precision ownership_gated."
+    }
+  ],
+  "manual_review": "R29: Tools.php file()/header = admin bulk-range CSV import/export (wp_verify_nonce gated, reads the admin's own uploaded CSV). adp_notice_dismiss = notice dismiss nil-impact. ReporterAjax fwrite = precision ownership_gated."
+}

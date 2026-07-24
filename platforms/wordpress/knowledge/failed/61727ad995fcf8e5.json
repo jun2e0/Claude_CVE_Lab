@@ -1,0 +1,60 @@
+{
+  "id": "61727ad995fcf8e5",
+  "target": "pw-bulk-edit",
+  "version": "2.141",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/views.php",
+  "line": 49,
+  "code": "$saved_views = maybe_unserialize( get_option( 'pwbe_views' ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize",
+  "diff": "--- a/includes/views.php\n+++ b/includes/views.php\n@@ -49 +49 @@\n+// FIX: json_decode($saved_views) OR unserialize($saved_views, ['allowed_classes' => false])\n $saved_views = maybe_unserialize( get_option( 'pwbe_views' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0554bc88cc58d73d544ab6b6b24fb4dcb9633d81f50b02851222835b26613744",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:08:54.741134+00:00",
+  "updated_at": "2026-07-24T08:22:00.660867+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.660879+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: maybe_unserialize reads OPTION pwbe_views (admin-saved views), not attacker input; ajax_save/delete_view are check_ajax_referer-gated admin (edit_products). Stored values are strings, not serialized objects."
+    }
+  ],
+  "manual_review": "R29: maybe_unserialize reads OPTION pwbe_views (admin-saved views), not attacker input; ajax_save/delete_view are check_ajax_referer-gated admin (edit_products). Stored values are strings, not serialized objects."
+}

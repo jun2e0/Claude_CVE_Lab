@@ -1,0 +1,60 @@
+{
+  "id": "a20ef67c0c9a0044",
+  "target": "mappress-google-maps-for-wordpress",
+  "version": "2.97.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "mappress_template.php",
+  "line": 100,
+  "code": "$html = (file_exists($filepath)) ? file_get_contents($filepath) : null;",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/mappress_template.php\n+++ b/mappress_template.php\n@@ -100 +100 @@\n+// FIX: use an allowlist; validate_file($html) and restrict to a known base dir\n $html = (file_exists($filepath)) ? file_get_contents($filepath) : null;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6e01e3ae24c299fd9d5aac5ddd0ec16b42c3a28e51bf9c701c41dcbfae50551d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:15:19.885694+00:00",
+  "updated_at": "2026-07-24T08:22:00.712750+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.712770+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: XSS in map admin/render (authed); template file_get_contents & settings SQLi precision-tagged ownership_gated (authed, cap-guarded); path_traversal unlink = template cache admin."
+    }
+  ],
+  "manual_review": "R29: XSS in map admin/render (authed); template file_get_contents & settings SQLi precision-tagged ownership_gated (authed, cap-guarded); path_traversal unlink = template cache admin."
+}

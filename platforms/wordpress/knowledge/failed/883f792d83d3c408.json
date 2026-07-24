@@ -1,0 +1,52 @@
+{
+  "id": "883f792d83d3c408",
+  "target": "wp-social-reviews",
+  "version": "4.3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpsr_resize_images",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/Services/Platforms/ImageOptimizationHandler.php",
+  "line": 35,
+  "code": "wpsr_resize_images -> savePhotos()",
+  "source": "",
+  "sink": "unauth-ajax:wpsr_resize_images",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler savePhotos() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpsr-ajax-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler savePhotos() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpsr-ajax-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c5b77396bbeafff1dce12b7e27dc6c4170f563f20dbca34bee6ffe5162157174",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:10:30.727538+00:00",
+  "updated_at": "2026-07-24T08:22:00.687577+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.687591+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: savePhotos (nopriv) recently hardened — developer comment acknowledges the logged-out-nonce issue and added isPublicRenderableTemplate($id) gate; only public feed templates processed, images from public platform feed config (not attacker URLs)."
+    }
+  ],
+  "manual_review": "R29: savePhotos (nopriv) recently hardened — developer comment acknowledges the logged-out-nonce issue and added isPublicRenderableTemplate($id) gate; only public feed templates processed, images from public platform feed config (not attacker URLs)."
+}

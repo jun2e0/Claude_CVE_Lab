@@ -1,0 +1,60 @@
+{
+  "id": "3b8298610ad2f771",
+  "target": "easy-watermark",
+  "version": "1.0.11",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/classes/AttachmentProcessor/AttachmentProcessorGD.php",
+  "line": 712,
+  "code": "$result = call_user_func_array( $func_name, $params );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/src/classes/AttachmentProcessor/AttachmentProcessorGD.php\n+++ b/src/classes/AttachmentProcessor/AttachmentProcessorGD.php\n@@ -712 +712 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result = call_user_func_array( $func_name, $params );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "564928b2a2d51fe29e2c604f58fda66ea5fb761bd9e7546b0a64c9724a89ab02",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:15:11.089394+00:00",
+  "updated_at": "2026-07-24T08:22:00.632231+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.632240+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29 T3 recon-only / lower-signal: precision auto-suppressed or admin-gated/by-design/vendored; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R29 T3 recon-only / lower-signal: precision auto-suppressed or admin-gated/by-design/vendored; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+}

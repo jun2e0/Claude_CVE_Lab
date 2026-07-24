@@ -1,0 +1,65 @@
+{
+  "id": "926e397d08c188f7",
+  "target": "zero-bs-crm",
+  "version": "6.8.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/ZeroBSCRM.MetaBoxes3.Contacts.php",
+  "line": 1399,
+  "code": "$upload = wp_upload_bits( $_FILES['zbsc_file_attachment']['name'], null, file_get_contents( $_FILES['zbsc_file_attachment']['tmp_name'] ) );",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/ZeroBSCRM.MetaBoxes3.Contacts.php\n+++ b/includes/ZeroBSCRM.MetaBoxes3.Contacts.php\n@@ -1399 +1399 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($upload) and restrict to a known base dir\n \t\t\t\t$upload = wp_upload_bits( $_FILES['zbsc_file_attachment']['name'], null, file_get_contents( $_FILES['zbsc_file_attachment']['tmp_name'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7a975b6f9da592cf5e97dd881770b3b9df9a2a1cf474ee83f70bb6b3462031c0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:12:27.497064+00:00",
+  "updated_at": "2026-07-24T08:22:00.695869+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.695882+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: all authz handlers gate on Jetpack-CRM custom permission funcs (zeroBSCRM_permsInvoices/permsCustomers/isZBSAdminOrAdmin = has_cap('admin_zerobs_*')), unrecognized by engine4 CAP_RE (class-8 FP). profile-pic move_uploaded_file = jpcrm_file_check_mime_extension (image ext+mime) + avatar_<rand>.<mapped-ext> name + secured dir. XSS all esc_attr'd metabox fields. api/*.php reads = php://input. (nit: zbs_invoice_mark_paid lacks a nonce = admin-victim CSRF, low.)"
+    }
+  ],
+  "manual_review": "R29: all authz handlers gate on Jetpack-CRM custom permission funcs (zeroBSCRM_permsInvoices/permsCustomers/isZBSAdminOrAdmin = has_cap('admin_zerobs_*')), unrecognized by engine4 CAP_RE (class-8 FP). profile-pic move_uploaded_file = jpcrm_file_check_mime_extension (image ext+mime) + avatar_<rand>.<mapped-ext> name + secured dir. XSS all esc_attr'd metabox fields. api/*.php reads = php://input. (nit: zbs_invoice_mark_paid lacks a nonce = admin-victim CSRF, low.)"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "f3cce3cbac6cb315",
+  "target": "gwolle-gb",
+  "version": "5.0.2",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "functions/gb-report-abuse.php",
+  "line": 44,
+  "code": "@setcookie( $storagecookie, $cookie, ( time() + $cookie_lifetime ), COOKIEPATH, COOKIE_DOMAIN );",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/functions/gb-report-abuse.php\n+++ b/functions/gb-report-abuse.php\n@@ -44 +44 @@\n+// FIX: strip CR/LF and sanitize before header( $storagecookie )\n @setcookie( $storagecookie, $cookie, ( time() + $cookie_lifetime ), COOKIEPATH, COOKIE_DOMAIN );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b8732d7abe455ab0512e20fdc038183776fa423b7e8bf2cc982a0fa144de384b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:08:31.679102+00:00",
+  "updated_at": "2026-07-24T08:22:00.761757+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:22:00.761777+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R29: all 10 maybe_unserialize read plugin OPTIONS (get_option('gwolle_gb_addon-*')) = admin-set config, not guest-submittable; guestbook submissions store entries (table), not options. No untrusted deserialization."
+    }
+  ],
+  "manual_review": "R29: all 10 maybe_unserialize read plugin OPTIONS (get_option('gwolle_gb_addon-*')) = admin-set config, not guest-submittable; guestbook submissions store entries (table), not options. No untrusted deserialization."
+}
