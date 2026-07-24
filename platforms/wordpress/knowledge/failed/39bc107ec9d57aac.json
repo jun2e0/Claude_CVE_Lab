@@ -1,0 +1,61 @@
+{
+  "id": "39bc107ec9d57aac",
+  "target": "ajax-search-lite",
+  "version": "4.14.4",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/actions/class-asl-cookies.php",
+  "line": 53,
+  "code": "setcookie('asl_phrase', wp_unslash($_GET['s']), time() + ( 30 * DAY_IN_SECONDS ), '/', $host, is_ssl() ); // phpcs:ignore",
+  "source": "$_GET",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/includes/classes/actions/class-asl-cookies.php\n+++ b/includes/classes/actions/class-asl-cookies.php\n@@ -53 +53 @@\n+\t\t\t\t\t// FIX: strip CR/LF and sanitize before header( $_GET['s'] )\n \t\t\t\t\tsetcookie('asl_phrase', wp_unslash($_GET['s']), time() + ( 30 * DAY_IN_SECONDS ), '/', $host, is_ssl() ); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ff42479b2b2b3dd0f6b9a6ce28b22dd09740c01a5fa5927f429cc702b3c834b8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:27:07.150823+00:00",
+  "updated_at": "2026-07-24T12:38:20.970838+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:20.970847+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: dataflow/high_risk = frontend ajax search over indexed content; admin settings."
+    }
+  ],
+  "manual_review": "R33: dataflow/high_risk = frontend ajax search over indexed content; admin settings."
+}

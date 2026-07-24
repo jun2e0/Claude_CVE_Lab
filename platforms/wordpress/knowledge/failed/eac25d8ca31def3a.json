@@ -1,0 +1,65 @@
+{
+  "id": "eac25d8ca31def3a",
+  "target": "meta-tag-manager",
+  "version": "3.3",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/notices/admin-notices.php",
+  "line": 168,
+  "code": "if( empty($_REQUEST['nonce']) || !wp_verify_nonce($_REQUEST['nonce'], $_REQUEST['action'].$_REQUEST['notice'].get_current_user_id() ) ) die('Invalid Nonce');",
+  "source": "$_REQUEST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/notices/admin-notices.php\n+++ b/admin/notices/admin-notices.php\n@@ -168 +168 @@\n+\t\t// FIX: esc_html( $_REQUEST['nonce'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif( empty($_REQUEST['nonce']) || !wp_verify_nonce($_REQUEST['nonce'], $_REQUEST['action'].$_REQUEST['notice'].get_current_user_id() ) ) die('Invalid Nonce');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d807fc207ff36c304b9f2ab091ff1f61cbbb58afece5b387ff05cd448f8ecba6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:23:13.774494+00:00",
+  "updated_at": "2026-07-24T12:38:21.081282+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:21.081292+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33 T3 recon-only / lower-signal (10k-200k popular tier, well-hardened): precision auto-suppressed or admin-gated/by-design/option-source/config-callback; no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R33 T3 recon-only / lower-signal (10k-200k popular tier, well-hardened): precision auto-suppressed or admin-gated/by-design/option-source/config-callback; no low-priv-reachable high-impact sink. Manual FP."
+}

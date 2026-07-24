@@ -1,0 +1,60 @@
+{
+  "id": "3f96ceb40e6984fb",
+  "target": "tenweb-speed-optimizer",
+  "version": "2.33.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/OptimizerCriticalCss.php",
+  "line": 517,
+  "code": "$critical_data_json = file_get_contents($file_path); // phpcs:ignore",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $file_path/$firstImportOfCss)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/OptimizerCriticalCss.php\n+++ b/includes/OptimizerCriticalCss.php\n@@ -517 +517 @@\n+// FIX: use an allowlist; validate_file($critical_data_json) and restrict to a known base dir\n $critical_data_json = file_get_contents($file_path); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file_path/$firstImportOfCss)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d12ca230ad0e18e0e5e32be84c3fe50c72615724a1d7f00c0f9e60b38c96230c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:28:26.089618+00:00",
+  "updated_at": "2026-07-24T12:38:20.973573+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:20.973586+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: two_* admin authz gated by WP nonce or a stored one-time token (get_option('wp_two_nonce_*')===$_POST['nonce']) + OptimizerUtils::check_admin_capabilities() — engine missed the token/custom-cap wrapper (class-8). Unauth two_init_flow_score/two_activate_score_check need the stored one-time token and only run benign PageSpeed score checks. call_user_func at OptimizerUtils:1646 is map_deep($value,$callback) utility (callback plugin-supplied). CriticalCss LFI/unlink = critical-CSS cache files (token/admin)."
+    }
+  ],
+  "manual_review": "R33: two_* admin authz gated by WP nonce or a stored one-time token (get_option('wp_two_nonce_*')===$_POST['nonce']) + OptimizerUtils::check_admin_capabilities() — engine missed the token/custom-cap wrapper (class-8). Unauth two_init_flow_score/two_activate_score_check need the stored one-time token and only run benign PageSpeed score checks. call_user_func at OptimizerUtils:1646 is map_deep($value,$callback) utility (callback plugin-supplied). CriticalCss LFI/unlink = critical-CSS cache files (token/admin)."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "d97228ef53380098",
+  "target": "tenweb-speed-optimizer",
+  "version": "2.33.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/OptimizerUtils.php",
+  "line": 1646,
+  "code": "$value = call_user_func($callback, $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $value)]: taint reaches call_user_func",
+  "diff": "--- a/includes/OptimizerUtils.php\n+++ b/includes/OptimizerUtils.php\n@@ -1646 +1646 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n $value = call_user_func($callback, $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $value)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d12ca230ad0e18e0e5e32be84c3fe50c72615724a1d7f00c0f9e60b38c96230c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:28:26.250541+00:00",
+  "updated_at": "2026-07-24T12:38:21.069163+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:21.069172+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: two_* admin authz gated by WP nonce or a stored one-time token (get_option('wp_two_nonce_*')===$_POST['nonce']) + OptimizerUtils::check_admin_capabilities() — engine missed the token/custom-cap wrapper (class-8). Unauth two_init_flow_score/two_activate_score_check need the stored one-time token and only run benign PageSpeed score checks. call_user_func at OptimizerUtils:1646 is map_deep($value,$callback) utility (callback plugin-supplied). CriticalCss LFI/unlink = critical-CSS cache files (token/admin)."
+    }
+  ],
+  "manual_review": "R33: two_* admin authz gated by WP nonce or a stored one-time token (get_option('wp_two_nonce_*')===$_POST['nonce']) + OptimizerUtils::check_admin_capabilities() — engine missed the token/custom-cap wrapper (class-8). Unauth two_init_flow_score/two_activate_score_check need the stored one-time token and only run benign PageSpeed score checks. call_user_func at OptimizerUtils:1646 is map_deep($value,$callback) utility (callback plugin-supplied). CriticalCss LFI/unlink = critical-CSS cache files (token/admin)."
+}

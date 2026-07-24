@@ -1,0 +1,60 @@
+{
+  "id": "0384fd95652c81f9",
+  "target": "everest-forms",
+  "version": "3.5.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/abstracts/class-evf-settings-api.php",
+  "line": 138,
+  "code": "return call_user_func( $field['sanitize_callback'], $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/abstracts/class-evf-settings-api.php\n+++ b/includes/abstracts/class-evf-settings-api.php\n@@ -138 +138 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $field['sanitize_callback'] ) + allowlist\n return call_user_func( $field['sanitize_callback'], $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "81c4891718e07ed79999e9cd51013803cc71bb0a8ba3188c7d0da467494613a9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:32:09.327715+00:00",
+  "updated_at": "2026-07-24T12:38:20.928481+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:20.928489+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: evf-ajax move_uploaded_file = entries-import, csv-only extension check + destination hardcoded 'import_entries_data.csv' (no user filename/ext) -> no arbitrary upload; import-export LFI reads the admin-uploaded import file; settings-api call_user_func is a field-sanitizer callback from settings config; StyleCustomizer scss XSS = admin style customizer."
+    }
+  ],
+  "manual_review": "R33: evf-ajax move_uploaded_file = entries-import, csv-only extension check + destination hardcoded 'import_entries_data.csv' (no user filename/ext) -> no arbitrary upload; import-export LFI reads the admin-uploaded import file; settings-api call_user_func is a field-sanitizer callback from settings config; StyleCustomizer scss XSS = admin style customizer."
+}

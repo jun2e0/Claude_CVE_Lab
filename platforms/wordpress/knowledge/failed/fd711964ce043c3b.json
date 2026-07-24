@@ -1,0 +1,60 @@
+{
+  "id": "fd711964ce043c3b",
+  "target": "webappick-product-feed-for-woocommerce",
+  "version": "6.6.42",
+  "vuln_class": "lfi",
+  "finding": "LFI via file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "V5/Helper/FeedHelper.php",
+  "line": 968,
+  "code": "$message = $status ? \\sprintf( 'Batch chunk file (%s) saved.', $file_name ) :",
+  "source": "",
+  "sink": "file",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $feed_service/$file_name/$info/$string/$type)]: taint reaches file",
+  "diff": "--- a/V5/Helper/FeedHelper.php\n+++ b/V5/Helper/FeedHelper.php\n@@ -968 +968 @@\n+// FIX: use an allowlist; validate_file($message) and restrict to a known base dir\n $message = $status ? \\sprintf( 'Batch chunk file (%s) saved.', $file_name ) :\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $feed_service/$file_name/$info/$string/$type)]: taint reaches file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cb49083e8453ea8d5c389c3dbca10b3dd15f2bb91950a8a552aa035045a00679",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:22:27.450446+00:00",
+  "updated_at": "2026-07-24T12:38:21.096964+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:21.096973+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: helper maybe_unserialize source = get_option/get_post_meta feed config (admin-set); FeedHelper file/file_get_contents + FileSystem fopen/unlink operate on the plugin's own generated feed files in its feed dir; action-handler print_r = debug log."
+    }
+  ],
+  "manual_review": "R33: helper maybe_unserialize source = get_option/get_post_meta feed config (admin-set); FeedHelper file/file_get_contents + FileSystem fopen/unlink operate on the plugin's own generated feed files in its feed dir; action-handler print_r = debug log."
+}

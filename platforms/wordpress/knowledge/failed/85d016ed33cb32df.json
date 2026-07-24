@@ -1,0 +1,61 @@
+{
+  "id": "85d016ed33cb32df",
+  "target": "everest-forms",
+  "version": "3.5.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/class-evf-admin-import-export.php",
+  "line": 93,
+  "code": "$all_form_data  = json_decode( file_get_contents( $_FILES['jsonfile']['tmp_name'] ) ); // @codingStandardsIgnoreLine",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/admin/class-evf-admin-import-export.php\n+++ b/includes/admin/class-evf-admin-import-export.php\n@@ -93 +93 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($all_form_data) and restrict to a known base dir\n \t\t\t\t$all_form_data  = json_decode( file_get_contents( $_FILES['jsonfile']['tmp_name'] ) ); // @codingStandardsIgnoreLine\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "81c4891718e07ed79999e9cd51013803cc71bb0a8ba3188c7d0da467494613a9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:32:09.248633+00:00",
+  "updated_at": "2026-07-24T12:38:21.018425+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:21.018434+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: evf-ajax move_uploaded_file = entries-import, csv-only extension check + destination hardcoded 'import_entries_data.csv' (no user filename/ext) -> no arbitrary upload; import-export LFI reads the admin-uploaded import file; settings-api call_user_func is a field-sanitizer callback from settings config; StyleCustomizer scss XSS = admin style customizer."
+    }
+  ],
+  "manual_review": "R33: evf-ajax move_uploaded_file = entries-import, csv-only extension check + destination hardcoded 'import_entries_data.csv' (no user filename/ext) -> no arbitrary upload; import-export LFI reads the admin-uploaded import file; settings-api call_user_func is a field-sanitizer callback from settings config; StyleCustomizer scss XSS = admin style customizer."
+}

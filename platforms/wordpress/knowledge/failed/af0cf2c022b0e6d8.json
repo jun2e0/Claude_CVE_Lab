@@ -1,0 +1,60 @@
+{
+  "id": "af0cf2c022b0e6d8",
+  "target": "yith-woocommerce-ajax-navigation",
+  "version": "5.22.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 460,
+  "code": "$value = call_user_func( $field['yith-sanitize-callback'], $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/plugin-fw/includes/class-yit-metabox.php\n+++ b/plugin-fw/includes/class-yit-metabox.php\n@@ -460 +460 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n $value = call_user_func( $field['yith-sanitize-callback'], $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c0faf78e744cd3f8cab3cc27eda1eb3890785625fc2e8bb17af9fa3175a75a6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T12:15:17.301970+00:00",
+  "updated_at": "2026-07-24T12:38:21.038588+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T12:38:21.038596+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R33: authz/dataflow = frontend ajax product filter reads indexed term/product data; admin settings nonce."
+    }
+  ],
+  "manual_review": "R33: authz/dataflow = frontend ajax product filter reads indexed term/product data; admin settings nonce."
+}
