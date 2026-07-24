@@ -15,10 +15,12 @@
 
 - **4 NEW CONFIRMED findings, all in `solace-extra` v1.6.0** (~10,000 installs). One PoC package **per
   vulnerability** (standing rule):
-  1. **`poc/wp_solace-extra_1.6.0_subscriber-theme-install-switch/`** — Subscriber → `switch_theme()` site-wide.
-     **CVSS ~8.1.** Strongest of the round.
-  2. **`poc/wp_solace-extra_1.6.0_subscriber-destructive-demo-import/`** — Subscriber → deletes nav menus, all
-     Elementor templates, widgets, customizer settings. **CVSS ~7.1.**
+  1. **`poc/wp_solace-extra_1.6.0_subscriber-destructive-demo-import/`** — Subscriber → wipes `theme_mods_*`
+     (`remove_theme_mods()`) and `sidebars_widgets`, deletes nav menus and all Elementor templates.
+     **CVSS ~7.1.** Strongest of the round.
+  2. **`poc/wp_solace-extra_1.6.0_subscriber-theme-install-switch/`** — Subscriber → `switch_theme()` site-wide,
+     **but only where the site is not already on the Solace theme** (see the corrected venue section).
+     **CVSS ~6.4** (revised down from 8.1).
   3. **`poc/wp_solace-extra_1.6.0_subscriber-missing-auth-sitebuilder-status/`** — Subscriber → arbitrary
      `_solace_<part>_status` post-meta write on any post + bulk-deactivation of live templates, **no nonce at
      all**. **CVSS ~5.4.**
@@ -46,7 +48,7 @@ from FP to finding.
 
 ## Findings in detail
 
-### F1 — Subscriber → site-wide `switch_theme()` (CVSS ~8.1)
+### F1 — Subscriber → site-wide `switch_theme()` (CVSS ~6.4, revised down from 8.1)
 `install_and_activate_theme()` `admin/import.php:2211`, action `action-install-activate-theme`. Nonce-only, no
 capability. Downloads + extracts a theme, then `switch_theme('solace')`.
 **Confirmed:** `stylesheet` and `template` both went `twentytwentyfive` → `solace`.
@@ -54,6 +56,10 @@ capability. Downloads + extracts a theme, then `switch_theme('solace')`.
 arbitrary theme upload and **not** RCE. The `nopriv` registration does **not** make it unauthenticated (a
 logged-out caller cannot obtain the nonce). Minimum realistic privilege = **Subscriber**.
 *Gotcha:* the plugin's success/failure strings are **inverted** — judge by `get_option('stylesheet')`.
+*Correction (same day):* the switch block is guarded by
+`if (!(get_option('template') === 'solace' || get_option('stylesheet') === 'solace'))`, and the README FAQ says
+the plugin only runs properly with the Solace theme — so on the supported install it does nothing. Our lab was
+on `twentytwentyfive`, which is why it fired. Severity and venue corrected below.
 
 ### F2 — Subscriber → mass content deletion (CVSS ~7.1)
 `import_zip()` `admin/import.php:2382`, action `action-import-zip`. Nonce-only, no capability. Body deletes nav
@@ -130,15 +136,36 @@ it is one `enqueue` mistake away from being the solace-extra bug with an RCE pay
 
 ## Venue guidance for these findings (per POC_FORMAT.md §3-3)
 
+**Corrected 2026-07-24 after re-examining the "Arbitrary settings change — must involve WordPress options or
+settings with significant impact on the site" condition. The first version of this table had F1 and F2 the wrong
+way round.**
+
 | Finding | Role | Patchstack paid? | Route |
 |---|---|---|---|
-| F1 theme switch | Subscriber ✓ | **worth attempting** — "changing settings with a significant impact" | Patchstack + WPScan |
-| F2 mass deletion | Subscriber ✓ | ✗ integrity/availability damage is not an accepted type | WPScan |
+| **F2 mass deletion** | Subscriber ✓ | **worth attempting** — `remove_theme_mods()` + `update_option('sidebars_widgets', array())` are **core WordPress options**, wiped unconditionally on the plugin's intended setup | **Patchstack + WPScan** |
+| F1 theme switch | Subscriber ✓ | ✗ value is hardcoded (not "arbitrary") **and** the write is skipped on the supported configuration → effectively AC:H, an explicit Patchstack reject | WPScan |
 | F3 meta write | Subscriber ✓ | ✗ non-sensitive object | WPScan |
 | F4 unauth disclosure | Unauth ✓ | ✗ not "sensitive objects (API keys/secrets)" | WPScan |
 
-F1 is the first finding in several rounds that plausibly clears Patchstack's paid bar — the unauth/subscriber
-recon lean is what surfaced the plugin, but note the winning finding is still an *authenticated* one.
+**Why F1 was demoted (and its CVSS cut 8.1 → 6.4, `AC:L/S:C` → `AC:H/S:U`).** The whole
+download/`switch_theme()` body sits inside
+`if (!(get_option('template') === 'solace' || get_option('stylesheet') === 'solace'))`, and the plugin's README
+FAQ says it "will run properly only with the Solace Theme". So on the vendor's intended installation the active
+theme already *is* `solace`, the `else` branch runs, and the only residue is two meaningless bookkeeping flags.
+It bites only where Solace Extra is active under some *other* theme — which is how our lab happened to be
+configured (`twentytwentyfive`). The missing capability check is still a genuine bug worth a CVE; the severity
+and the venue were overstated.
+
+**Why F2 is the real candidate.** `delete_customizers()` is `remove_theme_mods()` — it deletes the entire
+`theme_mods_<theme>` option (logo, colours, header/footer config, `nav_menu_locations`) — and
+`delete_sidebars_widgets()` is `update_option('sidebars_widgets', array())`, clearing every widget assignment.
+Both are core WordPress options, neither depends on which theme is active, and the enclosing
+`class_exists('Elementor\Plugin')` is the plugin's *intended* state (it exists to import Elementor templates and
+its own installer pulls Elementor in). Its Patchstack type is therefore `Settings Change`, not
+`Arbitrary Content Deletion`.
+
+Lesson for future rounds: for "significant impact" claims, check whether the impactful branch is **reachable in
+the vendor's supported configuration**, not merely in whatever configuration the lab happened to have.
 
 ## Lab hygiene
 
