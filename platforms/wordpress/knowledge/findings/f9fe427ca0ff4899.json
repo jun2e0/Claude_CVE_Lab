@@ -1,0 +1,61 @@
+{
+  "id": "f9fe427ca0ff4899",
+  "target": "blocks-for-shopengine",
+  "version": "2.4.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:gutenova_store_css",
+  "status": "Candidate",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "gutenova/BlockManager.php",
+  "line": 21,
+  "code": "gutenova_store_css -> store_css()",
+  "source": "",
+  "sink": "unauth-ajax:gutenova_store_css",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler store_css() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['editor_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler store_css() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['editor_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d5b5a5044622eda5d4597e2b65e8b573eb082a1189be790a434407a58eb4ac1c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T18:29:22.281714+00:00",
+  "updated_at": "2026-07-24T18:37:58.999934+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T18:37:15.529721+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R38 T3 recon-only / lower-signal (1k-1M): admin-gated/by-design/nonce/prepared/nil-impact; no low-priv-reachable high-impact sink. Manual FP."
+    },
+    {
+      "at": "2026-07-24T18:37:58.999952+00:00",
+      "engine": "manual",
+      "verdict": "likely_true_positive",
+      "evidence": "R38 MANUAL REVIEW -> LIKELY TRUE POSITIVE (Contributor stored XSS in wp-admin block editor + arbitrary post-meta IDOR). gutenova/BlockManager.php registers store_css on wp_ajax_nopriv_gutenova_store_css AND wp_ajax_gutenova_store_css (:21-22). store_"
+    }
+  ],
+  "manual_review": "R38 MANUAL REVIEW -> LIKELY TRUE POSITIVE (Contributor stored XSS in wp-admin block editor + arbitrary post-meta IDOR). gutenova/BlockManager.php registers store_css on wp_ajax_nopriv_gutenova_store_css AND wp_ajax_gutenova_store_css (:21-22). store_css (:249) gates on wp_verify_nonce($_POST['wp_nonce'],'editor_nonce'); that nonce is minted at :229 inside enqueue_editor_assets() hooked ONLY on enqueue_block_editor_assets -> obtainable by any Contributor+ (edit_posts) opening the block editor (Subscriber cannot). store_css then update_post_meta($post_id,'gutenova_font_link',$font_link) with $post_id ARBITRARY (IDOR) and $font_link=sanitize_text_field($_POST['font_link']) which strips <> but KEEPS double-quotes. At :224 enqueue_editor_assets outputs window.gutenova.font_link=\"<meta>\"; RAW into a JS string (no esc_js/json). Payload font_link=\";alert(document.cookie);//\" breaks out and executes when any user opens that post in the block editor (Contributor submits for review -> Editor/Admin opens -> attacker JS runs in wp-admin -> account takeover). Secondary: gutenova_css output raw inside <style> on frontend via the_content = Contributor CSS-injection (CSS-only). Severity HIGH. CVSS ~7.x. NOT dynamically confirmed yet.",
+  "vuln_type": "broken_access_control_xss",
+  "severity": "high",
+  "reachability": "Contributor+ (block-editor editor_nonce); victim Editor/Admin opening the targeted post",
+  "manual_verdict": "likely_true_positive"
+}

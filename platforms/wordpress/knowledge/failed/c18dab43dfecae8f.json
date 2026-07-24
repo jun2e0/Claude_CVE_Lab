@@ -1,0 +1,58 @@
+{
+  "id": "c18dab43dfecae8f",
+  "target": "ultimate-woocommerce-auction",
+  "version": "2.5.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/admin/class-uwa-admin.php",
+  "line": 1206,
+  "code": "$wpdb->query($wpdb->prepare(\"DELETE FROM  {$wpdb->prefix}woo_ua_auction_log WHERE id= %d\", absint($_POST[\"logid\"])));",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/admin/class-uwa-admin.php\n+++ b/includes/admin/class-uwa-admin.php\n@@ -1206 +1206 @@\n+\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\t\t\t\t$wpdb->query($wpdb->prepare(\"DELETE FROM  {$wpdb->prefix}woo_ua_auction_log WHERE id= %d\", absint($_POST[\"logid\"])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ac1b27663f771a6d790c43d87695cbcb8ac9590707d73c0b104b28233165af9e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T18:24:08.928649+00:00",
+  "updated_at": "2026-07-24T18:24:08.928660+00:00",
+  "attempts": 1,
+  "history": []
+}

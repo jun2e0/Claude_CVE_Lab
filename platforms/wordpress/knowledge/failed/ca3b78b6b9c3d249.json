@@ -1,0 +1,53 @@
+{
+  "id": "ca3b78b6b9c3d249",
+  "target": "order-export-for-woocommerce",
+  "version": "1.0.5",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "controllers/controller.php",
+  "line": 46,
+  "code": "wp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/controllers/controller.php\n+++ b/controllers/controller.php\n@@ -46 +46 @@\n+\t\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $_SERVER['REQUEST_URI'], home_url() ) )\n \t\t\t\twp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "af16411b14328390fd8bd64cea5ee6ae200d6ed949a170c4297b77920713467d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T18:27:08.683716+00:00",
+  "updated_at": "2026-07-24T18:27:08.683729+00:00",
+  "attempts": 1,
+  "history": []
+}

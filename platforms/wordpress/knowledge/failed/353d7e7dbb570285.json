@@ -1,0 +1,61 @@
+{
+  "id": "353d7e7dbb570285",
+  "target": "order-export-for-woocommerce",
+  "version": "1.0.5",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controllers/controller.php",
+  "line": 46,
+  "code": "wp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/controllers/controller.php\n+++ b/controllers/controller.php\n@@ -46 +46 @@\n+\t\t\t\t// FIX: esc_html( $_SERVER['REQUEST_URI'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\twp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "af16411b14328390fd8bd64cea5ee6ae200d6ed949a170c4297b77920713467d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T18:27:08.643046+00:00",
+  "updated_at": "2026-07-24T18:37:15.484375+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T18:37:15.484386+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R38: controller.php wp_redirect to https of the SAME REQUEST_URI/HTTP_HOST is a force-SSL self-redirect (not attacker-controlled target). FP."
+    }
+  ],
+  "manual_review": "R38: controller.php wp_redirect to https of the SAME REQUEST_URI/HTTP_HOST is a force-SSL self-redirect (not attacker-controlled target). FP."
+}
