@@ -1,0 +1,60 @@
+{
+  "id": "1c1956e2276771ca",
+  "target": "ad-inserter",
+  "version": "2.8.17",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "ad-inserter.php",
+  "line": 2821,
+  "code": "$js = str_replace ($match [0][$index], call_user_func ($function) ? 1 : 0, $js);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/ad-inserter.php\n+++ b/ad-inserter.php\n@@ -2821 +2821 @@\n+        // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $js ) + allowlist\n         $js = str_replace ($match [0][$index], call_user_func ($function) ? 1 : 0, $js);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b38d0319c4f8076c0e7cbee708bea9f1834389f70a22f2deb7b4c3a883fa015",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T17:21:53.527758+00:00",
+  "updated_at": "2026-07-24T17:31:09.314587+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T17:31:09.314603+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R37: Ad Inserter is an admin-only (manage_options) ad-code-insertion tool -- call_user_func($function) at ad-inserter.php:2805-2829 executes the admin's own ad PHP by design; echo $_SERVER['HTTP_USER_"
+    }
+  ],
+  "manual_review": "R37: Ad Inserter is an admin-only (manage_options) ad-code-insertion tool -- call_user_func($function) at ad-inserter.php:2805-2829 executes the admin's own ad PHP by design; echo $_SERVER['HTTP_USER_AGENT'|'HTTP_X_FORWARDED_FOR'|...] at 5135-5502 are the manage_options-gated ai-debug diagnostic dump reflecting the requester's OWN headers (self-XSS at most); placeholders.php/editor.php/settings.php echoes are the admin settings/placeholder-editor context. No low-priv reach. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "cee1aed730e8b1dc",
+  "target": "formidable",
+  "version": "6.33.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/models/FrmEntry.php",
+  "line": 501,
+  "code": "$entry = $wpdb->get_row( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $id)]: taint reaches wpdb->get_row",
+  "diff": "--- a/classes/models/FrmEntry.php\n+++ b/classes/models/FrmEntry.php\n@@ -501 +501 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $entry )   /* never interpolate raw */\n $entry = $wpdb->get_row( $query ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $id)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "106c4db93ed8dce35c8849c3ee1cd721fe8bd9c083adcf664794fcaf8a7a1002",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T17:18:23.382441+00:00",
+  "updated_at": "2026-07-24T17:31:09.386065+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T17:31:09.386075+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R37: FrmEntry::getOne builds 'it.id=%d'/'it.item_key=%s' then $wpdb->prepare($query,$args) at FrmEntry.php:486 -- the get_row/get_results (501, FrmDb.php:713 check_cache wrapper) receive an already-pr"
+    }
+  ],
+  "manual_review": "R37: FrmEntry::getOne builds 'it.id=%d'/'it.item_key=%s' then $wpdb->prepare($query,$args) at FrmEntry.php:486 -- the get_row/get_results (501, FrmDb.php:713 check_cache wrapper) receive an already-prepared query (phpcs:ignore only because the linter can't see the helper prepare); call_user_func in FrmAppHelper are field-sanitizer callbacks resolved from config; kses is output escaping. FP."
+}

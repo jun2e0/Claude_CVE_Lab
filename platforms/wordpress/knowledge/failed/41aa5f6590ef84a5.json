@@ -1,0 +1,50 @@
+{
+  "id": "41aa5f6590ef84a5",
+  "target": "simple-history",
+  "version": "5.29.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:toggle-auto-updates",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "loggers/class-plugin-logger.php",
+  "line": 239,
+  "code": "wp_ajax_toggle-auto-updates -> handle_auto_update_change()",
+  "source": "",
+  "sink": "authed-ajax:toggle-auto-updates",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax handle_auto_update_change() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax handle_auto_update_change() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5cfdd801e1c121ded8bcec2c5b0a7d4e50d22f4bcd37b3bbf20576f74a1a5beb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T17:23:01.007934+00:00",
+  "updated_at": "2026-07-24T17:31:09.341350+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T17:31:09.341368+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R37: handle_auto_update_change merely registers an update_option_auto_update_plugins OBSERVER to LOG the change (Simple History is an audit logger; it does not perform the toggle -- core does, cap-gat"
+    }
+  ],
+  "manual_review": "R37: handle_auto_update_change merely registers an update_option_auto_update_plugins OBSERVER to LOG the change (Simple History is an audit logger; it does not perform the toggle -- core does, cap-gated); maybe_unserialize source is the Redirection plugin's admin-configured stored action_data (2nd-order from admin config, not attacker-writable). FP."
+}

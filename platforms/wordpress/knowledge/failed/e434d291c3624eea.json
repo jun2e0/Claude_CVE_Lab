@@ -1,0 +1,67 @@
+{
+  "id": "e434d291c3624eea",
+  "target": "wp-seopress",
+  "version": "10.0.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/functions/options-import-export.php",
+  "line": 65,
+  "code": "$file_contents = file_get_contents( $import_file );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/functions/options-import-export.php\n+++ b/inc/functions/options-import-export.php\n@@ -65 +65 @@\n+\t// FIX: use an allowlist; validate_file($file_contents) and restrict to a known base dir\n \t$file_contents = file_get_contents( $import_file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5ad4bbcf933ad0e52272a02eda82a7b7bb8506840148f7af6faa87eebc872e9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T17:20:33.384393+00:00",
+  "updated_at": "2026-07-24T17:31:09.388529+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T17:31:09.388542+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R37: seopress_import_settings gates on wp_verify_nonce('seopress_import_nonce') + current_user_can(seopress_capability('manage_options','import_settings')) + .json + json_decode; call_user_func($spec,"
+    }
+  ],
+  "manual_review": "R37: seopress_import_settings gates on wp_verify_nonce('seopress_import_nonce') + current_user_can(seopress_capability('manage_options','import_settings')) + .json + json_decode; call_user_func($spec,$raw) at ModuleMetabox.php:294 is a field-sanitizer spec from admin module config. FP."
+}
