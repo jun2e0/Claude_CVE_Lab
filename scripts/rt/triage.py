@@ -33,6 +33,13 @@ _W_DATAFLOW  = 2.5   # interprocedural / 2nd-order solo hit — sink-map-blind f
 _W_HIGH      = 2.0   # high-risk injection sink candidate
 _W_OTHER     = 0.5   # any other positive candidate (xss/echo/needs_review/…)
 
+# ADDITIVE bonus (not a replacement bucket) for a candidate that precision.py
+# resolved to an unauthenticated / open-REST entry point. Deliberately modest:
+# it re-ranks *within* the existing weighting so unauth-reachable surface floats
+# up, WITHOUT letting a low-privilege class evict authenticated bugs from T1/T2 —
+# the confirmed findings of rounds 6-20 were almost all authenticated.
+_B_UNAUTH = 1.5
+
 DEFAULT_K1 = 5       # top-K1 (surface>0) -> Tier 1 (full read)
 DEFAULT_K2 = 10      # next-K2 (surface>0) -> Tier 2 (flow-slice read)
 
@@ -43,6 +50,13 @@ TIER_LABEL = {
 }
 
 
+def is_unauth(vf) -> bool:
+    """True if precision.py resolved this candidate's entry point to an
+    unauthenticated / open-REST boundary (tag written into `rationale`)."""
+    r = getattr(vf, "rationale", "") or ""
+    return "entry=unauth" in r or "entry=rest-open" in r
+
+
 def surface(vfs: list) -> tuple[float, dict]:
     """Attack-surface score + signal breakdown from one plugin's verified findings.
 
@@ -50,7 +64,7 @@ def surface(vfs: list) -> tuple[float, dict]:
     (confirmed > authz > dataflow-solo > high-risk sink > other)."""
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
     sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0,
-           "other": 0, "total": len(pos)}
+           "other": 0, "unauth": 0, "total": len(pos)}
     for v in pos:
         cls = (getattr(v, "vuln_class", "") or "").lower()
         verdict = getattr(v, "verdict", "")
@@ -64,11 +78,14 @@ def surface(vfs: list) -> tuple[float, dict]:
             sig["high_risk"] += 1
         else:
             sig["other"] += 1
+        if is_unauth(v):
+            sig["unauth"] += 1
     score = (sig["confirmed"] * _W_CONFIRMED
              + sig["authz"] * _W_AUTHZ
              + sig["dataflow"] * _W_DATAFLOW
              + sig["high_risk"] * _W_HIGH
-             + sig["other"] * _W_OTHER)
+             + sig["other"] * _W_OTHER
+             + sig["unauth"] * _B_UNAUTH)
     return round(score, 2), sig
 
 
@@ -101,7 +118,7 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
 
 def _sig_str(sig: dict) -> str:
     parts = [f"{k}={sig[k]}" for k in
-             ("confirmed", "authz", "dataflow", "high_risk", "other") if sig.get(k)]
+             ("confirmed", "authz", "dataflow", "high_risk", "unauth", "other") if sig.get(k)]
     return ", ".join(parts) or "none"
 
 
@@ -117,9 +134,10 @@ def review_plan_md(results: list[dict]) -> list[str]:
         if t == 3:
             flagged = [r for r in group
                        if r.get("surface", {}).get("authz")
-                       or r.get("surface", {}).get("dataflow")]
+                       or r.get("surface", {}).get("dataflow")
+                       or r.get("surface", {}).get("unauth")]
             if flagged:
-                lines.append("- spot-check (authz/dataflow solo hits): "
+                lines.append("- spot-check (authz/dataflow/unauth-entry hits): "
                              + ", ".join(f"`{r['slug']}`" for r in flagged))
             lines.append(f"- remaining {len(group) - len(flagged)} plugin(s): recon only")
         elif not group:
