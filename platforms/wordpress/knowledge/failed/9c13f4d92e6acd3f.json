@@ -1,0 +1,52 @@
+{
+  "id": "9c13f4d92e6acd3f",
+  "target": "page-builder-add",
+  "version": "1.5.3.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ulpb_rc_current_usr_click",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/classes/ajax-requests-class.php",
+  "line": 40,
+  "code": "ulpb_rc_current_usr_click -> ulpb_rc_current_usr_click()",
+  "source": "",
+  "sink": "unauth-ajax:ulpb_rc_current_usr_click",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ulpb_rc_current_usr_click() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['POPB_data_clk_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ulpb_rc_current_usr_click() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['POPB_data_clk_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a12b5600547a1b44d3b5b03c9497f9d0dc855772d318b5f203cfbb7577e1f11",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:47:40.859742+00:00",
+  "updated_at": "2026-07-24T04:59:29.389614+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:59:29.389632+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design public opt-in / form endpoints (ulpb_subscribeForm_data, formBuilderEmail, mailchimp, cta_click_conversion_record). Each verifies a front-end nonce (e.g. POPB_send_Subsform_data, printed on the form) and sanitizes inputs (htmlspecialchars / FILTER_SANITIZE_EMAIL); form config is read from the post's ULPB_DATA meta. This is the intended anonymous form submission, same class as a contact form. The cta/click handlers bump vanity counters."
+    }
+  ],
+  "manual_review": "By-design public opt-in / form endpoints (ulpb_subscribeForm_data, formBuilderEmail, mailchimp, cta_click_conversion_record). Each verifies a front-end nonce (e.g. POPB_send_Subsform_data, printed on the form) and sanitizes inputs (htmlspecialchars / FILTER_SANITIZE_EMAIL); form config is read from the post's ULPB_DATA meta. This is the intended anonymous form submission, same class as a contact form. The cta/click handlers bump vanity counters."
+}

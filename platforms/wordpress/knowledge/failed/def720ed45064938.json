@@ -1,0 +1,60 @@
+{
+  "id": "def720ed45064938",
+  "target": "booking-package",
+  "version": "1.7.22",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/Schedule.php",
+  "line": 1373,
+  "code": "$row = $wpdb->get_row($sql, ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/lib/Schedule.php\n+++ b/lib/Schedule.php\n@@ -1373 +1373 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $row )   /* never interpolate raw */\n \t\t\t$row = $wpdb->get_row($sql, ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "468734008773da548fcaad2d28314134cdc856478f184e92a1a9c260b997dedb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:45:35.161798+00:00",
+  "updated_at": "2026-07-24T04:58:20.540883+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:58:20.540897+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Consistently parameterized. Traced the unauth front-end dispatcher (requestAjaxFrontEnd -> $mode): getReservationData reads $_POST['accountKey'] but getCalendarAccount() binds it with $wpdb->prepare(%d); serachCoupons binds $_POST['couponID'] with prepare(%s). Of the ~44 flagged SQLi sinks, the un-prepared ones are all fixed identifiers - LOCK TABLES / START TRANSACTION / SELECT * FROM $table_name where $table_name = $wpdb->prefix.'booking_package_*' (a constant) - or WHERE clauses built from FIXED literals with %s placeholders (get_users at :1234) and intval()'d DB values (:6613 $visitorStatus is a literal, $targetSchedules is built from intval($rows['key']); that block also only runs when $public==false, and unauth callers pass $public=true). The :3811 UPDATE ... SET accountKey=$accountKey concat is in an admin-only DB-import routine. No attacker-controlled value reaches an un-prepared query."
+    }
+  ],
+  "manual_review": "Consistently parameterized. Traced the unauth front-end dispatcher (requestAjaxFrontEnd -> $mode): getReservationData reads $_POST['accountKey'] but getCalendarAccount() binds it with $wpdb->prepare(%d); serachCoupons binds $_POST['couponID'] with prepare(%s). Of the ~44 flagged SQLi sinks, the un-prepared ones are all fixed identifiers - LOCK TABLES / START TRANSACTION / SELECT * FROM $table_name where $table_name = $wpdb->prefix.'booking_package_*' (a constant) - or WHERE clauses built from FIXED literals with %s placeholders (get_users at :1234) and intval()'d DB values (:6613 $visitorStatus is a literal, $targetSchedules is built from intval($rows['key']); that block also only runs when $public==false, and unauth callers pass $public=true). The :3811 UPDATE ... SET accountKey=$accountKey concat is in an admin-only DB-import routine. No attacker-controlled value reaches an un-prepared query."
+}

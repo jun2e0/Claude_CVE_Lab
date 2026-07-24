@@ -1,0 +1,60 @@
+{
+  "id": "a14394f51bd1c7be",
+  "target": "booking-package",
+  "version": "1.7.22",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "index.php",
+  "line": 992,
+  "code": "print \"<div class='calendarName'>\" . $calendarAccount['name'] . \"</div>\";",
+  "source": "",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -992 +992 @@\n+\t\t\t\t\t\t// FIX: esc_html( $calendarAccount['name'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\tprint \"<div class='calendarName'>\" . $calendarAccount['name'] . \"</div>\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "468734008773da548fcaad2d28314134cdc856478f184e92a1a9c260b997dedb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:45:35.074238+00:00",
+  "updated_at": "2026-07-24T04:58:36.002115+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:58:36.002129+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Public AJAX dispatcher (package_app_public_action, nopriv) for the by-design booking flow. It verifies a front-end nonce (default custom_nonce_validation -> wp_hash keyed on wp_salt, unforgeable) before dispatching; the nonce is printed on the public booking page = anti-CSRF, not an authz barrier, which is correct for a public form. Write modes (createUser/deleteUser/cancelUserBooking) check $user['status']==1 && current_member_id==$_POST['user_id'] (ownership)."
+    }
+  ],
+  "manual_review": "Public AJAX dispatcher (package_app_public_action, nopriv) for the by-design booking flow. It verifies a front-end nonce (default custom_nonce_validation -> wp_hash keyed on wp_salt, unforgeable) before dispatching; the nonce is printed on the public booking page = anti-CSRF, not an authz barrier, which is correct for a public form. Write modes (createUser/deleteUser/cancelUserBooking) check $user['status']==1 && current_member_id==$_POST['user_id'] (ownership)."
+}

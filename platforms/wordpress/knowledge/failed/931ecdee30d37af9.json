@@ -1,0 +1,67 @@
+{
+  "id": "931ecdee30d37af9",
+  "target": "page-builder-add",
+  "version": "1.5.3.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/classes/ajax-requests-class.php",
+  "line": 3073,
+  "code": "echo do_shortcode( $ulpb_entered_shortcode );",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/classes/ajax-requests-class.php\n+++ b/admin/classes/ajax-requests-class.php\n@@ -3073 +3073 @@\n+\t\t\t// FIX: esc_html( $ulpb_entered_shortcode )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo do_shortcode( $ulpb_entered_shortcode );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a12b5600547a1b44d3b5b03c9497f9d0dc855772d318b5f203cfbb7577e1f11",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:47:40.798486+00:00",
+  "updated_at": "2026-07-24T04:59:26.490449+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:59:26.490465+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design public opt-in / form endpoints (ulpb_subscribeForm_data, formBuilderEmail, mailchimp, cta_click_conversion_record). Each verifies a front-end nonce (e.g. POPB_send_Subsform_data, printed on the form) and sanitizes inputs (htmlspecialchars / FILTER_SANITIZE_EMAIL); form config is read from the post's ULPB_DATA meta. This is the intended anonymous form submission, same class as a contact form. The cta/click handlers bump vanity counters."
+    }
+  ],
+  "manual_review": "By-design public opt-in / form endpoints (ulpb_subscribeForm_data, formBuilderEmail, mailchimp, cta_click_conversion_record). Each verifies a front-end nonce (e.g. POPB_send_Subsform_data, printed on the form) and sanitizes inputs (htmlspecialchars / FILTER_SANITIZE_EMAIL); form config is read from the post's ULPB_DATA meta. This is the intended anonymous form submission, same class as a contact form. The cta/click handlers bump vanity counters."
+}

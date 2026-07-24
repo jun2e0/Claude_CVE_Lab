@@ -1,0 +1,61 @@
+{
+  "id": "266f262fb452547c",
+  "target": "microthemer",
+  "version": "7.5.3.9",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Logic.php",
+  "line": 437,
+  "code": "$result = call_user_func_array(",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/src/Logic.php\n+++ b/src/Logic.php\n@@ -437 +437 @@\n+\t\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n \t\t\t\t\t$result = call_user_func_array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa0954d3b31f87c1d67682a86b84e83d451bb44ae97ec30515ab62c09db8a700",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:46:07.663763+00:00",
+  "updated_at": "2026-07-24T04:59:11.272302+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:59:11.272319+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func_array($functionName, $parameters) at :437 evaluates the plugin's conditional-display logic (e.g. !is_page(20)). The statement strings are AUTHORED BY AN ADMIN in the Microthemer UI (edit_theme_options), and the public AJAX (AjaxPublic::processPublicAjax) only handles lazy_ids -> a parameterized micro_content query, never reaching this evaluator. So it is admin->self code execution, which is not a privilege boundary (admins run code anyway). VENDOR-HARDENING NOTE: there is no function allow-list before the call, so an admin-authored condition can call any function - worth restricting to the intended is_*/has_* conditionals, but not a vulnerability at our boundary."
+    }
+  ],
+  "manual_review": "call_user_func_array($functionName, $parameters) at :437 evaluates the plugin's conditional-display logic (e.g. !is_page(20)). The statement strings are AUTHORED BY AN ADMIN in the Microthemer UI (edit_theme_options), and the public AJAX (AjaxPublic::processPublicAjax) only handles lazy_ids -> a parameterized micro_content query, never reaching this evaluator. So it is admin->self code execution, which is not a privilege boundary (admins run code anyway). VENDOR-HARDENING NOTE: there is no function allow-list before the call, so an admin-authored condition can call any function - worth restricting to the intended is_*/has_* conditionals, but not a vulnerability at our boundary."
+}

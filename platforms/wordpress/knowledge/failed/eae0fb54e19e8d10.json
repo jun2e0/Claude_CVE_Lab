@@ -1,0 +1,65 @@
+{
+  "id": "eae0fb54e19e8d10",
+  "target": "sellkit",
+  "version": "2.5.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/elementor/controls/file-uploader.php",
+  "line": 153,
+  "code": "$movefile = wp_handle_upload( $_FILES['file'],",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/elementor/controls/file-uploader.php\n+++ b/includes/elementor/controls/file-uploader.php\n@@ -153 +153 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$movefile = wp_handle_upload( $_FILES['file'],\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "87d7fc2b7ab62cd7a98cd36bc52eaceeeaf66b3eece2390f099fc3b1e8dc3004",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:48:52.024462+00:00",
+  "updated_at": "2026-07-24T04:59:54.010107+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:59:54.010121+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sellkit_control_file_upload verifies the 'sellkit_fileuploader_editor' nonce minted at elementor/editor/after_enqueue_scripts, so it is reachable only by users with Elementor editing access (edit_posts), who can already upload media; the control is part of the form-builder editor."
+    }
+  ],
+  "manual_review": "sellkit_control_file_upload verifies the 'sellkit_fileuploader_editor' nonce minted at elementor/editor/after_enqueue_scripts, so it is reachable only by users with Elementor editing access (edit_posts), who can already upload media; the control is part of the form-builder editor."
+}
