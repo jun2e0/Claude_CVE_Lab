@@ -1,0 +1,60 @@
+{
+  "id": "8fbc6f889580c6ed",
+  "target": "revisionary",
+  "version": "3.9.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-list-table-archive.php",
+  "line": 870,
+  "code": "<option <?php echo $current_option === '' ? 'selected' : '' ?>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/admin/class-list-table-archive.php\n+++ b/admin/class-list-table-archive.php\n@@ -870 +870 @@\n+// FIX: esc_html( $current_option )   /* or esc_attr / wp_kses_post depending on context */\n <option <?php echo $current_option === '' ? 'selected' : '' ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d4c2f50127c9f1527b8fc745e60624f4b6d9bdf288f0c219d3b9d439f7c93d0b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:40:36.490512+00:00",
+  "updated_at": "2026-07-24T07:03:19.998146+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:03:19.998162+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: 20 dataflow-XSS echo only a hardcoded 'selected'/'' from a === comparison, NOT the tainted $current_option itself. authz = frontend/dashboard notice-dismiss, nil-impact."
+    }
+  ],
+  "manual_review": "R27: 20 dataflow-XSS echo only a hardcoded 'selected'/'' from a === comparison, NOT the tainted $current_option itself. authz = frontend/dashboard notice-dismiss, nil-impact."
+}

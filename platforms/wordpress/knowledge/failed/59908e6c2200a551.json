@@ -1,0 +1,61 @@
+{
+  "id": "59908e6c2200a551",
+  "target": "gutenverse-form",
+  "version": "2.8.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/framework/includes/class-api.php",
+  "line": 2107,
+  "code": "$include   = $request->get_param( 'include' );",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/lib/framework/includes/class-api.php\n+++ b/lib/framework/includes/class-api.php\n@@ -2107 +2107 @@\n+\t\t// FIX: use an allowlist; validate_file($include) and restrict to a known base dir\n \t\t$include   = $request->get_param( 'include' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf9af7fecd32f5ea8f2ef962d798649acd915a65e1f9c37e7c107e97b8b90d56",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:42:45.292511+00:00",
+  "updated_at": "2026-07-24T07:02:52.307754+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:02:52.307771+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: LFI candidates are get_terms/get_posts 'include' ID-list arg, not PHP include(). Unauth REST menu/submit paths hardened (wp_rest nonce + per-type filter_form_params sanitizers + upload ext-allowlist + wp_handle_upload + SVG safety check). CSV header-injection is get_the_title()-derived + admin-only + modern PHP header() blocks CRLF. authz candidates = compatibility/upgrader notice-close, nil-impact."
+    }
+  ],
+  "manual_review": "R27: LFI candidates are get_terms/get_posts 'include' ID-list arg, not PHP include(). Unauth REST menu/submit paths hardened (wp_rest nonce + per-type filter_form_params sanitizers + upload ext-allowlist + wp_handle_upload + SVG safety check). CSV header-injection is get_the_title()-derived + admin-only + modern PHP header() blocks CRLF. authz candidates = compatibility/upgrader notice-close, nil-impact."
+}

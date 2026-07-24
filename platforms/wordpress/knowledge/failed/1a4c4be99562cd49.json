@@ -1,0 +1,61 @@
+{
+  "id": "1a4c4be99562cd49",
+  "target": "ws-form",
+  "version": "1.11.19",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-ws-form-common.php",
+  "line": 5359,
+  "code": "$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/class-ws-form-common.php\n+++ b/includes/class-ws-form-common.php\n@@ -5359 +5359 @@\n+\t\t\t// FIX: use an allowlist; validate_file($file_string) and restrict to a known base dir\n \t\t\t$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b32bcd74607944b4cd69a2c3df44c7322fc86e81393d2a45917628a750e5fba3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:42:32.914856+00:00",
+  "updated_at": "2026-07-24T07:02:16.118466+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:02:16.118481+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27 T3 recon-only: precision auto-suppressed; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R27 T3 recon-only: precision auto-suppressed; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+}

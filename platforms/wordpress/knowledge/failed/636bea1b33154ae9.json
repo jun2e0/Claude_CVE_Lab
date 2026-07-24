@@ -1,0 +1,61 @@
+{
+  "id": "636bea1b33154ae9",
+  "target": "social-networks-auto-poster-facebook-twitter-g",
+  "version": "4.4.7",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc-cl/wl.php",
+  "line": 524,
+  "code": "$email = $options['wlUName']; $boardID = $options['wlBoard'];  $pass = substr($options['wlPass'], 0, 5)=='g9c1a'?nsx_doDecode(substr($options['wlPass'], 5)):$options['wlPass'];// prr($boardID); prr($_POST); die();",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/inc-cl/wl.php\n+++ b/inc-cl/wl.php\n@@ -524 +524 @@\n-    $email = $options['wlUName']; $boardID = $options['wlBoard'];  $pass = substr($options['wlPass'], 0, 5)=='g9c1a'?nsx_doDecode(substr($options['wlPass'], 5)):$options['wlPass'];// prr($boardID); prr($_POST); die();    \n+    // FIX: esc_html( $email )   /* or esc_attr / wp_kses_post depending on context */\n+    $email = $options['wlUName']; $boardID = $options['wlBoard'];  $pass = substr($options['wlPass'], 0, 5)=='g9c1a'?nsx_doDecode(substr($options['wlPass'], 5)):$options['wlPass'];// prr($boardID); prr($_POST); die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d9a166e5c7cc3794579588e52294f839a33b2423020e09c9f6705ebc880c17b5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:46:40.684255+00:00",
+  "updated_at": "2026-07-24T07:02:56.432103+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:02:56.432122+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: entire nxs_snap_aj AJAX router gated by nxsSsPageWPN nonce, which is only printed for current_user_can('editor'|'administrator') (jsPostToFAV) or SNAP caps (wp_nonce_field cap-gated). No current_user_can gate in router, but nonce unreachable below Editor. XSS/deserialize/call_user_func within Editor+ trust boundary; not low-priv reachable."
+    }
+  ],
+  "manual_review": "R27: entire nxs_snap_aj AJAX router gated by nxsSsPageWPN nonce, which is only printed for current_user_can('editor'|'administrator') (jsPostToFAV) or SNAP caps (wp_nonce_field cap-gated). No current_user_can gate in router, but nonce unreachable below Editor. XSS/deserialize/call_user_func within Editor+ trust boundary; not low-priv reachable."
+}

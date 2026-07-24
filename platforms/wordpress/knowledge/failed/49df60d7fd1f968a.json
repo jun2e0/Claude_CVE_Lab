@@ -1,0 +1,60 @@
+{
+  "id": "49df60d7fd1f968a",
+  "target": "secure-copy-content-protection",
+  "version": "5.2.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/lists/class-secure-copy-content-protection-results-list-table.php",
+  "line": 115,
+  "code": "$result = $wpdb->get_results($sql, 'ARRAY_A');",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/lists/class-secure-copy-content-protection-results-list-table.php\n+++ b/includes/lists/class-secure-copy-content-protection-results-list-table.php\n@@ -115 +115 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result )   /* never interpolate raw */\n \t\t$result = $wpdb->get_results($sql, 'ARRAY_A');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3120aae89d1b05edc29f367f582f5b5f9f86b78a9f50431839f18a08c505ac9d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:44:51.136405+00:00",
+  "updated_at": "2026-07-24T07:02:38.441231+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:02:38.441250+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: results list-table SQL: ORDER BY via sanitize_sql_orderby(), WHERE via absint(), IN() list is DB-derived user_ids, table esc_sql'd, get_results uses prepare($sql,$args). Admin results page."
+    }
+  ],
+  "manual_review": "R27: results list-table SQL: ORDER BY via sanitize_sql_orderby(), WHERE via absint(), IN() list is DB-derived user_ids, table esc_sql'd, get_results uses prepare($sql,$args). Admin results page."
+}

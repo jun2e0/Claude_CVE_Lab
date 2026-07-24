@@ -1,0 +1,67 @@
+{
+  "id": "f378b41959337a9d",
+  "target": "social-networks-auto-poster-facebook-twitter-g",
+  "version": "4.4.7",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/nxs_functions_adv.php",
+  "line": 60,
+  "code": "if ($_POST['nxsact']=='getItFromNT') { $ntU = strtoupper($_POST['nt']); $clName = 'nxs_snapClass'.$ntU; $ntObj = new $clName(); $fName = $_POST['fName']; $ntObj->$fName($networks); die();}",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches die/exit, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/nxs_functions_adv.php\n+++ b/inc/nxs_functions_adv.php\n@@ -60 +60 @@\n+  // FIX: esc_html( $_POST['nxsact'] )   /* or esc_attr / wp_kses_post depending on context */\n   if ($_POST['nxsact']=='getItFromNT') { $ntU = strtoupper($_POST['nt']); $clName = 'nxs_snapClass'.$ntU; $ntObj = new $clName(); $fName = $_POST['fName']; $ntObj->$fName($networks); die();}\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d9a166e5c7cc3794579588e52294f839a33b2423020e09c9f6705ebc880c17b5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:46:41.289609+00:00",
+  "updated_at": "2026-07-24T07:04:52.883346+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:04:52.883359+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: entire nxs_snap_aj AJAX router gated by nxsSsPageWPN nonce, which is only printed for current_user_can('editor'|'administrator') (jsPostToFAV) or SNAP caps (wp_nonce_field cap-gated). No current_user_can gate in router, but nonce unreachable below Editor. XSS/deserialize/call_user_func within Editor+ trust boundary; not low-priv reachable."
+    }
+  ],
+  "manual_review": "R27: entire nxs_snap_aj AJAX router gated by nxsSsPageWPN nonce, which is only printed for current_user_can('editor'|'administrator') (jsPostToFAV) or SNAP caps (wp_nonce_field cap-gated). No current_user_can gate in router, but nonce unreachable below Editor. XSS/deserialize/call_user_func within Editor+ trust boundary; not low-priv reachable."
+}

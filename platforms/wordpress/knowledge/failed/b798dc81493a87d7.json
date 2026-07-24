@@ -1,0 +1,60 @@
+{
+  "id": "b798dc81493a87d7",
+  "target": "advanced-coupons-for-woocommerce-free",
+  "version": "4.7.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Models/REST_API/API_Coupon_Templates.php",
+  "line": 468,
+  "code": "$data = wp_remote_get( $this->_get_coupon_templates_server_base() . $path . 'templates/' . $id . '.json' );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/Models/REST_API/API_Coupon_Templates.php\n+++ b/Models/REST_API/API_Coupon_Templates.php\n@@ -468 +468 @@\n+        // FIX: wp_http_validate_url( $data ) + host allowlist before the request\n         $data = wp_remote_get( $this->_get_coupon_templates_server_base() . $path . 'templates/' . $id . '.json' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5099bc9faf5048a5ea9e78479df21c2b70a0ddaad699cf7f2ad09bf4bfb7012b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:45:27.909177+00:00",
+  "updated_at": "2026-07-24T07:03:37.757333+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:03:37.757359+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27: wp_remote_get to fixed AC coupon-templates server base + hardcoded .json path (no attacker host/path). All REST routes use get_admin_permissions_check. redirect/LFI unsupported."
+    }
+  ],
+  "manual_review": "R27: wp_remote_get to fixed AC coupon-templates server base + hardcoded .json path (no attacker host/path). All REST routes use get_admin_permissions_check. redirect/LFI unsupported."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "b9b8c641cfc52ca2",
+  "target": "woocommerce-xml-csv-product-import",
+  "version": "1.5.5",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controllers/controller.php",
+  "line": 46,
+  "code": "wp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/controllers/controller.php\n+++ b/controllers/controller.php\n@@ -46 +46 @@\n+\t\t\t\t// FIX: esc_html( $_SERVER['REQUEST_URI'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\twp_redirect(preg_replace('|^http://|', 'https://', $_SERVER['REQUEST_URI'])); die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d9109ada9000b065052b1b08b52c7c542fc7a98ef8ec33697302c4b1223d09e0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T06:45:04.750262+00:00",
+  "updated_at": "2026-07-24T07:03:39.321948+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T07:03:39.321964+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R27 T3 recon-only: precision auto-suppressed; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R27 T3 recon-only: precision auto-suppressed; spot-checked authz/dataflow solo hits, no low-priv-reachable high-impact sink. Manual FP."
+}
