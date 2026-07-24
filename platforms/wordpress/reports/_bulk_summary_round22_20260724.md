@@ -46,11 +46,26 @@ Two impacts beyond the SSRF itself:
 - **Cross-user campaign execution.** `campaign_ID` is unvalidated, so a Contributor can force-run *any* other
   user's campaign, including an administrator's.
 
+### Follow-up run: the two claims I had only inferred from code are now measured
+
+The first write-up asserted these from source. They were re-tested directly, because "reads like it follows
+from the code" is exactly the failure mode that produced round 21's corrections.
+
+- **Cross-user execution — CONFIRMED.** Campaign 77 was created with `post_author=1` (administrator) pointing at
+  `http://internal-secret/feed2.xml`. Contributor `rtcontrib22` took the run-now nonce from **their own** new
+  campaign screen and POSTed `campaign_ID=77` → HTTP 200, `Processing feed http://internal-secret/feed2.xml`,
+  `Processed Posts: 1`; post 79 created `post_status=publish`; anonymous `GET /?p=79` → HTTP 200 with
+  `ADMIN_CAMPAIGN_SECRET=RT-XUSER-PROOF-4b91`. The mechanism is that the nonce is **action-scoped**
+  (`wpematico-run-now-nonce`), not per-campaign.
+- **Role floor — CONFIRMED.** Subscriber `rtsub22` gets **HTTP 403** on `post-new.php?post_type=wpematico`,
+  obtains neither nonce, and a direct `admin-ajax.php` call is refused. So "minimum privilege = Contributor" in
+  the submit pack is measured, not a guess — which also means the finding genuinely cannot be pushed into
+  Patchstack's Subscriber-or-below paid scope.
+
 **Honest caveat, stated in the report:** read-back requires the target to return **RSS/XML-parseable** content —
 that is what turns the response into a post. Against anything else the request still leaves the server but
 nothing is echoed, i.e. it degrades to **blind** SSRF (which Patchstack excludes anyway).
-**Minimum privilege is genuinely Contributor:** a Subscriber lacks `edit_posts`, cannot open the editor, and
-therefore cannot obtain either nonce — the chain provably breaks below Contributor. Not relabelled to fit scope.
+**Minimum privilege is genuinely Contributor** — measured, see the follow-up run above. Not relabelled to fit scope.
 
 ## The new rules earned their place this round
 

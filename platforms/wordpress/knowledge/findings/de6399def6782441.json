@@ -18,7 +18,7 @@
     "custom-df"
   ],
   "agreement": false,
-  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote",
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote [2026-07-24 추가 동적확정 — 리포트에서 코드추론으로만 적었던 2건을 실제로 돌려 확인] (1) CROSS-USER: Contributor 'rtcontrib22' 가 자기 새 캠페인 화면에서 얻은 run-now nonce 로 campaign_ID=77 (post_author=1, 관리자 소유 캠페인) 을 실행 -> HTTP 200, 로그 'Processing feed http://internal-secret/feed2.xml' + 'Processed Posts: 1', 글 79 가 post_status=publish 로 생성되고 익명 GET /?p=79 가 HTTP 200 으로 ADMIN_CAMPAIGN_SECRET=RT-XUSER-PROOF-4b91 반환. nonce 가 액션 스코프('wpematico-run-now-nonce')이고 캠페인별이 아니므로 남의 캠페인에 그대로 쓰인다. (2) ROLE FLOOR: Subscriber 'rtsub22' 는 post-new.php?post_type=wpematico 가 HTTP 403 이라 두 nonce 를 전혀 얻지 못하고, admin-ajax 직접 호출도 'Please refresh your browser and try again.' 로 거부됨 -> 최소 권한이 Contributor 라는 표기가 실측으로 확인됨(스코프 맞추려 낮춰 적지 않았음).",
   "diff": "--- a/app/wpematico_functions.php\n+++ b/app/wpematico_functions.php\n@@ -1807 +1807 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_request($url, $args);\n",
   "verification": [
     {
@@ -65,6 +65,12 @@
       "engine": "dynamic",
       "verdict": "confirmed",
       "evidence": "CONFIRMED end-to-end in the lab as a CONTRIBUTOR (round 22). Chain: (1) the 'wpematico' campaign CPT is registered with capability_type=>'post' + map_meta_cap=>true (wpematico_class.php:187-205), so a Contributor can open post-new.php?post_type=wpematico (lab: HTTP 200, 224507 bytes); (2) that screen mints BOTH required tokens - wpematico_nonce ('edit-campaign') and run_now_edit_nonce ('wpematico-run-now-nonce', campaign_edit.php:150 via admin_print_scripts-post.php); (3) save_campaigndata() (campaign_edit.php, save_post) verifies the nonce but has NO current_user_can, so the Contributor stores campaign_feeds[0] = an attacker-chosen URL; (4) RunNowX() (wp_ajax_wpematico_run, campaign_edit.php:186) verifies the nonce but has NO capability check and NO ownership/post_status check on absint($_POST['campaign_ID']) -> wpematico_dojob() runs it. Lab evidence: campaign log printed \"Processing feed http://internal-secret/feed.xml\" - a Docker host with NO published port, unreachable from a browser = SSRF. With the internal endpoint serving valid RSS, \"Processed Posts: 1\" and post 76 was created with post_status=publish containing 'INTERNAL_API_KEY = RT-SSRF-PROOF-8f31c0a9d7e24b6f'; an anonymous request to /?p=76 returned HTTP 200 with that secret. So the SSRF is NOT blind when the target returns feed-parseable content: internal data is republished publicly. It also means a Contributor causes content to be PUBLISHED, which the role cannot do directly (campaign_posttype defaults to 'publish'). Honest caveat: against an endpoint that does NOT return RSS/XML-parseable content the fetch still happens but nothing is echoed back -> degrades to blind SSRF."
+    },
+    {
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": " [2026-07-24 추가 동적확정 — 리포트에서 코드추론으로만 적었던 2건을 실제로 돌려 확인] (1) CROSS-USER: Contributor 'rtcontrib22' 가 자기 새 캠페인 화면에서 얻은 run-now nonce 로 campaign_ID=77 (post_author=1, 관리자 소유 캠페인) 을 실행 -> HTTP 200, 로그 'Processing feed http://internal-secret/feed2.xml' + 'Processed Posts: 1', 글 79 가 post_status=publish 로 생성되고 익명 GET /?p=79 가 HTTP 200 으로 ADMIN_CAMPAIGN_SECRET=RT-XUSER-PROOF-4b91 반환. nonce 가 액션 스코프('wpematico-run-now-nonce')이고 캠페인별이 아니므로 남의 캠페인에 그대로 쓰인다. (2) ROLE FLOOR: Subscriber 'rtsub22' 는 post-new.php?post_type=wpematico 가 HTTP 403 이라 두 nonce 를 전혀 얻지 못하고, admin-ajax 직접 호출도 'Please refresh your browser and try again.' 로 거부됨 -> 최소 권한이 Contributor 라는 표기가 실측으로 확인됨(스코프 맞추려 낮춰 적지 않았음)."
     }
   ],
   "dynamic_verdict": "confirmed"
