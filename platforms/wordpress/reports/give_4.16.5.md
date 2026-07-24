@@ -1,0 +1,2314 @@
+# Vulnerability Scan Report — `give` v4.16.5
+
+- Generated: 2026-07-24 14:08:13Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `b9770593ab3450489caea069d4ea34e908761bd1a1e630ea35892d8a9366946f`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+| 🟠 likely_true_positive | 4 |
+| 🟢 likely_true_positive_dataflow | 8 |
+| 🔵 inconclusive_authgated | 8 |
+| 🟣 authz_review | 3 |
+| ⚪ needs_review | 66 |
+| ⚫ likely_false_positive | 54 |
+
+## Findings (candidates / confirmed)
+
+### 🟠 OPEN_REDIRECT — `src/FormBuilder/Routes/CreateFormRoute.php:35` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/FormBuilder/Routes/CreateFormRoute.php
++++ b/src/FormBuilder/Routes/CreateFormRoute.php
+@@ -35 +35 @@
++                // FIX: wp_safe_redirect( wp_validate_redirect( $locale, home_url() ) )
+                 wp_redirect(FormBuilderRouteBuilder::makeCreateFormRoute($locale)->getUrl());
+```
+
+### 🟠 OPEN_REDIRECT — `src/FormBuilder/Routes/CreateFormRoute.php:58` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/FormBuilder/Routes/CreateFormRoute.php
++++ b/src/FormBuilder/Routes/CreateFormRoute.php
+@@ -58 +58 @@
++                // FIX: wp_safe_redirect( wp_validate_redirect( $form, home_url() ) )
+                 wp_redirect(FormBuilderRouteBuilder::makeEditFormRoute($form->id, $locale)->getUrl());
+```
+
+### 🟠 OPEN_REDIRECT — `src/FormBuilder/Routes/EditFormRoute.php:29` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/FormBuilder/Routes/EditFormRoute.php
++++ b/src/FormBuilder/Routes/EditFormRoute.php
+@@ -29 +29 @@
++                    // FIX: wp_safe_redirect( wp_validate_redirect( $post, home_url() ) )
+                     wp_redirect(FormBuilderRouteBuilder::makeEditFormRoute($post->ID, $locale)->getUrl());
+```
+
+### 🟠 XSS — `src/PaymentGateways/Stripe/Admin/AccountManagerSettingField.php:502` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/PaymentGateways/Stripe/Admin/AccountManagerSettingField.php
++++ b/src/PaymentGateways/Stripe/Admin/AccountManagerSettingField.php
+@@ -502 +502 @@
++            // FIX: esc_html( $can_display )   /* or esc_attr / wp_kses_post depending on context */
+             echo $can_display; ?>"
+```
+
+### 🟢 XSS — `includes/ajax-functions.php:805` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/ajax-functions.php
++++ b/includes/ajax-functions.php
+@@ -805 +805 @@
++// FIX: esc_html( $msg )   /* or esc_attr / wp_kses_post depending on context */
+ echo "$msg<br><br><code>Error: {$response->get_error_message()}</code>";
+```
+
+### 🟢 XSS — `includes/ajax-functions.php:819` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/ajax-functions.php
++++ b/includes/ajax-functions.php
+@@ -819 +819 @@
++// FIX: esc_html( $changelog )   /* or esc_attr / wp_kses_post depending on context */
+ echo give_get_format_md( $changelog );
+```
+
+### 🟢 XSS — `includes/filters.php:160` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `print_r`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/filters.php
++++ b/includes/filters.php
+@@ -160 +160 @@
++// FIX: esc_html( $args )   /* or esc_attr / wp_kses_post depending on context */
+ print_r( $args, true ),
+```
+
+### 🟢 HEADER_INJECTION — `src/API/REST/V3/Routes/Donations/DonationController.php:250` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/API/REST/V3/Routes/Donations/DonationController.php
++++ b/src/API/REST/V3/Routes/Donations/DonationController.php
+@@ -250 +250 @@
++// FIX: strip CR/LF and sanitize before header( $response )
+ $response->header('X-WP-Total', $totalDonations);
+```
+
+### 🟢 HEADER_INJECTION — `src/API/REST/V3/Routes/Donations/DonationNotesController.php:118` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/API/REST/V3/Routes/Donations/DonationNotesController.php
++++ b/src/API/REST/V3/Routes/Donations/DonationNotesController.php
+@@ -118 +118 @@
++// FIX: strip CR/LF and sanitize before header( $response )
+ $response->header('X-WP-Total', $totalNotes);
+```
+
+### 🟢 HEADER_INJECTION — `src/API/REST/V3/Routes/Subscriptions/SubscriptionNotesController.php:123` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/API/REST/V3/Routes/Subscriptions/SubscriptionNotesController.php
++++ b/src/API/REST/V3/Routes/Subscriptions/SubscriptionNotesController.php
+@@ -123 +123 @@
++// FIX: strip CR/LF and sanitize before header( $response )
+ $response->header('X-WP-Total', $totalNotes);
+```
+
+### 🟢 HEADER_INJECTION — `src/API/REST/V3/Support/Headers.php:39` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [interprocedural (param $perPage/$response/$routeBase/$totalItems)]: taint reaches header
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/API/REST/V3/Support/Headers.php
++++ b/src/API/REST/V3/Support/Headers.php
+@@ -39 +39 @@
++// FIX: strip CR/LF and sanitize before header( $response )
+ $response->header('X-WP-Total', $totalItems);
+```
+
+### 🟢 XSS — `src/PaymentGateways/Gateways/Stripe/Helpers/CheckoutHelper.php:86` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/PaymentGateways/Gateways/Stripe/Helpers/CheckoutHelper.php
++++ b/src/PaymentGateways/Gateways/Stripe/Helpers/CheckoutHelper.php
+@@ -86 +86 @@
++// FIX: esc_html( $session_id )   /* or esc_attr / wp_kses_post depending on context */
+ sessionId: '<?php echo $session_id; ?>'
+```
+
+### 🔵 FILE_UPLOAD — `includes/admin/add-ons/actions.php:79` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `wp_handle_upload`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/add-ons/actions.php
++++ b/includes/admin/add-ons/actions.php
+@@ -79 +79 @@
++	// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension
+ 	$upload_status = wp_handle_upload( $_FILES['file'], [ 'test_form' => false ] );
+```
+
+### 🔵 PATH_TRAVERSAL — `includes/admin/add-ons/actions.php:104` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `unlink`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/add-ons/actions.php
++++ b/includes/admin/add-ons/actions.php
+@@ -104 +104 @@
++	// FIX: sanitize_file_name( basename( $upload_status['file'] ) ) + base-dir containment check
+ 	@unlink( $upload_status['file'] );
+```
+
+### 🔵 SSRF — `includes/ajax-functions.php:802` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `wp_remote`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** nonce
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/ajax-functions.php
++++ b/includes/ajax-functions.php
+@@ -802 +802 @@
++		// FIX: wp_http_validate_url( $response ) + host allowlist before the request
+ 		$response = wp_remote_get( $url );
+```
+
+### 🔵 XSS — `includes/forms/template.php:1887` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (auth, capability). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1887 +1887 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<div id="give_terms" class="give_terms-<?php echo $form_id; ?>" style="display:none;">
+```
+
+### 🔵 XSS — `includes/forms/template.php:1906` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (auth, capability). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1906 +1906 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<a href="#" class="give_terms_links give_terms_links-<?php echo $form_id; ?>" role="button"
+```
+
+### 🔵 XSS — `includes/forms/template.php:1908` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (auth, capability). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1908 +1908 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<a href="#" class="give_terms_links give_terms_links-<?php echo $form_id; ?>" role="button"
+```
+
+### 🔵 XSS — `includes/forms/template.php:1913` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (auth, capability). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1913 +1913 @@
++			   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			   id="give_agree_to_terms-<?php echo $form_id; ?>" value="1" required aria-required="true"/>
+```
+
+### 🔵 XSS — `includes/forms/template.php:1914` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (auth, capability). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1914 +1914 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<label for="give_agree_to_terms-<?php echo $form_id; ?>"><?php echo $label; ?></label>
+```
+
+### ⚪ XSS — `includes/admin/donors/class-donor-table.php:112` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -112 +112 @@
++					   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   value="<?php echo $start_date ? date_i18n( give_date_format(), $start_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/donors/class-donor-table.php:113` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -113 +113 @@
++					   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   data-standard-date="<?php echo $start_date ? date( 'Y-m-d', $start_date ) : $start_date; ?>"
+```
+
+### ⚪ XSS — `includes/admin/donors/class-donor-table.php:124` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -124 +124 @@
++					   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   value="<?php echo $end_date ? date_i18n( give_date_format(), $end_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/donors/class-donor-table.php:125` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -125 +125 @@
++					   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   data-standard-date="<?php echo $end_date ? date( 'Y-m-d', $end_date ) : $end_date; ?>"
+```
+
+### ⚪ XSS — `includes/admin/emails/class-email-notifications.php:305` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/emails/class-email-notifications.php
++++ b/includes/admin/emails/class-email-notifications.php
+@@ -305 +305 @@
++				// FIX: esc_html( $email_type )   /* or esc_attr / wp_kses_post depending on context */
+ 				echo apply_filters( "give_{$email_type}_email_preview_message", $email_message, $email_preview_data, $email );
+```
+
+### ⚪ XSS — `includes/admin/forms/dashboard-columns.php:520` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/forms/dashboard-columns.php
++++ b/includes/admin/forms/dashboard-columns.php
+@@ -520 +520 @@
++					   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   value="<?php echo $start_date ? date_i18n( give_date_format(), $start_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/forms/dashboard-columns.php:521` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/forms/dashboard-columns.php
++++ b/includes/admin/forms/dashboard-columns.php
+@@ -521 +521 @@
++					   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   data-standard-date="<?php echo $start_date ? date( 'Y-m-d', $start_date ) : $start_date; ?>"
+```
+
+### ⚪ XSS — `includes/admin/forms/dashboard-columns.php:532` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/forms/dashboard-columns.php
++++ b/includes/admin/forms/dashboard-columns.php
+@@ -532 +532 @@
++					   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   value="<?php echo $end_date ? date_i18n( give_date_format(), $end_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/forms/dashboard-columns.php:533` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/forms/dashboard-columns.php
++++ b/includes/admin/forms/dashboard-columns.php
+@@ -533 +533 @@
++					   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 					   data-standard-date="<?php echo $end_date ? date( 'Y-m-d', $end_date ) : $end_date; ?>"
+```
+
+### ⚪ XSS — `includes/admin/payments/class-payments-table.php:176` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -176 +176 @@
++						   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 						   value="<?php echo $start_date ? date_i18n( give_date_format(), $start_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/payments/class-payments-table.php:177` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -177 +177 @@
++						   // FIX: esc_html( $start_date )   /* or esc_attr / wp_kses_post depending on context */
+ 						   data-standard-date="<?php echo $start_date ? date( 'Y-m-d', $start_date ) : $start_date; ?>"
+```
+
+### ⚪ XSS — `includes/admin/payments/class-payments-table.php:188` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -188 +188 @@
++						   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 						   value="<?php echo $end_date ? date_i18n( give_date_format(), $end_date ) : ''; ?>"
+```
+
+### ⚪ XSS — `includes/admin/payments/class-payments-table.php:189` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -189 +189 @@
++						   // FIX: esc_html( $end_date )   /* or esc_attr / wp_kses_post depending on context */
+ 						   data-standard-date="<?php echo $end_date ? date( 'Y-m-d', $end_date ) : $end_date; ?>"
+```
+
+### ⚪ FILE_UPLOAD — `includes/admin/tools/import/class-give-import-core-settings.php:466` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `wp_handle_upload`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-core-settings.php
++++ b/includes/admin/tools/import/class-give-import-core-settings.php
+@@ -466 +466 @@
++				// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension
+ 				$upload = wp_handle_upload( $_FILES['json'], array( 'test_form' => false ) );
+```
+
+### ⚪ HEADER_INJECTION — `includes/class-give-email-access.php:262` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/class-give-email-access.php
++++ b/includes/class-give-email-access.php
+@@ -262 +262 @@
++			// FIX: strip CR/LF and sanitize before header( $token )
+ 			@setcookie( 'give_nl', $token, $lifetime, COOKIEPATH, COOKIE_DOMAIN, false );
+```
+
+### ⚪ OPEN_REDIRECT — `includes/forms/functions.php:167` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/functions.php
++++ b/includes/forms/functions.php
+@@ -167 +167 @@
++	// FIX: wp_safe_redirect( wp_validate_redirect( $redirect, home_url() ) )
+ 	wp_redirect( apply_filters( 'give_success_page_redirect', $redirect, $gateway, $query_string ) );
+```
+
+### ⚪ XSS — `includes/forms/template.php:350` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -350 +350 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<div id="give-checkout-login-register-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:363` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -363 +363 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<div id="give-checkout-login-register-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:666` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -666 +666 @@
++	// FIX: esc_html( $output )   /* or esc_attr / wp_kses_post depending on context */
+ 	echo apply_filters( 'give_form_level_output', $output, $form_id );
+```
+
+### ⚪ XSS — `includes/forms/template.php:706` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -706 +706 @@
++	// FIX: esc_html( $output )   /* or esc_attr / wp_kses_post depending on context */
+ 	echo apply_filters( 'give_display_checkout_button', $output, $form_id, $args );
+```
+
+### ⚪ XSS — `includes/forms/template.php:739` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -739 +739 @@
++	// FIX: esc_html( $output )   /* or esc_attr / wp_kses_post depending on context */
+ 	echo apply_filters( 'give_display_checkout_button', $output, $form_id, $args );
+```
+
+### ⚪ XSS — `includes/forms/template.php:802` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -802 +802 @@
++                    // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                     echo(give_field_is_required('give_title', $form_id) ? ' required aria-required="true" ' : ''); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:842` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -842 +842 @@
++                // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                 echo(give_field_is_required('give_first', $form_id) ? ' required aria-required="true" ' : ''); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:862` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -862 +862 @@
++                // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                 echo(give_field_is_required('give_last', $form_id) ? ' required' : ''); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:872` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -872 +872 @@
++                // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                 echo(give_field_is_required('give_last', $form_id) ? ' required aria-required="true" ' : ''); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:986` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -986 +986 @@
++                // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                 echo(give_field_is_required('give_email', $form_id) ? ' required aria-required="true" ' : ''); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1000` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1000 +1000 @@
++                        // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+                         echo(give_field_is_required('give_anonymous_donation', $form_id) ? ' required' : ''); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1046` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1046 +1046 @@
++					// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					class="give-input<?php echo( give_field_is_required( 'give_comment', $form_id ) ? ' required' : '' ); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1050` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1050 +1050 @@
++					// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					<?php echo( give_field_is_required( 'give_comment', $form_id ) ? ' required aria-required="true" ' : '' ); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1051` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1051 +1051 @@
++				// FIX: esc_html( $_POST['give_comment'] )   /* or esc_attr / wp_kses_post depending on context */
+ 				><?php echo isset( $_POST['give_comment'] ) ? give_clean( $_POST['give_comment'] ) : ''; ?></textarea>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1104` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1104 +1104 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	<fieldset id="give_cc_fields-<?php echo $form_id; ?>" class="give-do-validate">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1107` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1107 +1107 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<div id="give_secure_site_wrapper-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1112` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1112 +1112 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<p id="give-card-number-wrap-<?php echo $form_id; ?>" class="form-row form-row-two-thirds form-row-responsive">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1113` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1113 +1113 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<label for="card_number-<?php echo $form_id; ?>" class="give-label">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1120` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1120 +1120 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="tel" autocomplete="off" name="card_number" id="card_number-<?php echo $form_id; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1125` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1125 +1125 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<p id="give-card-cvc-wrap-<?php echo $form_id; ?>" class="form-row form-row-one-third form-row-responsive">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1126` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1126 +1126 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<label for="card_cvc-<?php echo $form_id; ?>" class="give-label">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1132` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1132 +1132 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="tel" size="4" autocomplete="off" name="card_cvc" id="card_cvc-<?php echo $form_id; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1137` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1137 +1137 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<p id="give-card-name-wrap-<?php echo $form_id; ?>" class="form-row form-row-two-thirds form-row-responsive">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1138` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1138 +1138 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<label for="card_name-<?php echo $form_id; ?>" class="give-label">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1144` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1144 +1144 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="text" autocomplete="off" name="card_name" id="card_name-<?php echo $form_id; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1159` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1159 +1159 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<label for="card_expiry-<?php echo $form_id; ?>" class="give-label">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1165` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1165 +1165 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="hidden" id="card_exp_month-<?php echo $form_id; ?>" name="card_exp_month"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1167` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1167 +1167 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="hidden" id="card_exp_year-<?php echo $form_id; ?>" name="card_exp_year"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1170` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1170 +1170 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="tel" autocomplete="off" name="card_expiry" id="card_expiry-<?php echo $form_id; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1270` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1270 +1270 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				class="billing-country billing_country give-select<?php echo( give_field_is_required( 'billing_country', $form_id ) ? ' required' : '' ); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1271` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1271 +1271 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<?php echo( give_field_is_required( 'billing_country', $form_id ) ? ' required aria-required="true" ' : '' ); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1297` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1297 +1297 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				class="card-address give-input<?php echo( give_field_is_required( 'card_address', $form_id ) ? ' required' : '' ); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1300` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1300 +1300 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<?php echo( give_field_is_required( 'card_address', $form_id ) ? '  required aria-required="true" ' : '' ); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1318` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1318 +1318 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				class="card-address-2 give-input<?php echo( give_field_is_required( 'card_address_2', $form_id ) ? ' required' : '' ); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1321` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1321 +1321 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<?php echo( give_field_is_required( 'card_address_2', $form_id ) ? ' required aria-required="true" ' : '' ); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1338` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1338 +1338 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				class="card-city give-input<?php echo( give_field_is_required( 'card_city', $form_id ) ? ' required' : '' ); ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1341` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1341 +1341 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<?php echo( give_field_is_required( 'card_city', $form_id ) && $city_required ? ' required aria-required="true" ' : '' ); ?>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1465` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1465 +1465 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	<fieldset id="give-register-fields-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1478` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1478 +1478 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<fieldset id="give-register-account-fields-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1507` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1507 +1507 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<label for="give-create-account-<?php echo $form_id; ?>">
+```
+
+### ⚪ XSS — `includes/forms/template.php:1508` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1508 +1508 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<input type="checkbox" id="give-create-account-<?php echo $form_id; ?>" name="give_create_account" class="give-input" value="on" />
+```
+
+### ⚪ XSS — `includes/forms/template.php:1515` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1515 +1515 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<input type="hidden" id="give-create-account-<?php echo $form_id; ?>" name="give_create_account" class="give-input" value="on" checked />
+```
+
+### ⚪ XSS — `includes/forms/template.php:1642` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1642 +1642 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<input class="give-input<?php echo ( give_logged_in_only( $form_id ) ) ? ' required' : ''; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1645` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1645 +1645 @@
++					   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					   placeholder="<?php _e( 'Your username or email', 'give' ); ?>"<?php echo ( give_logged_in_only( $form_id ) ) ? ' required aria-required="true" ' : ''; ?>/>
+```
+
+### ⚪ XSS — `includes/forms/template.php:1656` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1656 +1656 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<input class="give-input<?php echo ( give_logged_in_only( $form_id ) ) ? ' required' : ''; ?>"
+```
+
+### ⚪ XSS — `includes/forms/template.php:1658` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1658 +1658 @@
++					   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					   placeholder="<?php _e( 'Your password', 'give' ); ?>"<?php echo ( give_logged_in_only( $form_id ) ) ? ' required aria-required="true" ' : ''; ?>/>
+```
+
+### ⚪ XSS — `includes/forms/template.php:2006` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2006 +2006 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		echo give_get_donation_form_submit_button( $form_id, $args );
+```
+
+### ⚪ XSS — `includes/forms/template.php:2076` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2076 +2076 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	echo apply_filters( 'give_goal_output', ob_get_clean(), $form_id, $args );
+```
+
+### ⚪ XSS — `includes/forms/template.php:2225` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2225 +2225 @@
++	// FIX: esc_html( $output )   /* or esc_attr / wp_kses_post depending on context */
+ 	echo apply_filters( 'give_form_content_output', $output, $form_id, $args );
+```
+
+### ⚪ XSS — `includes/forms/template.php:2257` (medium confidence)
+
+- **Verdict:** needs_review
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2257 +2257 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	<input type="hidden" name="give-gateway" value="<?php echo give_get_chosen_gateway( $form_id ); ?>"/>
+```
+
+### 🟣 BROKEN_ACCESS_CONTROL — `includes/ajax-functions.php:346` (medium confidence)
+
+- **Verdict:** authz_review
+- **Sink:** `unauth-ajax:give_form_search`  |  **Severity hint:** high  |  **Engines:** authz  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler give_ajax_form_search() reads/renders post content or meta, writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🟣 BROKEN_ACCESS_CONTROL — `includes/ajax-functions.php:345` (medium confidence)
+
+- **Verdict:** authz_review
+- **Sink:** `authed-ajax:give_form_search`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=unauth; ownership/cap-guard=no. Authenticated ajax give_ajax_form_search() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🟣 BROKEN_ACCESS_CONTROL — `includes/admin/plugins.php:633` (medium confidence)
+
+- **Verdict:** authz_review
+- **Sink:** `authed-ajax:deactivation_form_submit`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Authenticated ajax give_deactivation_form_submit() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+## Cross-verified false positives
+
+### ⚫ LFI — `src/Controller/PayPalWebhooks.php:66` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Controller/PayPalWebhooks.php
++++ b/src/Controller/PayPalWebhooks.php
+@@ -66 +66 @@
++        // FIX: use an allowlist; validate_file($event) and restrict to a known base dir
+         $event = json_decode(file_get_contents('php://input'), false);
+```
+
+### ⚫ LFI — `src/Framework/PaymentGateways/Traits/HasRequest.php:27` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Framework/PaymentGateways/Traits/HasRequest.php
++++ b/src/Framework/PaymentGateways/Traits/HasRequest.php
+@@ -27 +27 @@
++        // FIX: use an allowlist; validate_file($request) and restrict to a known base dir
+         $request = file_get_contents('php://input');
+```
+
+### ⚫ LFI — `src/Framework/Routes/Router.php:71` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Framework/Routes/Router.php
++++ b/src/Framework/Routes/Router.php
+@@ -71 +71 @@
++            // FIX: use an allowlist; validate_file($requestData) and restrict to a known base dir
+             $requestData = file_get_contents('php://input');
+```
+
+### ⚫ LFI — `src/PaymentGateways/Actions/GetGatewayDataFromRequest.php:25` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/PaymentGateways/Actions/GetGatewayDataFromRequest.php
++++ b/src/PaymentGateways/Actions/GetGatewayDataFromRequest.php
+@@ -25 +25 @@
++            // FIX: use an allowlist; validate_file($requestData) and restrict to a known base dir
+             $requestData = file_get_contents('php://input');
+```
+
+### ⚫ LFI — `src/PaymentGateways/Gateways/PayPalStandard/Controllers/PayPalStandardWebhook.php:36` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/PaymentGateways/Gateways/PayPalStandard/Controllers/PayPalStandardWebhook.php
++++ b/src/PaymentGateways/Gateways/PayPalStandard/Controllers/PayPalStandardWebhook.php
+@@ -36 +36 @@
++        // FIX: use an allowlist; validate_file($eventData) and restrict to a known base dir
+         $eventData = file_get_contents('php://input');
+```
+
+### ⚫ LFI — `includes/gateways/stripe/includes/class-give-stripe-webhooks.php:76` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/gateways/stripe/includes/class-give-stripe-webhooks.php
++++ b/includes/gateways/stripe/includes/class-give-stripe-webhooks.php
+@@ -76 +76 @@
++            // FIX: use an allowlist; validate_file($payload) and restrict to a known base dir
+             $payload = @file_get_contents('php://input');
+```
+
+### ⚫ XSS — `includes/admin/donors/class-donor-table.php:91` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -91 +91 @@
++                // FIX: esc_html( $search )   /* or esc_attr / wp_kses_post depending on context */
+                 echo esc_attr($search); ?>">
+```
+
+### ⚫ XSS — `includes/admin/donors/class-donor-table.php:156` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/donors/class-donor-table.php
++++ b/includes/admin/donors/class-donor-table.php
+@@ -156 +156 @@
++				// FIX: esc_html( $status )   /* or esc_attr / wp_kses_post depending on context */
+ 				echo sprintf( '<input type="hidden" name="status" value="%s"/>', esc_attr( $status ) );
+```
+
+### ⚫ XSS — `includes/admin/forms/dashboard-columns.php:498` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/forms/dashboard-columns.php
++++ b/includes/admin/forms/dashboard-columns.php
+@@ -498 +498 @@
++			// FIX: esc_html( $search )   /* or esc_attr / wp_kses_post depending on context */
+ 			<input type="text" id="give-forms-search-input" placeholder="<?php _e( 'Form Name or ID', 'give' ); ?>" name="s" value="<?php echo esc_attr( $search ); ?>">
+```
+
+### ⚫ XSS — `includes/admin/payments/class-payments-table.php:221` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -221 +221 @@
++				// FIX: esc_html( $status )   /* or esc_attr / wp_kses_post depending on context */
+ 				echo sprintf( '<input type="hidden" name="status" value="%s"/>', esc_attr( $status ) );
+```
+
+### ⚫ XSS — `includes/admin/payments/class-payments-table.php:259` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -259 +259 @@
++			// FIX: esc_html( $_REQUEST['orderby'] )   /* or esc_attr / wp_kses_post depending on context */
+ 			echo '<input type="hidden" name="orderby" value="' . esc_attr( $_REQUEST['orderby'] ) . '" />';
+```
+
+### ⚫ XSS — `includes/admin/payments/class-payments-table.php:262` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/class-payments-table.php
++++ b/includes/admin/payments/class-payments-table.php
+@@ -262 +262 @@
++			// FIX: esc_html( $_REQUEST['order'] )   /* or esc_attr / wp_kses_post depending on context */
+ 			echo '<input type="hidden" name="order" value="' . esc_attr( $_REQUEST['order'] ) . '" />';
+```
+
+### ⚫ XSS — `includes/admin/payments/payments-history.php:60` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/payments/payments-history.php
++++ b/includes/admin/payments/payments-history.php
+@@ -60 +60 @@
++				// FIX: esc_html( $_GET['donor'] )   /* or esc_attr / wp_kses_post depending on context */
+ 				echo sprintf( '<input type="hidden" name="donor" value="%s"/>', absint( $_GET['donor'] ) );
+```
+
+### ⚫ XSS — `includes/admin/reports/class-donor-reports-table.php:107` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/reports/class-donor-reports-table.php
++++ b/includes/admin/reports/class-donor-reports-table.php
+@@ -107 +107 @@
++			// FIX: esc_html( $_REQUEST['orderby'] )   /* or esc_attr / wp_kses_post depending on context */
+ 			echo '<input type="hidden" name="orderby" value="' . esc_attr( $_REQUEST['orderby'] ) . '" />';
+```
+
+### ⚫ XSS — `includes/admin/reports/class-donor-reports-table.php:110` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/reports/class-donor-reports-table.php
++++ b/includes/admin/reports/class-donor-reports-table.php
+@@ -110 +110 @@
++			// FIX: esc_html( $_REQUEST['order'] )   /* or esc_attr / wp_kses_post depending on context */
+ 			echo '<input type="hidden" name="order" value="' . esc_attr( $_REQUEST['order'] ) . '" />';
+```
+
+### ⚫ XSS — `includes/admin/reports/graphing.php:544` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/reports/graphing.php
++++ b/includes/admin/reports/graphing.php
+@@ -544 +544 @@
++					// FIX: esc_html( $_GET['form-id'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" name="form-id" value="<?php echo absint( $_GET['form-id'] ); ?>" />
+```
+
+### ⚫ OPEN_REDIRECT — `includes/admin/reports/graphing.php:812` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/reports/graphing.php
++++ b/includes/admin/reports/graphing.php
+@@ -812 +812 @@
++	// FIX: wp_safe_redirect( wp_validate_redirect( $dates, home_url() ) )
+ 	wp_redirect( esc_url_raw(add_query_arg( $dates, admin_url( 'edit.php?post_type=give_forms&page=give-reports&legacy=true&tab=' . esc_attr( $tab ) . '&view=' . esc_attr( $view ) . '&form-id=' . absint( $id ) ) ) ) );
+```
+
+### ⚫ XSS — `includes/admin/reports/reports.php:202` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/reports/reports.php
++++ b/includes/admin/reports/reports.php
+@@ -202 +202 @@
++				// FIX: esc_html( $view_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<option value="<?php echo esc_attr( $view_id ); ?>" <?php selected( $view_id, $current_view ); ?>><?php echo $label; ?></option>
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-core-settings.php:277` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-core-settings.php
++++ b/includes/admin/tools/import/class-give-import-core-settings.php
+@@ -277 +277 @@
++					// FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $type ); ?>" name="type">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-core-settings.php:278` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-core-settings.php
++++ b/includes/admin/tools/import/class-give-import-core-settings.php
+@@ -278 +278 @@
++					// FIX: esc_html( $file_name )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $file_name ); ?>" name="file_name">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-core-settings.php:365` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-core-settings.php
++++ b/includes/admin/tools/import/class-give-import-core-settings.php
+@@ -365 +365 @@
++							// FIX: esc_html( $json )   /* or esc_attr / wp_kses_post depending on context */
+ 							<input type="file" name="json" class="give-upload-json-file" value="<?php echo esc_attr($json); ?>"
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:409` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -409 +409 @@
++					// FIX: esc_html( $_REQUEST['mapto'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value='<?php echo esc_attr( maybe_serialize( $_REQUEST['mapto'] ) ); ?>' name="mapto" class="mapto">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:410` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -410 +410 @@
++					// FIX: esc_html( $csv )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr($csv); ?>" name="csv" class="csv">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:411` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -411 +411 @@
++					// FIX: esc_html( $_REQUEST['mode'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $_REQUEST['mode'] ); ?>" name="mode" class="mode">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:412` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -412 +412 @@
++					// FIX: esc_html( $_REQUEST['create_user'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $_REQUEST['create_user'] ); ?>" name="create_user" class="create_user">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:413` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -413 +413 @@
++					// FIX: esc_html( $_REQUEST['delete_csv'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $_REQUEST['delete_csv'] ); ?>" name="delete_csv" class="delete_csv">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:414` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -414 +414 @@
++					// FIX: esc_html( $delimiter )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr( $delimiter ); ?>" name="delimiter">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:415` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -415 +415 @@
++					// FIX: esc_html( $_REQUEST['dry_run'] )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value="<?php echo esc_attr(absint( $_REQUEST['dry_run']) ); ?>" name="dry_run">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-donations.php:416` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-donations.php
++++ b/includes/admin/tools/import/class-give-import-donations.php
+@@ -416 +416 @@
++					// FIX: esc_html( $csv )   /* or esc_attr / wp_kses_post depending on context */
+ 					<input type="hidden" value='<?php echo esc_attr( maybe_serialize( self::get_importer( $csv, 0, $delimiter ) ) ); ?>' name="main_key" class="main_key">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:355` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -355 +355 @@
++                    // FIX: esc_html( $_REQUEST['mapto'] )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value='<?php echo esc_attr(maybe_serialize($_REQUEST['mapto'])); ?>' name="mapto" class="mapto">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:356` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -356 +356 @@
++                    // FIX: esc_html( $csv )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr((int)$csv); ?>" name="csv" class="csv">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:357` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -357 +357 @@
++                    // FIX: esc_html( $_REQUEST['mode'] )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr(isset($_REQUEST['mode']) ? sanitize_text_field((string)$_REQUEST['mode']) : ''); ?>" name="mode" class="mode">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:358` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -358 +358 @@
++                    // FIX: esc_html( $_REQUEST['create_user'] )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr(isset($_REQUEST['create_user']) ? (int)$_REQUEST['create_user'] : 0); ?>" name="create_user" class="create_user">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:359` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -359 +359 @@
++                    // FIX: esc_html( $_REQUEST['delete_csv'] )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr(isset($_REQUEST['delete_csv']) ? (int)$_REQUEST['delete_csv'] : 0); ?>" name="delete_csv" class="delete_csv">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:360` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -360 +360 @@
++                    // FIX: esc_html( $delimiter )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr($delimiter); ?>" name="delimiter">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:361` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -361 +361 @@
++                    // FIX: esc_html( $_REQUEST['dry_run'] )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value="<?php echo esc_attr(isset($_REQUEST['dry_run']) ? (int)$_REQUEST['dry_run'] : 0); ?>" name="dry_run">
+```
+
+### ⚫ XSS — `includes/admin/tools/import/class-give-import-subscriptions.php:362` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/tools/import/class-give-import-subscriptions.php
++++ b/includes/admin/tools/import/class-give-import-subscriptions.php
+@@ -362 +362 @@
++                    // FIX: esc_html( $csv )   /* or esc_attr / wp_kses_post depending on context */
+                     <input type="hidden" value='<?php echo esc_attr(maybe_serialize(self::get_importer($csv, 0, $delimiter))); ?>' name="main_key" class="main_key">
+```
+
+### ⚫ XSS — `includes/admin/upgrades/views/upgrades.php:103` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/upgrades/views/upgrades.php
++++ b/includes/admin/upgrades/views/upgrades.php
+@@ -103 +103 @@
++												// FIX: esc_html( $is_disabled )   /* or esc_attr / wp_kses_post depending on context */
+ 												data-redirect-url="<?php echo esc_url( admin_url( '/edit.php?post_type=give_forms&page=give-updates&give-restart-db-upgrades=1' ) ); ?>"<?php echo $is_disabled; ?>><?php _e( 'Restart Upgrades', 'give' ); ?></button>
+```
+
+### ⚫ XSS — `includes/admin/upgrades/views/upgrades.php:107` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/upgrades/views/upgrades.php
++++ b/includes/admin/upgrades/views/upgrades.php
+@@ -107 +107 @@
++												// FIX: esc_html( $is_disabled )   /* or esc_attr / wp_kses_post depending on context */
+ 												data-redirect-url="<?php echo esc_url( admin_url( '/edit.php?post_type=give_forms&page=give-updates&give-pause-db-upgrades=1' ) ); ?>"<?php echo $is_disabled; ?>>
+```
+
+### ⚫ XSS — `includes/forms/template.php:1502` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1502 +1502 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<div id="give-create-account-wrap-<?php echo $form_id; ?>" class="form-row <?php echo esc_attr( $class ); ?> form-row-responsive">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1596` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1596 +1596 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	<fieldset id="give-login-fields-<?php echo esc_attr( $form_id ); ?>">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1634` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1634 +1634 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<div id="give-user-login-wrap-<?php echo esc_attr( $form_id ); ?>" class="form-row form-row-first form-row-responsive">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1635` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1635 +1635 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<label class="give-label" for="give-user-login-<?php echo esc_attr( $form_id ); ?>">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1644` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1644 +1644 @@
++					   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					   name="give_user_login" id="give-user-login-<?php echo esc_attr( $form_id ); ?>" value=""
+```
+
+### ⚫ XSS — `includes/forms/template.php:1648` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1648 +1648 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<div id="give-user-pass-wrap-<?php echo esc_attr( $form_id ); ?>"
+```
+
+### ⚫ XSS — `includes/forms/template.php:1650` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1650 +1650 @@
++				// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 				<label class="give-label" for="give-user-pass-<?php echo esc_attr( $form_id ); ?>">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1657` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1657 +1657 @@
++					   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 					   type="password" name="give_user_pass" id="give-user-pass-<?php echo esc_attr( $form_id ); ?>"
+```
+
+### ⚫ XSS — `includes/forms/template.php:1665` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1665 +1665 @@
++		// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 		<div id="give-user-login-submit-<?php echo esc_attr( $form_id ); ?>" class="give-clearfix">
+```
+
+### ⚫ XSS — `includes/forms/template.php:1674` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -1674 +1674 @@
++			// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			<div id="give-forgot-password-wrap-<?php echo esc_attr( $form_id ); ?>" class="give_login_forgot_password">
+```
+
+### ⚫ XSS — `includes/forms/template.php:2361` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2361 +2361 @@
++	// FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 	<input type="hidden" name="give-form-id" value="<?php echo intval( $form_id ); ?>"/>
+```
+
+### ⚫ XSS — `includes/forms/template.php:2373` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2373 +2373 @@
++			   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			   value="<?php echo give_maybe_sanitize_amount( give_get_form_minimum_price( $form_id ) ); ?>"/>
+```
+
+### ⚫ XSS — `includes/forms/template.php:2375` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/forms/template.php
++++ b/includes/forms/template.php
+@@ -2375 +2375 @@
++			   // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */
+ 			   value="<?php echo give_maybe_sanitize_amount( give_get_form_maximum_price( $form_id ) ); ?>"/>
+```
+
+### ⚫ OPEN_REDIRECT — `includes/gateways/actions.php:26` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/gateways/actions.php
++++ b/includes/gateways/actions.php
+@@ -26 +26 @@
++		// FIX: wp_safe_redirect( wp_validate_redirect( $_POST['payment-mode'], home_url() ) )
+ 		wp_redirect( esc_url_raw( add_query_arg( 'payment-mode', $_POST['payment-mode'] ) ) );
+```
+
+### ⚫ XSS — `src/Onboarding/Setup/templates/index.html.php:29` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Onboarding/Setup/templates/index.html.php
++++ b/src/Onboarding/Setup/templates/index.html.php
+@@ -29 +29 @@
++                // FIX: esc_html( $_GET['give_setup_stripe_error'] )   /* or esc_attr / wp_kses_post depending on context */
+                 echo esc_html($_GET['give_setup_stripe_error']); ?></p>
+```
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          give
+Version:         4.16.5
+Finding:         open_redirect via wp_redirect
+Status:          likely_true_positive
+Candidates:      89  FalsePositives(x-verified): 54
+Root Cause:      wp_redirect(FormBuilderRouteBuilder::makeCreateFormRoute($locale)->getUrl());
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       dynamic PoC on top candidate
+======================================
+```

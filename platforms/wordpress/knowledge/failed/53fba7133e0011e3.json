@@ -1,0 +1,60 @@
+{
+  "id": "53fba7133e0011e3",
+  "target": "filester",
+  "version": "2.1.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/File_manager/lib/php/elFinder.class.php",
+  "line": 1273,
+  "code": "if (call_user_func_array($handler, array($cmd, &$result, $args, $this, $dstVolume))) {",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/File_manager/lib/php/elFinder.class.php\n+++ b/includes/File_manager/lib/php/elFinder.class.php\n@@ -1273 +1273 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $handler ) + allowlist\n if (call_user_func_array($handler, array($cmd, &$result, $args, $this, $dstVolume))) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "252dc775082ef4ef4a47869d3489e57a87f2e1bd4ef521f3af1e2c5602f7b4d6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T14:06:34.879874+00:00",
+  "updated_at": "2026-07-24T14:22:03.834154+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T14:22:03.834174+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+    }
+  ],
+  "manual_review": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+}

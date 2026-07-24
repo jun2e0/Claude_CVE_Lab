@@ -1,0 +1,52 @@
+{
+  "id": "3fca32743d54e613",
+  "target": "filester",
+  "version": "2.1.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:selector_themes",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/File_manager/FileManager.php",
+  "line": 67,
+  "code": "wp_ajax_selector_themes -> selectorThemes()",
+  "source": "",
+  "sink": "authed-ajax:selector_themes",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax selectorThemes() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax selectorThemes() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "252dc775082ef4ef4a47869d3489e57a87f2e1bd4ef521f3af1e2c5602f7b4d6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T14:06:34.989657+00:00",
+  "updated_at": "2026-07-24T14:22:03.802216+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T14:22:03.802225+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+    }
+  ],
+  "manual_review": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+}

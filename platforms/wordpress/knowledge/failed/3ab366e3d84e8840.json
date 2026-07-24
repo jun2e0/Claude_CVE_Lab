@@ -1,0 +1,61 @@
+{
+  "id": "3ab366e3d84e8840",
+  "target": "filester",
+  "version": "2.1.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/File_manager/lib/php/editors/ZohoOffice/editor.php",
+  "line": 203,
+  "code": "if ($content = file_get_contents($_FILES['content']['tmp_name'])) {",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/File_manager/lib/php/editors/ZohoOffice/editor.php\n+++ b/includes/File_manager/lib/php/editors/ZohoOffice/editor.php\n@@ -203 +203 @@\n+                // FIX: use an allowlist; validate_file($content) and restrict to a known base dir\n                 if ($content = file_get_contents($_FILES['content']['tmp_name'])) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "252dc775082ef4ef4a47869d3489e57a87f2e1bd4ef521f3af1e2c5602f7b4d6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T14:06:34.736451+00:00",
+  "updated_at": "2026-07-24T14:22:03.789506+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T14:22:03.789513+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+    }
+  ],
+  "manual_review": "R35: all candidates are inside the VENDORED elFinder library (elFinder.class.php call_user_func command-dispatch, elFinderConnector exec, volume includes). The connector wp_ajax_fs_connector AND the file-manager page are registered ONLY inside `if ($this->isAlowUserAccess())` (FileManager.php:63-78), which returns true only for administrator/super_admin or a role the admin explicitly added to list_user_alow_access. Subscribers cannot reach fs_connector. Admin file-manager = inherent admin RCE by design; historical unauth CVE fixed via this gate."
+}

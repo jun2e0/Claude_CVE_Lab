@@ -1,0 +1,65 @@
+{
+  "id": "cc37a5c35912110b",
+  "target": "custom-sidebars",
+  "version": "3.38",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-custom-sidebars-export.php",
+  "line": 415,
+  "code": "$content = file_get_contents( $_FILES['data']['tmp_name'] );",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/class-custom-sidebars-export.php\n+++ b/inc/class-custom-sidebars-export.php\n@@ -415 +415 @@\n+\t\t\t// FIX: use an allowlist; validate_file($content) and restrict to a known base dir\n \t\t\t$content = file_get_contents( $_FILES['data']['tmp_name'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9d0325b6622325a4345ae484fdcdee411467924fc851832f02cb71367694df5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T14:13:20.318262+00:00",
+  "updated_at": "2026-07-24T14:22:04.032921+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T14:22:04.032932+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R35: authz/high_risk = sidebar admin management AJAX (edit_theme_options/manage_options) nonce."
+    }
+  ],
+  "manual_review": "R35: authz/high_risk = sidebar admin management AJAX (edit_theme_options/manage_options) nonce."
+}

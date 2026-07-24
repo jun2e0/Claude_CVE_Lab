@@ -1,0 +1,60 @@
+{
+  "id": "914f21f34ef38c47",
+  "target": "youtube-embed-plus",
+  "version": "14.2.6",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "youtube.php",
+  "line": 2267,
+  "code": "$apiResult = wp_remote_get($apiEndpoint, array('timeout' => self::$curltimeout, 'headers' => array('referer' => site_url())));",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $options)]: taint reaches wp_remote",
+  "diff": "--- a/youtube.php\n+++ b/youtube.php\n@@ -2267 +2267 @@\n+// FIX: wp_http_validate_url( $apiResult ) + host allowlist before the request\n $apiResult = wp_remote_get($apiEndpoint, array('timeout' => self::$curltimeout, 'headers' => array('referer' => site_url())));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $options)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1f63c32d4eb8a4aa7f17880c7aed0c5e895c0c86a1446429bff690757909dac2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T14:12:32.639863+00:00",
+  "updated_at": "2026-07-24T14:22:03.913711+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T14:22:03.913720+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R35: unauth dataflow = YouTube embed frontend render of admin-configured/oEmbed data; admin settings nonce."
+    }
+  ],
+  "manual_review": "R35: unauth dataflow = YouTube embed frontend render of admin-configured/oEmbed data; admin settings nonce."
+}
