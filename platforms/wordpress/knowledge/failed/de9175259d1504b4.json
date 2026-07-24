@@ -1,0 +1,60 @@
+{
+  "id": "de9175259d1504b4",
+  "target": "events-manager",
+  "version": "7.4.0.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "em-wpfc.php",
+  "line": 213,
+  "code": "$end_date = $EM_Event->end()->copy()->add('P1D')->format('Y-m-d\\T00:00:00'); //on all day events the end date/time is next day of end date at 00:00:00 - see end attribute on http://fullcalendar.io/docs/event_data/Event_Object/",
+  "source": "",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/em-wpfc.php\n+++ b/em-wpfc.php\n@@ -213 +213 @@\n+\t\t\t\t\t\t// FIX: sanitize_file_name( basename( $end_date ) ) + base-dir containment check\n \t\t\t\t\t\t$end_date = $EM_Event->end()->copy()->add('P1D')->format('Y-m-d\\T00:00:00'); //on all day events the end date/time is next day of end date at 00:00:00 - see end attribute on http://fullcalendar.io/docs/event_data/Event_Object/\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f9e1542922809fa14ffdbc18e99ad72f5672c4e0a264cf74f70c1c72007546ca",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:07:31.317608+00:00",
+  "updated_at": "2026-07-24T11:12:20.213323+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.213333+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+    }
+  ],
+  "manual_review": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+}

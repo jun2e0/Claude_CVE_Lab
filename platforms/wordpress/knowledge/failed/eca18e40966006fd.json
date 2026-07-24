@@ -1,0 +1,60 @@
+{
+  "id": "eca18e40966006fd",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.6",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/location/model.location.php",
+  "line": 439,
+  "code": "$extra_fields = maybe_unserialize( get_option( 'wpgmp_location_extrafields', [] ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/modules/location/model.location.php\n+++ b/modules/location/model.location.php\n@@ -439 +439 @@\n+\t\t\t// FIX: json_decode($extra_fields) OR unserialize($extra_fields, ['allowed_classes' => false])\n \t\t\t$extra_fields = maybe_unserialize( get_option( 'wpgmp_location_extrafields', [] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "246e51acafa83767eae89586ab2164579f294a86c0e554b9041d503d9965cbcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:03:44.389073+00:00",
+  "updated_at": "2026-07-24T11:12:20.223993+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.224003+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32: importer fopen/file_get_contents read the admin-uploaded CSV/KML import file; maybe_unserialize sources are get_option('wpgmp_settings') (admin map settings, not attacker-writable); location unlink deletes a location's own image."
+    }
+  ],
+  "manual_review": "R32: importer fopen/file_get_contents read the admin-uploaded CSV/KML import file; maybe_unserialize sources are get_option('wpgmp_settings') (admin map settings, not attacker-writable); location unlink deletes a location's own image."
+}

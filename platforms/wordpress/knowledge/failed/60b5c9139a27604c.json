@@ -1,0 +1,60 @@
+{
+  "id": "60b5c9139a27604c",
+  "target": "wp-cloudflare-page-cache",
+  "version": "5.3.2",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "assets/advanced-cache.php",
+  "line": 1128,
+  "code": "$bytes_written = fwrite( $socket, $request );",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches fwrite",
+  "diff": "--- a/assets/advanced-cache.php\n+++ b/assets/advanced-cache.php\n@@ -1128 +1128 @@\n+// FIX: sanitize_file_name( basename( $bytes_written ) ) + base-dir containment check\n $bytes_written = fwrite( $socket, $request );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5034927073cae9af73e54869a5d9d54af2fa1d56f7c666f836caf2f6fd0c1449",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:00:56.410676+00:00",
+  "updated_at": "2026-07-24T11:12:20.101654+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.101663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32 T3 recon-only / lower-signal (10k-200k popular tier, well-hardened): precision auto-suppressed or admin-gated/by-design/option-source/mis-flagged; no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R32 T3 recon-only / lower-signal (10k-200k popular tier, well-hardened): precision auto-suppressed or admin-gated/by-design/option-source/mis-flagged; no low-priv-reachable high-impact sink. Manual FP."
+}

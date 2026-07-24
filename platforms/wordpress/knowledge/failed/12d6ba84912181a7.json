@@ -1,0 +1,67 @@
+{
+  "id": "12d6ba84912181a7",
+  "target": "import-users-from-csv-with-meta",
+  "version": "2.4.5",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/import.php",
+  "line": 1028,
+  "code": "@unlink( $file );",
+  "source": "",
+  "sink": "unlink",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches unlink, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/import.php\n+++ b/classes/import.php\n@@ -1028 +1028 @@\n+                // FIX: sanitize_file_name( basename( $file ) ) + base-dir containment check\n                 @unlink( $file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "00e127ce51e53438f26b59a37bb175c29b943a45f8ca78724cfe473e7915a834",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:06:14.366195+00:00",
+  "updated_at": "2026-07-24T11:12:20.020927+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.020938+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32: move_uploaded_file/fopen/unlink are the admin CSV user-import flow, guarded capability+nonce; acui_fire_cron cron handler nonce; email-templates XSS = admin template. User-creation requires the import capability (admin), no low-priv privilege escalation."
+    }
+  ],
+  "manual_review": "R32: move_uploaded_file/fopen/unlink are the admin CSV user-import flow, guarded capability+nonce; acui_fire_cron cron handler nonce; email-templates XSS = admin template. User-creation requires the import capability (admin), no low-priv privilege escalation."
+}

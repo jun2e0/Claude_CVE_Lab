@@ -1,0 +1,67 @@
+{
+  "id": "c9d00f424daf1566",
+  "target": "events-manager",
+  "version": "7.4.0.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "admin/em-options.php",
+  "line": 463,
+  "code": "$return = call_user_func(\"EM_Formats::\".$_REQUEST['option_name'], '');",
+  "source": "$_REQUEST",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/em-options.php\n+++ b/admin/em-options.php\n@@ -463 +463 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $return ) + allowlist\n \t\t$return = call_user_func(\"EM_Formats::\".$_REQUEST['option_name'], '');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f9e1542922809fa14ffdbc18e99ad72f5672c4e0a264cf74f70c1c72007546ca",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:07:30.649726+00:00",
+  "updated_at": "2026-07-24T11:12:20.198032+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.198042+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+    }
+  ],
+  "manual_review": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+}

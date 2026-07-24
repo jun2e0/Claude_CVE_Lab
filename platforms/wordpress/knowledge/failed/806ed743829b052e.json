@@ -1,0 +1,60 @@
+{
+  "id": "806ed743829b052e",
+  "target": "events-manager",
+  "version": "7.4.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "em-template-tags.php",
+  "line": 237,
+  "code": "if( em_get_option('dbem_css_editors', $archetype) ) echo '<div class=\"css-events-admin\">';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/em-template-tags.php\n+++ b/em-template-tags.php\n@@ -237 +237 @@\n+// FIX: esc_html( $archetype )   /* or esc_attr / wp_kses_post depending on context */\n if( em_get_option('dbem_css_editors', $archetype) ) echo '<div class=\"css-events-admin\">';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f9e1542922809fa14ffdbc18e99ad72f5672c4e0a264cf74f70c1c72007546ca",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T11:07:30.541577+00:00",
+  "updated_at": "2026-07-24T11:12:20.129004+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T11:12:20.129014+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+    }
+  ],
+  "manual_review": "R32: copy() at em-wpfc:200 is EM_DateTime->copy() object method (datetime clone), not PHP copy(); LFI 'include' hits (em-functions:660/670) are the option KEY names categories_include/tags_include, not PHP include(); handle_revert unlink is nonce-bound to file_id (em_uploads_api_file_<id>) + temp-dir scoped + '-em-uploader' suffix; em-actions:915 echoes filtered ob_get_clean() template output ($_REQUEST['action'] used only in the filter hook name). XSS candidates are admin/template echoes (mature plugin, handle_load has explicit traversal guards)."
+}
