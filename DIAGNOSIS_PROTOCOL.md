@@ -102,9 +102,16 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
 
 ### E. 도달성 & 악용 전제 확정
 - 실제 실행되는가?(죽은 코드·미등록·미정의 핸들러 아님) · 최소 권한을 코드로 추적 · 전제조건(설정 on, 데이터 존재).
+- **E-1. "벤더가 지원하는 구성"에서 도달하는가 — 랩이 우연히 가진 구성이 아니라.** 임팩트 분기가 `if` 안에 있으면 그 조건이 *정상 설치*에서 참인지 확인한다. readme/FAQ의 "이 플러그인은 X 테마에서만 제대로 동작한다" 류 문장이 결정적 단서다.
+  (실패 사례 2026-07-24 라운드21: solace-extra `install_and_activate_theme` 를 CVSS 8.1 로 올렸는데, `switch_theme()` 가 `if (!(template==='solace' || stylesheet==='solace'))` 안에 있고 README FAQ 는 "Solace 테마에서만 제대로 동작"이라 **정상 설치에선 무효과**였다. 랩이 `twentytwentyfive` 라서 터진 것 → 6.4 로 하향, Patchstack 스코프에서 제외. **비지원 구성에서만 성립 = 사실상 AC:H = Patchstack 명시 리젝.**)
+- **E-2. 응답코드로 실행 여부를 판정하지 말 것 — 상태로 판정한다.** HTTP 500 이어도 fatal 이 쓰기 **뒤**에 나면 이미 다 기록된 것이다. 판정은 `wp option get` / `wp theme mod get` / `wp post meta get` 로.
+  (사례: 같은 라운드 `update_solace_font_and_color` 가 500 을 반환했지만 `set_theme_mod()` 11개 + `solace_global_colors` 는 전부 기록돼 있었다. poc.py 가 `status==200` 을 성공조건으로 잡아 정탐을 실패로 셌다.)
 
 ### F. 정직한 심각도 & VDP 수용성
 - 심각도·권한요건 부풀리지 않기. **관리자 게이트(`manage_options`) 단일사이트 SQLi/XSS는 VDP 부적격**. 미인증/저권한 + 실제 영향이라야 CVE 가치.
+- **F-1. 공유 게이트를 발견하면 그 게이트의 *모든* 사용처를 전수조사한다.** "이 nonce/체크가 유일한 관문"이라는 걸 알았으면 `grep`으로 그 토큰을 검증하는 지점을 전부 뽑고, 각각의 enclosing 함수에 권한검사가 있는지 기계적으로 확인한다. 처음 눈에 띈 1~2개가 전부인 경우는 드물다.
+  (사례: solace-extra 에서 처음엔 2개로 봤으나 `'ajax-nonce'` 검증 20곳을 전수확인하니 **무권한 상태변경 핸들러가 5개**였다.)
+- **F-2. 제출 단위 = 결함 단위이지 엔드포인트 단위가 아니다.** 여러 엔드포인트가 **같은 인에이블러 + 같은 결함 패턴 + 같은 패치**를 공유하면 **리포트 1건**으로 묶는다(쪼개면 중복 처리). 대신 본문에 엔드포인트 인벤토리를 넣어 벤더가 각 지점을 고치게 한다. 반대로 인에이블러가 다르면(예: nonce 자체가 없는 핸들러, 미인증 + `post_status` 미검사) **별개 결함이므로 분리**한다. poc 폴더도 이 단위를 따른다([[POC_FORMAT.md]] "취약점당 1폴더" = 결함당 1폴더).
 
 ### G. 반복 오탐 클래스 선(先) 소거 (메모리 [[scan-recurring-fp-classes]])
 벤더 SDK(freemius/CMB2/Redux) · 하드코딩 호스트 SSRF · by-ref 정제/화이트리스트/prepare/absint · 파일레벨 가드 · self-scoped nopriv(호출자 본인만) · 죽은 등록/코드. **이 클래스들은 3단계 `precision.py`가 자동 억제하지만, 2단계 수동 리뷰에서도 먼저 배제한다.**
