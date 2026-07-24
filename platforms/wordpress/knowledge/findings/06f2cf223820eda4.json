@@ -20,7 +20,7 @@
     "manual"
   ],
   "agreement": false,
-  "rationale": "Missing Authorization. The gate is wp_verify_nonce(..., 'ajax-nonce') ONLY - no capability check. That nonce is minted in Solace_Extra_Admin::enqueue_scripts(), hooked to admin_enqueue_scripts with NO $hook filter, so wp_localize_script prints ajax_object.nonce on EVERY wp-admin page - including profile.php, which any Subscriber can load. Lab-verified: Subscriber 'rtsub21' GET /wp-admin/profile.php -> ajax_object.nonce extracted. Registered for both wp_ajax_ and wp_ajax_nopriv_ (action-import-zip). Effects are destructive: deletes nav menus, all Elementor templates, sidebars/widgets and customizer settings, then queues a demo import. MISSED BY AUTOMATION: registered via $this->loader->add_action(), which engine4's add_action() regex does not match.",
+  "rationale": "Missing Authorization. The gate is wp_verify_nonce(..., 'ajax-nonce') ONLY - no capability check. That nonce is minted in Solace_Extra_Admin::enqueue_scripts(), hooked to admin_enqueue_scripts with NO $hook filter, so wp_localize_script prints ajax_object.nonce on EVERY wp-admin page - including profile.php, which any Subscriber can load. Lab-verified: Subscriber 'rtsub21' GET /wp-admin/profile.php -> ajax_object.nonce extracted. Registered for both wp_ajax_ and wp_ajax_nopriv_ (action-import-zip). Effects are destructive: deletes nav menus, all Elementor templates, sidebars/widgets and customizer settings, then queues a demo import. MISSED BY AUTOMATION: registered via $this->loader->add_action(), which engine4's add_action() regex does not match. [2026-07-24 재분류] 이 건은 단독 취약점이 아니라 '유출된 ajax-nonce 계통'의 한 사례다. enqueue_scripts() 가 admin_enqueue_scripts 에 $hook 필터 없이 걸려 ajax-nonce 가 모든 wp-admin 페이지(구독자가 여는 profile.php 포함)에 인쇄되고, 그 nonce 만 보는 무권한 핸들러가 최소 5개다: action-import-zip(remove_theme_mods+sidebars_widgets 초기화), update_logo2(로고 theme mod, 전제조건 없음, 랩확정), update_solace_font_and_color(set_theme_mod x11 + solace_global_colors, HTTP 500 이 뜨지만 쓰기는 이미 완료됨 - 랩확정), action-install-activate-theme(switch_theme; solace 테마가 아닐 때만 동작), remove-cookie-continue-page-access. 같은 파일의 형제 핸들러들은 manage_options 를 검사한다 = 누락. 열쇠·패턴·패치가 동일하므로 제출은 1건으로 묶는다 → poc/wp_solace-extra_1.6.0_subscriber-multiple-missing-authorization/ (기존 theme-install-switch / destructive-demo-import 폴더는 이 폴더로 병합·삭제됨).",
   "diff": "",
   "verification": [
     {
@@ -52,6 +52,12 @@
       "engine": "dynamic",
       "verdict": "confirmed",
       "evidence": "Subscriber 'rtsub21' read ajax_object.nonce from their own /wp-admin/profile.php, then POSTed action=action-import-zip with that nonce -> HTTP 200 (handler ran to completion). Side effect verified: theme_mods_solace now contains solace_extra_import_zip_complete=false, set immediately after the nonce check. Differential control: identical POST WITHOUT the nonce -> {\"error\":\"Invalid nonce!\"}, proving the nonce is the ONLY gate. Destructive deletions were no-ops in this lab (no nav menus existed, Elementor inactive at that moment)."
+    },
+    {
+      "at": "2026-07-24",
+      "engine": "manual",
+      "verdict": "reclassified",
+      "evidence": "merged into the leaked-ajax-nonce family; single submission unit"
     }
   ],
   "dynamic_verdict": "confirmed"

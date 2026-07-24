@@ -31,12 +31,38 @@
   fields. No SQLi (`$wpdb->update` is prepared). Impact genuinely **Low**; recorded honestly, not packaged.
 - **38 pipeline candidates → manual false positive**, each with a written reason in the KB.
 
-## The finding behind three of the four: a leaked privileged nonce
+## The finding behind TWO of the four: a leaked privileged nonce
 
 `Solace_Extra_Admin::enqueue_scripts()` is hooked to `admin_enqueue_scripts` **with no `$hook` filter**
 (`includes/class-solace-extra.php:178`), so `wp_localize_script(..., 'ajax_object', ['nonce' =>
 wp_create_nonce('ajax-nonce')])` prints that token on **every** wp-admin page — including `profile.php`, which
 any Subscriber can load. Several handlers use that nonce as their **only** gate, with no `current_user_can()`.
+
+**Correction (2026-07-24):** an earlier version of this report said "three of the four". That was wrong — F3
+(`solace_update_sitebuilder_status`) has **no nonce at all** and does not involve the leak; it is an independent
+defect. The leak explains **F1 and F2 only**.
+
+**Scope of the leak is wider than F1+F2.** Auditing all 20 `'ajax-nonce'` verification sites, **five**
+state-changing handlers are nonce-only with no capability check — and the read-only ones make nine:
+
+| AJAX action | Persistent effect | Extra precondition |
+|---|---|---|
+| `action-import-zip` | `remove_theme_mods()` + `update_option('sidebars_widgets', array())` + deletes all Elementor templates | Elementor active |
+| `update_logo2` | `set_theme_mod('logo_logo'/'logo-footer_logo')` — **lab-confirmed**, and the stored value is malformed JSON (unquoted string concat), so the logo setting is corrupted outright | **none** |
+| `update_solace_font_and_color` | `set_theme_mod()` ×11 + `solace_global_colors` — **lab-confirmed** (returns HTTP 500, but the fatal is thrown *after* the writes land) | Elementor active |
+| `action-install-activate-theme` | `switch_theme('solace')` | only where the site is **not** on the Solace theme |
+| `remove-cookie-continue-page-access` | clears the plugin's page-access cookie state | none |
+
+Sibling handlers in the same files (`call_ajax_import_customizer`, `import_widgets`, `call_ajax_import_widget`,
+`call_ajax_import_menu`, `call_ajax_import_site_builder`, `delete_previously_imported`) all check
+`manage_options`, and `install_and_activate_plugins()` checks `install_plugins` — so this is an omission, not a
+design decision.
+
+**Submission unit: one report, not five.** Same enabling condition, same defect pattern, one patch. F1 and F2
+were therefore merged into `poc/wp_solace-extra_1.6.0_subscriber-multiple-missing-authorization/`; the separate
+`..._subscriber-theme-install-switch/` and `..._subscriber-destructive-demo-import/` folders were removed. F3 and
+F4 stay separate — they are genuinely different defects. So the round produced **three submittable units**, not
+four.
 
 **Lab-proven, not assumed:** Subscriber `rtsub21` GET `/wp-admin/profile.php` → `ajax_object.nonce` extracted.
 Differential control on every such handler: the identical request **without** the nonce → `{"error":"Invalid
