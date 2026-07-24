@@ -1,0 +1,60 @@
+{
+  "id": "385b6b610b25c0d4",
+  "target": "media-file-renamer",
+  "version": "6.2.8",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/rest.php",
+  "line": 522,
+  "code": "$res = $this->core->engine->rename( $mediaId, $filename, false, $renameMethod );",
+  "source": "",
+  "sink": "rename",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches rename",
+  "diff": "--- a/classes/rest.php\n+++ b/classes/rest.php\n@@ -522 +522 @@\n+// FIX: sanitize_file_name( basename( $res ) ) + base-dir containment check\n $res = $this->core->engine->rename( $mediaId, $filename, false, $renameMethod );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches rename"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6416808dc0fefbad6b23f7689edf4a36702b5e8a7558a4dbc3b8e96b14d1f879",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T01:55:28.700199+00:00",
+  "updated_at": "2026-07-24T02:09:49.432172+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T02:09:49.432188+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST /rename is registered with 'permission_callback' => array($this->core,'can_access_features'), which is current_user_can('administrator') (classes/core.php:2346). Administrator-only."
+    }
+  ],
+  "manual_review": "REST /rename is registered with 'permission_callback' => array($this->core,'can_access_features'), which is current_user_can('administrator') (classes/core.php:2346). Administrator-only."
+}

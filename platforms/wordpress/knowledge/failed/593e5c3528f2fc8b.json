@@ -1,0 +1,60 @@
+{
+  "id": "593e5c3528f2fc8b",
+  "target": "customify",
+  "version": "2.10.8",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/admin-settings/core/classes/Processor.php",
+  "line": 187,
+  "code": "$input[$key] = call_user_func($callback, $input[$key], $field, $this);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/admin-settings/core/classes/Processor.php\n+++ b/includes/admin-settings/core/classes/Processor.php\n@@ -187 +187 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $input[$key] ) + allowlist\n \t\t\t\t$input[$key] = call_user_func($callback, $input[$key], $field, $this);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "09ef1f40f56d58d7153c0dec28a496508b4c3297cb7964def4cc7497aa7ddc73",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T01:56:31.761322+00:00",
+  "updated_at": "2026-07-24T02:09:38.734646+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T02:09:38.734659+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Developer-registered callback DI (recurring FP class): call_user_func(pixcustomify::callback($rule, $this->meta), ...) resolves a callable from the plugin's own field/processor definitions, never from request input."
+    }
+  ],
+  "manual_review": "Developer-registered callback DI (recurring FP class): call_user_func(pixcustomify::callback($rule, $this->meta), ...) resolves a callable from the plugin's own field/processor definitions, never from request input."
+}

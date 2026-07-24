@@ -1,0 +1,71 @@
+{
+  "id": "de6399def6782441",
+  "target": "wpematico",
+  "version": "2.8.22",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/wpematico_functions.php",
+  "line": 1807,
+  "code": "$response = wp_remote_request($url, $args);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote",
+  "diff": "--- a/app/wpematico_functions.php\n+++ b/app/wpematico_functions.php\n@@ -1807 +1807 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_request($url, $args);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $url)]: taint reaches wp_remote"
+    },
+    {
+      "verdict": "confirmed",
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "evidence": "CONFIRMED end-to-end in the lab as a CONTRIBUTOR (round 22). Chain: (1) the 'wpematico' campaign CPT is registered with capability_type=>'post' + map_meta_cap=>true (wpematico_class.php:187-205), so a Contributor can open post-new.php?post_type=wpematico (lab: HTTP 200, 224507 bytes); (2) that screen mints BOTH required tokens - wpematico_nonce ('edit-campaign') and run_now_edit_nonce ('wpematico-run-now-nonce', campaign_edit.php:150 via admin_print_scripts-post.php); (3) save_campaigndata() (campaign_edit.php, save_post) verifies the nonce but has NO current_user_can, so the Contributor stores campaign_feeds[0] = an attacker-chosen URL; (4) RunNowX() (wp_ajax_wpematico_run, campaign_edit.php:186) verifies the nonce but has NO capability check and NO ownership/post_status check on absint($_POST['campaign_ID']) -> wpematico_dojob() runs it. Lab evidence: campaign log printed \"Processing feed http://internal-secret/feed.xml\" - a Docker host with NO published port, unreachable from a browser = SSRF. With the internal endpoint serving valid RSS, \"Processed Posts: 1\" and post 76 was created with post_status=publish containing 'INTERNAL_API_KEY = RT-SSRF-PROOF-8f31c0a9d7e24b6f'; an anonymous request to /?p=76 returned HTTP 200 with that secret. So the SSRF is NOT blind when the target returns feed-parseable content: internal data is republished publicly. It also means a Contributor causes content to be PUBLISHED, which the role cannot do directly (campaign_posttype defaults to 'publish'). Honest caveat: against an endpoint that does NOT return RSS/XML-parseable content the fetch still happens but nothing is echoed back -> degrades to blind SSRF."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "at": "2026-07-24",
+    "engine": "dynamic",
+    "evidence": "CONFIRMED end-to-end in the lab as a CONTRIBUTOR (round 22). Chain: (1) the 'wpematico' campaign CPT is registered with capability_type=>'post' + map_meta_cap=>true (wpematico_class.php:187-205), so a Contributor can open post-new.php?post_type=wpematico (lab: HTTP 200, 224507 bytes); (2) that screen mints BOTH required tokens - wpematico_nonce ('edit-campaign') and run_now_edit_nonce ('wpematico-run-now-nonce', campaign_edit.php:150 via admin_print_scripts-post.php); (3) save_campaigndata() (campaign_edit.php, save_post) verifies the nonce but has NO current_user_can, so the Contributor stores campaign_feeds[0] = an attacker-chosen URL; (4) RunNowX() (wp_ajax_wpematico_run, campaign_edit.php:186) verifies the nonce but has NO capability check and NO ownership/post_status check on absint($_POST['campaign_ID']) -> wpematico_dojob() runs it. Lab evidence: campaign log printed \"Processing feed http://internal-secret/feed.xml\" - a Docker host with NO published port, unreachable from a browser = SSRF. With the internal endpoint serving valid RSS, \"Processed Posts: 1\" and post 76 was created with post_status=publish containing 'INTERNAL_API_KEY = RT-SSRF-PROOF-8f31c0a9d7e24b6f'; an anonymous request to /?p=76 returned HTTP 200 with that secret. So the SSRF is NOT blind when the target returns feed-parseable content: internal data is republished publicly. It also means a Contributor causes content to be PUBLISHED, which the role cannot do directly (campaign_posttype defaults to 'publish'). Honest caveat: against an endpoint that does NOT return RSS/XML-parseable content the fetch still happens but nothing is echoed back -> degrades to blind SSRF."
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e8d772d1f1802d58b438bedb75d55442b4c0c4d248928e67b6297dd85bf79d64",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T01:57:59.392379+00:00",
+  "updated_at": "2026-07-24T02:09:32.287002+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T02:09:32.287016+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "CONFIRMED end-to-end in the lab as a CONTRIBUTOR (round 22). Chain: (1) the 'wpematico' campaign CPT is registered with capability_type=>'post' + map_meta_cap=>true (wpematico_class.php:187-205), so a Contributor can open post-new.php?post_type=wpematico (lab: HTTP 200, 224507 bytes); (2) that screen mints BOTH required tokens - wpematico_nonce ('edit-campaign') and run_now_edit_nonce ('wpematico-run-now-nonce', campaign_edit.php:150 via admin_print_scripts-post.php); (3) save_campaigndata() (campaign_edit.php, save_post) verifies the nonce but has NO current_user_can, so the Contributor stores campaign_feeds[0] = an attacker-chosen URL; (4) RunNowX() (wp_ajax_wpematico_run, campaign_edit.php:186) verifies the nonce but has NO capability check and NO ownership/post_status check on absint($_POST['campaign_ID']) -> wpematico_dojob() runs it. Lab evidence: campaign log printed \"Processing feed http://internal-secret/feed.xml\" - a Docker host with NO published port, unreachable from a browser = SSRF. With the internal endpoint serving valid RSS, \"Processed Posts: 1\" and post 76 was created with post_status=publish containing 'INTERNAL_API_KEY = RT-SSRF-PROOF-8f31c0a9d7e24b6f'; an anonymous request to /?p=76 returned HTTP 200 with that secret. So the SSRF is NOT blind when the target returns feed-parseable content: internal data is republished publicly. It also means a Contributor causes content to be PUBLISHED, which the role cannot do directly (campaign_posttype defaults to 'publish'). Honest caveat: against an endpoint that does NOT return RSS/XML-parseable content the fetch still happens but nothing is echoed back -> degrades to blind SSRF."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}
