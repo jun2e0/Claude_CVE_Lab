@@ -1,0 +1,60 @@
+{
+  "id": "c0ad69d243253d70",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/adminer.php",
+  "line": 6365,
+  "code": "check_invalid_login(array&$Ng){$te=array();foreach(glob(get_temp_dir().\"/adminer.invalid*\")as$p){$r=file_open_lock($p);if($r){$te=unserialize(stream_get_contents($r));file_unlock($r);break;}}$se=idx($te,adminer()->bruteForceKey(),array());$Jf=($se[1]>29?$se[0]-time():0);if($Jf>0)auth_error(lang(89,ceil($Jf/60)),$Ng);}$Aa=$_POST[\"auth\"];if($Aa){session_regenerate_id();$Pj=$Aa[\"driver\"];$N=$Aa[\"server\"];$V=$Aa[\"username\"];$F=(string)$Aa[\"password\"];$k=$Aa[\"db\"];set_password($Pj,$N,$V,$F);$_SESSION[\"db\"][$Pj][$N][$V][$k]=true;if($Aa[\"permanent\"]){$y=implode(\"-\",array_map('base64_encode',array($Pj,$N,$V,$k)));$ch=adminer()->permanentLogin(true);$Ng[$y]=\"$y:\".base64_encode($ch?encrypt_string($F,$ch):\"\");cookie(\"adminer_permanent\",implode(\" \",$Ng));}if(count($_POST)==1||DRIVER!=$Pj||SERVER!=$N||$_GET[\"username\"]!==$V||DB!=$k)redirect(auth_url($Pj,$N,$V,$k));}elseif($_POST[\"logout\"]&&(!$_SESSION[\"token\"]||verify_token())){foreach(array(\"pwds\",\"db\",\"dbs\",\"queries\")as$y)set_session($y,null);unset_permanent($Ng);redirect(substr(preg_replace('~\\b(username|db|ns)=[^&]*&~','',ME),0,-1),lang(90).' '.lang(91));}elseif($Ng&&!$_SESSION[\"pwds\"]){session_regenerate_id();$ch=adminer()->permanentLogin();foreach($Ng",
+  "source": "$_POST",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6365 +6365 @@\n+// FIX: json_decode($Ng) OR unserialize($Ng, ['allowed_classes' => false])\n check_invalid_login(array&$Ng){$te=array();foreach(glob(get_temp_dir().\"/adminer.invalid*\")as$p){$r=file_open_lock($p);if($r){$te=unserialize(stream_get_contents($r));file_unlock($r);break;}}$se=idx($te,adminer()->bruteForceKey(),array());$Jf=($se[1]>29?$se[0]-time():0);if($Jf>0)auth_error(lang(89,ceil($Jf/60)),$Ng);}$Aa=$_POST[\"auth\"];if($Aa){session_regenerate_id();$Pj=$Aa[\"driver\"];$N=$Aa[\"server\"];$V=$Aa[\"username\"];$F=(string)$Aa[\"password\"];$k=$Aa[\"db\"];set_password($Pj,$N,$V,$F);$_SESSION[\"db\"][$Pj][$N][$V][$k]=true;if($Aa[\"permanent\"]){$y=implode(\"-\",array_map('base64_encode',array($Pj,$N,$V,$k)));$ch=adminer()->permanentLogin(true);$Ng[$y]=\"$y:\".base64_encode($ch?encrypt_string($F,$ch):\"\");cookie(\"adminer_permanent\",implode(\" \",$Ng));}if(count($_POST)==1||DRIVER!=$Pj||SERVER!=$N||$_GET[\"username\"]!==$V||DB!=$k)redirect(auth_url($Pj,$N,$V,$k));}elseif($_POST[\"logout\"]&&(!$_SESSION[\"token\"]||verify_token())){foreach(array(\"pwds\",\"db\",\"dbs\",\"queries\")as$y)set_session($y,null);unset_permanent($Ng);redirect(substr(preg_replace('~\\b(username|db|ns)=[^&]*&~','',ME),0,-1),lang(90).' '.lang(91));}elseif($Ng&&!$_SESSION[\"pwds\"]){session_regenerate_id();$ch=adminer()->permanentLogin();foreach($Ng\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:44.244003+00:00",
+  "updated_at": "2026-07-24T08:02:47.488995+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.489010+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

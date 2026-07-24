@@ -1,0 +1,60 @@
+{
+  "id": "89b81808811d515b",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6556,
+  "code": "';$ji=array_keys(fields($a));if($K[\"db\"]!=\"\")connection()->select_db($K[\"db\"]);if($K[\"ns\"]!=\"\"){$qg=get_schema();set_schema($K[\"ns\"]);}$ph=array_keys(array_filter(table_status('',true),'Adminer\\fk_support'));$Mi=array_keys(fields(in_array($K[\"table\"],$ph)?$K[\"table\"]:reset($ph)));$ag=\"this.form['change-js'].value = '1'; this.form.submit();\";echo\"<p><label>\".lang(210).\": \".html_select(\"table\",$ph,$K[\"table\"],$ag).\"</label>\\n\";if(support(\"scheme\")){$Kh=array_filter(adminer()->schemas(),function($Jh){return!preg_match('~^information_schema$~i',$Jh);});echo\"<label>\".lang(80).\": \".html_select(\"ns\",$Kh,$K[\"ns\"]!=\"\"?$K[\"ns\"]:$_GET[\"ns\"],$ag).\"</label>\";if($K[\"ns\"]!=\"\")set_schema($qg);}elseif(JUSH!=\"sqlite\"){$Sb=array();foreach(adminer()->databases()as$k){if(!information_schema($k))$Sb[]=$k;}echo\"<label>\".lang(79).\": \".html_select(\"db\",$Sb,$K[\"db\"]!=\"\"?$K[\"db\"]:$_GET[\"db\"],$ag).\"</label>\";}echo",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6556 +6556 @@\n+// FIX: esc_html( $ji )   /* or esc_attr / wp_kses_post depending on context */\n ';$ji=array_keys(fields($a));if($K[\"db\"]!=\"\")connection()->select_db($K[\"db\"]);if($K[\"ns\"]!=\"\"){$qg=get_schema();set_schema($K[\"ns\"]);}$ph=array_keys(array_filter(table_status('',true),'Adminer\\fk_support'));$Mi=array_keys(fields(in_array($K[\"table\"],$ph)?$K[\"table\"]:reset($ph)));$ag=\"this.form['change-js'].value = '1'; this.form.submit();\";echo\"<p><label>\".lang(210).\": \".html_select(\"table\",$ph,$K[\"table\"],$ag).\"</label>\\n\";if(support(\"scheme\")){$Kh=array_filter(adminer()->schemas(),function($Jh){return!preg_match('~^information_schema$~i',$Jh);});echo\"<label>\".lang(80).\": \".html_select(\"ns\",$Kh,$K[\"ns\"]!=\"\"?$K[\"ns\"]:$_GET[\"ns\"],$ag).\"</label>\";if($K[\"ns\"]!=\"\")set_schema($qg);}elseif(JUSH!=\"sqlite\"){$Sb=array();foreach(adminer()->databases()as$k){if(!information_schema($k))$Sb[]=$k;}echo\"<label>\".lang(79).\": \".html_select(\"db\",$Sb,$K[\"db\"]!=\"\"?$K[\"db\"]:$_GET[\"db\"],$ag).\"</label>\";}echo\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:45.507046+00:00",
+  "updated_at": "2026-07-24T08:02:47.423770+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.423782+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

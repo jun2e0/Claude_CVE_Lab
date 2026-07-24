@@ -1,0 +1,60 @@
+{
+  "id": "0675ca2b4006e773",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6633,
+  "code": "as$Pf=>$Ah){if(preg_match('~^(.+)(\\(.*\\))?$~U',$Pf,$A))grant(\"REVOKE\",array_keys($Ah),$A[2],\" ON $A[1] FROM $Hf\");}}}queries_redirect(ME.\"privileges=\",(isset($_GET[\"host\"])?lang(255):lang(256)),!$m);if($Gb)connection()->query(\"DROP USER $Hf\");}}page_header((isset($_GET[\"host\"])?lang(36).\": \".h(\"$ga@$_GET[host]\"):lang(156)),$m,array(\"privileges\"=>array('',lang(72))));$K=$_POST;if($K)$wd=$Ff;else{$K=$_GET+array(\"host\"=>get_val(\"SELECT SUBSTRING_INDEX(CURRENT_USER, '@', -1)\"));$K[\"pass\"]=$Vf;if($Vf!=\"\")$K[\"hashed\"]=true;$wd[(DB==\"\"||$wd?\"\":idf_escape(addcslashes(DB,\"%_\\\\\"))).\".*\"]=array();}echo'<form action=\"\" method=\"post\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6633 +6633 @@\n+// FIX: esc_html( $Pf )   /* or esc_attr / wp_kses_post depending on context */\n as$Pf=>$Ah){if(preg_match('~^(.+)(\\(.*\\))?$~U',$Pf,$A))grant(\"REVOKE\",array_keys($Ah),$A[2],\" ON $A[1] FROM $Hf\");}}}queries_redirect(ME.\"privileges=\",(isset($_GET[\"host\"])?lang(255):lang(256)),!$m);if($Gb)connection()->query(\"DROP USER $Hf\");}}page_header((isset($_GET[\"host\"])?lang(36).\": \".h(\"$ga@$_GET[host]\"):lang(156)),$m,array(\"privileges\"=>array('',lang(72))));$K=$_POST;if($K)$wd=$Ff;else{$K=$_GET+array(\"host\"=>get_val(\"SELECT SUBSTRING_INDEX(CURRENT_USER, '@', -1)\"));$K[\"pass\"]=$Vf;if($Vf!=\"\")$K[\"hashed\"]=true;$wd[(DB==\"\"||$wd?\"\":idf_escape(addcslashes(DB,\"%_\\\\\"))).\".*\"]=array();}echo'<form action=\"\" method=\"post\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:45.939541+00:00",
+  "updated_at": "2026-07-24T08:02:47.239325+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.239336+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

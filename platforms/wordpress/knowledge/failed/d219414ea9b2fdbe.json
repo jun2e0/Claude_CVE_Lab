@@ -1,0 +1,53 @@
+{
+  "id": "d219414ea9b2fdbe",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via header_location",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "inc/adminer.php",
+  "line": 71,
+  "code": "redirect($We,$qf=null){if($qf!==null){restart_session();$_SESSION[\"messages\"][preg_replace('~^[^?]*~','',($We!==null?$We:$_SERVER[\"REQUEST_URI\"]))][]=$qf;}if($We!==null){if($We==\"\")$We=\".\";header(\"Location: $We\");exit;}}function",
+  "source": "$_SERVER[\"REQUEST_URI",
+  "sink": "header_location",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches header_location with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -71 +71 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $We, home_url() ) )\n redirect($We,$qf=null){if($qf!==null){restart_session();$_SESSION[\"messages\"][preg_replace('~^[^?]*~','',($We!==null?$We:$_SERVER[\"REQUEST_URI\"]))][]=$qf;}if($We!==null){if($We==\"\")$We=\".\";header(\"Location: $We\");exit;}}function\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:42.869944+00:00",
+  "updated_at": "2026-07-24T07:18:42.869954+00:00",
+  "attempts": 1,
+  "history": []
+}

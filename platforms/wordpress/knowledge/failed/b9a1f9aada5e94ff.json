@@ -1,0 +1,61 @@
+{
+  "id": "b9a1f9aada5e94ff",
+  "target": "wp-marketing-automations",
+  "version": "3.8.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/class-bwfan-email-conversations.php",
+  "line": 964,
+  "code": "BWFAN_Common::wp_redirect( $home_url );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/class-bwfan-email-conversations.php\n+++ b/includes/class-bwfan-email-conversations.php\n@@ -964 +964 @@\n+\t\t\t\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $home_url, home_url() ) )\n \t\t\t\t\t\tBWFAN_Common::wp_redirect( $home_url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9d990c7c1a55c5e69fd4a202f2702fc14837f5c632140e43f2250160cff7aec",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:25:47.785947+00:00",
+  "updated_at": "2026-07-24T08:02:47.481579+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.481594+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: bwfan_select2ajax call_user_func gated by check_nonce (nonce + manage_options via access_capabilities) AND get_callable_object allowlist (BWFAN_Common::get_<type> from $select2ajax_functions). woofunnels call_user_func = getter on WC order object. print_r = logger->log to file (not echoed). open_redirect = admin-configured email-tracking link. SQLi:1024 = $wpdb->prepare(%s,%d) on prior line."
+    }
+  ],
+  "manual_review": "R28: bwfan_select2ajax call_user_func gated by check_nonce (nonce + manage_options via access_capabilities) AND get_callable_object allowlist (BWFAN_Common::get_<type> from $select2ajax_functions). woofunnels call_user_func = getter on WC order object. print_r = logger->log to file (not echoed). open_redirect = admin-configured email-tracking link. SQLi:1024 = $wpdb->prepare(%s,%d) on prior line."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "82a13ff73a19d3f3",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6418,
+  "code": "set_utf8mb4($i){static$O=false;if(!$O&&preg_match('~\\butf8mb4~i',$i)){$O=true;echo\"SET NAMES \".charset(connection()).\";\\n\\n\";}}if(isset($_GET[\"status\"]))$_GET[\"variables\"]=$_GET[\"status\"];if(isset($_GET[\"import\"]))$_GET[\"sql\"]=$_GET[\"import\"];if(!(DB!=\"\"?connection()->select_db(DB):isset($_GET[\"sql\"])||isset($_GET[\"dump\"])||isset($_GET[\"database\"])||isset($_GET[\"processlist\"])||isset($_GET[\"privileges\"])||isset($_GET[\"user\"])||isset($_GET[\"variables\"])||$_GET[\"script\"]==\"connect\"||$_GET[\"script\"]==\"kill\")){if(DB!=\"\"||$_GET[\"refresh\"]){restart_session();set_session(\"dbs\",null);}if(DB!=\"\"){header(\"HTTP/1.1 404 Not Found\");page_header(lang(38).\": \".h(DB),lang(118),true);}else{if($_POST[\"db\"]&&!$m)queries_redirect(substr(ME,0,-1),lang(119),drop_databases($_POST[\"db\"]));page_header(lang(120),$m,false);echo\"<p class='links'>\\n\";foreach(array('database'=>lang(121),'privileges'=>lang(72),'processlist'=>lang(122),'variables'=>lang(123),'status'=>lang(124),)as$y=>$X){if(support($y))echo\"<a href='\".h(ME).\"$y='>$X</a>\\n\";}echo\"<p>\".lang(125,get_driver(DRIVER),\"<b>\".h(connection()->server_info).\"</b>\",\"<b>\".connection()->extension.\"</b>\").\"\\n\",\"<p>\".lang(126,\"<b>\".h(logged_user()).\"</b>\").\"\\n\";$j=adminer()->databases();if($j){$Lh=support(\"scheme\");$lb=collations();echo\"<form action='' method='post'>\\n\",\"<table class='checkable odds'>\\n\",script(\"mixin(qsl('table'), {onclick: tableClick, ondblclick: partialArg(tableClick, true)});\"),\"<thead><tr>\".(support(\"database\")?\"<td>\":\"\").\"<th>\".lang(38).(get_session(\"dbs\")!==null?\" - <a href='\".h(ME).\"refresh=1'>\".lang(127).\"</a>\":\"\").\"<td>\".lang(128).\"<td>\".lang(129).\"<td>\".lang(130).\" - <a href='\".h(ME).\"dbsize=1'>\".lang(131).\"</a>\".script(\"qsl('a').onclick = partial(ajaxSetHtml, '\".js_escape(ME).\"script=connect');\",\"\").\"</thead>\\n\";$j=($_GET[\"dbsize\"]?count_tables($j):array_flip($j));foreach($j",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6418 +6418 @@\n+// FIX: esc_html( $i )   /* or esc_attr / wp_kses_post depending on context */\n set_utf8mb4($i){static$O=false;if(!$O&&preg_match('~\\butf8mb4~i',$i)){$O=true;echo\"SET NAMES \".charset(connection()).\";\\n\\n\";}}if(isset($_GET[\"status\"]))$_GET[\"variables\"]=$_GET[\"status\"];if(isset($_GET[\"import\"]))$_GET[\"sql\"]=$_GET[\"import\"];if(!(DB!=\"\"?connection()->select_db(DB):isset($_GET[\"sql\"])||isset($_GET[\"dump\"])||isset($_GET[\"database\"])||isset($_GET[\"processlist\"])||isset($_GET[\"privileges\"])||isset($_GET[\"user\"])||isset($_GET[\"variables\"])||$_GET[\"script\"]==\"connect\"||$_GET[\"script\"]==\"kill\")){if(DB!=\"\"||$_GET[\"refresh\"]){restart_session();set_session(\"dbs\",null);}if(DB!=\"\"){header(\"HTTP/1.1 404 Not Found\");page_header(lang(38).\": \".h(DB),lang(118),true);}else{if($_POST[\"db\"]&&!$m)queries_redirect(substr(ME,0,-1),lang(119),drop_databases($_POST[\"db\"]));page_header(lang(120),$m,false);echo\"<p class='links'>\\n\";foreach(array('database'=>lang(121),'privileges'=>lang(72),'processlist'=>lang(122),'variables'=>lang(123),'status'=>lang(124),)as$y=>$X){if(support($y))echo\"<a href='\".h(ME).\"$y='>$X</a>\\n\";}echo\"<p>\".lang(125,get_driver(DRIVER),\"<b>\".h(connection()->server_info).\"</b>\",\"<b>\".connection()->extension.\"</b>\").\"\\n\",\"<p>\".lang(126,\"<b>\".h(logged_user()).\"</b>\").\"\\n\";$j=adminer()->databases();if($j){$Lh=support(\"scheme\");$lb=collations();echo\"<form action='' method='post'>\\n\",\"<table class='checkable odds'>\\n\",script(\"mixin(qsl('table'), {onclick: tableClick, ondblclick: partialArg(tableClick, true)});\"),\"<thead><tr>\".(support(\"database\")?\"<td>\":\"\").\"<th>\".lang(38).(get_session(\"dbs\")!==null?\" - <a href='\".h(ME).\"refresh=1'>\".lang(127).\"</a>\":\"\").\"<td>\".lang(128).\"<td>\".lang(129).\"<td>\".lang(130).\" - <a href='\".h(ME).\"dbsize=1'>\".lang(131).\"</a>\".script(\"qsl('a').onclick = partial(ajaxSetHtml, '\".js_escape(ME).\"script=connect');\",\"\").\"</thead>\\n\";$j=($_GET[\"dbsize\"]?count_tables($j):array_flip($j));foreach($j\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:44.488486+00:00",
+  "updated_at": "2026-07-24T08:02:47.411220+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.411236+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

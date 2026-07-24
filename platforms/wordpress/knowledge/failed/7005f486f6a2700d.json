@@ -1,0 +1,60 @@
+{
+  "id": "7005f486f6a2700d",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6392,
+  "code": "edit_fields(array$o,array$lb,$U=\"TABLE\",array$md=array()){$o=array_values($o);$Vb=(($_POST?$_POST[\"defaults\"]:get_setting(\"defaults\"))?\"\":\" class='hidden'\");$rb=(($_POST?$_POST[\"comments\"]:get_setting(\"comments\"))?\"\":\" class='hidden'\");echo\"<thead><tr>\\n\",($U==\"PROCEDURE\"?\"<td>\":\"\"),\"<th id='label-name'>\".($U==\"TABLE\"?lang(110):lang(111)),\"<td id='label-type'>\".lang(50).\"<textarea id='enum-edit' rows='4' cols='12' wrap='off' style='display: none;'></textarea>\".script(\"qs('#enum-edit').onblur = editingLengthBlur;\"),\"<td id='label-length'>\".lang(112),\"<td>\".lang(113);if($U==\"TABLE\")echo\"<td id='label-null'>NULL\\n\",\"<td><input type='radio' name='auto_increment_col' value=''><abbr id='label-ai' title='\".lang(52).\"'>AI</abbr>\",doc_link(array('sql'=>\"example-auto-increment.html\",'mariadb'=>\"auto_increment/\",'sqlite'=>\"autoinc.html\",'pgsql'=>\"datatype-numeric.html#DATATYPE-SERIAL\",'mssql'=>\"t-sql/statements/create-table-transact-sql-identity-property\",)),\"<td id='label-default'$Vb>\".lang(53),(support(\"comment\")?\"<td id='label-comment'$rb>\".lang(51):\"\");echo\"<td>\".icon(\"plus\",\"add[\".(support(\"move_col\")?0:count($o)).\"]\",\"+\",lang(114)),\"</thead>\\n<tbody>\\n\",script(\"mixin(qsl('tbody'), {onclick: editingClick, onkeydown: editingKeydown, oninput: editingInput});\");foreach($o",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6392 +6392 @@\n+// FIX: esc_html( $o )   /* or esc_attr / wp_kses_post depending on context */\n edit_fields(array$o,array$lb,$U=\"TABLE\",array$md=array()){$o=array_values($o);$Vb=(($_POST?$_POST[\"defaults\"]:get_setting(\"defaults\"))?\"\":\" class='hidden'\");$rb=(($_POST?$_POST[\"comments\"]:get_setting(\"comments\"))?\"\":\" class='hidden'\");echo\"<thead><tr>\\n\",($U==\"PROCEDURE\"?\"<td>\":\"\"),\"<th id='label-name'>\".($U==\"TABLE\"?lang(110):lang(111)),\"<td id='label-type'>\".lang(50).\"<textarea id='enum-edit' rows='4' cols='12' wrap='off' style='display: none;'></textarea>\".script(\"qs('#enum-edit').onblur = editingLengthBlur;\"),\"<td id='label-length'>\".lang(112),\"<td>\".lang(113);if($U==\"TABLE\")echo\"<td id='label-null'>NULL\\n\",\"<td><input type='radio' name='auto_increment_col' value=''><abbr id='label-ai' title='\".lang(52).\"'>AI</abbr>\",doc_link(array('sql'=>\"example-auto-increment.html\",'mariadb'=>\"auto_increment/\",'sqlite'=>\"autoinc.html\",'pgsql'=>\"datatype-numeric.html#DATATYPE-SERIAL\",'mssql'=>\"t-sql/statements/create-table-transact-sql-identity-property\",)),\"<td id='label-default'$Vb>\".lang(53),(support(\"comment\")?\"<td id='label-comment'$rb>\".lang(51):\"\");echo\"<td>\".icon(\"plus\",\"add[\".(support(\"move_col\")?0:count($o)).\"]\",\"+\",lang(114)),\"</thead>\\n<tbody>\\n\",script(\"mixin(qsl('tbody'), {onclick: editingClick, onkeydown: editingKeydown, oninput: editingInput});\");foreach($o\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:44.397934+00:00",
+  "updated_at": "2026-07-24T08:02:47.384950+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.384960+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

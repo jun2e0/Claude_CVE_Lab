@@ -1,0 +1,60 @@
+{
+  "id": "2a1396882a13baf6",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6576,
+  "code": "';}elseif(isset($_GET[\"event\"])){$aa=$_GET[\"event\"];$re=array(\"YEAR\",\"QUARTER\",\"MONTH\",\"DAY\",\"HOUR\",\"MINUTE\",\"WEEK\",\"SECOND\",\"YEAR_MONTH\",\"DAY_HOUR\",\"DAY_MINUTE\",\"DAY_SECOND\",\"HOUR_MINUTE\",\"HOUR_SECOND\",\"MINUTE_SECOND\");$ti=array(\"ENABLED\"=>\"ENABLE\",\"DISABLED\"=>\"DISABLE\",\"SLAVESIDE_DISABLED\"=>\"DISABLE ON SLAVE\");$K=$_POST;if($_POST&&!$m){if($_POST[\"drop\"])query_redirect(\"DROP EVENT \".idf_escape($aa),substr(ME,0,-1),lang(217));elseif(in_array($K[\"INTERVAL_FIELD\"],$re)&&isset($ti[$K[\"STATUS\"]])){$Ih=\"\\nON SCHEDULE \".($K[\"INTERVAL_VALUE\"]?\"EVERY \".q($K[\"INTERVAL_VALUE\"]).\" $K[INTERVAL_FIELD]\".($K[\"STARTS\"]?\" STARTS \".q($K[\"STARTS\"]):\"\").($K[\"ENDS\"]?\" ENDS \".q($K[\"ENDS\"]):\"\"):\"AT \".q($K[\"STARTS\"])).\" ON COMPLETION\".($K[\"ON_COMPLETION\"]?\"\":\" NOT\").\" PRESERVE\";queries_redirect(substr(ME,0,-1),($aa!=\"\"?lang(218):lang(219)),queries(($aa!=\"\"?\"ALTER EVENT \".idf_escape($aa).$Ih.($aa!=$K[\"EVENT_NAME\"]?\"\\nRENAME TO \".idf_escape($K[\"EVENT_NAME\"]):\"\"):\"CREATE EVENT \".idf_escape($K[\"EVENT_NAME\"]).$Ih).\"\\n\".$ti[$K[\"STATUS\"]].\" COMMENT \".q($K[\"EVENT_COMMENT\"]).rtrim(\" DO\\n$K[EVENT_DEFINITION]\",\";\").\";\"));}}page_header(($aa!=\"\"?lang(220).\": \".h($aa):lang(221)),$m);if(!$K&&$aa!=\"\"){$L=get_rows(\"SELECT * FROM information_schema.EVENTS WHERE EVENT_SCHEMA = \".q(DB).\" AND EVENT_NAME = \".q($aa));$K=reset($L);}echo'",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6576 +6576 @@\n+// FIX: esc_html( $_GET[\"event\"] )   /* or esc_attr / wp_kses_post depending on context */\n ';}elseif(isset($_GET[\"event\"])){$aa=$_GET[\"event\"];$re=array(\"YEAR\",\"QUARTER\",\"MONTH\",\"DAY\",\"HOUR\",\"MINUTE\",\"WEEK\",\"SECOND\",\"YEAR_MONTH\",\"DAY_HOUR\",\"DAY_MINUTE\",\"DAY_SECOND\",\"HOUR_MINUTE\",\"HOUR_SECOND\",\"MINUTE_SECOND\");$ti=array(\"ENABLED\"=>\"ENABLE\",\"DISABLED\"=>\"DISABLE\",\"SLAVESIDE_DISABLED\"=>\"DISABLE ON SLAVE\");$K=$_POST;if($_POST&&!$m){if($_POST[\"drop\"])query_redirect(\"DROP EVENT \".idf_escape($aa),substr(ME,0,-1),lang(217));elseif(in_array($K[\"INTERVAL_FIELD\"],$re)&&isset($ti[$K[\"STATUS\"]])){$Ih=\"\\nON SCHEDULE \".($K[\"INTERVAL_VALUE\"]?\"EVERY \".q($K[\"INTERVAL_VALUE\"]).\" $K[INTERVAL_FIELD]\".($K[\"STARTS\"]?\" STARTS \".q($K[\"STARTS\"]):\"\").($K[\"ENDS\"]?\" ENDS \".q($K[\"ENDS\"]):\"\"):\"AT \".q($K[\"STARTS\"])).\" ON COMPLETION\".($K[\"ON_COMPLETION\"]?\"\":\" NOT\").\" PRESERVE\";queries_redirect(substr(ME,0,-1),($aa!=\"\"?lang(218):lang(219)),queries(($aa!=\"\"?\"ALTER EVENT \".idf_escape($aa).$Ih.($aa!=$K[\"EVENT_NAME\"]?\"\\nRENAME TO \".idf_escape($K[\"EVENT_NAME\"]):\"\"):\"CREATE EVENT \".idf_escape($K[\"EVENT_NAME\"]).$Ih).\"\\n\".$ti[$K[\"STATUS\"]].\" COMMENT \".q($K[\"EVENT_COMMENT\"]).rtrim(\" DO\\n$K[EVENT_DEFINITION]\",\";\").\";\"));}}page_header(($aa!=\"\"?lang(220).\": \".h($aa):lang(221)),$m);if(!$K&&$aa!=\"\"){$L=get_rows(\"SELECT * FROM information_schema.EVENTS WHERE EVENT_SCHEMA = \".q(DB).\" AND EVENT_NAME = \".q($aa));$K=reset($L);}echo'\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:45.604777+00:00",
+  "updated_at": "2026-07-24T08:02:47.286555+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.286564+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

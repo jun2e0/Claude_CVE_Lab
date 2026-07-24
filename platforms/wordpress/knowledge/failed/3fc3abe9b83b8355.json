@@ -1,0 +1,65 @@
+{
+  "id": "3fc3abe9b83b8355",
+  "target": "directorist",
+  "version": "8.8.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/modules/multi-directory-setup/class-multi-directory-manager.php",
+  "line": 555,
+  "code": "$file_contents = file_get_contents( $json_file['tmp_name'] );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/modules/multi-directory-setup/class-multi-directory-manager.php\n+++ b/includes/modules/multi-directory-setup/class-multi-directory-manager.php\n@@ -555 +555 @@\n+        // FIX: use an allowlist; validate_file($file_contents) and restrict to a known base dir\n         $file_contents = file_get_contents( $json_file['tmp_name'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a769533dadd652aa38f52937ddbb12937f58e7782d0c44707785bbbebb7cf885",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:23:04.951123+00:00",
+  "updated_at": "2026-07-24T08:02:47.307518+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.307526+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: (non-rename candidates) 'include' template loads use filter/code-derived paths (trait-uri-helper; $args is template DATA not the path); call_user_func $sanitizer is a fixed function param (directorist_maybe_json default 'directorist_clean'); register/login/custom_field_search AJAX are by-design public or nonce+esc'd; setup-wizard/list-table XSS are esc_attr'd/admin; REST Location header = internal rest_url(). The one REAL bug (rename path traversal, submission-controller:200) is recorded Confirmed separately."
+    }
+  ],
+  "manual_review": "R28: (non-rename candidates) 'include' template loads use filter/code-derived paths (trait-uri-helper; $args is template DATA not the path); call_user_func $sanitizer is a fixed function param (directorist_maybe_json default 'directorist_clean'); register/login/custom_field_search AJAX are by-design public or nonce+esc'd; setup-wizard/list-table XSS are esc_attr'd/admin; REST Location header = internal rest_url(). The one REAL bug (rename path traversal, submission-controller:200) is recorded Confirmed separately."
+}

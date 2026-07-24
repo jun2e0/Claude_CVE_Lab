@@ -1,0 +1,60 @@
+{
+  "id": "4f16fd0bf90f39e9",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6425,
+  "code": "send(){fseek($this->handler,0);fpassthru($this->handler);fclose($this->handler);}}if(isset($_GET[\"select\"])&&($_POST[\"edit\"]||$_POST[\"clone\"])&&!$_POST[\"save\"])$_GET[\"edit\"]=$_GET[\"select\"];if(isset($_GET[\"callf\"]))$_GET[\"call\"]=$_GET[\"callf\"];if(isset($_GET[\"function\"]))$_GET[\"procedure\"]=$_GET[\"function\"];if(isset($_GET[\"download\"])){$a=$_GET[\"download\"];$o=fields($a);header(\"Content-Type: application/octet-stream\");header(\"Content-Disposition: attachment; filename=\".friendly_url(\"$a-\".implode(\"_\",$_GET[\"where\"])).\".\".friendly_url($_GET[\"field\"]));$M=array(idf_escape($_GET[\"field\"]));$I=driver()->select($a,$M,array(where($_GET,$o)),$M);$K=($I?$I->fetch_row():array());echo",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6425 +6425 @@\n+// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n send(){fseek($this->handler,0);fpassthru($this->handler);fclose($this->handler);}}if(isset($_GET[\"select\"])&&($_POST[\"edit\"]||$_POST[\"clone\"])&&!$_POST[\"save\"])$_GET[\"edit\"]=$_GET[\"select\"];if(isset($_GET[\"callf\"]))$_GET[\"call\"]=$_GET[\"callf\"];if(isset($_GET[\"function\"]))$_GET[\"procedure\"]=$_GET[\"function\"];if(isset($_GET[\"download\"])){$a=$_GET[\"download\"];$o=fields($a);header(\"Content-Type: application/octet-stream\");header(\"Content-Disposition: attachment; filename=\".friendly_url(\"$a-\".implode(\"_\",$_GET[\"where\"])).\".\".friendly_url($_GET[\"field\"]));$M=array(idf_escape($_GET[\"field\"]));$I=driver()->select($a,$M,array(where($_GET,$o)),$M);$K=($I?$I->fetch_row():array());echo\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:44.578995+00:00",
+  "updated_at": "2026-07-24T08:02:47.324967+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.324979+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}

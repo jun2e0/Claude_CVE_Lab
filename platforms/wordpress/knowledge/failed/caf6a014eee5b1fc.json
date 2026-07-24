@@ -1,0 +1,57 @@
+{
+  "id": "caf6a014eee5b1fc",
+  "target": "advanced-gutenberg",
+  "version": "3.7.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "incl/advanced-gutenberg-main.php",
+  "line": 1691,
+  "code": "$verify     = wp_remote_get( \"https://www.google.com/recaptcha/api/siteverify?secret={$secret_key}&response={$captcha}\" );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/incl/advanced-gutenberg-main.php\n+++ b/incl/advanced-gutenberg-main.php\n@@ -1691 +1691 @@\n+\t\t\t\t// FIX: wp_http_validate_url( $verify ) + host allowlist before the request\n \t\t\t\t$verify     = wp_remote_get( \"https://www.google.com/recaptcha/api/siteverify?secret={$secret_key}&response={$captcha}\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "507377d388f068b42dc352476dbb327cf4726bef5c6ae8f10cc7cd0b4cc6e0ae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:22:20.735552+00:00",
+  "updated_at": "2026-07-24T07:22:20.735567+00:00",
+  "attempts": 1,
+  "history": []
+}

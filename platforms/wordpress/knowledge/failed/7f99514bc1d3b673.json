@@ -1,0 +1,60 @@
+{
+  "id": "7f99514bc1d3b673",
+  "target": "wc-frontend-manager",
+  "version": "6.7.28",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "controllers/orders/wcfm-controller-dokan-orders.php",
+  "line": 89,
+  "code": "$total_items = $wpdb->get_var( $sql );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var",
+  "diff": "--- a/controllers/orders/wcfm-controller-dokan-orders.php\n+++ b/controllers/orders/wcfm-controller-dokan-orders.php\n@@ -89 +89 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $total_items )   /* never interpolate raw */\n $total_items = $wpdb->get_var( $sql );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "17fcd1036e29f0e83c99880788911f3ef268b14b6f247f6efe21c11ab6ea4ed7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:19:25.574518+00:00",
+  "updated_at": "2026-07-24T08:02:47.399580+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.399592+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: dokan-orders SQLi — the flagged $commission_status interpolation is INSIDE a /* */ comment block (dead code); the live $sql is WHERE 1=1 with no raw request interpolation. Vendor(Dokan)-gated. XSS = admin marketplace-settings view."
+    }
+  ],
+  "manual_review": "R28: dokan-orders SQLi — the flagged $commission_status interpolation is INSIDE a /* */ comment block (dead code); the live $sql is WHERE 1=1 with no raw request interpolation. Vendor(Dokan)-gated. XSS = admin marketplace-settings view."
+}

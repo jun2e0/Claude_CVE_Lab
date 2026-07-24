@@ -1,0 +1,72 @@
+{
+  "id": "cabf4250a1c3e536",
+  "target": "directorist",
+  "version": "8.8.7",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/class-submission-controller.php",
+  "line": 200,
+  "code": "rename( $filepath, $target_dir . $value );",
+  "source": "",
+  "sink": "rename",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $posted_data)]: taint reaches rename",
+  "diff": "--- a/includes/classes/class-submission-controller.php\n+++ b/includes/classes/class-submission-controller.php\n@@ -200 +200 @@\n+// FIX: sanitize_file_name( basename( $filepath ) ) + base-dir containment check\n rename( $filepath, $target_dir . $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $posted_data)]: taint reaches rename"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-reflection",
+      "evidence": "R28: exercised real SubmissionController::get_file_value() via reflection; file-field value '../../rt_poc_escaped.txt' moved a file OUT of wp-content/uploads/ into wp-content/ (control value stayed inside atbdp_temp/). Confirms path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename. Reachable via add_listing_action (nonce + Contributor edit_posts, or unauth if guest submission enabled). Source is any existing file (file_exists gate only)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-reflection",
+    "evidence": "R28: exercised real SubmissionController::get_file_value() via reflection; file-field value '../../rt_poc_escaped.txt' moved a file OUT of wp-content/uploads/ into wp-content/ (control value stayed inside atbdp_temp/). Confirms path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename. Reachable via add_listing_action (nonce + Contributor edit_posts, or unauth if guest submission enabled). Source is any existing file (file_exists gate only)."
+  },
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a769533dadd652aa38f52937ddbb12937f58e7782d0c44707785bbbebb7cf885",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:23:04.759943+00:00",
+  "updated_at": "2026-07-24T07:51:29.776380+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T07:51:29.776399+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "R28: exercised real SubmissionController::get_file_value() via reflection; file-field value '../../rt_poc_escaped.txt' moved a file OUT of wp-content/uploads/ into wp-content/ (control value stayed inside atbdp_temp/). Confirms path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename. Reachable via add_listing_action (nonce + Contributor edit_posts, or unauth if guest submission enabled). Source is any existing file (file_exists gate only)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "manual_review": "R28 CONFIRMED (dynamic reflection on real SubmissionController::get_file_value) + full reachability traced. Path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename (directorist_get_var returns raw; File_Field does not override get_value). REACHABILITY: REST API V2 create_item/update_item (POST /wp-json/directorist/v2/listings), registered unconditionally on rest_api_init (rest-api/init.php:138-142). Perm = check_post_permissions(create) = current_user_can(publish_at_biz_dirs), which class-roles.php:104-142 grants to SUBSCRIBER (and author/contributor/customer/vendor) by default -> Subscriber-level. The AJAX add_listing_action path does NOT reach this sink (file fields hit the default switch case = stored as meta; images use the PATCHED class-add-listing.php:596 sanitize_file_name path). CONTEXT: incomplete fix of CVE-2025-10488 (unauth arbitrary file move via add_listing_action, fixed <=8.4.9 by sanitize_file_name in class-add-listing.php). The refactored REST/SubmissionController path lacks that sanitization -> traversal persists in 8.8.7. Precondition: target directory submission form must contain a file-type custom field. Impact: authenticated (Subscriber) arbitrary file MOVE/rename; source can be any existing file (file_exists gate only); placement offset-constrained (source & target share $value) -> integrity/DoS + conditional exposure, not clean RCE (temp upload blocks .php via wp_handle_upload).",
+  "cve_related": "CVE-2025-10488 (incomplete-fix variant)",
+  "reachability": "subscriber (REST API V2 create_item; publish_at_biz_dirs default-granted)"
+}

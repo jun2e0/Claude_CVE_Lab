@@ -1,0 +1,60 @@
+{
+  "id": "6b83649b82fcdacd",
+  "target": "directorist",
+  "version": "8.8.7",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/helper-functions.php",
+  "line": 3786,
+  "code": "return call_user_func( $sanitizer, Helper::maybe_json( $input_data, $return_first_item ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $input_data)]: taint reaches call_user_func",
+  "diff": "--- a/includes/helper-functions.php\n+++ b/includes/helper-functions.php\n@@ -3786 +3786 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $sanitizer ) + allowlist\n return call_user_func( $sanitizer, Helper::maybe_json( $input_data, $return_first_item ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $input_data)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a769533dadd652aa38f52937ddbb12937f58e7782d0c44707785bbbebb7cf885",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:23:04.778446+00:00",
+  "updated_at": "2026-07-24T08:02:47.374541+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.374551+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: (non-rename candidates) 'include' template loads use filter/code-derived paths (trait-uri-helper; $args is template DATA not the path); call_user_func $sanitizer is a fixed function param (directorist_maybe_json default 'directorist_clean'); register/login/custom_field_search AJAX are by-design public or nonce+esc'd; setup-wizard/list-table XSS are esc_attr'd/admin; REST Location header = internal rest_url(). The one REAL bug (rename path traversal, submission-controller:200) is recorded Confirmed separately."
+    }
+  ],
+  "manual_review": "R28: (non-rename candidates) 'include' template loads use filter/code-derived paths (trait-uri-helper; $args is template DATA not the path); call_user_func $sanitizer is a fixed function param (directorist_maybe_json default 'directorist_clean'); register/login/custom_field_search AJAX are by-design public or nonce+esc'd; setup-wizard/list-table XSS are esc_attr'd/admin; REST Location header = internal rest_url(). The one REAL bug (rename path traversal, submission-controller:200) is recorded Confirmed separately."
+}

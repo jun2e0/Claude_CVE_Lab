@@ -1,0 +1,60 @@
+{
+  "id": "cf9e853878154e9a",
+  "target": "pexlechris-adminer",
+  "version": "4.3.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/adminer.php",
+  "line": 6490,
+  "code": "checkbox(\"error_stops\",1,($_POST?$_POST[\"error_stops\"]:isset($_GET[\"import\"])||$_GET[\"error_stops\"]),lang(170)).\"\\n\",checkbox(\"only_errors\",1,($_POST?$_POST[\"only_errors\"]:isset($_GET[\"import\"])||$_GET[\"only_errors\"]),lang(171)).\"\\n\",input_token();if(!isset($_GET[\"import\"])&&$Kd){print_fieldset(\"history\",lang(172),$_GET[\"history\"]!=\"\");for($X=end($Kd);$X;$X=prev($Kd)){$y=key($Kd);list($hh,$Ti,$sc)=$X;echo'<a href=\"'.h(ME.\"sql=&history=$y\").'\">'.lang(12).\"</a>\".\" <span class='time' title='\".@date('Y-m-d',$Ti).\"'>\".@date(\"H:i:s\",$Ti).\"</span>\".\" <code class='jush-\".JUSH.\"'>\".shorten_utf8(ltrim(str_replace(\"\\n\",\" \",str_replace(\"\\r\",\"\",preg_replace(\"~^(#|$Ue).*~m\",'',$hh)))),80,\"</code>\").($sc?\" <span class='time'>($sc)</span>\":\"\").\"<br>\\n\";}echo\"<input type='submit' name='clear' value='\".lang(173).\"'>\\n\",\"<a href='\".h(ME.\"sql=&history=all\").\"'>\".lang(174).\"</a>\\n\",\"</div></fieldset>\\n\";}echo'</form>",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/adminer.php\n+++ b/inc/adminer.php\n@@ -6490 +6490 @@\n+// FIX: esc_html( $_POST )   /* or esc_attr / wp_kses_post depending on context */\n checkbox(\"error_stops\",1,($_POST?$_POST[\"error_stops\"]:isset($_GET[\"import\"])||$_GET[\"error_stops\"]),lang(170)).\"\\n\",checkbox(\"only_errors\",1,($_POST?$_POST[\"only_errors\"]:isset($_GET[\"import\"])||$_GET[\"only_errors\"]),lang(171)).\"\\n\",input_token();if(!isset($_GET[\"import\"])&&$Kd){print_fieldset(\"history\",lang(172),$_GET[\"history\"]!=\"\");for($X=end($Kd);$X;$X=prev($Kd)){$y=key($Kd);list($hh,$Ti,$sc)=$X;echo'<a href=\"'.h(ME.\"sql=&history=$y\").'\">'.lang(12).\"</a>\".\" <span class='time' title='\".@date('Y-m-d',$Ti).\"'>\".@date(\"H:i:s\",$Ti).\"</span>\".\" <code class='jush-\".JUSH.\"'>\".shorten_utf8(ltrim(str_replace(\"\\n\",\" \",str_replace(\"\\r\",\"\",preg_replace(\"~^(#|$Ue).*~m\",'',$hh)))),80,\"</code>\").($sc?\" <span class='time'>($sc)</span>\":\"\").\"<br>\\n\";}echo\"<input type='submit' name='clear' value='\".lang(173).\"'>\\n\",\"<a href='\".h(ME.\"sql=&history=all\").\"'>\".lang(174).\"</a>\\n\",\"</div></fieldset>\\n\";}echo'</form>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c2c5f1ecc0fd568a9f7e23095919ba690299f50943459e204c430fd7ed8473b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T07:18:45.117441+00:00",
+  "updated_at": "2026-07-24T08:02:47.503218+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:02:47.503228+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+    }
+  ],
+  "manual_review": "R28: 128 candidates all inside VENDORED Adminer (inc/adminer.php, obfuscated single-file DB tool). Access gated by have_current_user_access_to_pexlechris_adminer()=current_user_can(manage_options/manage_wp_adminer); Adminer only included for admins (pexlechris-adminer.php:116/137, else no-access branch). Admin-only DB tool -> self-XSS meaningless."
+}
