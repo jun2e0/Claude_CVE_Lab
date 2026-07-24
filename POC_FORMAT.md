@@ -74,6 +74,7 @@ poc/
      - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
+- **⚠ 두 섹션(A=WPScan, B=Patchstack) 모두 항상 폼의 모든 필드를 빠짐없이 채운다 (2026-07-24 사용자 지시).** venue 판단(WPScan이 맞다/Patchstack 스코프 밖이다)이 **어느 한 섹션을 축약하거나 "reference only"로 비우는 근거가 되어선 안 된다.** 사용자가 제출처를 직접 고르므로, 둘 다 그대로 폼에 옮겨 담을 수 있는 완전한 상태여야 한다. venue 안내는 상단 `VENUE` 노트에만 두고 — 그 판단 때문에 `Vulnerability title`/`How to reproduce`/`Additional information` 같은 **필수 필드를 누락하지 말 것.** (실패 사례: quick-adsense payment bypass submit.md 에서 "Patchstack은 mVDP 참고용"이라 보고 B 섹션의 `How to reproduce`·`Vulnerability title`을 뺐다가 지적받음.) 필수 필드 순서 — WPScan §3-3-5, Patchstack §3-3 하단 참고.
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
 - **제출처 선택 — Patchstack 바운티 스코프 (2026-06-01 개정, 폼 직접 확인 2026-07-24):** Patchstack **유료 바운티**는 매우 좁다. 우리가 뽑는 "인증된 저임팩트 미인가" 류는 대부분 **스코프 밖**이니 헷갈리지 말 것.
   - **권한(Pre-requisite) — 폼이 직접 하드블록한다 (2026-07-24 DOM 실측, 사용자 지적으로 재확인):** 드롭다운에 항목은 10개가 렌더되지만 **선택 가능한 건 앞 4개뿐**이다.
