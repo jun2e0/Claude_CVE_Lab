@@ -1,0 +1,61 @@
+{
+  "id": "39ee1db825279ccf",
+  "target": "clp-varnish-cache",
+  "version": "1.1.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class.varnish-cache-manager.php",
+  "line": 49,
+  "code": "$cache_settings = @json_decode(file_get_contents($settings_file), true);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/class.varnish-cache-manager.php\n+++ b/class.varnish-cache-manager.php\n@@ -49 +49 @@\n+                // FIX: use an allowlist; validate_file($cache_settings) and restrict to a known base dir\n                 $cache_settings = @json_decode(file_get_contents($settings_file), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "434fd724b5797e429d27b6a25ab48a64b15a38dd344d517f9cc9d2d860e31fca",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T05:39:36.188582+00:00",
+  "updated_at": "2026-07-24T05:57:14.407493+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T05:57:14.407513+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Varnish purge issues a request to the site's own configured Varnish host (fixed/admin-configured), on the admin cache screen; not attacker-host-controlled SSRF."
+    }
+  ],
+  "manual_review": "Varnish purge issues a request to the site's own configured Varnish host (fixed/admin-configured), on the admin cache screen; not attacker-host-controlled SSRF."
+}

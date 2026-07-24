@@ -1,0 +1,60 @@
+{
+  "id": "e81e49f0952a9702",
+  "target": "wp-full-stripe-free",
+  "version": "8.5.2",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/wpfs-main.php",
+  "line": 770,
+  "code": "$this->logger->debug( __FUNCTION__, 'popupFormSubmit=' . print_r( $popupFormSubmit, true ) );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/wpfs-main.php\n+++ b/includes/wpfs-main.php\n@@ -770 +770 @@\n+// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n $this->logger->debug( __FUNCTION__, 'popupFormSubmit=' . print_r( $popupFormSubmit, true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "91fe0bf9c1665eae1081bdc044c259ba3f37f7302fec3d239871029318363a7d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T05:40:12.972602+00:00",
+  "updated_at": "2026-07-24T05:57:29.361870+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T05:57:29.361887+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Main bootstrap / public checkout form; the charge is created and confirmed server-side against Stripe."
+    }
+  ],
+  "manual_review": "Main bootstrap / public checkout form; the charge is created and confirmed server-side against Stripe."
+}

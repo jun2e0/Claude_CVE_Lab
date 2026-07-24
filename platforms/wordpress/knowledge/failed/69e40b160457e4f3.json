@@ -1,0 +1,60 @@
+{
+  "id": "69e40b160457e4f3",
+  "target": "quick-adsense-reloaded",
+  "version": "3.0.4",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/render-ad-functions.php",
+  "line": 1056,
+  "code": "setcookie('wp_quads_carousel_'.$id, json_encode($cads_list), time() + (86400 * 30), \"/\"); // 86400 = 1 day",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/includes/render-ad-functions.php\n+++ b/includes/render-ad-functions.php\n@@ -1056 +1056 @@\n+// FIX: strip CR/LF and sanitize before header( $id )\n setcookie('wp_quads_carousel_'.$id, json_encode($cads_list), time() + (86400 * 30), \"/\"); // 86400 = 1 day\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0e5b4f4dd2e8af4252b64d747a51b4241d5bbca22c4267e244b263d6dd46fb59",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T05:37:37.509700+00:00",
+  "updated_at": "2026-07-24T05:56:32.077854+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T05:56:32.077870+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Ad rendering/output from admin-configured ad units; not a request-controlled sink at a privilege boundary."
+    }
+  ],
+  "manual_review": "Ad rendering/output from admin-configured ad units; not a request-controlled sink at a privilege boundary."
+}

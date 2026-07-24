@@ -1,0 +1,53 @@
+{
+  "id": "32265175629b5a5e",
+  "target": "quick-adsense-reloaded",
+  "version": "3.0.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:quads_submit_disablead_form",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/ad-selling-helper.php",
+  "line": 2781,
+  "code": "wp_ajax_quads_submit_disablead_form -> quads_handle_submit_disablead_form()",
+  "source": "",
+  "sink": "authed-ajax:quads_submit_disablead_form",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=yes. Authenticated ajax quads_handle_submit_disablead_form() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax quads_handle_submit_disablead_form() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0e5b4f4dd2e8af4252b64d747a51b4241d5bbca22c4267e244b263d6dd46fb59",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T05:37:37.635863+00:00",
+  "updated_at": "2026-07-24T05:56:25.463818+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T05:56:25.463836+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design ad-selling endpoints other than the confirmed :173 bypass: quads_handle_ad_buy_form_submission does unauth wp_create_user (subscriber, the feature's intended buyer registration) + wp_handle_upload restricted to default mime types (no .php); the price is server-computed via quads_validate_ad_buy_campaign and the $wpdb->insert is parameterized; quads_verify_paystack_payment actually verifies against Paystack's API; quads_redeem_coupon only reports a discount. These are recorded under the confirmed finding, not separately."
+    }
+  ],
+  "manual_review": "By-design ad-selling endpoints other than the confirmed :173 bypass: quads_handle_ad_buy_form_submission does unauth wp_create_user (subscriber, the feature's intended buyer registration) + wp_handle_upload restricted to default mime types (no .php); the price is server-computed via quads_validate_ad_buy_campaign and the $wpdb->insert is parameterized; quads_verify_paystack_payment actually verifies against Paystack's API; quads_redeem_coupon only reports a discount. These are recorded under the confirmed finding, not separately."
+}

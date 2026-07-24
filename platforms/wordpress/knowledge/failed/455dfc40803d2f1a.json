@@ -1,0 +1,52 @@
+{
+  "id": "455dfc40803d2f1a",
+  "target": "flexible-elementor-panel",
+  "version": "2.6.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:fep_reset_options",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/settings/tabs/debug.php",
+  "line": 18,
+  "code": "fep_reset_options -> delete_row_sql()",
+  "source": "",
+  "sink": "unauth-ajax:fep_reset_options",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler delete_row_sql() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['fep-nonce-admin'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler delete_row_sql() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['fep-nonce-admin'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "40927dea32bea02154bc2456e3dca674e64e35ed338807fc03c5a6bb4fdf4b1f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T05:37:21.059197+00:00",
+  "updated_at": "2026-07-24T05:56:39.257676+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T05:56:39.257697+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fep_reset_options / fep_get_options are registered wp_ajax_nopriv_ and delete/read the plugin's own options with only a nonce, BUT the 'fep-nonce-admin' nonce is enqueued solely on the FEP settings page (via load-{page} -> enqueue_fep_admin), and that submenu page requires 'manage_options'. A low-priv user cannot load it or obtain the nonce, so this is admin-only (an admin can reset the plugin's own options anyway). LANDMINE: the nopriv registrations should be removed - if the vendor ever prints fep-nonce-admin below admin, delete_row_sql becomes an unauthenticated options wipe."
+    }
+  ],
+  "manual_review": "fep_reset_options / fep_get_options are registered wp_ajax_nopriv_ and delete/read the plugin's own options with only a nonce, BUT the 'fep-nonce-admin' nonce is enqueued solely on the FEP settings page (via load-{page} -> enqueue_fep_admin), and that submenu page requires 'manage_options'. A low-priv user cannot load it or obtain the nonce, so this is admin-only (an admin can reset the plugin's own options anyway). LANDMINE: the nopriv registrations should be removed - if the vendor ever prints fep-nonce-admin below admin, delete_row_sql becomes an unauthenticated options wipe."
+}

@@ -1,0 +1,70 @@
+{
+  "id": "e3dba40e16f2451c",
+  "target": "quick-adsense-reloaded",
+  "version": "3.0.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via init:quads_authorize_payment_success (payment bypass)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/ad-selling-helper.php",
+  "line": 173,
+  "code": "function quads_authorize_payment_success(){ if(!is_user_logged_in()) return false; if(!wp_verify_nonce($_GET['security'],'quads_submit_ad_buy_form_success')) return false; if($_GET['status']=='success' && ...){ ... $wpdb->update($t, ['payment_status'=>'paid'], ['id'=>$order_id,'user_id'=>$user->ID]); } }",
+  "source": "manual-diagnosis",
+  "sink": "init:quads_authorize_payment_success (payment bypass)",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Payment bypass / business-logic auth flaw. The order is marked paid on a client-controlled GET parameter with no gateway verification; the gating nonce is issued to the buyer by the plugin's own buy-form response. Affects Stripe/Paystack/Authorize.net (not PayPal). Feature is default-on and auto-registers anonymous buyers. CONFIRMED end-to-end in the lab (round 26). quads_authorize_payment_success() (includes/ad-selling-helper.php:173, hooked to 'init') marks an ad-buy order payment_status='paid' based purely on the CLIENT-CONTROLLED $_GET['status']=='success' (plus $_GET[refId/user_id/ad_slot_id] and a 'quads_submit_ad_buy_form_success' nonce), with NO server-side payment verification of any kind - it never calls the gateway, never checks the amount, never confirms a transaction. The plugin's own buy-form response hands the buyer the exact success_link (containing status=success + a valid nonce) BEFORE payment: it is built at :2322 (Stripe), :2373 (Paystack) and :2611/:2168 (Authorize.net). Only the PayPal gateway is safe (it uses a server-to-server IPN, and its return URL carries only status=success without the required refId/user_id/security). The ad-selling feature is ON BY DEFAULT (quads_settings['sellable_ads'] defaults to true), and its buy form auto-registers anonymous buyers as subscribers, so the whole chain is reachable from an unauthenticated start on a site using Stripe/Paystack/Authorize.net. Lab evidence: order 1 (payment_status='pending') for subscriber rtadbuyer26 -> logged in, obtained the success nonce the plugin issues to the buyer, GET /?status=success&ad_slot_id=85&refId=1&user_id=28&security=<nonce> (NO payment) -> order 1 flipped to payment_status='paid' (payment_response overwritten, losing expected_amount). Differential control: a fresh order 3 hit with security=deadbeef stayed 'pending'; the same URL with the valid nonce flipped it to 'paid'. So the nonce is the sole gate and it is attacker-obtainable. Impact: obtain paid ad placements for free (financial/business-logic bypass). Also present (by-design, lower value): the buy form does unauth wp_create_user (subscriber, bypassing users_can_register) and an unauth wp_handle_upload restricted to default mime types. VENUE: Patchstack excludes payment bypass (mVDP only) -> WPScan.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "evidence": "CONFIRMED end-to-end in the lab (round 26). quads_authorize_payment_success() (includes/ad-selling-helper.php:173, hooked to 'init') marks an ad-buy order payment_status='paid' based purely on the CLIENT-CONTROLLED $_GET['status']=='success' (plus $_GET[refId/user_id/ad_slot_id] and a 'quads_submit_ad_buy_form_success' nonce), with NO server-side payment verification of any kind - it never calls the gateway, never checks the amount, never confirms a transaction. The plugin's own buy-form response hands the buyer the exact success_link (containing status=success + a valid nonce) BEFORE payment: it is built at :2322 (Stripe), :2373 (Paystack) and :2611/:2168 (Authorize.net). Only the PayPal gateway is safe (it uses a server-to-server IPN, and its return URL carries only status=success without the required refId/user_id/security). The ad-selling feature is ON BY DEFAULT (quads_settings['sellable_ads'] defaults to true), and its buy form auto-registers anonymous buyers as subscribers, so the whole chain is reachable from an unauthenticated start on a site using Stripe/Paystack/Authorize.net. Lab evidence: order 1 (payment_status='pending') for subscriber rtadbuyer26 -> logged in, obtained the success nonce the plugin issues to the buyer, GET /?status=success&ad_slot_id=85&refId=1&user_id=28&security=<nonce> (NO payment) -> order 1 flipped to payment_status='paid' (payment_response overwritten, losing expected_amount). Differential control: a fresh order 3 hit with security=deadbeef stayed 'pending'; the same URL with the valid nonce flipped it to 'paid'. So the nonce is the sole gate and it is attacker-obtainable. Impact: obtain paid ad placements for free (financial/business-logic bypass). Also present (by-design, lower value): the buy form does unauth wp_create_user (subscriber, bypassing users_can_register) and an unauth wp_handle_upload restricted to default mime types. VENUE: Patchstack excludes payment bypass (mVDP only) -> WPScan."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "at": "2026-07-24",
+    "engine": "dynamic",
+    "evidence": "CONFIRMED end-to-end in the lab (round 26). quads_authorize_payment_success() (includes/ad-selling-helper.php:173, hooked to 'init') marks an ad-buy order payment_status='paid' based purely on the CLIENT-CONTROLLED $_GET['status']=='success' (plus $_GET[refId/user_id/ad_slot_id] and a 'quads_submit_ad_buy_form_success' nonce), with NO server-side payment verification of any kind - it never calls the gateway, never checks the amount, never confirms a transaction. The plugin's own buy-form response hands the buyer the exact success_link (containing status=success + a valid nonce) BEFORE payment: it is built at :2322 (Stripe), :2373 (Paystack) and :2611/:2168 (Authorize.net). Only the PayPal gateway is safe (it uses a server-to-server IPN, and its return URL carries only status=success without the required refId/user_id/security). The ad-selling feature is ON BY DEFAULT (quads_settings['sellable_ads'] defaults to true), and its buy form auto-registers anonymous buyers as subscribers, so the whole chain is reachable from an unauthenticated start on a site using Stripe/Paystack/Authorize.net. Lab evidence: order 1 (payment_status='pending') for subscriber rtadbuyer26 -> logged in, obtained the success nonce the plugin issues to the buyer, GET /?status=success&ad_slot_id=85&refId=1&user_id=28&security=<nonce> (NO payment) -> order 1 flipped to payment_status='paid' (payment_response overwritten, losing expected_amount). Differential control: a fresh order 3 hit with security=deadbeef stayed 'pending'; the same URL with the valid nonce flipped it to 'paid'. So the nonce is the sole gate and it is attacker-obtainable. Impact: obtain paid ad placements for free (financial/business-logic bypass). Also present (by-design, lower value): the buy form does unauth wp_create_user (subscriber, bypassing users_can_register) and an unauth wp_handle_upload restricted to default mime types. VENUE: Patchstack excludes payment bypass (mVDP only) -> WPScan."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-24T05:56:23.178962+00:00",
+  "updated_at": "2026-07-24T05:56:29.936125+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T05:56:23.977292+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "CONFIRMED end-to-end in the lab (round 26). quads_authorize_payment_success() (includes/ad-selling-helper.php:173, hooked to 'init') marks an ad-buy order payment_status='paid' based purely on the CLIENT-CONTROLLED $_GET['status']=='success' (plus $_GET[refId/user_id/ad_slot_id] and a 'quads_submit_ad_buy_form_success' nonce), with NO server-side payment verification of any kind - it never calls the gateway, never checks the amount, never confirms a transaction. The plugin's own buy-form response hands the buyer the exact success_link (containing status=success + a valid nonce) BEFORE payment: it is built at :2322 (Stripe), :2373 (Paystack) and :2611/:2168 (Authorize.net). Only the PayPal gateway is safe (it uses a server-to-server IPN, and its return URL carries only status=success without the required refId/user_id/security). The ad-selling feature is ON BY DEFAULT (quads_settings['sellable_ads'] defaults to true), and its buy form auto-registers anonymous buyers as subscribers, so the whole chain is reachable from an unauthenticated start on a site using Stripe/Paystack/Authorize.net. Lab evidence: order 1 (payment_status='pending') for subscriber rtadbuyer26 -> logged in, obtained the success nonce the plugin issues to the buyer, GET /?status=success&ad_slot_id=85&refId=1&user_id=28&security=<nonce> (NO payment) -> order 1 flipped to payment_status='paid' (payment_response overwritten, losing expected_amount). Differential control: a fresh order 3 hit with security=deadbeef stayed 'pending'; the same URL with the valid nonce flipped it to 'paid'. So the nonce is the sole gate and it is attacker-obtainable. Impact: obtain paid ad placements for free (financial/business-logic bypass). Also present (by-design, lower value): the buy form does unauth wp_create_user (subscriber, bypassing users_can_register) and an unauth wp_handle_upload restricted to default mime types. VENUE: Patchstack excludes payment bypass (mVDP only) -> WPScan."
+    },
+    {
+      "at": "2026-07-24T05:56:29.936142+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design ad-selling endpoints other than the confirmed :173 bypass: quads_handle_ad_buy_form_submission does unauth wp_create_user (subscriber, the feature's intended buyer registration) + wp_handle_upload restricted to default mime types (no .php); the price is server-computed via quads_validate_ad_buy_campaign and the $wpdb->insert is parameterized; quads_verify_paystack_payment actually verifies against Paystack's API; quads_redeem_coupon only reports a discount. These are recorded under the confirmed finding, not separately."
+    },
+    {
+      "at": "2026-07-24",
+      "engine": "manual",
+      "verdict": "restore",
+      "evidence": "restored to Confirmed; the round-26 FP-by-file loop had wrongly swept the confirmed :173 finding"
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

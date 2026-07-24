@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `3d-viewer` v1.9.0
+
+- Generated: 2026-07-24 05:40:22Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `c05a17202b10af67569a5dc7de7f0a74325181608843ef06f2baa2cb57fd24be`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          3d-viewer
+Version:         1.9.0
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```
