@@ -1,0 +1,50 @@
+{
+  "id": "3131e55e137acfe8",
+  "target": "custom-facebook-feed",
+  "version": "4.9.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:disable_instagram_oembed",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/Admin/CFF_oEmbeds.php",
+  "line": 54,
+  "code": "wp_ajax_disable_instagram_oembed -> disable_instagram_oembed()",
+  "source": "",
+  "sink": "authed-ajax:disable_instagram_oembed",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax disable_instagram_oembed() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax disable_instagram_oembed() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "452298713b1b74adcf83cbf7543e40654efa546c55fb7e718fba0120d40b733b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:53:45.963598+00:00",
+  "updated_at": "2026-07-24T16:06:10.254384+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.254393+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R36: cff_import_settings_json / cff_export_settings_json both gate on check_ajax_referer('cff_admin_nonce') + current_user_can(manage_custom_facebook_feed_options|manage_options); import validates .js"
+    }
+  ],
+  "manual_review": "R36: cff_import_settings_json / cff_export_settings_json both gate on check_ajax_referer('cff_admin_nonce') + current_user_can(manage_custom_facebook_feed_options|manage_options); import validates .json ext then import_feed (json, not unserialize); export filename derived from DB feed_name; oEmbed disable handlers = nil admin toggles; CFF_Source echo is admin feed-builder context. FP."
+}

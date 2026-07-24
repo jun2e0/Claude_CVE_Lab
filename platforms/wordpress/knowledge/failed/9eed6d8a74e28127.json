@@ -1,0 +1,61 @@
+{
+  "id": "9eed6d8a74e28127",
+  "target": "pretty-link",
+  "version": "4.0.11",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Rest/Controllers/LinksController.php",
+  "line": 182,
+  "code": "(array) ($request->get_param('include') ?: [])",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/src/Rest/Controllers/LinksController.php\n+++ b/src/Rest/Controllers/LinksController.php\n@@ -182 +182 @@\n+                // FIX: use an allowlist; validate_file($request) and restrict to a known base dir\n                 (array) ($request->get_param('include') ?: [])\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8fbebc74aa6ab36b6f181b7c9e441cd260a9254791f00d7112836c629818726f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:54:39.571177+00:00",
+  "updated_at": "2026-07-24T16:06:10.274455+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.274466+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R36: Engine wp_redirect/header('Location') is the by-design link-shortener redirect (target CRLF-stripped); the REST /links index is gated by current_user_can(Page::capability()) and builds SQL with s"
+    }
+  ],
+  "manual_review": "R36: Engine wp_redirect/header('Location') is the by-design link-shortener redirect (target CRLF-stripped); the REST /links index is gated by current_user_can(Page::capability()) and builds SQL with safeOrderBy() allowlist + order ASC/DESC ternary + include cast to intval + prepared WHERE params. No SQLi, no low-priv reach. FP."
+}

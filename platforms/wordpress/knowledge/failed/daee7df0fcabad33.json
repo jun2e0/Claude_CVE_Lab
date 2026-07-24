@@ -1,0 +1,60 @@
+{
+  "id": "daee7df0fcabad33",
+  "target": "ultimate-member",
+  "version": "2.12.1",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/core/class-password.php",
+  "line": 681,
+  "code": "public function setcookie( $name, $value = '', $expire = 0, $path = '' ) {",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/core/class-password.php\n+++ b/includes/core/class-password.php\n@@ -681 +681 @@\n+\t\t// FIX: strip CR/LF and sanitize before header( $name )\n \t\tpublic function setcookie( $name, $value = '', $expire = 0, $path = '' ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8ff762feaa7dc40b4b99617da4c019c60d31cc9f8a8dd21c39cace3341c41e71",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:55:54.317968+00:00",
+  "updated_at": "2026-07-24T16:06:10.288192+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.288203+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R36: call_user_func(ajax_select_options) is gated by check_ajax_nonce + admin-configured allowed_choice_callbacks allowlist (in_array strict) + is_source_blacklisted -- the patched form of UM's histor"
+    }
+  ],
+  "manual_review": "R36: call_user_func(ajax_select_options) is gated by check_ajax_nonce + admin-configured allowed_choice_callbacks allowlist (in_array strict) + is_source_blacklisted -- the patched form of UM's historical arbitrary-callback RCE. um_request_user_data operates only on get_current_user_id()'s own email via WP's wp_create_user_request + wp_send_user_request double-opt-in confirmation email (no IDOR). Redirect helpers (um_redirect_home/um_js_redirect) take URL from a filter/home_url or a function param, JS path is esc_js'd. class-password setcookie is the standard WP reset-password cookie flow. All FP."
+}

@@ -1,0 +1,64 @@
+{
+  "id": "8ed2fe64862652e2",
+  "target": "optimole-wp",
+  "version": "4.2.10",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "inc/logger.php",
+  "line": 241,
+  "code": "echo $logs;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/inc/logger.php\n+++ b/inc/logger.php\n@@ -241 +241 @@\n+// FIX: esc_html( $logs )   /* or esc_attr / wp_kses_post depending on context */\n echo $logs;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "073dfade8e8f586680b1199a64d84157e2fbd6aa770fb8175a89528f8919a31f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:56:27.207779+00:00",
+  "updated_at": "2026-07-24T16:06:10.272070+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.272080+00:00",
+      "engine": "manual",
+      "verdict": "likely_true_positive",
+      "evidence": "R36 MANUAL REVIEW -> LIKELY TRUE POSITIVE (low severity broken access control / missing authorization). wp_ajax_optml_fetch_logs (inc/logger.php:216 fetch_logs_ajax_handler) is registered UNCONDITIONALLY at plugin load (optimole-wp.php:112 optml() -> Optml_Main::instance() -> Optml_Media_Offload::in"
+    }
+  ],
+  "manual_review": "R36 MANUAL REVIEW -> LIKELY TRUE POSITIVE (low severity broken access control / missing authorization). wp_ajax_optml_fetch_logs (inc/logger.php:216 fetch_logs_ajax_handler) is registered UNCONDITIONALLY at plugin load (optimole-wp.php:112 optml() -> Optml_Main::instance() -> Optml_Media_Offload::instance():147 -> Optml_Logger::instance() constructor:66, BEFORE the is_connected() check). It is a wp_ajax_ (authenticated, no nopriv) action gated ONLY by wp_verify_nonce($_REQUEST['nonce'],'wp_rest') with NO current_user_can check. The 'wp_rest' nonce is a CSRF token any logged-in user (incl. Subscriber) possesses. type is allowlisted to offload/rollback (no arbitrary file read); output is nl2br(esc_textarea()) so NOT XSS. Impact: a Subscriber can read wp-content/uploads/optimole-logs/{offload,rollback}.log = image-offload operational logs (attachment IDs, offload/rollback status, error/exception strings incl. possible file paths). NO API keys/credentials/other-user PII. Low severity info-disclosure (CVSS ~4.3 AV:N/AC:L/PR:L/UI:N/C:L/I:N/A:N); only meaningful on sites with offload enabled (logs populated). NOT dynamically confirmed yet.",
+  "manual_verdict": "likely_true_positive_bac",
+  "vuln_type": "broken_access_control",
+  "severity": "low",
+  "reachability": "authenticated Subscriber (wp_ajax_optml_fetch_logs, wp_rest nonce, no cap check)"
+}

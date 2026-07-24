@@ -1,0 +1,60 @@
+{
+  "id": "08612427d3e1680c",
+  "target": "ultimate-member",
+  "version": "2.12.1",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/um-short-functions.php",
+  "line": 633,
+  "code": "exit( wp_redirect( $url ) );",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/um-short-functions.php\n+++ b/includes/um-short-functions.php\n@@ -633 +633 @@\n+\t// FIX: esc_html( $url )   /* or esc_attr / wp_kses_post depending on context */\n \texit( wp_redirect( $url ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8ff762feaa7dc40b4b99617da4c019c60d31cc9f8a8dd21c39cace3341c41e71",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:55:54.362378+00:00",
+  "updated_at": "2026-07-24T16:06:10.244732+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.244745+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R36: call_user_func(ajax_select_options) is gated by check_ajax_nonce + admin-configured allowed_choice_callbacks allowlist (in_array strict) + is_source_blacklisted -- the patched form of UM's histor"
+    }
+  ],
+  "manual_review": "R36: call_user_func(ajax_select_options) is gated by check_ajax_nonce + admin-configured allowed_choice_callbacks allowlist (in_array strict) + is_source_blacklisted -- the patched form of UM's historical arbitrary-callback RCE. um_request_user_data operates only on get_current_user_id()'s own email via WP's wp_create_user_request + wp_send_user_request double-opt-in confirmation email (no IDOR). Redirect helpers (um_redirect_home/um_js_redirect) take URL from a filter/home_url or a function param, JS path is esc_js'd. class-password setcookie is the standard WP reset-password cookie flow. All FP."
+}

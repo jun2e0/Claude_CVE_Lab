@@ -1,0 +1,66 @@
+{
+  "id": "2082b8b53660ce7f",
+  "target": "custom-facebook-feed",
+  "version": "4.9.0",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/Admin/CFF_Global_Settings.php",
+  "line": 550,
+  "code": "header('Content-disposition: attachment; filename = \"' . $filename . '\";');",
+  "source": "",
+  "sink": "header",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/Admin/CFF_Global_Settings.php\n+++ b/inc/Admin/CFF_Global_Settings.php\n@@ -550 +550 @@\n+\t\t\t// FIX: strip CR/LF and sanitize before header( $filename )\n \t\t\theader('Content-disposition: attachment; filename = \"' . $filename . '\";');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "452298713b1b74adcf83cbf7543e40654efa546c55fb7e718fba0120d40b733b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T15:53:45.909432+00:00",
+  "updated_at": "2026-07-24T16:06:10.250858+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T16:06:10.250870+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R36: cff_import_settings_json / cff_export_settings_json both gate on check_ajax_referer('cff_admin_nonce') + current_user_can(manage_custom_facebook_feed_options|manage_options); import validates .js"
+    }
+  ],
+  "manual_review": "R36: cff_import_settings_json / cff_export_settings_json both gate on check_ajax_referer('cff_admin_nonce') + current_user_can(manage_custom_facebook_feed_options|manage_options); import validates .json ext then import_feed (json, not unserialize); export filename derived from DB feed_name; oEmbed disable handlers = nil admin toggles; CFF_Source echo is admin feed-builder context. FP."
+}
