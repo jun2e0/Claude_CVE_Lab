@@ -1,0 +1,52 @@
+{
+  "id": "087709d31f74edad",
+  "target": "easy-paypal-donation",
+  "version": "1.5.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpedon-ppcp-order-finalize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/Base/PpcpController.php",
+  "line": 23,
+  "code": "wp_ajax_wpedon-ppcp-order-finalize -> order_finalize_ajax()",
+  "source": "",
+  "sink": "authed-ajax:wpedon-ppcp-order-finalize",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax order_finalize_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax order_finalize_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1232d7b8c9598172df6e057858f6885b07d9f6ec4a85eeaf1f075c32d7f2fea1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T03:21:00.406627+00:00",
+  "updated_at": "2026-07-24T03:32:27.444786+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T03:32:27.444801+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design anonymous donation checkout. wpedon-ppcp-order-create / -finalize are nopriv because a donor is not logged in; they verify the public frontend nonce 'wpedon-frontend-request' and the actual money movement is performed server-side through PayPal's Commerce Platform API. The donation amount coming from $_POST is the feature (the donor chooses it), not a tampering primitive. The onboarding/disconnect/capture actions are wp_ajax_ only and their nonce is minted in the admin setup modal."
+    }
+  ],
+  "manual_review": "By-design anonymous donation checkout. wpedon-ppcp-order-create / -finalize are nopriv because a donor is not logged in; they verify the public frontend nonce 'wpedon-frontend-request' and the actual money movement is performed server-side through PayPal's Commerce Platform API. The donation amount coming from $_POST is the feature (the donor chooses it), not a tampering primitive. The onboarding/disconnect/capture actions are wp_ajax_ only and their nonce is minted in the admin setup modal."
+}

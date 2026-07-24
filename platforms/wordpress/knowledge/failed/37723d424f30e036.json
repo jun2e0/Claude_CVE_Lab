@@ -1,0 +1,58 @@
+{
+  "id": "37723d424f30e036",
+  "target": "ba-book-everything",
+  "version": "1.8.26",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/class-babe-prices.php",
+  "line": 949,
+  "code": "$rates = $wpdb->get_results(\"SELECT rate_id, rate_order FROM \".self::$table_rate.\" WHERE booking_obj_id = \".absint($_POST['post_id']).\" ORDER BY rate_order ASC\", ARRAY_A);",
+  "source": "$_POST",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/class-babe-prices.php\n+++ b/includes/class-babe-prices.php\n@@ -949 +949 @@\n+             // FIX: $wpdb->prepare( \"... WHERE col = %s\", $rates )   /* never interpolate raw */\n              $rates = $wpdb->get_results(\"SELECT rate_id, rate_order FROM \".self::$table_rate.\" WHERE booking_obj_id = \".absint($_POST['post_id']).\" ORDER BY rate_order ASC\", ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ccfc78977ff6e71b4469dc9546a9360f08650605818827205a9c2d05ff48f3ac",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T03:20:46.200829+00:00",
+  "updated_at": "2026-07-24T03:20:46.200843+00:00",
+  "attempts": 1,
+  "history": []
+}

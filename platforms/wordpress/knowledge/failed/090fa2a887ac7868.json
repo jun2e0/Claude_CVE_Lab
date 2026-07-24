@@ -1,0 +1,67 @@
+{
+  "id": "090fa2a887ac7868",
+  "target": "wp-editor",
+  "version": "1.2.9.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/WPEditorAjax.php",
+  "line": 125,
+  "code": "if ( file_get_contents( $real_file ) === $new_content ) {",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/WPEditorAjax.php\n+++ b/classes/WPEditorAjax.php\n@@ -125 +125 @@\n+\t\t\t\t\t\t\t// FIX: use an allowlist; validate_file($real_file) and restrict to a known base dir\n \t\t\t\t\t\t\tif ( file_get_contents( $real_file ) === $new_content ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7d94a1b38d72c3f07a67693f1b9527c5dcc39431db4aa4ecc2c34a2ec330d36b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T03:19:52.109588+00:00",
+  "updated_at": "2026-07-24T03:32:22.406031+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T03:32:22.406047+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_file / upload_file / ajax_folders all check edit_themes|edit_plugins plus check_ajax_referer. NOTE: save_settings is the one handler with a nonce but NO capability check, and its allow-list includes 'admin_page_roles', which is stored serialized and later unserialize()d - so it would be privesc + object injection IF the nonce were reachable. It is not: all four accepted nonces are minted in views/OLDsettings.php, rendered only by the settings page whose capability is $page_roles['settings'], defaulting to manage_options. Re-check this if the vendor ever widens where those nonces are printed."
+    }
+  ],
+  "manual_review": "save_file / upload_file / ajax_folders all check edit_themes|edit_plugins plus check_ajax_referer. NOTE: save_settings is the one handler with a nonce but NO capability check, and its allow-list includes 'admin_page_roles', which is stored serialized and later unserialize()d - so it would be privesc + object injection IF the nonce were reachable. It is not: all four accepted nonces are minted in views/OLDsettings.php, rendered only by the settings page whose capability is $page_roles['settings'], defaulting to manage_options. Re-check this if the vendor ever widens where those nonces are printed."
+}

@@ -1,0 +1,63 @@
+{
+  "id": "570e5f6c6461a9ff",
+  "target": "piotnet-addons-for-elementor",
+  "version": "2.4.37",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:pafe_posts_list",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/ajax-posts-list.php",
+  "line": 7,
+  "code": "pafe_posts_list -> pafe_posts_list()",
+  "source": "",
+  "sink": "unauth-ajax:pafe_posts_list",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler pafe_posts_list() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['pafe_free_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler pafe_posts_list() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['pafe_free_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "evidence": "CONFIRMED unauthenticated in the lab (round 23). pafe_posts_list is registered for wp_ajax_nopriv_ and its only gate is wp_verify_nonce(..., 'pafe_free_nonce'). That nonce is minted by wp_localize_script('pafe-widget-free', 'pafe_js_data', ...) in enqueue_scripts_widget(), hooked to 'elementor/frontend/after_register_scripts' - the FRONT END - so any anonymous visitor to a page using a PAFE widget reads it. Lab: anonymous GET / -> pafe_js_data={\"nonce\":\"e623446573\"}. The handler then puts attacker-controlled $_POST['post_type'] and $_POST['posts_per_page'] straight into new WP_Query(), forcing only post_status='publish'. WP_Query with an explicit post_type ignores publicly_queryable, so NON-PUBLIC custom post types are readable. Lab fixture: CPT rt_secret_entries registered public=false/publicly_queryable=false with 3 published records; anonymous front-end GET /?p=80&post_type=rt_secret_entries -> HTTP 404 (control), but the AJAX with post_type=rt_secret_entries and posts_per_page=-1 returned all 3 records - titles ('Donor record: kim@example.test' etc., i.e. PII) AND excerpts (RT-PAFE-LEAK-PROOF CARD_LAST4=4242 AMOUNT=250000, phone numbers). Differential control: same request without the nonce -> 'Nonce verification failed.' and no data. TEST NOTE worth keeping: with the default $term_id='' the handler appends a broken tax_query because in PHP 8 '' != 0 is TRUE, which makes the query return nothing - my first attempt looked like a false positive because of this. Passing term_id=0 avoids it. Judge by that, not by an empty first response. Contrast proving omission: the sibling handler pafe_product_tabs (inc/ajax-product-tab.php) hardcodes post_type='product' + post_status='publish' and is therefore safe."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "at": "2026-07-24",
+    "engine": "dynamic",
+    "evidence": "CONFIRMED unauthenticated in the lab (round 23). pafe_posts_list is registered for wp_ajax_nopriv_ and its only gate is wp_verify_nonce(..., 'pafe_free_nonce'). That nonce is minted by wp_localize_script('pafe-widget-free', 'pafe_js_data', ...) in enqueue_scripts_widget(), hooked to 'elementor/frontend/after_register_scripts' - the FRONT END - so any anonymous visitor to a page using a PAFE widget reads it. Lab: anonymous GET / -> pafe_js_data={\"nonce\":\"e623446573\"}. The handler then puts attacker-controlled $_POST['post_type'] and $_POST['posts_per_page'] straight into new WP_Query(), forcing only post_status='publish'. WP_Query with an explicit post_type ignores publicly_queryable, so NON-PUBLIC custom post types are readable. Lab fixture: CPT rt_secret_entries registered public=false/publicly_queryable=false with 3 published records; anonymous front-end GET /?p=80&post_type=rt_secret_entries -> HTTP 404 (control), but the AJAX with post_type=rt_secret_entries and posts_per_page=-1 returned all 3 records - titles ('Donor record: kim@example.test' etc., i.e. PII) AND excerpts (RT-PAFE-LEAK-PROOF CARD_LAST4=4242 AMOUNT=250000, phone numbers). Differential control: same request without the nonce -> 'Nonce verification failed.' and no data. TEST NOTE worth keeping: with the default $term_id='' the handler appends a broken tax_query because in PHP 8 '' != 0 is TRUE, which makes the query return nothing - my first attempt looked like a false positive because of this. Passing term_id=0 avoids it. Judge by that, not by an empty first response. Contrast proving omission: the sibling handler pafe_product_tabs (inc/ajax-product-tab.php) hardcodes post_type='product' + post_status='publish' and is therefore safe."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "393d1ee669e105348a455032e820a8fed0b97c8a27fd82e506f11b41298e645c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T03:18:48.732568+00:00",
+  "updated_at": "2026-07-24T03:28:55.907796+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T03:28:55.907814+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "CONFIRMED unauthenticated in the lab (round 23). pafe_posts_list is registered for wp_ajax_nopriv_ and its only gate is wp_verify_nonce(..., 'pafe_free_nonce'). That nonce is minted by wp_localize_script('pafe-widget-free', 'pafe_js_data', ...) in enqueue_scripts_widget(), hooked to 'elementor/frontend/after_register_scripts' - the FRONT END - so any anonymous visitor to a page using a PAFE widget reads it. Lab: anonymous GET / -> pafe_js_data={\"nonce\":\"e623446573\"}. The handler then puts attacker-controlled $_POST['post_type'] and $_POST['posts_per_page'] straight into new WP_Query(), forcing only post_status='publish'. WP_Query with an explicit post_type ignores publicly_queryable, so NON-PUBLIC custom post types are readable. Lab fixture: CPT rt_secret_entries registered public=false/publicly_queryable=false with 3 published records; anonymous front-end GET /?p=80&post_type=rt_secret_entries -> HTTP 404 (control), but the AJAX with post_type=rt_secret_entries and posts_per_page=-1 returned all 3 records - titles ('Donor record: kim@example.test' etc., i.e. PII) AND excerpts (RT-PAFE-LEAK-PROOF CARD_LAST4=4242 AMOUNT=250000, phone numbers). Differential control: same request without the nonce -> 'Nonce verification failed.' and no data. TEST NOTE worth keeping: with the default $term_id='' the handler appends a broken tax_query because in PHP 8 '' != 0 is TRUE, which makes the query return nothing - my first attempt looked like a false positive because of this. Passing term_id=0 avoids it. Judge by that, not by an empty first response. Contrast proving omission: the sibling handler pafe_product_tabs (inc/ajax-product-tab.php) hardcodes post_type='product' + post_status='publish' and is therefore safe."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}
