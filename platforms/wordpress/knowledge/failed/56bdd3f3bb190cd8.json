@@ -1,0 +1,65 @@
+{
+  "id": "56bdd3f3bb190cd8",
+  "target": "wp-database-backup",
+  "version": "7.12",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/features.php",
+  "line": 60,
+  "code": "file_put_contents( $file_path, file_get_contents( $chunk_tmp ), FILE_APPEND );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches file_put_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/features.php\n+++ b/includes/features.php\n@@ -60 +60 @@\n+    // FIX: sanitize_file_name( basename( $file_path ) ) + base-dir containment check\n     file_put_contents( $file_path, file_get_contents( $chunk_tmp ), FILE_APPEND );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0152bd332ed4e8d2db0e1381f33602141c5d5087122f95749f8726c17a7dab92",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:18:40.348829+00:00",
+  "updated_at": "2026-07-24T00:35:04.364298+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:35:04.364370+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same admin-only nonce as :37; additionally the read is file_get_contents($_FILES['file']['tmp_name']) after is_uploaded_file() - the upload-tmp_name FP class, not attacker path control."
+    }
+  ],
+  "manual_review": "Same admin-only nonce as :37; additionally the read is file_get_contents($_FILES['file']['tmp_name']) after is_uploaded_file() - the upload-tmp_name FP class, not attacker path control."
+}

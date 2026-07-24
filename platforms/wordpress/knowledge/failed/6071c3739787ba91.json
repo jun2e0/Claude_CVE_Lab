@@ -1,0 +1,67 @@
+{
+  "id": "6071c3739787ba91",
+  "target": "adrotate",
+  "version": "5.19",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "adrotate-admin-manage.php",
+  "line": 455,
+  "code": "if(!move_uploaded_file($_FILES['adrotate_image']['tmp_name'], $file_path.$file['filename'].'.'.$file['extension'])) {",
+  "source": "$_FILES",
+  "sink": "move_uploaded_file",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches move_uploaded_file, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/adrotate-admin-manage.php\n+++ b/adrotate-admin-manage.php\n@@ -455 +455 @@\n+\t\t\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t\t\tif(!move_uploaded_file($_FILES['adrotate_image']['tmp_name'], $file_path.$file['filename'].'.'.$file['extension'])) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9fc6358b1c2612388b97c605968a93b7f741fb4a1db65b38451e7441d1d2ad9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:19:30.766672+00:00",
+  "updated_at": "2026-07-24T00:34:56.138750+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:34:56.138764+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "move_uploaded_file behind both a capability check and a nonce on the ad-management screen (engine already rated it inconclusive_authgated)."
+    }
+  ],
+  "manual_review": "move_uploaded_file behind both a capability check and a nonce on the ad-management screen (engine already rated it inconclusive_authgated)."
+}

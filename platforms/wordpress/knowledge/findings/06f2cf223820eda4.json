@@ -1,0 +1,58 @@
+{
+  "id": "06f2cf223820eda4",
+  "target": "solace-extra",
+  "version": "1.6.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed+unauth-ajax:action-import-zip",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/import.php",
+  "line": 2382,
+  "code": "public function import_zip() { if (!wp_verify_nonce($_POST['nonce'],'ajax-nonce')) {...} $this->delete_imported_menu_items(); ... wp_delete_nav_menu(...); $this->delete_all_elementor_templates(); $this->delete_sidebars_widgets(); $this->delete_customizers(); ... $this->import_process->push_to_queue(...)->dispatch();",
+  "source": "manual-diagnosis",
+  "sink": "authed+unauth-ajax:action-import-zip",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Missing Authorization. The gate is wp_verify_nonce(..., 'ajax-nonce') ONLY - no capability check. That nonce is minted in Solace_Extra_Admin::enqueue_scripts(), hooked to admin_enqueue_scripts with NO $hook filter, so wp_localize_script prints ajax_object.nonce on EVERY wp-admin page - including profile.php, which any Subscriber can load. Lab-verified: Subscriber 'rtsub21' GET /wp-admin/profile.php -> ajax_object.nonce extracted. Registered for both wp_ajax_ and wp_ajax_nopriv_ (action-import-zip). Effects are destructive: deletes nav menus, all Elementor templates, sidebars/widgets and customizer settings, then queues a demo import. MISSED BY AUTOMATION: registered via $this->loader->add_action(), which engine4's add_action() regex does not match.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "evidence": "Subscriber 'rtsub21' read ajax_object.nonce from their own /wp-admin/profile.php, then POSTed action=action-import-zip with that nonce -> HTTP 200 (handler ran to completion). Side effect verified: theme_mods_solace now contains solace_extra_import_zip_complete=false, set immediately after the nonce check. Differential control: identical POST WITHOUT the nonce -> {\"error\":\"Invalid nonce!\"}, proving the nonce is the ONLY gate. Destructive deletions were no-ops in this lab (no nav menus existed, Elementor inactive at that moment)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "at": "2026-07-24",
+    "engine": "dynamic",
+    "evidence": "Subscriber 'rtsub21' read ajax_object.nonce from their own /wp-admin/profile.php, then POSTed action=action-import-zip with that nonce -> HTTP 200 (handler ran to completion). Side effect verified: theme_mods_solace now contains solace_extra_import_zip_complete=false, set immediately after the nonce check. Differential control: identical POST WITHOUT the nonce -> {\"error\":\"Invalid nonce!\"}, proving the nonce is the ONLY gate. Destructive deletions were no-ops in this lab (no nav menus existed, Elementor inactive at that moment)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-24T00:34:39.334807+00:00",
+  "updated_at": "2026-07-24T00:35:31.275502+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T00:35:31.275517+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber 'rtsub21' read ajax_object.nonce from their own /wp-admin/profile.php, then POSTed action=action-import-zip with that nonce -> HTTP 200 (handler ran to completion). Side effect verified: theme_mods_solace now contains solace_extra_import_zip_complete=false, set immediately after the nonce check. Differential control: identical POST WITHOUT the nonce -> {\"error\":\"Invalid nonce!\"}, proving the nonce is the ONLY gate. Destructive deletions were no-ops in this lab (no nav menus existed, Elementor inactive at that moment)."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

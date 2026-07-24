@@ -1,0 +1,60 @@
+{
+  "id": "b59cd62efd91d665",
+  "target": "wordpress-simple-paypal-shopping-cart",
+  "version": "5.3.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-wpsc-cart.php",
+  "line": 151,
+  "code": "return unserialize($serialized_cart_object); // Unserialize data to get the object",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $cart_cpt_id)]: taint reaches unserialize",
+  "diff": "--- a/includes/class-wpsc-cart.php\n+++ b/includes/class-wpsc-cart.php\n@@ -151 +151 @@\n+// FIX: json_decode($serialized_cart_object) OR unserialize($serialized_cart_object, ['allowed_classes' => false])\n return unserialize($serialized_cart_object); // Unserialize data to get the object\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $cart_cpt_id)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5d72bcb6fb3633d14534c1e13392e1035a604f95f204c96e0236b2f53a26411a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:20:05.172526+00:00",
+  "updated_at": "2026-07-24T00:35:02.104936+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:35:02.104951+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize of the plugin's own cart data keyed by the caller's own cart CPT id - no attacker-supplied serialized blob crosses this boundary."
+    }
+  ],
+  "manual_review": "unserialize of the plugin's own cart data keyed by the caller's own cart CPT id - no attacker-supplied serialized blob crosses this boundary."
+}

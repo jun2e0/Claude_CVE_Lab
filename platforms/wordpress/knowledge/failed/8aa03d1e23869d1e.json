@@ -1,0 +1,50 @@
+{
+  "id": "8aa03d1e23869d1e",
+  "target": "wordpress-simple-paypal-shopping-cart",
+  "version": "5.3.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpsc_stripe_create_checkout_session",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/wpsc-misc-checkout-ajax-handler.php",
+  "line": 4,
+  "code": "wp_ajax_wpsc_stripe_create_checkout_session -> wpsc_stripe_create_checkout_session()",
+  "source": "",
+  "sink": "authed-ajax:wpsc_stripe_create_checkout_session",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpsc_stripe_create_checkout_session() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpsc_stripe_create_checkout_session() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5d72bcb6fb3633d14534c1e13392e1035a604f95f204c96e0236b2f53a26411a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:20:05.274916+00:00",
+  "updated_at": "2026-07-24T00:34:56.887895+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:34:56.887909+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design anonymous checkout: wpsc_stripe_create_checkout_session() creates a Stripe session for the CALLER'S OWN session cart (WPSC_Cart::get_instance()). Anonymous shoppers must be able to check out; no cross-user object is reachable."
+    }
+  ],
+  "manual_review": "By-design anonymous checkout: wpsc_stripe_create_checkout_session() creates a Stripe session for the CALLER'S OWN session cart (WPSC_Cart::get_instance()). Anonymous shoppers must be able to check out; no cross-user object is reachable."
+}

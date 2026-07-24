@@ -1,0 +1,58 @@
+{
+  "id": "99a66dda865b6f2a",
+  "target": "solace-extra",
+  "version": "1.6.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed+unauth-ajax:action-install-activate-theme",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/import.php",
+  "line": 2211,
+  "code": "function install_and_activate_theme() { if (!wp_verify_nonce($_POST['nonce'],'ajax-nonce')) {...} ... $theme_zip = download_url($api->download_link); $zip->extractTo($theme_dir); switch_theme($theme_slug);",
+  "source": "manual-diagnosis",
+  "sink": "authed+unauth-ajax:action-install-activate-theme",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Missing Authorization. The gate is wp_verify_nonce(..., 'ajax-nonce') ONLY - no capability check. That nonce is minted in Solace_Extra_Admin::enqueue_scripts(), hooked to admin_enqueue_scripts with NO $hook filter, so wp_localize_script prints ajax_object.nonce on EVERY wp-admin page - including profile.php, which any Subscriber can load. Lab-verified: Subscriber 'rtsub21' GET /wp-admin/profile.php -> ajax_object.nonce extracted. No current_user_can('switch_themes'). Downloads+extracts the 'solace' theme from wordpress.org and calls switch_theme() -> a Subscriber changes the site's active theme (site-wide front-end takeover). Same loader-registration blind spot as import_zip.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "at": "2026-07-24",
+      "engine": "dynamic",
+      "evidence": "Subscriber 'rtsub21' POSTed action=action-install-activate-theme with the profile.php-leaked nonce -> HTTP 200. Verified: wp option get stylesheet AND template both returned 'solace' (previously 'twentytwentyfive', per theme_mods ti_prev_theme). A Subscriber downloaded, installed and activated a theme site-wide."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "at": "2026-07-24",
+    "engine": "dynamic",
+    "evidence": "Subscriber 'rtsub21' POSTed action=action-install-activate-theme with the profile.php-leaked nonce -> HTTP 200. Verified: wp option get stylesheet AND template both returned 'solace' (previously 'twentytwentyfive', per theme_mods ti_prev_theme). A Subscriber downloaded, installed and activated a theme site-wide."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-24T00:34:40.159265+00:00",
+  "updated_at": "2026-07-24T00:35:31.277773+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T00:35:31.277783+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber 'rtsub21' POSTed action=action-install-activate-theme with the profile.php-leaked nonce -> HTTP 200. Verified: wp option get stylesheet AND template both returned 'solace' (previously 'twentytwentyfive', per theme_mods ti_prev_theme). A Subscriber downloaded, installed and activated a theme site-wide."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

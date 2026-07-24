@@ -1,0 +1,52 @@
+{
+  "id": "1eca67420bc38d91",
+  "target": "wordpress-simple-paypal-shopping-cart",
+  "version": "5.3.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpsc_mark_order_confirm",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/wp_shopping_cart_admin_ajax.php",
+  "line": 8,
+  "code": "wp_ajax_wpsc_mark_order_confirm -> wpsc_mark_order_confirm()",
+  "source": "",
+  "sink": "authed-ajax:wpsc_mark_order_confirm",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpsc_mark_order_confirm() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpsc_mark_order_confirm() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5d72bcb6fb3633d14534c1e13392e1035a604f95f204c96e0236b2f53a26411a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:20:05.285256+00:00",
+  "updated_at": "2026-07-24T00:34:58.373891+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:34:58.373906+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Nonce-gated admin-screen action: the required nonce is minted ONLY on a capability-gated admin page, so no Subscriber/unauthenticated caller can obtain it. Recurring FP class - the discriminator is always WHERE the nonce is printed. wpsc_mark_order_confirm's nonce is printed by wp_create_nonce('wpsc_mark_order_confirm') in includes/admin/wp_shopping_cart_orders.php:193 - the admin Orders screen."
+    }
+  ],
+  "manual_review": "Nonce-gated admin-screen action: the required nonce is minted ONLY on a capability-gated admin page, so no Subscriber/unauthenticated caller can obtain it. Recurring FP class - the discriminator is always WHERE the nonce is printed. wpsc_mark_order_confirm's nonce is printed by wp_create_nonce('wpsc_mark_order_confirm') in includes/admin/wp_shopping_cart_orders.php:193 - the admin Orders screen."
+}

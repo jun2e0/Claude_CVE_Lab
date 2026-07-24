@@ -1,0 +1,60 @@
+{
+  "id": "1a063ec8e7584d7d",
+  "target": "adrotate",
+  "version": "5.19",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "adrotate-admin-functions.php",
+  "line": 727,
+  "code": "wp_redirect($redirect);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [interprocedural (param $args)]: taint reaches wp_redirect",
+  "diff": "--- a/adrotate-admin-functions.php\n+++ b/adrotate-admin-functions.php\n@@ -727 +727 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $redirect, home_url() ) )\n wp_redirect($redirect);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [interprocedural (param $args)]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9fc6358b1c2612388b97c605968a93b7f741fb4a1db65b38451e7441d1d2ad9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:19:30.748642+00:00",
+  "updated_at": "2026-07-24T00:34:55.355612+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T00:34:55.355629+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin-only redirect after a cap-gated admin action; not reachable by a low-privilege or unauthenticated caller."
+    }
+  ],
+  "manual_review": "Admin-only redirect after a cap-gated admin action; not reachable by a low-privilege or unauthenticated caller."
+}

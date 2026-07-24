@@ -1,0 +1,50 @@
+{
+  "id": "b9f673d240b84614",
+  "target": "visual-form-builder",
+  "version": "3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:visual_form_builder_sort_field",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "low",
+  "file": "admin/class-ajax.php",
+  "line": 12,
+  "code": "add_action('wp_ajax_visual_form_builder_sort_field', array($this,'sort_field')); public function sort_field() { ... $wpdb->update(VFB_WP_FIELDS_TABLE_NAME, array('field_sequence'=>$k,'field_parent'=>$v['parent']), array('field_id'=>$v['field_id']), '%d'); }",
+  "source": "manual-diagnosis",
+  "sink": "authed-ajax:visual_form_builder_sort_field",
+  "guards": [],
+  "engines": [
+    "authz",
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "Confirmed by code review: sort_field() has NO check_ajax_referer and NO current_user_can - unlike its siblings create_field()/delete_field(), which both call check_ajax_referer. Any logged-in user (Subscriber+) can reorder/reparent the fields of any form; also CSRF-able. No SQLi: $wpdb->update is prepared. Impact is genuinely LOW (form-field ordering), reported without inflation. Not dynamically reproduced this round - the missing gate is unambiguous from the source.",
+  "diff": "",
+  "verification": [],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fabbaca26eab57a21cd752a8c3a39b1dda60340550b2044eb28ef1a4aaa555b1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T00:19:12.942951+00:00",
+  "updated_at": "2026-07-24T00:34:40.959735+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-24T00:34:40.959742+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-24",
+      "engine": "manual",
+      "verdict": "authz_review",
+      "evidence": "engine1 code review 2026-07-24 (round 21): CONFIRMED-BY-CODE, kept OPEN as a low finding. sort_field() has NO check_ajax_referer and NO current_user_can, unlike its siblings create_field()/delete_field() which both call check_ajax_referer -> any Subscriber can reorder/reparent any form's fields; also CSRF-able. No SQLi ($wpdb->update is prepared). Impact honestly LOW (field ordering only); not dynamically reproduced this round because the missing gate is unambiguous in source."
+    }
+  ],
+  "manual_review": "engine1 code review 2026-07-24 (round 21): CONFIRMED-BY-CODE, kept OPEN as a low finding. sort_field() has NO check_ajax_referer and NO current_user_can, unlike its siblings create_field()/delete_field() which both call check_ajax_referer -> any Subscriber can reorder/reparent any form's fields; also CSRF-able. No SQLi ($wpdb->update is prepared). Impact honestly LOW (field ordering only); not dynamically reproduced this round because the missing gate is unambiguous in source."
+}
