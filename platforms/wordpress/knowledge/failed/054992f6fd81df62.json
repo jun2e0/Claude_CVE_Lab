@@ -1,0 +1,60 @@
+{
+  "id": "054992f6fd81df62",
+  "target": "wp-hide-security-enhancer",
+  "version": "2.8.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/components/admin-login_php.php",
+  "line": 383,
+  "code": "?>\" id=\"image_thumbnail\" style=\"max-width: 320px;<?php  if ( empty ( $custom_logo_image_id ) ) { echo 'display: none'; }  ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/modules/components/admin-login_php.php\n+++ b/modules/components/admin-login_php.php\n@@ -383 +383 @@\n+                        // FIX: esc_html( $custom_logo_image_id )   /* or esc_attr / wp_kses_post depending on context */\n                         ?>\" id=\"image_thumbnail\" style=\"max-width: 320px;<?php  if ( empty ( $custom_logo_image_id ) ) { echo 'display: none'; }  ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3dfc8e41d6f200e0c7397472872f42a8e3fbf8d6cee71c92b287257c04c8f0b4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:52:18.823968+00:00",
+  "updated_at": "2026-07-24T08:57:00.385790+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:57:00.385804+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R31: login_captcha call_user_func($option_args['validation'],...) — callback is plugin-defined from _get_captcha_options() config (not request), argument is alphanumeric-sanitized POST; in the admin module-settings save flow. functions.class call_user_func = capability+nonce. admin-login XSS = admin settings. 2fa authz = login 2FA nonce."
+    }
+  ],
+  "manual_review": "R31: login_captcha call_user_func($option_args['validation'],...) — callback is plugin-defined from _get_captcha_options() config (not request), argument is alphanumeric-sanitized POST; in the admin module-settings save flow. functions.class call_user_func = capability+nonce. admin-login XSS = admin settings. 2fa authz = login 2FA nonce."
+}

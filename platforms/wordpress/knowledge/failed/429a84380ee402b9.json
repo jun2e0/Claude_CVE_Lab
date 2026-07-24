@@ -1,0 +1,60 @@
+{
+  "id": "429a84380ee402b9",
+  "target": "theme-editor",
+  "version": "3.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/model/model.php",
+  "line": 248,
+  "code": "echo $return;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/app/model/model.php\n+++ b/app/model/model.php\n@@ -248 +248 @@\n+// FIX: esc_html( $return )   /* or esc_attr / wp_kses_post depending on context */\n echo $return;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "220822810d387fe876914e6426c59aad0d41a2b712782081ca461cf77101bcb1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:52:29.792625+00:00",
+  "updated_at": "2026-07-24T08:57:00.414458+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:57:00.414468+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R31: mk_theme_editor_theme_files (fopen w+ file write) gated by wp_verify_nonce('ms_theme_editor') + current_user_can('manage_options') + is_admin(), plus strpos($path,'..') traversal block and restriction to WP_PLUGIN_DIR/get_theme_root(). Admin-only by-design file editor (equiv to WP built-in). SSRF/echo also authed admin."
+    }
+  ],
+  "manual_review": "R31: mk_theme_editor_theme_files (fopen w+ file write) gated by wp_verify_nonce('ms_theme_editor') + current_user_can('manage_options') + is_admin(), plus strpos($path,'..') traversal block and restriction to WP_PLUGIN_DIR/get_theme_root(). Admin-only by-design file editor (equiv to WP built-in). SSRF/echo also authed admin."
+}

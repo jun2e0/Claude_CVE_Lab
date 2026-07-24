@@ -1,0 +1,52 @@
+{
+  "id": "d905f963dece7607",
+  "target": "woocommerce-ajax-filters",
+  "version": "3.2.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:brapf_wizard_create_filter",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/wizard.php",
+  "line": 48,
+  "code": "wp_ajax_brapf_wizard_create_filter -> wizard_create_single_filter()",
+  "source": "",
+  "sink": "authed-ajax:brapf_wizard_create_filter",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wizard_create_single_filter() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wizard_create_single_filter() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ef32a60cc3f07925f350209684b01cb8ed1a0a1b0ef44f5510c6f01c30bd80e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:51:31.560751+00:00",
+  "updated_at": "2026-07-24T08:57:00.462589+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:57:00.462600+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R31: color_listener/ajax_include_exclude_list (wp_ajax_, login-only) echo color_ajax template — but $_POST['type'] is only used in == 'color'/'image' comparisons (echoed value is a hardcoded translated string), and $_POST['br_product_filter'] resolves to DB taxonomy term names ($term->name), not raw reflection. wizard call_user_func = nonce+admin setup wizard. error_notices XSS = capability+nonce."
+    }
+  ],
+  "manual_review": "R31: color_listener/ajax_include_exclude_list (wp_ajax_, login-only) echo color_ajax template — but $_POST['type'] is only used in == 'color'/'image' comparisons (echoed value is a hardcoded translated string), and $_POST['br_product_filter'] resolves to DB taxonomy term names ($term->name), not raw reflection. wizard call_user_func = nonce+admin setup wizard. error_notices XSS = capability+nonce."
+}

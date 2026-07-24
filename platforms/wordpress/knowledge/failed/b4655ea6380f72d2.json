@@ -1,0 +1,61 @@
+{
+  "id": "b4655ea6380f72d2",
+  "target": "wp-members",
+  "version": "3.5.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/walkers/class-wp-members-walker-nav-menu.php",
+  "line": 139,
+  "code": "echo ( isset( $_GET['edit-menu-item'] ) && $item_id == $_GET['edit-menu-item'] ) ? admin_url( 'nav-menus.php' ) : add_query_arg( 'edit-menu-item', $item_id, remove_query_arg( $removed_args, admin_url( 'nav-menus.php#menu-item-settings-' . $item_id ) ) );",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/walkers/class-wp-members-walker-nav-menu.php\n+++ b/includes/walkers/class-wp-members-walker-nav-menu.php\n@@ -139 +139 @@\n+\t                        // FIX: esc_html( $_GET['edit-menu-item'] )   /* or esc_attr / wp_kses_post depending on context */\n \t                        echo ( isset( $_GET['edit-menu-item'] ) && $item_id == $_GET['edit-menu-item'] ) ? admin_url( 'nav-menus.php' ) : add_query_arg( 'edit-menu-item', $item_id, remove_query_arg( $removed_args, admin_url( 'nav-menus.php#menu-item-settings-' . $item_id ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c20db5d420c2b9a68b9f716581df9f6cf3080dd7eeb4297a0757ae7bc59e09f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:52:43.802473+00:00",
+  "updated_at": "2026-07-24T08:57:00.437936+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:57:00.437948+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R31: nav-menu walker XSS = rendering admin-configured Appearance>Menus items (nav menu titles/attrs, admin-set) on frontend; admin trust. admin-users SQLi = admin user-management screen."
+    }
+  ],
+  "manual_review": "R31: nav-menu walker XSS = rendering admin-configured Appearance>Menus items (nav menu titles/attrs, admin-set) on frontend; admin trust. admin-users SQLi = admin user-management screen."
+}
