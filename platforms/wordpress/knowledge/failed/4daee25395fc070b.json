@@ -1,0 +1,52 @@
+{
+  "id": "4daee25395fc070b",
+  "target": "wp-useronline",
+  "version": "2.88.9",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "core.php",
+  "line": 133,
+  "code": "$wpdb->query( $wpdb->prepare( \"DELETE FROM $wpdb->useronline WHERE (user_id <> 0 AND user_id = %d) OR (user_id = 0 AND user_agent = %s AND user_ip = %s) OR (timestamp < DATE_SUB(%s, INTERVAL %d SECOND))\", $user_id, $user_agent, $user_ip, $timestamp, self::$options->timeout ) );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/core.php\n+++ b/core.php\n@@ -133 +133 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\t$wpdb->query( $wpdb->prepare( \"DELETE FROM $wpdb->useronline WHERE (user_id <> 0 AND user_id = %d) OR (user_id = 0 AND user_agent = %s AND user_ip = %s) OR (timestamp < DATE_SUB(%s, INTERVAL %d SECOND))\", $user_id, $user_agent, $user_ip, $timestamp, self::$options->timeout ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2090b22090a6f69d63b392ba900196e2fb5c843006e44f282201539b55250f76",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:20:44.458436+00:00",
+  "updated_at": "2026-07-24T04:20:44.458482+00:00",
+  "attempts": 1,
+  "history": []
+}

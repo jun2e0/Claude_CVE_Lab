@@ -1,0 +1,52 @@
+{
+  "id": "f517d5e5358b8c03",
+  "target": "socialsnap",
+  "version": "1.4.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ss_social_share_clicks",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/share/actions.php",
+  "line": 75,
+  "code": "ss_social_share_clicks -> socialsnap_update_share_count_click()",
+  "source": "",
+  "sink": "unauth-ajax:ss_social_share_clicks",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler socialsnap_update_share_count_click() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['socialsnap-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler socialsnap_update_share_count_click() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['socialsnap-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a41af6b9baaadde4039ce50fa01102e07e251fd68c6b203e3778bbd7c8a5d2a2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:19:51.199274+00:00",
+  "updated_at": "2026-07-24T04:31:24.444256+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:31:24.444273+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By-design public share-click counter. socialsnap_update_share_count_click (nopriv) records a share/like click for a post - the intended function of a public share button, same class as adrotate's click tracker. It only bumps ss_ss_click_share_count_<network> post meta / a homepage option; no sensitive object, and socialsnap_add_to_stats_db validates the data. Vanity-metric tampering at most."
+    }
+  ],
+  "manual_review": "By-design public share-click counter. socialsnap_update_share_count_click (nopriv) records a share/like click for a post - the intended function of a public share button, same class as adrotate's click tracker. It only bumps ss_ss_click_share_count_<network> post meta / a homepage option; no sensitive object, and socialsnap_add_to_stats_db validates the data. Vanity-metric tampering at most."
+}

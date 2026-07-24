@@ -1,0 +1,50 @@
+{
+  "id": "72387db8681eaaea",
+  "target": "cozy-addons",
+  "version": "2.2.12",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cozy_upsell_dismissble_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/functions.php",
+  "line": 295,
+  "code": "wp_ajax_cozy_upsell_dismissble_notice -> cozy_addons_upsell_dismissble_notice()",
+  "source": "",
+  "sink": "authed-ajax:cozy_upsell_dismissble_notice",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax cozy_addons_upsell_dismissble_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax cozy_addons_upsell_dismissble_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "54b1033c3f336fb9246cbadba3c07224f1792a1132f4cde2e885d89b1c67130d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:23:31.999809+00:00",
+  "updated_at": "2026-07-24T04:31:19.319922+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:31:19.319938+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin-gated plugin-rollback chain (NOT exploitable below admin, but a latent landmine). cozy_addons_download_plugin_rollback_version_callback (download_url($_POST['downloadURL'])) and cozy_addons_activate_rollback_version_callback (unzip_file($_POST['tempURL']) into WP_PLUGIN_DIR + activate_plugin) are BOTH registered wp_ajax_nopriv_ with NO capability check - a full unauthenticated-RCE shape (fetch attacker zip -> get temp path -> unzip into plugins -> activate). It is not exploitable today because BOTH nonces (cozy_addons_rollback_version_download / _activate) are minted ONLY inside cozy_addons_rollback_html_schema() (admin/admin-notice.php:308-309), which is hooked to admin_post_cozy_addons_rollback and gated by wp_verify_nonce('cozy_addons_rollback_action') AND current_user_can('manage_options'). An admin who can roll back a plugin can install plugins anyway, so admin->RCE is not a vulnerability. RE-CHECK IMMEDIATELY IF THE VENDOR EVER PRINTS THOSE TWO NONCES BELOW ADMIN - it becomes unauthenticated RCE. The nopriv registration on these two handlers should be removed. (The upsell/dismiss-notice handlers at :295/:341 are admin-notice dismissal only = nil impact.)"
+    }
+  ],
+  "manual_review": "Admin-gated plugin-rollback chain (NOT exploitable below admin, but a latent landmine). cozy_addons_download_plugin_rollback_version_callback (download_url($_POST['downloadURL'])) and cozy_addons_activate_rollback_version_callback (unzip_file($_POST['tempURL']) into WP_PLUGIN_DIR + activate_plugin) are BOTH registered wp_ajax_nopriv_ with NO capability check - a full unauthenticated-RCE shape (fetch attacker zip -> get temp path -> unzip into plugins -> activate). It is not exploitable today because BOTH nonces (cozy_addons_rollback_version_download / _activate) are minted ONLY inside cozy_addons_rollback_html_schema() (admin/admin-notice.php:308-309), which is hooked to admin_post_cozy_addons_rollback and gated by wp_verify_nonce('cozy_addons_rollback_action') AND current_user_can('manage_options'). An admin who can roll back a plugin can install plugins anyway, so admin->RCE is not a vulnerability. RE-CHECK IMMEDIATELY IF THE VENDOR EVER PRINTS THOSE TWO NONCES BELOW ADMIN - it becomes unauthenticated RCE. The nopriv registration on these two handlers should be removed. (The upsell/dismiss-notice handlers at :295/:341 are admin-notice dismissal only = nil impact.)"
+}

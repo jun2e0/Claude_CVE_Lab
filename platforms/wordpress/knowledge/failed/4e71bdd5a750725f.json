@@ -1,0 +1,61 @@
+{
+  "id": "4e71bdd5a750725f",
+  "target": "wp-useronline",
+  "version": "2.88.9",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "template-tags.php",
+  "line": 125,
+  "code": "self::$cache[$type . $page_url] = $wpdb->get_results( \"SELECT * FROM $wpdb->useronline $where ORDER BY timestamp DESC\" );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [interprocedural (param $page_url)]: taint reaches wpdb->get_results",
+  "diff": "--- a/template-tags.php\n+++ b/template-tags.php\n@@ -125 +125 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $cache[$type . $page_url] )   /* never interpolate raw */\n \t\t\tself::$cache[$type . $page_url] = $wpdb->get_results( \"SELECT * FROM $wpdb->useronline $where ORDER BY timestamp DESC\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $page_url)]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2090b22090a6f69d63b392ba900196e2fb5c843006e44f282201539b55250f76",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T04:20:44.436512+00:00",
+  "updated_at": "2026-07-24T04:32:43.702662+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T04:32:43.702678+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Public 'who is online' counters rendered from the plugin's own tracking table; no request-controlled sink at a privilege boundary."
+    }
+  ],
+  "manual_review": "Public 'who is online' counters rendered from the plugin's own tracking table; no request-controlled sink at a privilege boundary."
+}
