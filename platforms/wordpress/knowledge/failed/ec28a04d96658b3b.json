@@ -1,0 +1,60 @@
+{
+  "id": "ec28a04d96658b3b",
+  "target": "simple-membership",
+  "version": "4.7.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class.swpm-members.php",
+  "line": 440,
+  "code": "$members = $wpdb->get_results( 'SELECT email, member_id FROM ' . $wpdb->prefix . 'swpm_members_tbl ' . \" WHERE member_id IN ( $ids  ) \" );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/classes/class.swpm-members.php\n+++ b/classes/class.swpm-members.php\n@@ -440 +440 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $members )   /* never interpolate raw */\n \t\t\t$members = $wpdb->get_results( 'SELECT email, member_id FROM ' . $wpdb->prefix . 'swpm_members_tbl ' . \" WHERE member_id IN ( $ids  ) \" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d241890fb00d18ccb8e3fdc97d6dc030145f91af3c5c704072079674e0c3bf82",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:32:14.237237+00:00",
+  "updated_at": "2026-07-24T08:42:31.249671+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:42:31.249684+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R30: LFI:236 is get_current_page_url() URL construction (str_replace on $_SERVER['SCRIPT_URI']), not a file include (taint mis-attribution). extra_info maybe_unserialize reads plugin-serialized structured arrays (update_account_extra_info does serialize($array) with internal txn/subscription data), not attacker-injectable raw serialized objects. fwrite/print_r target the fixed plugin log file (content taint, not path). XSS = admin settings echoes."
+    }
+  ],
+  "manual_review": "R30: LFI:236 is get_current_page_url() URL construction (str_replace on $_SERVER['SCRIPT_URI']), not a file include (taint mis-attribution). extra_info maybe_unserialize reads plugin-serialized structured arrays (update_account_extra_info does serialize($array) with internal txn/subscription data), not attacker-injectable raw serialized objects. fwrite/print_r target the fixed plugin log file (content taint, not path). XSS = admin settings echoes."
+}

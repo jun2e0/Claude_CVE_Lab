@@ -1,0 +1,61 @@
+{
+  "id": "7e47fbb2d4f98f25",
+  "target": "wp-import-export-lite",
+  "version": "3.9.32",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/classes/class-wpie-common-action.php",
+  "line": 408,
+  "code": "$movefile = wp_handle_upload( $_FILES[ 'wpie_template_file' ], array( 'test_form' => false, 'test_type' => false ) );",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/includes/classes/class-wpie-common-action.php\n+++ b/includes/classes/class-wpie-common-action.php\n@@ -408 +408 @@\n+                        // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n                         $movefile = wp_handle_upload( $_FILES[ 'wpie_template_file' ], array( 'test_form' => false, 'test_type' => false ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b2516529d9fdff5fd4e472d0c6cc5a3e48829063bf9462274b7b04366ade815b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T08:29:02.361659+00:00",
+  "updated_at": "2026-07-24T08:42:31.171342+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T08:42:31.171352+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R30: wpie_tempalte_import gated by \\wpie\\Security::verify_request('wpie_settings') (custom nonce+cap, class-8) AND an explicit wp_check_filetype($filename)==='text/plain' .txt-only check that compensates the wp_handle_upload test_type=false; no arbitrary/.php upload. LFI/unlink are within the admin import flow on the uploaded .txt/template."
+    }
+  ],
+  "manual_review": "R30: wpie_tempalte_import gated by \\wpie\\Security::verify_request('wpie_settings') (custom nonce+cap, class-8) AND an explicit wp_check_filetype($filename)==='text/plain' .txt-only check that compensates the wp_handle_upload test_type=false; no arbitrary/.php upload. LFI/unlink are within the admin import flow on the uploaded .txt/template."
+}
