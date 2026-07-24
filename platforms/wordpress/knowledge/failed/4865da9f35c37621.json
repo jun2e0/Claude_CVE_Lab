@@ -1,0 +1,56 @@
+{
+  "id": "4865da9f35c37621",
+  "target": "insert-php-code-snippet",
+  "version": "1.4.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/snippet-add.php",
+  "line": 38,
+  "code": "$snippet_count = $wpdb->query($wpdb->prepare( 'SELECT * FROM '.$wpdb->prefix.'xyz_ips_short_code WHERE title=%s',$xyz_ips_title) ) ;",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/snippet-add.php\n+++ b/admin/snippet-add.php\n@@ -38 +38 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $snippet_count )   /* never interpolate raw */\n             $snippet_count = $wpdb->query($wpdb->prepare( 'SELECT * FROM '.$wpdb->prefix.'xyz_ips_short_code WHERE title=%s',$xyz_ips_title) ) ;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aa467b6348e7d2e81136959752fd00c6c540d5df9701202aae923773ad8a45c6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T13:26:21.004826+00:00",
+  "updated_at": "2026-07-24T13:26:21.004838+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `permalink-manager` v2.5.4
+
+- Generated: 2026-07-24 13:29:53Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `35db87b42980eb084786b4a0a1a5d1086ffc7842b2162fa0503f490d1a733ce7`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          permalink-manager
+Version:         2.5.4
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

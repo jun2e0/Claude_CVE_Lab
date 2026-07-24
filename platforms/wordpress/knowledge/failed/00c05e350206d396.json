@@ -1,0 +1,60 @@
+{
+  "id": "00c05e350206d396",
+  "target": "angie",
+  "version": "1.1.11",
+  "vuln_class": "rce",
+  "finding": "RCE via eval",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "modules/super-admin/classes/php-executor.php",
+  "line": 49,
+  "code": "$return_value = eval( $code ); // @codingStandardsIgnoreLine",
+  "source": "",
+  "sink": "eval",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $code)]: taint reaches eval",
+  "diff": "--- a/modules/super-admin/classes/php-executor.php\n+++ b/modules/super-admin/classes/php-executor.php\n@@ -49 +49 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $return_value ) + allowlist\n $return_value = eval( $code ); // @codingStandardsIgnoreLine\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $code)]: taint reaches eval"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8029379653c3fc941de9872f4bba154e2d7b71a2c926c0a2ca49cfef30999387",
+  "os": "Windows 11",
+  "first_seen": "2026-07-24T13:35:05.627298+00:00",
+  "updated_at": "2026-07-24T13:38:15.655533+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-24T13:38:15.655543+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R34: dataflow = admin builder/settings render."
+    }
+  ],
+  "manual_review": "R34: dataflow = admin builder/settings render."
+}
