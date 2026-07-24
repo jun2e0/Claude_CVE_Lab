@@ -40,6 +40,8 @@ a `pending` order):
 **Impact:** obtain paid ad placements for free (business-logic / financial-integrity bypass). The ad still awaits
 admin approval, but the admin sees "paid" and approves.
 
+**0-day status (checked 2026-07-24).** The current latest release on wordpress.org is **3.0.4** (updated 2026-06-12) and the bug was confirmed **in 3.0.4**, so it is present in the latest patched version. It is distinct from the plugin's disclosed vulns: **CVE-2026-42744** (Improper Validation of Specified Quantity / hidden-field manipulation, n/a-3.0.2, fixed in 3.0.3) is a different vector, and the recent Missing-Authorization / Unauthenticated-Information-Exposure advisories are already fixed in 3.0.3/3.0.4. No public advisory lists this `$_GET['status']=='success'` payment-success bypass as of this date. **Caveat:** the ad-selling feature is under very active disclosure (5+ advisories May-Jun 2026), so before any submission the human must re-check the newest advisories and confirm this is not a bypass/incomplete-fix of a recent Missing-Auth patch. Treated as an unpatched 0-day -> responsible disclosure (vendor first); poc/ stays off GitHub.
+
 **Honest scope:** requires a Stripe/Paystack/Authorize.net gateway (PayPal is safe) and the ad-selling feature
 (default on). CVSS scored `PR:L` (Subscriber) because the confirmed path uses the auto-registered buyer account.
 
