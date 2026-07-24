@@ -4,7 +4,7 @@
   "version": "2.4.3",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:gutenova_store_css",
-  "status": "Candidate",
+  "status": "Confirmed",
   "confidence": "high",
   "severity_hint": "high",
   "file": "gutenova/BlockManager.php",
@@ -26,9 +26,26 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler store_css() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['editor_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3_dynamic",
+      "class": "contributor_stored_xss",
+      "reachability": "Contributor+ (editor_nonce via enqueue_block_editor_assets); victim Editor/Admin opening the post",
+      "cvss": "6.4 AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+      "evidence": "engine3 dynamic (local Docker, blocks-for-shopengine 2.4.3): Contributor 'rtcontrib' (id 19, edit_posts=yes, CANNOT edit victim page id 97 author=1) generated a valid editor_nonce and called the REAL store_css via do_action('wp_ajax_gutenova_store_css'): response {\"stored\":true}, gutenova_font_link on the admin-owned victim post = '\";alert(document.domain);//' (arbitrary post_id IDOR + no cap check). Differential control: same request with a wrong nonce stored NOTHING (nonce is the sole gate; Contributor legitimately holds it). Output side confirmed with the REAL BlockManager::enqueue_editor_assets(): emitted inline script line = window.gutenova.font_link = \"\";alert(document.domain);//\"; -> JS string broken out -> alert(document.domain) executes when an Editor/Admin opens that post in the block editor. Contributor stored XSS in wp-admin confirmed.",
+      "note": "registration requires ShopEngine parent active (Plugin::init) which is always true for this addon; harness triggered the identical BlockManager::instance() call"
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3_dynamic",
+    "class": "contributor_stored_xss",
+    "reachability": "Contributor+ (editor_nonce via enqueue_block_editor_assets); victim Editor/Admin opening the post",
+    "cvss": "6.4 AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+    "evidence": "engine3 dynamic (local Docker, blocks-for-shopengine 2.4.3): Contributor 'rtcontrib' (id 19, edit_posts=yes, CANNOT edit victim page id 97 author=1) generated a valid editor_nonce and called the REAL store_css via do_action('wp_ajax_gutenova_store_css'): response {\"stored\":true}, gutenova_font_link on the admin-owned victim post = '\";alert(document.domain);//' (arbitrary post_id IDOR + no cap check). Differential control: same request with a wrong nonce stored NOTHING (nonce is the sole gate; Contributor legitimately holds it). Output side confirmed with the REAL BlockManager::enqueue_editor_assets(): emitted inline script line = window.gutenova.font_link = \"\";alert(document.domain);//\"; -> JS string broken out -> alert(document.domain) executes when an Editor/Admin opens that post in the block editor. Contributor stored XSS in wp-admin confirmed.",
+    "note": "registration requires ShopEngine parent active (Plugin::init) which is always true for this addon; harness triggered the identical BlockManager::instance() call"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -37,8 +54,8 @@
   "plugin_sha256": "d5b5a5044622eda5d4597e2b65e8b573eb082a1189be790a434407a58eb4ac1c",
   "os": "Windows 11",
   "first_seen": "2026-07-24T18:29:22.281714+00:00",
-  "updated_at": "2026-07-24T18:37:58.999934+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-24T18:48:55.436927+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-24T18:37:15.529721+00:00",
@@ -51,11 +68,19 @@
       "engine": "manual",
       "verdict": "likely_true_positive",
       "evidence": "R38 MANUAL REVIEW -> LIKELY TRUE POSITIVE (Contributor stored XSS in wp-admin block editor + arbitrary post-meta IDOR). gutenova/BlockManager.php registers store_css on wp_ajax_nopriv_gutenova_store_css AND wp_ajax_gutenova_store_css (:21-22). store_"
+    },
+    {
+      "at": "2026-07-24T18:48:55.436947+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "engine3 dynamic (local Docker, blocks-for-shopengine 2.4.3): Contributor 'rtcontrib' (id 19, edit_posts=yes, CANNOT edit victim page id 97 author=1) generated a valid editor_nonce and called the REAL store_css via do_action('wp_ajax_gutenova_store_css'): response {\"stored\":true}, gutenova_font_link on the admin-owned victim post = '\";alert(document.domain);//' (arbitrary post_id IDOR + no cap check). Differential control: same request with a wrong nonce stored NOTHING (nonce is the sole gate; Contributor legitimately holds it). Output side confirmed with the REAL BlockManager::enqueue_editor_assets(): emitted inline script line = window.gutenova.font_link = \"\";alert(document.domain);//\"; -> JS string broken out -> alert(document.domain) executes when an Editor/Admin opens that post in the block editor. Contributor stored XSS in wp-admin confirmed."
     }
   ],
   "manual_review": "R38 MANUAL REVIEW -> LIKELY TRUE POSITIVE (Contributor stored XSS in wp-admin block editor + arbitrary post-meta IDOR). gutenova/BlockManager.php registers store_css on wp_ajax_nopriv_gutenova_store_css AND wp_ajax_gutenova_store_css (:21-22). store_css (:249) gates on wp_verify_nonce($_POST['wp_nonce'],'editor_nonce'); that nonce is minted at :229 inside enqueue_editor_assets() hooked ONLY on enqueue_block_editor_assets -> obtainable by any Contributor+ (edit_posts) opening the block editor (Subscriber cannot). store_css then update_post_meta($post_id,'gutenova_font_link',$font_link) with $post_id ARBITRARY (IDOR) and $font_link=sanitize_text_field($_POST['font_link']) which strips <> but KEEPS double-quotes. At :224 enqueue_editor_assets outputs window.gutenova.font_link=\"<meta>\"; RAW into a JS string (no esc_js/json). Payload font_link=\";alert(document.cookie);//\" breaks out and executes when any user opens that post in the block editor (Contributor submits for review -> Editor/Admin opens -> attacker JS runs in wp-admin -> account takeover). Secondary: gutenova_css output raw inside <style> on frontend via the_content = Contributor CSS-injection (CSS-only). Severity HIGH. CVSS ~7.x. NOT dynamically confirmed yet.",
   "vuln_type": "broken_access_control_xss",
   "severity": "high",
   "reachability": "Contributor+ (block-editor editor_nonce); victim Editor/Admin opening the targeted post",
-  "manual_verdict": "likely_true_positive"
+  "manual_verdict": "likely_true_positive",
+  "dynamic_verdict": "confirmed",
+  "verdict": "confirmed"
 }
