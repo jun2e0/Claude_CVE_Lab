@@ -1,0 +1,52 @@
+{
+  "id": "774b19d6e6a89d92",
+  "target": "email-subscribe",
+  "version": "1.2.28",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:store_email",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-email-subscription.php",
+  "line": 38,
+  "code": "store_email -> store_email_callback()",
+  "source": "",
+  "sink": "unauth-ajax:store_email",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler store_email_callback() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['newsletter-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler store_email_callback() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['newsletter-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c61be1cea8056f74d955c69f82c57143e33ac72bd9e9bed475d032520bb1d81d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:25:05.414362+00:00",
+  "updated_at": "2026-07-25T02:32:25.325313+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.325323+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: store_email_callback (nopriv) is a by-design public newsletter subscribe gated by wp_verify_nonce('newsletter-nonce'); $email=sanitize_email+is_email, $name=sanitize_text_field+esc_html, lookup v"
+    }
+  ],
+  "manual_review": "R41: store_email_callback (nopriv) is a by-design public newsletter subscribe gated by wp_verify_nonce('newsletter-nonce'); $email=sanitize_email+is_email, $name=sanitize_text_field+esc_html, lookup via $wpdb->prepare('... email=%s'). No SQLi/XSS. FP."
+}

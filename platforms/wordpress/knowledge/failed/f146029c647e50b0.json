@@ -1,0 +1,61 @@
+{
+  "id": "f146029c647e50b0",
+  "target": "newsletter-subscription-form",
+  "version": "1.5.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "newsletter-subscription-form.php",
+  "line": 99,
+  "code": "$user_search_result = $wpdb->get_row(\"SELECT * FROM `$table_name` WHERE `email` LIKE '$email' AND `act_code` LIKE '$act_code'\");",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wpdb->get_row with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_row",
+  "diff": "--- a/newsletter-subscription-form.php\n+++ b/newsletter-subscription-form.php\n@@ -99 +99 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $user_search_result )   /* never interpolate raw */\n         $user_search_result = $wpdb->get_row(\"SELECT * FROM `$table_name` WHERE `email` LIKE '$email' AND `act_code` LIKE '$act_code'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a426219bda79310ceabaa04a055f9e25eea4f9416b6f69f7736d61ba12b9bc68",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:24:54.566346+00:00",
+  "updated_at": "2026-07-25T02:32:25.404738+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.404746+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41 T2: newsletter admin settings high_risk sinks are admin config; frontend subscribe is nonce'd + sanitized."
+    }
+  ],
+  "manual_review": "R41 T2: newsletter admin settings high_risk sinks are admin config; frontend subscribe is nonce'd + sanitized."
+}

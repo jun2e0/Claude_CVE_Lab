@@ -1,0 +1,60 @@
+{
+  "id": "4eb2be5a788afe8c",
+  "target": "houzez-property-feed",
+  "version": "2.5.49",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-houzez-property-feed-license.php",
+  "line": 203,
+  "code": "$last_body_dump     = print_r($body, true);",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches print_r",
+  "diff": "--- a/includes/class-houzez-property-feed-license.php\n+++ b/includes/class-houzez-property-feed-license.php\n@@ -203 +203 @@\n+// FIX: esc_html( $last_body_dump )   /* or esc_attr / wp_kses_post depending on context */\n $last_body_dump     = print_r($body, true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "021d5230f257529025e739d1a871ae27afa99a96d863a769674a263b7fcaf7f1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:22:42.031074+00:00",
+  "updated_at": "2026-07-25T02:32:25.297680+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.297692+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: the eval() in array-functions.php is the php.net array_multisort helper whose only caller passes a HARDCODED array('label'=>SORT_ASC) (no request data -> no eval injection); import_properties_bat"
+    }
+  ],
+  "manual_review": "R41: the eval() in array-functions.php is the php.net array_multisort helper whose only caller passes a HARDCODED array('label'=>SORT_ASC) (no request data -> no eval injection); import_properties_batch (nopriv) only processes the admin-populated houzez_property_feed_property_queue table (prepared SELECT, no request data -> trigger-only background loopback); fetch_xml_nodes SSRF is wp_ajax_ (auth) + wp_verify_nonce('hpf_ajax_nonce') admin feed-fetch; the double maybe_unserialize processes an admin-configured feed. FP."
+}

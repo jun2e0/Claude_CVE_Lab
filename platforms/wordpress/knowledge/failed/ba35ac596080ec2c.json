@@ -1,0 +1,60 @@
+{
+  "id": "ba35ac596080ec2c",
+  "target": "ulisting",
+  "version": "2.2.0",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/builder/UListingBuilder.php",
+  "line": 28,
+  "code": "fwrite($file, $content);",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $content/$file_name/$post_id)]: taint reaches fwrite",
+  "diff": "--- a/includes/classes/builder/UListingBuilder.php\n+++ b/includes/classes/builder/UListingBuilder.php\n@@ -28 +28 @@\n+// FIX: sanitize_file_name( basename( $file ) ) + base-dir containment check\n fwrite($file, $content);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $content/$file_name/$post_id)]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc703f88038eb94ef3c9d4cf68977a107f7473a2ccff301749ac6342717e78cd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:22:20.489486+00:00",
+  "updated_at": "2026-07-25T02:32:25.377098+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.377106+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: UListingBuilder::generation_css writes only a .css file, and every caller passing request data (StmInventoryLayout/StmListingItemCardLayout/StmListingSingleLayout) is gated by StmVerifyNonce('uli"
+    }
+  ],
+  "manual_review": "R41: UListingBuilder::generation_css writes only a .css file, and every caller passing request data (StmInventoryLayout/StmListingItemCardLayout/StmListingSingleLayout) is gated by StmVerifyNonce('ulisting-ajax-nonce') + current_user_can('manage_options') -> admin-only CSS builder. FP."
+}

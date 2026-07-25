@@ -1,0 +1,61 @@
+{
+  "id": "9d1969699e408b4c",
+  "target": "events-made-easy",
+  "version": "3.1.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/eme-people.php",
+  "line": 832,
+  "code": "$handle    = fopen( $_FILES['eme_csv']['tmp_name'], 'r' );",
+  "source": "$_FILES",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/includes/eme-people.php\n+++ b/includes/eme-people.php\n@@ -832 +832 @@\n+    // FIX: use an allowlist; validate_file($handle) and restrict to a known base dir\n     $handle    = fopen( $_FILES['eme_csv']['tmp_name'], 'r' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6dd40a60b16005b03e796eca50bcd56b7c36b5e23a023179e208cae864693f09",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:20:00.381165+00:00",
+  "updated_at": "2026-07-25T02:32:25.354951+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.354961+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and"
+    }
+  ],
+  "manual_review": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and_ext (WP allowed mimes -> no php); the eme_ui_select echoes render admin discount/template config; eme_dismiss_notice is nil. Mature plugin, prepared + mimetype-guarded. FP."
+}

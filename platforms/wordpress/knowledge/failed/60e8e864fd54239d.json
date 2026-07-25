@@ -1,0 +1,52 @@
+{
+  "id": "60e8e864fd54239d",
+  "target": "simple-event-planner",
+  "version": "1.5.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:sep_event_option_save",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-simple-event-planner-ajax.php",
+  "line": 30,
+  "code": "sep_event_option_save -> sep_event_option_save()",
+  "source": "",
+  "sink": "unauth-ajax:sep_event_option_save",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler sep_event_option_save() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sep_security_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler sep_event_option_save() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sep_security_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5639e435b91de93bda8c525062277ad646d15d01144bd92c77274bcea161abd8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:19:06.161877+00:00",
+  "updated_at": "2026-07-25T02:32:25.309588+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.309605+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: event_address is saved via update_post_meta(...,sanitize_text_field($_POST['event_address'])) so the value has no <> tags; the unescaped echo in the admin sep_columns_value column is therefore no"
+    }
+  ],
+  "manual_review": "R41: event_address is saved via update_post_meta(...,sanitize_text_field($_POST['event_address'])) so the value has no <> tags; the unescaped echo in the admin sep_columns_value column is therefore not injectable. sep_event_option_save (nopriv) is check_ajax_referer'd and writes the plugin's own options with array_map('sanitize_text_field',...) (no XSS). FP."
+}

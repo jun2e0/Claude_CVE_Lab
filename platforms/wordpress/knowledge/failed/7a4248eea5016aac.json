@@ -1,0 +1,60 @@
+{
+  "id": "7a4248eea5016aac",
+  "target": "events-made-easy",
+  "version": "3.1.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/eme-discounts.php",
+  "line": 927,
+  "code": "<td><?php echo eme_ui_multiselect_key_value( $discount['properties']['group_ids'], 'properties[group_ids]', $groups, 'group_id', 'name', 5, '', 0, 'eme_snapselect' ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted HTML from eme_ui_multiselect_key_value() ?>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $discount_id)]: taint reaches echo",
+  "diff": "--- a/includes/eme-discounts.php\n+++ b/includes/eme-discounts.php\n@@ -927 +927 @@\n+// FIX: esc_html( $discount['properties'] )   /* or esc_attr / wp_kses_post depending on context */\n <td><?php echo eme_ui_multiselect_key_value( $discount['properties']['group_ids'], 'properties[group_ids]', $groups, 'group_id', 'name', 5, '', 0, 'eme_snapselect' ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted HTML from eme_ui_multiselect_key_value() ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $discount_id)]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6dd40a60b16005b03e796eca50bcd56b7c36b5e23a023179e208cae864693f09",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:20:00.555181+00:00",
+  "updated_at": "2026-07-25T02:32:25.330760+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.330777+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and"
+    }
+  ],
+  "manual_review": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and_ext (WP allowed mimes -> no php); the eme_ui_select echoes render admin discount/template config; eme_dismiss_notice is nil. Mature plugin, prepared + mimetype-guarded. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "655e0c71f780bafd",
+  "target": "events-made-easy",
+  "version": "3.1.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/eme-members.php",
+  "line": 7490,
+  "code": "$cf  = $wpdb->get_results( $prepared_sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $membership_id)]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/eme-members.php\n+++ b/includes/eme-members.php\n@@ -7490 +7490 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $cf )   /* never interpolate raw */\n $cf  = $wpdb->get_results( $prepared_sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $membership_id)]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6dd40a60b16005b03e796eca50bcd56b7c36b5e23a023179e208cae864693f09",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:20:00.801765+00:00",
+  "updated_at": "2026-07-25T02:32:25.311986+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.312004+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and"
+    }
+  ],
+  "manual_review": "R41: the 24 $wpdb->get_row/get_results all use a $prepared_sql built with $wpdb->prepare(...%d/%s...) (verified eme-rsvp.php:3164/3174 etc.); the RSVP/CSV move_uploaded_file uses wp_check_filetype_and_ext (WP allowed mimes -> no php); the eme_ui_select echoes render admin discount/template config; eme_dismiss_notice is nil. Mature plugin, prepared + mimetype-guarded. FP."
+}

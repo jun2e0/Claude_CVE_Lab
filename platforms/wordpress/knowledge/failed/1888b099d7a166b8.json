@@ -1,0 +1,61 @@
+{
+  "id": "1888b099d7a166b8",
+  "target": "jobwp",
+  "version": "2.5.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/job_application.php",
+  "line": 34,
+  "code": "$r = move_uploaded_file( $_FILES['jobwp_upload_resume']['tmp_name'], $fileName );",
+  "source": "$_FILES",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file",
+  "diff": "--- a/core/job_application.php\n+++ b/core/job_application.php\n@@ -34 +34 @@\n+                                // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n                                 $r = move_uploaded_file( $_FILES['jobwp_upload_resume']['tmp_name'], $fileName );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cda7bfd2962ddb7dbb665ce6d21ade056a977e54e128e8f793a3cd47003c9784",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:21:07.966974+00:00",
+  "updated_at": "2026-07-25T02:32:25.264305+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:32:25.264315+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R41: jobwp_upload_resume restricts to a .pdf extension allowlist (in_array($ext,['pdf'])) + sanitize_file_name + uniqid + fixed jobwp-resume dir + is_uploaded_file; the INSERT is $wpdb->prepare(%d,%s."
+    }
+  ],
+  "manual_review": "R41: jobwp_upload_resume restricts to a .pdf extension allowlist (in_array($ext,['pdf'])) + sanitize_file_name + uniqid + fixed jobwp-resume dir + is_uploaded_file; the INSERT is $wpdb->prepare(%d,%s...). No arbitrary upload. FP."
+}
