@@ -13,10 +13,25 @@
 | # | Plugin | Defect | Access | CVSS | Venue |
 |---|---|---|---|---|---|
 | 1 | `gdpr-compliant-recaptcha-for-all-forms` 5.0 (~2–4k) | `delete_message()` never verifies `search_nonce` and has no capability check; omitting `messages` takes an unscoped **DELETE-everything** branch | **Subscriber+** | **6.5** `AV:N/AC:L/PR:L/UI:N/C:N/I:H/A:N` | WPScan (primary) + Patchstack |
-| 2 | `yith-woocommerce-product-add-ons` 4.32.0 (~20k) | `sortable_blocks`/`sortable_addons` are `nopriv`-registered with no capability check, gated only by a nonce the plugin prints into the **public** front-end script | **Unauthenticated** | **5.3** `AV:N/AC:L/PR:N/UI:N/C:N/I:L/A:N` | WPScan (Patchstack likely mVDP-only) |
+| 2 | `yith-woocommerce-product-add-ons` 4.32.0 (~20k) | `sortable_blocks`/`sortable_addons` are `nopriv`-registered with no capability check, gated only by a nonce the plugin prints into the **public** front-end script — **incomplete fix of CVE-2023-46635** | **Unauthenticated** | **5.3** `AV:N/AC:L/PR:N/UI:N/C:N/I:L/A:N` | WPScan, as an incomplete-fix report citing the CVE |
 
-Both are packaged in `poc/` (4 files each) with CVE due-diligence done: Patchstack lists only a **CSRF ≤ 4.1.1**
-for the reCAPTCHA plugin and nothing above **SQLi ≤ 4.29.0 / BAC ≤ 4.2.0** for YITH — neither covers these defects.
+Both are packaged in `poc/` (4 files each).
+
+**⚠ CVE due-diligence correction (done properly after the first pass).** The initial check was database-listing
+only ("no entry for these versions"), which was not sufficient. A source-level comparison against the older
+releases changed one of the two conclusions:
+
+- **Finding 1 is genuinely new.** The published **CSRF ≤ 4.1.1** entry is unrelated: diffing 4.1.1 → 4.1.2 shows
+  the fix touched only `class-settings-menu.php`, the main plugin file and `readme.txt` — **`class-message-page.php`
+  was not modified at all**, and `delete_message()` is byte-identical across 4.1.1, 4.1.2 and 5.0.
+- **Finding 2 is NOT new — it is an incomplete fix of [CVE-2023-46635](https://nvd.nist.gov/vuln/detail/CVE-2023-46635)**
+  (Missing Authorization ≤ 4.2.0, fixed 4.2.1, CWE-862, CVSS 5.3 `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N` — the *same
+  vector I independently assigned*, which should have been the tell). In the 4.2.0 release all four
+  nopriv-registered handlers (`sortable_blocks`, `sortable_addons`, `enable_disable_block`, `enable_disable_addon`)
+  had **no gate at all**. 4.2.1 added a nonce to each but with **different tokens**: `enable_disable_*` got the
+  admin-only `wapo_action` (genuinely fixed) while `sortable_*` got `addons-nonce`, the token localized into the
+  **public front script** — so the original CVE's unauthenticated vector was never closed for those two. It must be
+  submitted as an incomplete fix citing that CVE, not as an independent discovery.
 
 ## 1 — reCAPTCHA/anti-spam: Subscriber wipes every stored form submission
 
