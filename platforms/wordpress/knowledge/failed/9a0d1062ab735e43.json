@@ -1,0 +1,60 @@
+{
+  "id": "9a0d1062ab735e43",
+  "target": "newsletters-lite",
+  "version": "4.16",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "wp-mailinglist-plugin.php",
+  "line": 1848,
+  "code": "$records = $wpdb -> get_results($query);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-mailinglist-plugin.php\n+++ b/wp-mailinglist-plugin.php\n@@ -1848 +1848 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $records )   /* never interpolate raw */\n $records = $wpdb -> get_results($query);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32a047d5085805c3d89f3290aec7c9147ce8b9a896c5459a6ec5d80520f0d57d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:55:35.964155+00:00",
+  "updated_at": "2026-07-25T06:07:55.225479+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:07:55.225498+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R45: mature Tribulant/wp-mailinglist plugin, top leads gated: wp_ajax_nopriv_newsletters_api api_init() requires a valid api_key via hash_equals($api_key,$data->api_key) (wp-mailinglist-api.php:39) = "
+    }
+  ],
+  "manual_review": "R45: mature Tribulant/wp-mailinglist plugin, top leads gated: wp_ajax_nopriv_newsletters_api api_init() requires a valid api_key via hash_equals($api_key,$data->api_key) (wp-mailinglist-api.php:39) = not unauth without the secret; the include($filefull)/require($filefull) are the plugin's internal MVC view renderer (render(): $filepath=plugin_base/views/$folder + internal view names) + vendor() class loader (fixed vendors dir + class name) -- not request-controlled paths; tracking_image_file upload is admin settings-save with png/jpg/gif ext+mime allowlist; the many echo esc_html_e($_POST[...]) admin form fields are esc_html-escaped; nopriv wpmlsubscribe/managementsubscribe are by-design public subscribe. High surface = large admin UI, not exploitable sinks. FP."
+}

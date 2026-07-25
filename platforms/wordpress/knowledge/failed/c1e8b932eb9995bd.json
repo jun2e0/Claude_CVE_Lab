@@ -1,0 +1,61 @@
+{
+  "id": "c1e8b932eb9995bd",
+  "target": "newsletters-lite",
+  "version": "4.16",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "views/admin/metaboxes/send-submit.php",
+  "line": 54,
+  "code": "<abbr title=\"<?php echo (empty($_POST['from'])) ? esc_html_e($this -> get_option('smtpfrom')) : esc_html_e($_POST['from']); ?>\"><?php echo (empty($_POST['fromname'])) ? esc_html_e($this -> get_option('smtpfromname')) :  esc_html_e($_POST['fromname']); ?></abbr>",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/views/admin/metaboxes/send-submit.php\n+++ b/views/admin/metaboxes/send-submit.php\n@@ -54 +54 @@\n+\t\t\t\t\t// FIX: esc_html( $_POST['from'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t<abbr title=\"<?php echo (empty($_POST['from'])) ? esc_html_e($this -> get_option('smtpfrom')) : esc_html_e($_POST['from']); ?>\"><?php echo (empty($_POST['fromname'])) ? esc_html_e($this -> get_option('smtpfromname')) :  esc_html_e($_POST['fromname']); ?></abbr>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32a047d5085805c3d89f3290aec7c9147ce8b9a896c5459a6ec5d80520f0d57d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:55:35.422548+00:00",
+  "updated_at": "2026-07-25T06:07:55.270812+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:07:55.270823+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R45: mature Tribulant/wp-mailinglist plugin, top leads gated: wp_ajax_nopriv_newsletters_api api_init() requires a valid api_key via hash_equals($api_key,$data->api_key) (wp-mailinglist-api.php:39) = "
+    }
+  ],
+  "manual_review": "R45: mature Tribulant/wp-mailinglist plugin, top leads gated: wp_ajax_nopriv_newsletters_api api_init() requires a valid api_key via hash_equals($api_key,$data->api_key) (wp-mailinglist-api.php:39) = not unauth without the secret; the include($filefull)/require($filefull) are the plugin's internal MVC view renderer (render(): $filepath=plugin_base/views/$folder + internal view names) + vendor() class loader (fixed vendors dir + class name) -- not request-controlled paths; tracking_image_file upload is admin settings-save with png/jpg/gif ext+mime allowlist; the many echo esc_html_e($_POST[...]) admin form fields are esc_html-escaped; nopriv wpmlsubscribe/managementsubscribe are by-design public subscribe. High surface = large admin UI, not exploitable sinks. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "db5593a81796268b",
+  "target": "desktop-mode",
+  "version": "0.9.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/oauth-relay.php",
+  "line": 444,
+  "code": "call_user_func( $entry['on_success'], $user_id, $tokens, $service );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/oauth-relay.php\n+++ b/includes/oauth-relay.php\n@@ -444 +444 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $entry['on_success'] ) + allowlist\n call_user_func( $entry['on_success'], $user_id, $tokens, $service );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "53a4f29d27ea40b43939f99b792ca36d6eef7bc5e6b15d6506ab5ed1eef8ba58",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:59:16.857252+00:00",
+  "updated_at": "2026-07-25T06:07:55.287612+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:07:55.287627+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R45: view-mode toggle; nopriv sets a cookie/option flag (nil impact). FP."
+    }
+  ],
+  "manual_review": "R45: view-mode toggle; nopriv sets a cookie/option flag (nil impact). FP."
+}
