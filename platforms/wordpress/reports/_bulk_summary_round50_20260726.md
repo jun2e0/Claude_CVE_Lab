@@ -12,7 +12,7 @@
 
 | # | Plugin | Defect | Access | CVSS | Venue |
 |---|---|---|---|---|---|
-| 1 | `wp-helper-lite` 4.7.5 | Per-order nonces minted from `order-received` **without checking WooCommerce's order key**; four `nopriv` handlers treat those nonces as authorization | **Unauthenticated** | **8.2** `AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N` | Patchstack (IDOR) + WPScan |
+| 1 | `wp-helper-lite` 4.7.5 | Per-order nonces minted from `order-received` **without checking WooCommerce's order key**; four `nopriv` handlers treat those nonces as authorization | **Unauthenticated** | **8.2** `AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N` | **WPScan only** — see venue note |
 
 Packaged in `poc/` (4 files). **CVE verdict: `probably_new`, not `new`** — see below, this one is not clean.
 
@@ -120,6 +120,24 @@ the scanner produced no record for `hooks.php:74` at all — which left a false 
   R48), **`yith-woocommerce-waiting-list`** (YITH `plugin-fw`, same conclusion as R46/R49),
   **`wpjam-basic`**, **`gm-woocommerce-quote-popup`**, **`addonify-compare-products`**,
   **`ai-copilot-content-generator`**, **`better-block-editor`**, plus the 15 T3 plugins.
+
+## Venue correction (user-flagged, 2026-07-26)
+
+**Patchstack paid bounty is out of scope for this finding.** Their IDOR criteria explicitly exclude
+*"interactions with attachments, tickets, events, **orders**, or appointments"*, and this is order-state
+manipulation. My first draft of `submit.md` said Patchstack was worth attempting — that was wrong, and
+worse, **the rule was already written in our own `POC_FORMAT.md:87`**
+("첨부/티켓/이벤트/주문/예약은 mVDP만"); I simply did not re-read it before writing the venue note.
+
+Each other accepted category was checked and none honestly fits — *Broken Access Control* needs a
+**sensitive** object (keys/secrets/hashes/backups), *Settings Change* needs WP **options**, *DoS* needs a
+full site crash, and the order is not deleted so *Arbitrary Content Deletion* does not apply. Forcing one
+would violate the standing "don't inflate to fit, change the venue instead" rule, and a reviewer would
+reclassify it to IDOR-on-orders and reject it anyway.
+
+**→ WPScan** (`IDOR` / `NO AUTHORISATION`, Unauthenticated) is the venue; it issues CVEs.
+**→ Patchstack mVDP** only if Mat Bao Corporation is registered (`patchstack.com/database/vdp`).
+`POC_FORMAT.md` now carries this failure inline so the next round cannot repeat it.
 
 ## Hygiene
 
