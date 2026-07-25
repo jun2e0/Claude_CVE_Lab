@@ -32,7 +32,16 @@ NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 CACHE = config.WORKSPACE / ".cache" / "nvd"
 UA = "rt-cve-check/0.1 (local security research)"
 RATE_SLEEP = 6.0          # NVD 무인증 한도 5req/30s
-VERDICTS = ("new", "incomplete_fix", "duplicate")
+VERDICTS = ("new", "probably_new", "incomplete_fix", "duplicate")
+
+# 실사 깊이. KB 를 읽는 사람(협업자)이 신뢰도를 오해하지 않도록 반드시 같이 남긴다.
+#   "source" — F-3 전체: 충돌 CVE 의 취약버전 소스를 받아 읽고(필요하면 패치 diff 까지) 판정.
+#   "search" — 빠른 조회만: NVD 검색 + 충돌후보 대조까지. 소스는 안 읽었다.
+DEPTHS = ("source", "search")
+
+# 빠른 모드에서 '중복 의심'으로 올릴 최소 신호.
+#   같은 CWE 는 그 자체로 강한 신호다 — R46 은 같은 CWE + 동일 벡터였는데도 놓쳤다.
+STRONG_CONFLICT_REASON = "same CWE"
 
 # our vuln_class -> the CWEs an advisory would carry for the same defect.
 CLASS_CWE = {
@@ -260,19 +269,26 @@ def is_resolved(entry: dict) -> bool:
     dd = due_diligence(entry)
     if dd.get("verdict") not in VERDICTS:
         return False
-    if dd["verdict"] != "new" and not dd.get("cve"):
+    if dd["verdict"] in ("incomplete_fix", "duplicate") and not dd.get("cve"):
         return False   # 중복/불완전패치라면 어느 CVE 인지 반드시 있어야 한다
     return bool(dd.get("evidence"))
 
 
 def record(entry_id: str, verdict: str, evidence: str, cve: str = "",
-           candidates: list[dict] | None = None) -> str:
+           candidates: list[dict] | None = None, depth: str = "source") -> str:
     if verdict not in VERDICTS:
         raise ValueError(f"verdict must be one of {VERDICTS}")
-    if verdict != "new" and not cve:
+    if depth not in DEPTHS:
+        raise ValueError(f"depth must be one of {DEPTHS}")
+    if verdict in ("incomplete_fix", "duplicate") and not cve:
         raise ValueError("incomplete_fix / duplicate must name the CVE")
+    if verdict == "new" and depth != "source":
+        # 'new' 는 단정이다. 목록 조회만으로는 낼 수 없다 (R46 이 이렇게 틀렸다).
+        raise ValueError(
+            "verdict 'new' requires depth='source' — read the conflicting CVE's vulnerable "
+            "version (and its patch diff) first. For a search-only check use 'probably_new'.")
     if not evidence.strip():
-        raise ValueError("evidence is required: say WHICH old version you read and what you saw")
+        raise ValueError("evidence is required: say what you actually checked")
     rec = kb._read_record(kb.FINDINGS_DIR, entry_id)
     if rec is None:
         return "not_found"
@@ -280,6 +296,7 @@ def record(entry_id: str, verdict: str, evidence: str, cve: str = "",
         "checked_at": kb._now(),
         "sources": ["nvd"],
         "verdict": verdict,
+        "depth": depth,
         "cve": cve,
         "evidence": evidence,
         "candidates": candidates or [],
@@ -307,3 +324,62 @@ def confirmed_for(slugs: list[str] | None = None) -> list[dict]:
 
 def unresolved(slugs: list[str] | None = None) -> list[dict]:
     return [e for e in confirmed_for(slugs) if not is_resolved(e)]
+
+
+# ------------------------------------------------- quick (search-only) mode
+
+def quick_check(entry: dict) -> dict:
+    """검색만으로 '중복 거르기'를 한다. 소스는 읽지 않는다.
+
+    돌려주는 dict:
+      suggest  : 'duplicate_suspect' | 'probably_new'
+      cves     : 그 플러그인에 대해 NVD 가 아는 CVE 전체
+      conflicts: 같은 결함일 수 있는 후보(이유 포함)
+      strong   : 같은 CWE 로 걸린 후보(=사람이 반드시 봐야 하는 것)
+      evidence : KB 에 남길 요약 문장
+
+    한계(반드시 그대로 보고할 것): NVD 가 0건이면 그건 '없다'가 아니라
+    '이 검색으로는 안 걸린다'이다. 공개 어드바이저리는 취약 함수명을 거의 안 적으므로
+    후보가 없다는 것도 신규의 증명이 되지 못한다. 그래서 결론은 'new' 가 아니라
+    'probably_new' 이고, 제출 직전에 사람이 최종 확인해야 한다.
+    """
+    slug = entry.get("target", "")
+    cves = fetch_cves(slug, entry.get("display_name") or "")
+    conf = conflicts(entry, cves)
+    strong = [(c, why) for c, why in conf
+              if any(r.startswith(STRONG_CONFLICT_REASON) for r in why)]
+
+    if strong:
+        top, why = strong[0]
+        suggest = "duplicate_suspect"
+        evidence = (
+            f"QUICK CHECK (search only, source NOT read). NVD knows {len(cves)} CVE(s) for "
+            f"'{slug}'. Conflict candidate {top.id} matches on: {', '.join(why)}"
+            f"{' — affects ' + top.affected_upto if top.affected_upto else ''}. "
+            f"Treated as a possible duplicate; a human must compare before any submission.")
+    else:
+        suggest = "probably_new"
+        near = f"; {len(conf)} weaker candidate(s): " + ", ".join(c.id for c, _ in conf[:4]) if conf else ""
+        evidence = (
+            f"QUICK CHECK (search only, source NOT read). NVD knows {len(cves)} CVE(s) for "
+            f"'{slug}' and none matches this defect's CWE{near}. "
+            f"NOTE: zero/no-match is a WEAK negative — public advisories rarely name the "
+            f"vulnerable function, so this does not prove novelty. Verify before submitting.")
+
+    return {
+        "suggest": suggest,
+        "cves": cves,
+        "conflicts": conf,
+        "strong": strong,
+        "evidence": evidence,
+    }
+
+
+def quick_resolve(entry: dict) -> tuple[str, str]:
+    """quick_check 결과를 KB 에 기록한다. 중복 의심이면 기록하지 않고 사람에게 넘긴다."""
+    q = quick_check(entry)
+    if q["suggest"] == "duplicate_suspect":
+        return "needs_human", q["evidence"]
+    cand = [{"cve": c.id, "why": why} for c, why in q["conflicts"][:5]]
+    record(entry["id"], "probably_new", q["evidence"], candidates=cand, depth="search")
+    return "probably_new", q["evidence"]

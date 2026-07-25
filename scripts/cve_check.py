@@ -121,6 +121,43 @@ def cmd_versions(slug: str) -> int:
     return 0
 
 
+def cmd_quick(ids: list[str]) -> int:
+    """빠른 모드 — 검색만으로 중복을 거르고, 아닌 것은 probably_new 로 기록한다.
+
+    소스를 읽지 않으므로 'new'(단정)는 낼 수 없다. 중복 의심은 기계가 닫지 않고
+    반드시 사람에게 올린다.
+    """
+    dup, ok, missing = [], [], []
+    for fid in ids:
+        entry = kb._read_record(kb.FINDINGS_DIR, fid)
+        if entry is None:
+            missing.append(fid)
+            continue
+        entry.setdefault("id", fid)
+        verdict, evidence = cvecheck.quick_resolve(entry)
+        line = f"{fid}  {entry.get('target')} {entry.get('version', '')}"
+        if verdict == "needs_human":
+            dup.append((line, evidence))
+        else:
+            ok.append(line)
+
+    if ok:
+        print(f"\n[probably_new] {len(ok)}건 — 충돌 후보 없음, 기록 완료 (검색 깊이)")
+        for line in ok:
+            print("   ", line)
+    if dup:
+        print(f"\n[중복 의심] {len(dup)}건 — 기록하지 않았다. 사람이 판단할 것:")
+        for line, ev in dup:
+            print("   ", line)
+            print("      ", ev)
+    if missing:
+        print(f"\n[not_found] {len(missing)}건:", ", ".join(missing))
+
+    print("\n⚠ 빠른 모드는 소스를 읽지 않는다. 'probably_new' 는 신규의 증명이 아니라 "
+          "'이 검색으로는 충돌이 안 걸렸다'는 뜻이며, 제출 직전에 사람이 확인해야 한다.")
+    return 1 if dup else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -131,10 +168,16 @@ def main() -> int:
                     help="그 CVE 의 취약 버전 소스를 내려받는다")
     ap.add_argument("--versions", metavar="SLUG", help="받을 수 있는 버전 목록")
     ap.add_argument("--refresh", action="store_true", help="NVD 캐시 무시하고 다시 조회")
+    ap.add_argument("--quick", metavar="ID",
+                    help="빠른 모드: 검색만으로 중복을 거르고 나머지는 probably_new 로 기록")
+    ap.add_argument("--quick-all", action="store_true",
+                    help="미해결 확정건 전부를 빠른 모드로 처리 (--slugs 로 범위 제한 가능)")
     ap.add_argument("--resolve", metavar="ID", help="결론 기록")
     ap.add_argument("--verdict", choices=cvecheck.VERDICTS)
+    ap.add_argument("--depth", choices=cvecheck.DEPTHS, default="source",
+                    help="source=옛 버전 소스까지 읽음(기본) / search=검색만")
     ap.add_argument("--cve", default="", help="incomplete_fix / duplicate 일 때 필수")
-    ap.add_argument("--evidence", default="", help="어느 버전의 무엇을 읽었는지 (필수)")
+    ap.add_argument("--evidence", default="", help="실제로 무엇을 확인했는지 (필수)")
     args = ap.parse_args()
 
     if args.versions:
@@ -143,11 +186,21 @@ def main() -> int:
         return cmd_fetch(args.fetch[0], args.fetch[1])
     if args.finding:
         return cmd_finding(args.finding, args.refresh)
+    if args.quick:
+        return cmd_quick([args.quick])
+    if args.quick_all:
+        slugs = [s.strip() for s in args.slugs.split(",")] if args.slugs else None
+        todo = cvecheck.unresolved(slugs)
+        if not todo:
+            print("빠른 모드로 처리할 미해결 확정건 없음.")
+            return 0
+        return cmd_quick([e["id"] for e in todo])
     if args.resolve:
         if not args.verdict:
             ap.error("--resolve 는 --verdict 가 필요하다")
         try:
-            r = cvecheck.record(args.resolve, args.verdict, args.evidence, args.cve)
+            r = cvecheck.record(args.resolve, args.verdict, args.evidence, args.cve,
+                                depth=args.depth)
         except ValueError as e:
             ap.error(str(e))
         print(f"[{r}] {args.resolve} -> {args.verdict}" + (f" ({args.cve})" if args.cve else ""))

@@ -16,7 +16,7 @@
 | **engine 3 (확정)** | `rt/verifier.py` + `rt/dynamic.py` | 엔진 결과 상관 + 로컬 Docker 동적 PoC(XSS/SQLi/SSRF/LFI/redirect + **BAC 미인증 프로버**) |
 | **engine 4 (접근제어)** | `rt/authz.py` | 인가/접근제어 감사. 비인증 진입점(`wp_ajax_nopriv`/`protected=false`/`permission_callback=true`) + 민감 read/write + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. **nonce≠인가**. taint(1·2)가 못 보는 "누락된 검사" 부류 전담 |
 | **engine 5 (n-day)** | `rt/versiondiff.py` | 최신 vs 직전 버전 diff → 조용히 추가된 인가가드/정제 또는 제거된 고위험 sink = 이전버전 n-day 후보 |
-| **engine 6 (CVE 실사)** | `rt/cvecheck.py` | 확정건이 정말 '신규'인지 검증. NVD 조회 → 충돌 후보(같은 CWE/동일 CVSS 벡터/같은 권한) → 취약버전 소스 확인 → 결론 기록. `coverage_reconcile.py` 가 게이트로 강제 |
+| **engine 6 (CVE 실사)** | `rt/cvecheck.py` | 확정건이 정말 '신규'인지 검증. NVD 조회 → 충돌 후보(같은 CWE/동일 CVSS 벡터/같은 권한) → 결론 기록. `coverage_reconcile.py` 가 게이트로 강제. **기본은 `--quick`(검색만)** — 같은 CWE 충돌은 `중복 의심`으로 사람에게 올리고, 아니면 `probably_new`. `new`(단정)는 취약버전 소스를 읽었을 때만(`depth=source`) |
 
 ## 판정(verdict) 체계
 
@@ -60,10 +60,19 @@ python scripts/verify_dynamic.py some-plugin --classes broken_access_control
 
 # --- CVE 실사 (engine 6) — 확정건은 이걸 통과해야 라운드가 닫힌다 ---
 python scripts/cve_check.py --audit                     # 확정건 전수 실사 상태
+
+# 기본 경로 — 빠른 모드(검색만). 중복만 거르고 나머지는 probably_new 로 기록 (프로토콜 F-3-Q)
+python scripts/cve_check.py --quick-all                  # 미해결 확정건 전부 (--slugs 로 범위 제한)
+python scripts/cve_check.py --quick <finding_id>         # 한 건만
+#   같은 CWE 충돌 -> '중복 의심'으로 출력만 하고 기록하지 않는다(사람이 판단)
+#   충돌 없음     -> probably_new (depth=search) 로 기록되어 게이트 통과
+
+# 깊은 경로 — 중복 의심이 떴거나 실제로 제출할 때만 (전체 F-3)
 python scripts/cve_check.py --finding <finding_id>      # 충돌 CVE 후보 뽑기
 python scripts/cve_check.py --versions <slug>           # 받을 수 있는 버전 목록
 python scripts/cve_check.py --fetch <slug> <version>    # 그 CVE 의 취약버전 소스 받기
-python scripts/cve_check.py --resolve <finding_id> --verdict new|incomplete_fix|duplicate        [--cve CVE-YYYY-NNNNN] --evidence "어느 버전의 무엇을 읽었는지"
+python scripts/cve_check.py --resolve <finding_id> --verdict new|probably_new|incomplete_fix|duplicate        [--cve CVE-YYYY-NNNNN] [--depth source|search] --evidence "실제로 확인한 것"
+#   ⚠ --verdict new 는 --depth source 를 강제한다 (검색만으로 '신규'를 단정하지 않는다 — R46)
 
 # --- n-day 버전 diff (engine 5) ---
 # 최신 vs 직전 버전 diff로 '조용한' 보안패치(인가가드/정제 추가, 위험 sink 제거) 탐지
