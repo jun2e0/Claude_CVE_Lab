@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `ananyoo-accessible-carousel` v2.5.6
+
+- Generated: 2026-07-25 02:41:49Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Plugin SHA256: `93507dddd6e44ea91b69b99280361bc66abfad83db8ef0ed826e7457b2bc90cd`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          ananyoo-accessible-carousel
+Version:         2.5.6
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

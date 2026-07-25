@@ -1,0 +1,52 @@
+{
+  "id": "c2993b6681e0cf3e",
+  "target": "ninja-gdpr-compliance",
+  "version": "2.7.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:njt_gdpr_update_integrations_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Integrations.php",
+  "line": 8,
+  "code": "wp_ajax_njt_gdpr_update_integrations_settings -> ajaxUpdateSettings()",
+  "source": "",
+  "sink": "authed-ajax:njt_gdpr_update_integrations_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajaxUpdateSettings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajaxUpdateSettings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "539dfb9887ac99d4389a9356653e7f2b150aad820593757d071ca3d67fd80bb2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:42:11.158308+00:00",
+  "updated_at": "2026-07-25T02:48:50.471000+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:48:50.471011+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R42: all 26 handlers are gated -- admin settings/RequestAction via check_ajax_referer('njt_gdpr') + njt_gdpr_has_permission() (= current_user_can('manage_options'), a class-8 custom-cap wrapper engine"
+    }
+  ],
+  "manual_review": "R42: all 26 handlers are gated -- admin settings/RequestAction via check_ajax_referer('njt_gdpr') + njt_gdpr_has_permission() (= current_user_can('manage_options'), a class-8 custom-cap wrapper engine4 misses); the nopriv frontend handlers (njt_gdpr_dataaccess/forgetme/accept_policy/accept_term/allow_cookie) are nonce-gated and only CREATE a request CPT + email the admin (ajaxDataAccess/ajaxForgetMe do NOT return or delete data -- the admin processes requests via the manage_options-gated RequestAction). No unauth PII disclosure/deletion. FP."
+}
