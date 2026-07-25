@@ -1,0 +1,52 @@
+{
+  "id": "c7690dc7c8bf1d0a",
+  "target": "hydra-booking",
+  "version": "1.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:tfhb_registration",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/FrontendDashboard/Shortcode/Signup.php",
+  "line": 32,
+  "code": "tfhb_registration -> tfhb_registration_callback()",
+  "source": "",
+  "sink": "unauth-ajax:tfhb_registration",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler tfhb_registration_callback() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['tfhb_check_reg_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler tfhb_registration_callback() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['tfhb_check_reg_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8cf93fe4b046d3c21ce43ae7f3fc21a2529075ebef96a2a90b5f87a97ed1c840",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:59:15.011637+00:00",
+  "updated_at": "2026-07-25T03:11:41.256911+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.256926+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: tfhb_meeting_paypal_payment_confirmation (nopriv) does REAL server-side PayPal verification -- OAuth token with the merchant secret then GET /v2/checkout/orders/{payment_id}, comparing against th"
+    }
+  ],
+  "manual_review": "R43: tfhb_meeting_paypal_payment_confirmation (nopriv) does REAL server-side PayPal verification -- OAuth token with the merchant secret then GET /v2/checkout/orders/{payment_id}, comparing against the DB meeting_price (not client total) with hash_equals on the attendee hash; tfhb_registration is a nonce'd public host (tfhb_host) signup; the unserialize is the license/option object. No payment bypass. FP."
+}

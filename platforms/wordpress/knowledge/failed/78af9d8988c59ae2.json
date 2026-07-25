@@ -1,0 +1,65 @@
+{
+  "id": "78af9d8988c59ae2",
+  "target": "apply-online",
+  "version": "2.6.9",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/class-applyonline-public.php",
+  "line": 146,
+  "code": "header('Content-Length: ' . filesize($path));",
+  "source": "",
+  "sink": "header",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches header, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/public/class-applyonline-public.php\n+++ b/public/class-applyonline-public.php\n@@ -146 +146 @@\n+                // FIX: strip CR/LF and sanitize before header( $path )\n                 header('Content-Length: ' . filesize($path));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50a7879c53c9cabf81c07ef532dc6d3a15882a24d46558a954c51c1ca957808e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:01:01.310860+00:00",
+  "updated_at": "2026-07-25T03:11:41.143090+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.143104+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: output_attachment echoes file_get_contents($path) but $path = aol_crypt($_REQUEST['aol_attachment'],'d') decrypted with an AES key derived from wp_salt() (secret) -> an attacker cannot forge an e"
+    }
+  ],
+  "manual_review": "R43: output_attachment echoes file_get_contents($path) but $path = aol_crypt($_REQUEST['aol_attachment'],'d') decrypted with an AES key derived from wp_salt() (secret) -> an attacker cannot forge an encrypted path (no arbitrary LFI), and it is current_user_can('read_application'|'save_application')-gated; the maybe_unserialize source is application post-meta. FP."
+}

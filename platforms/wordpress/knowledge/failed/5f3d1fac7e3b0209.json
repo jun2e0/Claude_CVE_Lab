@@ -1,0 +1,58 @@
+{
+  "id": "5f3d1fac7e3b0209",
+  "target": "webba-booking-lite",
+  "version": "6.4.19",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/class-wbk-request-manager.php",
+  "line": 986,
+  "code": "if ( $wpdb->query( $wpdb->prepare( \"DELETE FROM \" . get_option( \"wbk_db_prefix\", \"\" ) . \"wbk_days_on_off WHERE day = %d and service_id = %d\", $curent_day, $service_id ) ) === false ) {",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/class-wbk-request-manager.php\n+++ b/includes/class-wbk-request-manager.php\n@@ -986 +986 @@\n+                    // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n                     if ( $wpdb->query( $wpdb->prepare( \"DELETE FROM \" . get_option( \"wbk_db_prefix\", \"\" ) . \"wbk_days_on_off WHERE day = %d and service_id = %d\", $curent_day, $service_id ) ) === false ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "77d483ada6aabe02b4928efe77dad2b1be5305b040d15266e7fa444409093d27",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:56:27.667631+00:00",
+  "updated_at": "2026-07-25T02:56:27.667640+00:00",
+  "attempts": 1,
+  "history": []
+}

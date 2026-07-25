@@ -1,0 +1,52 @@
+{
+  "id": "0d1547d7d8859df6",
+  "target": "simple-link-directory",
+  "version": "9.1.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:qcopd_upvote_action",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "qc-opd-ajax-stuffs.php",
+  "line": 143,
+  "code": "qcopd_upvote_action -> qcopd_upvote_ajax_action_stuff()",
+  "source": "",
+  "sink": "unauth-ajax:qcopd_upvote_action",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler qcopd_upvote_ajax_action_stuff() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['qc-opd'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler qcopd_upvote_ajax_action_stuff() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['qc-opd'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a41f082e730c0884f5f2e420b28543a815c2715ed061f0cef8e1ca3b35ec9d22",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:01:30.855944+00:00",
+  "updated_at": "2026-07-25T03:11:41.031385+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.031402+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: qcopd_upvote (nopriv) is check_ajax_referer('qc-opd')-gated with $post_id=absint and $wpdb->prepare('... post_id=%d', $post_id) (the old unprepared line is commented out); the import fopen is an "
+    }
+  ],
+  "manual_review": "R43: qcopd_upvote (nopriv) is check_ajax_referer('qc-opd')-gated with $post_id=absint and $wpdb->prepare('... post_id=%d', $post_id) (the old unprepared line is commented out); the import fopen is an admin CSV import; goodbye_form is a nil deactivation-feedback handler. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "092243b81f8fba89",
+  "target": "multiple-pages-generator-by-porthas",
+  "version": "4.1.8",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controllers/ProjectsListManage.php",
+  "line": 338,
+  "code": "do_action( 'themeisle_log_event', MPG_NAME, sprintf( 'Unable to download file = %s', print_r( $destination, true ) ), 'debug', __FILE__, __LINE__ );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/controllers/ProjectsListManage.php\n+++ b/controllers/ProjectsListManage.php\n@@ -338 +338 @@\n+// FIX: esc_html( $destination )   /* or esc_attr / wp_kses_post depending on context */\n do_action( 'themeisle_log_event', MPG_NAME, sprintf( 'Unable to download file = %s', print_r( $destination, true ) ), 'debug', __FILE__, __LINE__ );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a2c5308d8229c61673aa1bd0534f4a250dbb9aab8bb820bf014cb2bad98eaf6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:00:42.826466+00:00",
+  "updated_at": "2026-07-25T03:11:41.020870+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.020879+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: the file ops (fopen/fwrite/file_get_contents/rename/unlink in DatasetModel + the vendored Spout lib) are the admin project-generation dataset/chunk pipeline; DatasetModel.php:1001 get_var and the"
+    }
+  ],
+  "manual_review": "R43: the file ops (fopen/fwrite/file_get_contents/rename/unlink in DatasetModel + the vendored Spout lib) are the admin project-generation dataset/chunk pipeline; DatasetModel.php:1001 get_var and the count query use project_id set server-side. (The one KEPT candidate is the SpintaxController:66 unauth-SQLi lead.)"
+}

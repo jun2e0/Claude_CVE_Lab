@@ -1,0 +1,61 @@
+{
+  "id": "682cda3c1e1fe5e6",
+  "target": "knit-pay",
+  "version": "9.6.1.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "gateways/Nafezly/Gateway.php",
+  "line": 241,
+  "code": "$is_webhook = call_user_func( $this->args['webhook_detector'], $request_data );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/gateways/Nafezly/Gateway.php\n+++ b/gateways/Nafezly/Gateway.php\n@@ -241 +241 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $is_webhook ) + allowlist\n \t\t\t\t$is_webhook = call_user_func( $this->args['webhook_detector'], $request_data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "213b75456c185b04f94c28bf21a6d1e13f06218d5d7962b1f0da69b96d116baf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:55:15.961189+00:00",
+  "updated_at": "2026-07-25T03:11:41.121966+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.121981+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43 T2: Knit Pay is a payment-gateway framework; the flagged sinks are gateway return/webhook handlers that verify with the provider (signature/status re-fetch)."
+    }
+  ],
+  "manual_review": "R43 T2: Knit Pay is a payment-gateway framework; the flagged sinks are gateway return/webhook handlers that verify with the provider (signature/status re-fetch)."
+}

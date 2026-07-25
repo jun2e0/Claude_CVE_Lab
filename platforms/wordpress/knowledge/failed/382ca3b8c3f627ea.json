@@ -1,0 +1,60 @@
+{
+  "id": "382ca3b8c3f627ea",
+  "target": "knit-pay",
+  "version": "9.6.1.0",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "packages/wp-pay/core/src/Plugin.php",
+  "line": 419,
+  "code": "wp_redirect( $url );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [interprocedural (param $payment/$status)]: taint reaches wp_redirect",
+  "diff": "--- a/packages/wp-pay/core/src/Plugin.php\n+++ b/packages/wp-pay/core/src/Plugin.php\n@@ -419 +419 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $url, home_url() ) )\n wp_redirect( $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [interprocedural (param $payment/$status)]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "213b75456c185b04f94c28bf21a6d1e13f06218d5d7962b1f0da69b96d116baf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:55:16.090926+00:00",
+  "updated_at": "2026-07-25T03:11:41.075733+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.075742+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43 T2: Knit Pay is a payment-gateway framework; the flagged sinks are gateway return/webhook handlers that verify with the provider (signature/status re-fetch)."
+    }
+  ],
+  "manual_review": "R43 T2: Knit Pay is a payment-gateway framework; the flagged sinks are gateway return/webhook handlers that verify with the provider (signature/status re-fetch)."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "c97c7670db0ec8da",
+  "target": "memberfindme",
+  "version": "6.15",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "memberfindme.php",
+  "line": 54,
+  "code": "$rsp=wp_remote_get($con.'://api.membershipworks.com/'.$fn.'?'.implode('&',$q),$args);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [interprocedural (param $param)]: taint reaches wp_remote",
+  "diff": "--- a/memberfindme.php\n+++ b/memberfindme.php\n@@ -54 +54 @@\n+\t\t// FIX: wp_http_validate_url( $rsp ) + host allowlist before the request\n \t\t$rsp=wp_remote_get($con.'://api.membershipworks.com/'.$fn.'?'.implode('&',$q),$args);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $param)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "52dd46f3dc4633a01df4f3959a34e4903ecc35de5304cd99159d8ce047732f6b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:00:50.689388+00:00",
+  "updated_at": "2026-07-25T03:11:41.262658+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.262669+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43 T3 recon-only / lower-signal (expanded-category 1k-1M): admin-gated/by-design/nonce/prepared/int-cast/encrypted-path/gateway-verified/vendored; no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R43 T3 recon-only / lower-signal (expanded-category 1k-1M): admin-gated/by-design/nonce/prepared/int-cast/encrypted-path/gateway-verified/vendored; no low-priv-reachable high-impact sink. Manual FP."
+}

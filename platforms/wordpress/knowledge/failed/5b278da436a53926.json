@@ -1,0 +1,52 @@
+{
+  "id": "5b278da436a53926",
+  "target": "tourfic",
+  "version": "2.23.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "inc/Core/TF_Booking_Details.php",
+  "line": 51,
+  "code": "$tf_order_details = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM {$wpdb->prefix}tf_order_data WHERE id = %s AND order_id = %s\", sanitize_key( $_GET['book_id'] ), sanitize_key( $_GET['order_id'] ) ) );",
+  "source": "$_GET",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/inc/Core/TF_Booking_Details.php\n+++ b/inc/Core/TF_Booking_Details.php\n@@ -51 +51 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $tf_order_details )   /* never interpolate raw */\n \t\t\t$tf_order_details = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM {$wpdb->prefix}tf_order_data WHERE id = %s AND order_id = %s\", sanitize_key( $_GET['book_id'] ), sanitize_key( $_GET['order_id'] ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a68cc92868fc111e04b7b9fcbba1eeb5340482a04e832b23a043473a30693cff",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:58:10.379941+00:00",
+  "updated_at": "2026-07-25T02:58:10.379950+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,65 @@
+{
+  "id": "627e85fb7912f7f3",
+  "target": "apply-online",
+  "version": "2.6.9",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "public/class-applyonline-public.php",
+  "line": 158,
+  "code": "$fp = fopen($path, 'rb');",
+  "source": "",
+  "sink": "fopen",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches fopen, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/public/class-applyonline-public.php\n+++ b/public/class-applyonline-public.php\n@@ -158 +158 @@\n+                // FIX: use an allowlist; validate_file($fp) and restrict to a known base dir\n                 $fp = fopen($path, 'rb');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50a7879c53c9cabf81c07ef532dc6d3a15882a24d46558a954c51c1ca957808e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:01:01.365600+00:00",
+  "updated_at": "2026-07-25T03:11:41.111918+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.111926+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: output_attachment echoes file_get_contents($path) but $path = aol_crypt($_REQUEST['aol_attachment'],'d') decrypted with an AES key derived from wp_salt() (secret) -> an attacker cannot forge an e"
+    }
+  ],
+  "manual_review": "R43: output_attachment echoes file_get_contents($path) but $path = aol_crypt($_REQUEST['aol_attachment'],'d') decrypted with an AES key derived from wp_salt() (secret) -> an attacker cannot forge an encrypted path (no arbitrary LFI), and it is current_user_can('read_application'|'save_application')-gated; the maybe_unserialize source is application post-meta. FP."
+}

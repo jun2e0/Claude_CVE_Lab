@@ -1,0 +1,64 @@
+{
+  "id": "65fdeec3d9c36f95",
+  "target": "multiple-pages-generator-by-porthas",
+  "version": "4.1.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "controllers/SpintaxController.php",
+  "line": 66,
+  "code": "$spintax_string = $wpdb->get_results('SELECT `spintax_string`, `id` FROM ' . $table_name . ' WHERE `url` = \"' . $requested_url . '\" and `block_id` = \"' . $block_id . '\"');",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/controllers/SpintaxController.php\n+++ b/controllers/SpintaxController.php\n@@ -66 +66 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $spintax_string )   /* never interpolate raw */\n             $spintax_string = $wpdb->get_results('SELECT `spintax_string`, `id` FROM ' . $table_name . ' WHERE `url` = \"' . $requested_url . '\" and `block_id` = \"' . $block_id . '\"');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a2c5308d8229c61673aa1bd0534f4a250dbb9aab8bb820bf014cb2bad98eaf6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:00:43.224230+00:00",
+  "updated_at": "2026-07-25T03:11:41.117133+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.117142+00:00",
+      "engine": "manual",
+      "verdict": "likely_true_positive",
+      "evidence": "R43 MANUAL REVIEW -> LIKELY TRUE POSITIVE (potential UNAUTH SQL injection), reachability pending dynamic verify. multiple-pages-generator-by-porthas 4.1.8 controllers/SpintaxController.php:66 mpg_spintax_shortcode runs $wpdb->get_results('SELECT `spintax_string`,`id` FROM '.$table.' WHERE `url` = \"'"
+    }
+  ],
+  "vuln_type": "sql_injection",
+  "severity": "high",
+  "reachability": "unauthenticated (frontend [mpg_spintax] shortcode + urldecoded request URI) -- pending routing confirmation",
+  "manual_review": "R43 MANUAL REVIEW -> LIKELY TRUE POSITIVE (potential UNAUTH SQL injection), reachability pending dynamic verify. multiple-pages-generator-by-porthas 4.1.8 controllers/SpintaxController.php:66 mpg_spintax_shortcode runs $wpdb->get_results('SELECT `spintax_string`,`id` FROM '.$table.' WHERE `url` = \"'.$requested_url.'\" and `block_id` = \"'.$block_id.'\"') with NO prepare/escaping. $requested_url = MPG_Helper::mpg_get_request_uri() (helpers/Helper.php:209) which URLDECODEs $wp->request (so %22 -> a real double-quote that closes the string). block_id is sanitize_title (safe). The query FIRES whenever the [mpg_spintax project_id=\"N\"] shortcode renders, regardless of whether a row matches -> so it is an unauth SQLi IF an attacker-chosen URL containing %22 is routed to a page/template carrying that shortcode (MPG virtual-page routing via template_redirect mpg_view_multipages_standard serves the project template for its URL space). NOT the known CVE-2023-2607/2608 (those are admin orderby/order in <=3.3.17); this is a distinct frontend request-URI sink in the CURRENT 4.1.8. Needs: (1) confirm MPG serves the shortcode template for a %22-containing URL (dynamic), (2) re-confirm no dedup CVE for THIS sink. Severity HIGH if reachable (unauth SQLi). NOT dynamically confirmed yet.",
+  "manual_verdict": "likely_true_positive"
+}

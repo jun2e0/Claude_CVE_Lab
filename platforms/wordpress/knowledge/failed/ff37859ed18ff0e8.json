@@ -1,0 +1,60 @@
+{
+  "id": "ff37859ed18ff0e8",
+  "target": "kivicare-clinic-management-system",
+  "version": "4.5.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/controllers/api/SettingsController/CommonSettings.php",
+  "line": 58,
+  "code": "$results = $this->db->get_var(\"SELECT fields FROM {$customFieldTable} WHERE id={$request_data['id']}\");",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/app/controllers/api/SettingsController/CommonSettings.php\n+++ b/app/controllers/api/SettingsController/CommonSettings.php\n@@ -58 +58 @@\n+                // FIX: $wpdb->prepare( \"... WHERE col = %s\", $results )   /* never interpolate raw */\n                 $results = $this->db->get_var(\"SELECT fields FROM {$customFieldTable} WHERE id={$request_data['id']}\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9fc178774cb1c56a86c559c0f92ab89f7bde1569841e7dc491ecf1ca6b9f4f1e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:58:59.030375+00:00",
+  "updated_at": "2026-07-25T03:11:41.334616+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.334624+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: CommonSettings.php:58 get_var interpolates $request_data['id'] but it is (int)-cast on the line above (+esc_sql on value); KCBookAppoinmentShortcode file_put_contents writes a booking attachment "
+    }
+  ],
+  "manual_review": "R43: CommonSettings.php:58 get_var interpolates $request_data['id'] but it is (int)-cast on the line above (+esc_sql on value); KCBookAppoinmentShortcode file_put_contents writes a booking attachment to a temp path with validated content. No SQLi. FP."
+}

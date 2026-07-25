@@ -1,0 +1,60 @@
+{
+  "id": "f00a989cc9be1fb6",
+  "target": "multiple-pages-generator-by-porthas",
+  "version": "4.1.8",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/src/Spout/Common/Helper/GlobalFunctionsHelper.php",
+  "line": 23,
+  "code": "return \\fopen($fileName, $mode);",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $fileName)]: taint reaches fopen",
+  "diff": "--- a/lib/src/Spout/Common/Helper/GlobalFunctionsHelper.php\n+++ b/lib/src/Spout/Common/Helper/GlobalFunctionsHelper.php\n@@ -23 +23 @@\n+// FIX: use an allowlist; validate_file($fileName) and restrict to a known base dir\n return \\fopen($fileName, $mode);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $fileName)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a2c5308d8229c61673aa1bd0534f4a250dbb9aab8bb820bf014cb2bad98eaf6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T03:00:42.853423+00:00",
+  "updated_at": "2026-07-25T03:11:41.316820+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T03:11:41.316834+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R43: the file ops (fopen/fwrite/file_get_contents/rename/unlink in DatasetModel + the vendored Spout lib) are the admin project-generation dataset/chunk pipeline; DatasetModel.php:1001 get_var and the"
+    }
+  ],
+  "manual_review": "R43: the file ops (fopen/fwrite/file_get_contents/rename/unlink in DatasetModel + the vendored Spout lib) are the admin project-generation dataset/chunk pipeline; DatasetModel.php:1001 get_var and the count query use project_id set server-side. (The one KEPT candidate is the SpintaxController:66 unauth-SQLi lead.)"
+}
