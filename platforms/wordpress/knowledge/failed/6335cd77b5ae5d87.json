@@ -1,0 +1,60 @@
+{
+  "id": "6335cd77b5ae5d87",
+  "target": "activitypub",
+  "version": "9.1.0",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via header_location",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/rest/class-outbox-controller.php",
+  "line": 521,
+  "code": "$response->header( 'Location', $result['id'] ?? $outbox_item->guid );",
+  "source": "",
+  "sink": "header_location",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location",
+  "diff": "--- a/includes/rest/class-outbox-controller.php\n+++ b/includes/rest/class-outbox-controller.php\n@@ -521 +521 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $response, home_url() ) )\n $response->header( 'Location', $result['id'] ?? $outbox_item->guid );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a06a2e1530c903f4e37a3376e92cecf65e376e76d2440f593d96c2d36cf3880c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:28:32.823730+00:00",
+  "updated_at": "2026-07-25T16:06:19.016272+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:06:19.016292+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The __return_true routes are the ActivityPub protocol's by-design public federation surface (actors, webfinger, nodeinfo, collections, comments) and are read-only. The routes that actually mutate or proxy are gated: the proxy controller uses verify_authentication() (includes/rest/trait-verification.php:154-166), which requires an OAuth scope (READ for GET/HEAD, WRITE otherwise) and then maybe_verify_owner(); the event-stream route uses get_stream_permissions_check() (trait-event-stream.php:65+), which requires OAuth Scope::PUSH and then matches the requested user_id. Inbox delivery is HTTP-signature verified."
+    }
+  ],
+  "manual_review": "The __return_true routes are the ActivityPub protocol's by-design public federation surface (actors, webfinger, nodeinfo, collections, comments) and are read-only. The routes that actually mutate or proxy are gated: the proxy controller uses verify_authentication() (includes/rest/trait-verification.php:154-166), which requires an OAuth scope (READ for GET/HEAD, WRITE otherwise) and then maybe_verify_owner(); the event-stream route uses get_stream_permissions_check() (trait-event-stream.php:65+), which requires OAuth Scope::PUSH and then matches the requested user_id. Inbox delivery is HTTP-signature verified."
+}

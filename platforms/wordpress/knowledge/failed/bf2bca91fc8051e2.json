@@ -1,0 +1,67 @@
+{
+  "id": "bf2bca91fc8051e2",
+  "target": "yith-woocommerce-waiting-list",
+  "version": "2.37.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "plugin-fw/includes/builders/gutenberg/class-yith-gutenberg.php",
+  "line": 300,
+  "code": "echo do_shortcode( apply_filters( 'yith_plugin_fw_gutenberg_shortcode', $shortcode, $current_action ) );",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/plugin-fw/includes/builders/gutenberg/class-yith-gutenberg.php\n+++ b/plugin-fw/includes/builders/gutenberg/class-yith-gutenberg.php\n@@ -300 +300 @@\n+\t\t\t\t// FIX: esc_html( $shortcode )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\techo do_shortcode( apply_filters( 'yith_plugin_fw_gutenberg_shortcode', $shortcode, $current_action ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "978dc9be8d7a91f53b9aec1fd31a40f0f192b225c7e4ffa029e6211c27199e84",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:22:17.962811+00:00",
+  "updated_at": "2026-07-25T16:07:09.502650+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:07:09.502669+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "YITH's shared vendor framework bundle - the same code reviewed in R46 and R49, same conclusion. save_toggle_element requires wp_verify_nonce('metaboxes-fields-nonce') whose only mint site is plugin-fw/templates/metaboxes/tab.php, rendered on post-edit screens; class-yith-bh-onboarding's save_options is inert here because nothing hooks the 'yith_bh_onboarding' filter, so $options is always array() and the write branch never runs; the call_user_func targets are the framework's own 'yith-sanitize-callback' entries; the sysinfo require_once paths are fixed template names from the framework's own tab map."
+    }
+  ],
+  "manual_review": "YITH's shared vendor framework bundle - the same code reviewed in R46 and R49, same conclusion. save_toggle_element requires wp_verify_nonce('metaboxes-fields-nonce') whose only mint site is plugin-fw/templates/metaboxes/tab.php, rendered on post-edit screens; class-yith-bh-onboarding's save_options is inert here because nothing hooks the 'yith_bh_onboarding' filter, so $options is always array() and the write branch never runs; the call_user_func targets are the framework's own 'yith-sanitize-callback' entries; the sysinfo require_once paths are fixed template names from the framework's own tab map."
+}

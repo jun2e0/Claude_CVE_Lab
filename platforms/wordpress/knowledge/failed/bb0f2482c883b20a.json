@@ -1,0 +1,67 @@
+{
+  "id": "bb0f2482c883b20a",
+  "target": "booking",
+  "version": "11.4.3",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/save-load-option/save-load-option.php",
+  "line": 225,
+  "code": "$data_raw = call_user_func( $save_policy['normalize_raw'], $data_raw, $data_name );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/save-load-option/save-load-option.php\n+++ b/includes/save-load-option/save-load-option.php\n@@ -225 +225 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data_raw ) + allowlist\n \t\t\t$data_raw = call_user_func( $save_policy['normalize_raw'], $data_raw, $data_name );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9c10bebf413beb01556fd38242a4577db338044bd604209fab735ea7e03da2f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:18:50.370545+00:00",
+  "updated_at": "2026-07-25T16:07:06.616583+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:07:06.616597+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Booking admin listing/toolbar/actions screens and the plugin's sanitizing helpers; the flagged sites render the site's own booking rows behind the plugin's capability-gated pages."
+    }
+  ],
+  "manual_review": "Booking admin listing/toolbar/actions screens and the plugin's sanitizing helpers; the flagged sites render the site's own booking rows behind the plugin's capability-gated pages."
+}

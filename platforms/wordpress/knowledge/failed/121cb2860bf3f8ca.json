@@ -1,0 +1,50 @@
+{
+  "id": "121cb2860bf3f8ca",
+  "target": "wpdm-premium-packages",
+  "version": "7.0.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpdmpp_update_payment_method",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/Order/OrderAdminService.php",
+  "line": 73,
+  "code": "wp_ajax_wpdmpp_update_payment_method -> updatePaymentMethod()",
+  "source": "",
+  "sink": "authed-ajax:wpdmpp_update_payment_method",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax updatePaymentMethod() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax updatePaymentMethod() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a9bf40bc16e83a7235a1e63b121cf54338e7f5ddc95f330eb840e7f45ebd856",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:34:17.690965+00:00",
+  "updated_at": "2026-07-25T16:05:22.917307+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:05:22.917331+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every admin AJAX action in src/Admin/ routes through the vendor's shared gate __::isAuthentic($nonce_var, $nonce_key, $access_level) (download-manager/src/__/__.php:741-771), which runs check_ajax_referer() AND wp_verify_nonce() AND current_user_can($access_level), answering with wp_send_json() (which wp_die()s) on any failure. F-1 sweep of the order/coupon/license/log services: addRefund (:196, WPDM_ADMIN_CAP), updateOrderStatus (:222, WPDMPP_ADMIN_CAP), updatePaymentMethod, updatePaymentStatus, the delete path (:105) and the export/log paths (:354, :442, :464-468, :616, :635) all call it or an equivalent explicit current_user_can + nonce pair. The list-order views are rendered inside those capability-gated screens."
+    }
+  ],
+  "manual_review": "Every admin AJAX action in src/Admin/ routes through the vendor's shared gate __::isAuthentic($nonce_var, $nonce_key, $access_level) (download-manager/src/__/__.php:741-771), which runs check_ajax_referer() AND wp_verify_nonce() AND current_user_can($access_level), answering with wp_send_json() (which wp_die()s) on any failure. F-1 sweep of the order/coupon/license/log services: addRefund (:196, WPDM_ADMIN_CAP), updateOrderStatus (:222, WPDMPP_ADMIN_CAP), updatePaymentMethod, updatePaymentStatus, the delete path (:105) and the export/log paths (:354, :442, :464-468, :616, :635) all call it or an equivalent explicit current_user_can + nonce pair. The list-order views are rendered inside those capability-gated screens."
+}

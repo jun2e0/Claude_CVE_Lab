@@ -1,0 +1,66 @@
+{
+  "id": "c5976bb4dacf3106",
+  "target": "wpdm-premium-packages",
+  "version": "7.0.5",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/libs/cart-functions.php",
+  "line": 305,
+  "code": "$license_prices = maybe_unserialize($license_prices);",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/libs/cart-functions.php\n+++ b/includes/libs/cart-functions.php\n@@ -305 +305 @@\n+// FIX: json_decode($license_prices) OR unserialize($license_prices, ['allowed_classes' => false])\n $license_prices = maybe_unserialize($license_prices);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a9bf40bc16e83a7235a1e63b121cf54338e7f5ddc95f330eb840e7f45ebd856",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:34:16.567129+00:00",
+  "updated_at": "2026-07-25T16:11:10.277083+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:07:12.766464+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The remaining nopriv cart actions are the storefront's own: wpdmpp_load_buynow_button renders a button for a published package, and wpdmpp_apply_coupon / wpdmpp_remove_coupon act on the caller's OWN session cart. wpdmpp_recalculate_sales, in the same file group, opens with current_user_can('manage_options') (includes/libs/functions.php:1352). (The guest-billing endpoint is kept as an annotated Candidate on its own record.)"
+    },
+    {
+      "at": "2026-07-25T16:11:10.277073+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reason_corrected",
+      "evidence": "Removed a false cross-reference: no KB record exists for the guest-billing endpoint, so the analysis is carried inline here."
+    }
+  ],
+  "manual_review": "The nopriv cart actions here are the storefront's own: wpdmpp_load_buynow_button renders a button for a published package, and wpdmpp_apply_coupon / wpdmpp_remove_coupon act on the caller's OWN session cart. wpdmpp_recalculate_sales, in the same file group, opens with current_user_can('manage_options') (includes/libs/functions.php:1352). NOTE (no scanner record exists for it, so it is recorded here): includes/libs/hooks.php:74 also registers wp_ajax_nopriv_update_guest_billing -> wpdmpp_update_guest_billing (includes/libs/functions.php:1327) with NO nonce and NO capability check. Its only protection is that the order is addressed by an ENCRYPTED id, and that was verified rather than assumed: the key is a per-site random in the __wpdm_enc_key option with AES-128-CBC / libsodium (download-manager/src/__/Crypt.php:53-60) so ids cannot be forged; decrypt() returns '' on failure (:104-107); and OrderRepository::update() short-circuits on 'if (empty($orderId)) return false;' before a prepared $wpdb->update(..., ['order_id' => $orderId]) (src/Order/Repository/DatabaseRepository.php:310-328). A guest holding their own encrypted oid can only rewrite their own billing record - the feature. Residual hardening gap: no nonce means no CSRF protection, and any leak of an oid becomes a direct write."
+}

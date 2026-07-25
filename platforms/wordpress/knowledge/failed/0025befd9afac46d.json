@@ -1,0 +1,60 @@
+{
+  "id": "0025befd9afac46d",
+  "target": "wpo365-msgraphmailer",
+  "version": "5.10",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Services/Log_Service.php",
+  "line": 53,
+  "code": "$body = is_array( $log ) || is_object( $log ) ? print_r( $log, true ) : $log; // phpcs:ignore",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $log)]: taint reaches print_r",
+  "diff": "--- a/Services/Log_Service.php\n+++ b/Services/Log_Service.php\n@@ -53 +53 @@\n+// FIX: esc_html( $body )   /* or esc_attr / wp_kses_post depending on context */\n $body = is_array( $log ) || is_object( $log ) ? print_r( $log, true ) : $log; // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $log)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c76456a6630adbdf95c34a6f01c6658d1d8bdcee43a32139fd6b10f8230e27ae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:32:50.976912+00:00",
+  "updated_at": "2026-07-25T16:05:16.246961+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:05:16.247287+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "print_r() of the log payload is written to the plugin's log file / error_log, not echoed to a page - documented log-write FP class."
+    }
+  ],
+  "manual_review": "print_r() of the log payload is written to the plugin's log file / error_log, not echoed to a page - documented log-write FP class."
+}

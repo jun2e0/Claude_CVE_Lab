@@ -1,0 +1,61 @@
+{
+  "id": "a8bf4447f7dce6ee",
+  "target": "wp-helper-lite",
+  "version": "4.7.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions/class.wps-frontend-setup-function.php",
+  "line": 1727,
+  "code": "require( $this->pathViewPages . $tpl_file );",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [second-order stored->read]: taint reaches include/require",
+  "diff": "--- a/functions/class.wps-frontend-setup-function.php\n+++ b/functions/class.wps-frontend-setup-function.php\n@@ -1727 +1727 @@\n+// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n require( $this->pathViewPages . $tpl_file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [second-order stored->read]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9df4a17340d76dc356fac8f3e5fea0fac9d2161bd3fa8dd82d7341619d4bce67",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:27:29.773474+00:00",
+  "updated_at": "2026-07-25T16:06:54.050199+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T16:06:54.050215+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Remaining hits in this file are the plugin's front-end setup helpers reading its own settings; the flagged 'lfi' sites load fixed template filenames from the plugin's own views/ directory. (The nopriv order-manipulation defect is Confirmed at :2039 and its upload sibling is kept as an annotated Candidate at :2235.)"
+    }
+  ],
+  "manual_review": "Remaining hits in this file are the plugin's front-end setup helpers reading its own settings; the flagged 'lfi' sites load fixed template filenames from the plugin's own views/ directory. (The nopriv order-manipulation defect is Confirmed at :2039 and its upload sibling is kept as an annotated Candidate at :2235.)"
+}
