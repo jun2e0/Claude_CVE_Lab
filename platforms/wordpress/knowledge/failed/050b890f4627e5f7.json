@@ -1,0 +1,60 @@
+{
+  "id": "050b890f4627e5f7",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/link.php",
+  "line": 123,
+  "code": "$myrows = $wpdb->get_results(\"SELECT * FROM \" . $table_name . $search_sql . $ordersql . $paginationsql);",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/classes/link.php\n+++ b/classes/link.php\n@@ -123 +123 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $myrows )   /* never interpolate raw */\n $myrows = $wpdb->get_results(\"SELECT * FROM \" . $table_name . $search_sql . $ordersql . $paginationsql);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.240207+00:00",
+  "updated_at": "2026-07-25T06:49:56.175652+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:49:56.175675+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Link row lookup interpolates values that reached it through FILTER_SANITIZE_SPECIAL_CHARS (quotes encoded) behind the publish_pages-gated admin handlers; plus WP magic quotes on the quoted context."
+    }
+  ],
+  "manual_review": "Link row lookup interpolates values that reached it through FILTER_SANITIZE_SPECIAL_CHARS (quotes encoded) behind the publish_pages-gated admin handlers; plus WP magic quotes on the quoted context."
+}

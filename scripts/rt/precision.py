@@ -36,7 +36,7 @@ FP_VERDICT = "likely_false_positive"
 # --------------------------------------------------------------------- A1 vendor
 _VENDOR_RE = re.compile(
     r"(?:^|/)(freemius|cmb2|cmb|redux-core|reduxcore|reduxframework|redux|"
-    r"options/inc/extensions|vendor|vendor_prefixed|node_modules|third-party|"
+    r"options/inc/extensions|vendor|vendor_prefixed|[a-z0-9]+_vendor|node_modules|third-party|"
     r"thirdparty|action-scheduler|composer)(?:/|$)", re.I)
 
 

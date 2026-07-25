@@ -1,0 +1,61 @@
+{
+  "id": "fed23803dea9f91c",
+  "target": "related-posts-thumbnails",
+  "version": "5.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "related-posts-thumbnails.php",
+  "line": 713,
+  "code": "<a href=\"<?php echo $later_url; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/related-posts-thumbnails.php\n+++ b/related-posts-thumbnails.php\n@@ -713 +713 @@\n+// FIX: esc_html( $later_url )   /* or esc_attr / wp_kses_post depending on context */\n <a href=\"<?php echo $later_url; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "90d22abfb6e2766c3093da702bd16079f5aa87c98925f28a9e80e704ce22c360",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:26.252414+00:00",
+  "updated_at": "2026-07-25T06:51:34.369510+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:51:34.369525+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "review_notice_message() interpolates $_SERVER['REQUEST_URI'] into an href on an admin notice (:607-613). Browsers percent-encode \" < > in the request target, so a lured click cannot close the attribute; it also only renders inside wp-admin for a user who already sees the notice. The two wp_remote_head/get calls check thumbnail URLs taken from the post's own attachment metadata."
+    }
+  ],
+  "manual_review": "review_notice_message() interpolates $_SERVER['REQUEST_URI'] into an href on an admin notice (:607-613). Browsers percent-encode \" < > in the request target, so a lured click cannot close the attribute; it also only renders inside wp-admin for a user who already sees the notice. The two wp_remote_head/get calls check thumbnail URLs taken from the post's own attachment metadata."
+}

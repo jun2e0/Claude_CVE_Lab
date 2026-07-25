@@ -1,0 +1,61 @@
+{
+  "id": "aa3bbca432936f5f",
+  "target": "yith-woocommerce-product-add-ons",
+  "version": "4.32.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-yith-wapo-front.php",
+  "line": 268,
+  "code": "$movefile         = wp_handle_upload( $uploadedfile, $upload_overrides );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/includes/class-yith-wapo-front.php\n+++ b/includes/class-yith-wapo-front.php\n@@ -268 +268 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t$movefile         = wp_handle_upload( $uploadedfile, $upload_overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "25c026a1d8272117b32f710271b85d518ba6480ec7231c20a62ae48611b42c26",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:32:26.031947+00:00",
+  "updated_at": "2026-07-25T06:51:03.628862+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:51:03.628877+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax_upload_file (nopriv, no capability check) is NOT exploitable in the free 4.32.0: the upload_dir filter modify_upload_images_dir() dereferences YITH_WAPO_DOCUMENT_SAVE_DIR / _URL (class-yith-wapo-front.php:302-303), constants that are never defined anywhere in the free plugin (premium-only). Dynamically verified in the lab: with a valid public nonce the request dies with an uncaught Error at :302 BEFORE wp_handle_upload() moves anything (uploads dir stayed empty); .php and .svg are additionally refused by WP's mime allowlist. Reachable-only-in-an-unsupported-configuration = protocol E-1."
+    }
+  ],
+  "manual_review": "ajax_upload_file (nopriv, no capability check) is NOT exploitable in the free 4.32.0: the upload_dir filter modify_upload_images_dir() dereferences YITH_WAPO_DOCUMENT_SAVE_DIR / _URL (class-yith-wapo-front.php:302-303), constants that are never defined anywhere in the free plugin (premium-only). Dynamically verified in the lab: with a valid public nonce the request dies with an uncaught Error at :302 BEFORE wp_handle_upload() moves anything (uploads dir stayed empty); .php and .svg are additionally refused by WP's mime allowlist. Reachable-only-in-an-unsupported-configuration = protocol E-1."
+}

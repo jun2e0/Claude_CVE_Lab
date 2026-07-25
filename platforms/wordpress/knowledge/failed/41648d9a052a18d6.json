@@ -1,0 +1,52 @@
+{
+  "id": "41648d9a052a18d6",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:aal_cache_set",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "aal_cache.php",
+  "line": 7,
+  "code": "aal_cache_set -> aal_cache_set_func()",
+  "source": "",
+  "sink": "unauth-ajax:aal_cache_set",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler aal_cache_set_func() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['aalcachesetnonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler aal_cache_set_func() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['aalcachesetnonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.319220+00:00",
+  "updated_at": "2026-07-25T06:50:16.211599+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:16.211612+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "aal_cache_set/aal_cache_get are nopriv but the write path is gated by openssl_verify() against a hardcoded vendor RSA public key (aal_cache.php:22-40) - an attacker cannot forge a signed payload. aal_cache_get only echoes back the plugin's own sanitized JSON cache. Not exploitable."
+    }
+  ],
+  "manual_review": "aal_cache_set/aal_cache_get are nopriv but the write path is gated by openssl_verify() against a hardcoded vendor RSA public key (aal_cache.php:22-40) - an attacker cannot forge a signed payload. aal_cache_get only echoes back the plugin's own sanitized JSON cache. Not exploitable."
+}

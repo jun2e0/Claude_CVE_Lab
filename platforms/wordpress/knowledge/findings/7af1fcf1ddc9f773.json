@@ -1,0 +1,79 @@
+{
+  "id": "7af1fcf1ddc9f773",
+  "target": "gdpr-compliant-recaptcha-for-all-forms",
+  "version": "5.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:delete_message",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-message-page.php",
+  "line": 27,
+  "code": "wp_ajax_delete_message -> delete_message()",
+  "source": "",
+  "sink": "authed-ajax:delete_message",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax delete_message() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax delete_message() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "method": "authenticated subscriber HTTP POST to /wp-admin/admin-ajax.php",
+      "request": "action=delete_message&search=x&search_nonce=not-a-real-nonce&messageType=<1..4>&messages=[]",
+      "baseline": "subscriber GET /wp-admin/admin.php?page=recaptcha_gdpr_messages -> HTTP 403 (edit_pages required)",
+      "state_before": "rgm type1=5 type2=3 total=8, details=5",
+      "state_after": "rgm type1=0 type2=0 total=0, details=0",
+      "response": "HTTP 200 {\"success\":0,\"error_message\":\"Multiple render action is invalid!\"} - rejection text comes from the trailing render_messages() call AFTER the DELETE already committed (protocol E-2: judge by state)",
+      "root_cause": "delete_message() only isset()-checks $_POST[search_nonce] and never calls wp_verify_nonce on it; there is no current_user_can(). When $_POST[messages] json_decodes to a falsy value the else-branch runs an unscoped DELETE FROM ..._rgm WHERE rgm_type=%d plus an orphan-sweep DELETE on ..._rgd.",
+      "impact": "any authenticated user (Subscriber+) permanently deletes every stored form submission record of any type (inbox/spam/trash/analytic)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N (6.5)",
+      "notes": "Sibling handlers in the same file (render_messages, render_message, change_message_type, save_list_parameter_callback, save_pattern_callback) DO call wp_verify_nonce; delete_message is the only one that does not. Per-item delete path is nonce-gated - only the delete-all fallback is unguarded."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "method": "authenticated subscriber HTTP POST to /wp-admin/admin-ajax.php",
+    "request": "action=delete_message&search=x&search_nonce=not-a-real-nonce&messageType=<1..4>&messages=[]",
+    "baseline": "subscriber GET /wp-admin/admin.php?page=recaptcha_gdpr_messages -> HTTP 403 (edit_pages required)",
+    "state_before": "rgm type1=5 type2=3 total=8, details=5",
+    "state_after": "rgm type1=0 type2=0 total=0, details=0",
+    "response": "HTTP 200 {\"success\":0,\"error_message\":\"Multiple render action is invalid!\"} - rejection text comes from the trailing render_messages() call AFTER the DELETE already committed (protocol E-2: judge by state)",
+    "root_cause": "delete_message() only isset()-checks $_POST[search_nonce] and never calls wp_verify_nonce on it; there is no current_user_can(). When $_POST[messages] json_decodes to a falsy value the else-branch runs an unscoped DELETE FROM ..._rgm WHERE rgm_type=%d plus an orphan-sweep DELETE on ..._rgd.",
+    "impact": "any authenticated user (Subscriber+) permanently deletes every stored form submission record of any type (inbox/spam/trash/analytic)",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N (6.5)",
+    "notes": "Sibling handlers in the same file (render_messages, render_message, change_message_type, save_list_parameter_callback, save_pattern_callback) DO call wp_verify_nonce; delete_message is the only one that does not. Per-item delete path is nonce-gated - only the delete-all fallback is unguarded."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "70e63aa83d0e39111e05beaac987a29477db0821d14edae0ba76a35b448a85e5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:22:10.933932+00:00",
+  "updated_at": "2026-07-25T06:26:45.290275+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T06:26:45.290291+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "8c2bb7a43e378dbf",
+  "target": "under-construction-maintenance-mode",
+  "version": "3.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/ucmm-logs.php",
+  "line": 44,
+  "code": "$html .= 'Plugin Settings:          ' . print_r( $ucmm_setting_options, true ) . \"\\n\";",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches print_r",
+  "diff": "--- a/classes/ucmm-logs.php\n+++ b/classes/ucmm-logs.php\n@@ -44 +44 @@\n+// FIX: esc_html( $html )   /* or esc_attr / wp_kses_post depending on context */\n $html .= 'Plugin Settings:          ' . print_r( $ucmm_setting_options, true ) . \"\\n\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7555554dceb22d8a59283a7ec081565f3de9b6cc5b063a102932652545c84308",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:28:54.819802+00:00",
+  "updated_at": "2026-07-25T06:50:46.979885+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:46.979898+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "System-information dump built for the admin debug screen; the print_r()'d values are the administrator's own saved settings and the output is a plain-text log, not HTML."
+    }
+  ],
+  "manual_review": "System-information dump built for the admin debug screen; the print_r()'d values are the administrator's own saved settings and the output is a plain-text log, not HTML."
+}

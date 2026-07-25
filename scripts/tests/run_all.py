@@ -10,6 +10,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    # cp949 consoles choke on the em-dash / arrows these tests print (see CLAUDE.md).
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_dataflow", "test_bac", "test_versiondiff", "test_precision", "test_authz", "test_triage", "test_kb"]
 

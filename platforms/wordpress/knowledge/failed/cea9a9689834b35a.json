@@ -1,0 +1,65 @@
+{
+  "id": "cea9a9689834b35a",
+  "target": "wedocs",
+  "version": "2.4.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/API/API.php",
+  "line": 1769,
+  "code": "$system_prompt ?: __( 'You are an expert documentation assistant. Generate detailed, comprehensive, and well-structured documentation using HTML tags (h2, h3, h4, p, ul, ol, strong, code, span class=\\'highlight\\'). Adapt your tone and style to match the content type — technical, informational, policy, or general. Write thorough content with multiple paragraphs per section, aiming for depth and completeness. If screenshots are provided, use them to understand the context and write accurately — but never include image tags in your output. Only return the inner HTML content body, no document structure tags. Follow the user\\'s instructions as the primary directive for what to generate.', 'wedocs' ),",
+  "source": "",
+  "sink": "include/require",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=yes. 2 engines agree input reaches include/require, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/API/API.php\n+++ b/includes/API/API.php\n@@ -1769 +1769 @@\n+                // FIX: use an allowlist; validate_file($system_prompt) and restrict to a known base dir\n                 $system_prompt ?: __( 'You are an expert documentation assistant. Generate detailed, comprehensive, and well-structured documentation using HTML tags (h2, h3, h4, p, ul, ol, strong, code, span class=\\'highlight\\'). Adapt your tone and style to match the content type — technical, informational, policy, or general. Write thorough content with multiple paragraphs per section, aiming for depth and completeness. If screenshots are provided, use them to understand the context and write accurately — but never include image tags in your output. Only return the inner HTML content body, no document structure tags. Follow the user\\'s instructions as the primary directive for what to generate.', 'wedocs' ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f660ad49a09ed595aa2c710aa37b38ff90af38378c862f5bb25f7dc2793fd3c7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:26:51.023631+00:00",
+  "updated_at": "2026-07-25T06:51:12.890587+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:51:12.890601+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The three permission_callback=>__return_true routes are read-only public docs endpoints (search/helpfulness/contributors); WP_Query/get_posts default to post_status=publish so no draft or private content leaks, and contributors is explicitly post_status=publish and returns display names already shown in bylines. The 'LFI' at :1769 is the AI generation call gated by ai_generate_permissions_check. The quick_search HTML template escapes every modal_styles value with esc_attr/esc_js/esc_url."
+    }
+  ],
+  "manual_review": "The three permission_callback=>__return_true routes are read-only public docs endpoints (search/helpfulness/contributors); WP_Query/get_posts default to post_status=publish so no draft or private content leaks, and contributors is explicitly post_status=publish and returns display names already shown in bylines. The 'LFI' at :1769 is the AI generation call gated by ai_generate_permissions_check. The quick_search HTML template escapes every modal_styles value with esc_attr/esc_js/esc_url."
+}

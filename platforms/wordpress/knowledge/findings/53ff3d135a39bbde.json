@@ -1,0 +1,52 @@
+{
+  "id": "53ff3d135a39bbde",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:aal_amazon_get",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "modules/amazon/amazon.php",
+  "line": 11,
+  "code": "wp_ajax_aal_amazon_get -> aal_amazon_ajax()",
+  "source": "",
+  "sink": "authed-ajax:aal_amazon_get",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax aal_amazon_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax aal_amazon_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.424081+00:00",
+  "updated_at": "2026-07-25T06:50:23.758086+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:23.758077+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL but low impact, kept as Candidate. aal_amazon_ajax is registered for wp_ajax_nopriv_ and gated only by check_ajax_referer('aalamazonnonce') - a nonce printed on the public front end - with no capability check. modules/amazon/amazon.php:453 then does update_post_meta($postidnr,'aal_cache_links',...) where $postidnr comes straight from $_POST['aalpostid'], so an unauthenticated visitor can overwrite the affiliate-link cache of ANY post with Amazon results for keywords they choose (and burn the site's PA-API quota). Preconditions: the Amazon module must be active with a valid affiliate ID + AWS keys (amazon.php:34 exits otherwise) and Amazon must return items (amazon.php:425). Content is sanitize_url/sanitize_text_field'd and uses the site's OWN affiliate tag, so impact is limited to cache poisoning of post metadata - below the Patchstack bar ('non-sensitive object BAC'). Not dynamically confirmed: needs vendor Amazon PA-API credentials the lab does not have."
+    }
+  ],
+  "manual_review": "REAL but low impact, kept as Candidate. aal_amazon_ajax is registered for wp_ajax_nopriv_ and gated only by check_ajax_referer('aalamazonnonce') - a nonce printed on the public front end - with no capability check. modules/amazon/amazon.php:453 then does update_post_meta($postidnr,'aal_cache_links',...) where $postidnr comes straight from $_POST['aalpostid'], so an unauthenticated visitor can overwrite the affiliate-link cache of ANY post with Amazon results for keywords they choose (and burn the site's PA-API quota). Preconditions: the Amazon module must be active with a valid affiliate ID + AWS keys (amazon.php:34 exits otherwise) and Amazon must return items (amazon.php:425). Content is sanitize_url/sanitize_text_field'd and uses the site's OWN affiliate tag, so impact is limited to cache poisoning of post metadata - below the Patchstack bar ('non-sensitive object BAC'). Not dynamically confirmed: needs vendor Amazon PA-API credentials the lab does not have."
+}

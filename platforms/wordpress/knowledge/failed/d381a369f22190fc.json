@@ -1,0 +1,52 @@
+{
+  "id": "d381a369f22190fc",
+  "target": "gdpr-compliant-recaptcha-for-all-forms",
+  "version": "5.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:save_list_parameter",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-message-page.php",
+  "line": 28,
+  "code": "wp_ajax_save_list_parameter -> save_list_parameter_callback()",
+  "source": "",
+  "sink": "authed-ajax:save_list_parameter",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_list_parameter_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_list_parameter_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "70e63aa83d0e39111e05beaac987a29477db0821d14edae0ba76a35b448a85e5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:22:10.945594+00:00",
+  "updated_at": "2026-07-25T06:26:58.853532+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:26:58.853555+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_list_parameter_callback DOES verify wp_verify_nonce(save_list_nonce_<type>); that nonce is only minted in render_message_page(), the callback of an admin page registered with the edit_pages capability, so a Subscriber cannot obtain a nonce valid for their own uid. No privilege boundary crossed (Editor+ is the intended audience of that page). Missing current_user_can is a hardening gap, not an exploitable BAC."
+    }
+  ],
+  "manual_review": "save_list_parameter_callback DOES verify wp_verify_nonce(save_list_nonce_<type>); that nonce is only minted in render_message_page(), the callback of an admin page registered with the edit_pages capability, so a Subscriber cannot obtain a nonce valid for their own uid. No privilege boundary crossed (Editor+ is the intended audience of that page). Missing current_user_can is a hardening gap, not an exploitable BAC."
+}

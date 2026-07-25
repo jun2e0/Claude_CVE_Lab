@@ -118,12 +118,33 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
 
 **⚠ WP magic quotes = 따옴표 기반 SQLi의 도달성 킬러 (2026-07-25, engine3 동적 반증 2회: MPG 라우팅 + newsletter-subscription-form).** WordPress 는 매 요청 `wp_magic_quotes()` 로 `$_GET/$_POST/$_COOKIE/$_REQUEST` 에 **자동 슬래시**를 붙인다(코드가 `wp_unslash()` 하기 전까지). 그래서 **raw `$_GET[x]` 를 `... LIKE '$x'` / `= '$x'` 같은 따옴표 문맥의 unprepared 쿼리에 넣어도, `'` 가 이미 `\'` 로 escape 돼 문자열을 못 빠져나간다 → 표준 WP 에선 SQLi 아님.** semgrep 의 `rt-wp-sqli-wpdb` 와 taint 엔진은 이 슬래싱을 모델링하지 않으므로 **raw-$_GET→쿼리 히트를 finding 으로 올리기 전 반드시 확인**하라: (1) sink 문맥이 **따옴표 안**인가(따옴표 안이면 magic-quotes 로 대개 방어됨), (2) 코드가 값에 `wp_unslash`/`stripslashes` 를 걸어 **원래 따옴표를 되살리는가**(그러면 진짜 SQLi), (3) **숫자/식별자 문맥**(`= $id`, `ORDER BY $col`, `LIMIT $n` — 따옴표 없음)인가(그러면 magic-quotes 무관, 진짜 후보), (4) 소스가 `$_SERVER`/헤더/파일 등 **슬래싱 안 되는 곳**인가. 이 넷 중 하나면 실제 SQLi 후보, 아니면(=따옴표 문맥+unslash 없음+GET/POST 소스) **FP**. 확실치 않으면 **동적으로 SLEEP/UNION 을 실제 HTTP 로 쏴 확인**(응답 로그에 `\'` 가 보이면 슬래싱에 막힌 것). 코드가 "취약하게 보이는 sink" 여도 **도달성/악용가능성을 동적으로 증명하기 전엔 confirmed 라고 단정하지 말 것**(정적만으로 "확정" 표현 금지).
 
+**⚠ G-1. `isset($_POST['...nonce'])` 는 nonce 검사가 아니다 (2026-07-25 R46, 확정 취약점 1건).** 핸들러가 nonce
+파라미터를 **요구**하면 engine4 의 "가드 누락" 탐지에는 **가드가 있는 것처럼** 보인다 — 실제로는 그 값을
+`wp_verify_nonce()`/`check_ajax_referer()` 에 **한 번도 넘기지 않는** 경우가 있다. 그래서 이 부류는 자동으로
+안 잡히고 **오직 수동 정독으로만** 드러난다. 규칙: **nonce 이름이 보이면 그 변수를 `grep` 해서 검증 함수에
+실제로 들어가는지 확인하라.** (사례: `gdpr-compliant-recaptcha-for-all-forms 5.0` `delete_message()` 는
+`isset($_POST['search_nonce'])` 만 확인하고 검증은 안 하며 `current_user_can()` 도 없다 → 구독자가 저장된 폼
+제출 기록 전량 삭제. 같은 파일의 형제 핸들러 5개는 전부 정상적으로 검증하고 있었다 — **F-1 전수조사가 "어디만
+빠졌는지"를 드러낸다.**)
+
+**⚠ G-2. 미인증(`nopriv`) 진입점을 지키는 nonce 가 *프론트엔드*에서 발급되면 그건 인가가 아니다 (2026-07-25 R46,
+확정 취약점 1건).** 메모리의 "관리자 nonce 가 모든 admin 페이지에 찍히면 역전된다" 규칙의 **쌍둥이 형태**다:
+관리자용 동작을 `wp_ajax_nopriv_` 로 등록해놓고 `check_ajax_referer('<프론트 nonce>')` 만 걸면, 그 토큰은
+`wp_localize_script` 로 **모든 방문자에게 배포**되므로 로그아웃 공격자가 그냥 페이지에서 긁어온다. **판정 절차:
+nonce action 문자열을 `grep` → `wp_create_nonce` 발급 지점이 프론트 스크립트(`wp_enqueue_scripts`)면 = 게이트
+없음.** (사례: `yith-woocommerce-product-add-ons 4.32.0` `sortable_blocks`/`sortable_addons` 는
+`class-yith-wapo-front.php:144` 의 공개 `addons-nonce` 만 보고 `current_user_can()` 이 없어 미인증 쓰기 가능.
+같은 파일의 `enable_disable_*` 는 관리자 화면에서만 발급되는 `wapo_action` nonce 를 써서 도달 불가 — **같은
+플러그인 안에서도 nonce 출처에 따라 결론이 갈린다.**)
+
 ---
 
 ## precision.py — 3단계 자동 정밀 후처리 (§3)
 
 `pipeline.scan_plugin()`의 `cross_verify` 직후 실행. 반복 오탐을 `likely_false_positive`로 자동 강등하고 접근제어 경계를 태깅한다(보수적 — 실제 버그 숨김 방지, 재현율 손실은 4·5단계가 커버):
-- **A1 벤더 경로**(freemius/cmb/redux/vendor…) → 억제
+- **A1 벤더 경로**(freemius/cmb/redux/vendor/`<이름>_vendor`…) → 억제.
+  `jetpack_vendor/` 처럼 **접두사 붙은 vendor 디렉터리**도 2026-07-25(R46)에 추가했다 — jetpack-search 후보 11건이
+  전부 Automattic 자체 번들(`jetpack_vendor/automattic/*`)이었는데 `vendor` 앵커에 안 걸려 그대로 올라왔다.
 - **A2 하드코딩 호스트 SSRF/오픈리다이렉트** (리터럴/상수, 1-hop 변수추적, `home_url()` 동일출처) → 억제
 - **A3 죽은 코드**(`/* */` 블록 주석 안) → 억제
 - **A4 라인 전체 정제**(`echo wp_json_encode(...)`/`esc_html(...)`/`absint(...)`, `->prepare(`) → 억제

@@ -1,0 +1,52 @@
+{
+  "id": "9b24801c8647c663",
+  "target": "wedocs",
+  "version": "2.4.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:hide_wedocs_pro_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Ajax.php",
+  "line": 43,
+  "code": "hide_wedocs_pro_notice -> hide_pro_notice()",
+  "source": "",
+  "sink": "unauth-ajax:hide_wedocs_pro_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler hide_pro_notice() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler hide_pro_notice() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f660ad49a09ed595aa2c710aa37b38ff90af38378c862f5bb25f7dc2793fd3c7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:26:51.052836+00:00",
+  "updated_at": "2026-07-25T06:50:57.034733+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:57.034854+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The nopriv handlers are the plugin's by-design public docs endpoints (feedback vote, contact, quick search, get/load docs); each calls check_ajax_referer, validates post type ('docs') and intval()s ids. The two 'header injection' hits are setcookie('wedocs_response', ...) whose value is an imploded list of integer post ids and which PHP url-encodes anyway. handle_contact validates the address with FILTER_VALIDATE_EMAIL and runs name/subject through sanitize_text_field (which collapses CR/LF), so no mail-header injection. hide_pro_notice writes only the caller's own user meta."
+    }
+  ],
+  "manual_review": "The nopriv handlers are the plugin's by-design public docs endpoints (feedback vote, contact, quick search, get/load docs); each calls check_ajax_referer, validates post type ('docs') and intval()s ids. The two 'header injection' hits are setcookie('wedocs_response', ...) whose value is an imploded list of integer post ids and which PHP url-encodes anyway. handle_contact validates the address with FILTER_VALIDATE_EMAIL and runs name/subject through sanitize_text_field (which collapses CR/LF), so no mail-header injection. hide_pro_notice writes only the caller's own user meta."
+}

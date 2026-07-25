@@ -1,0 +1,60 @@
+{
+  "id": "823bd22a0cc8e9df",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "aal_stats.php",
+  "line": 327,
+  "code": "$myrows = $wpdb->get_results( \"SELECT id,link,keywords,meta,stats FROM \". $table_name  .\" WHERE `link` =  '\" . $link .\"' \");",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/aal_stats.php\n+++ b/aal_stats.php\n@@ -327 +327 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $myrows )   /* never interpolate raw */\n $myrows = $wpdb->get_results( \"SELECT id,link,keywords,meta,stats FROM \". $table_name  .\" WHERE `link` =  '\" . $link .\"' \");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.047786+00:00",
+  "updated_at": "2026-07-25T06:50:41.787049+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:41.787063+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "aal_url_stats_save_action is nopriv with a public front-end nonce, but the flagged unprepared query (aal_stats.php:327) puts $_POST['link'] inside a QUOTED context (WHERE `link` = '$link') with no wp_unslash/stripslashes anywhere on the path - WP magic quotes leaves the quote as \\' so the string cannot be escaped. The cloaked branch (:323) interpolates $matches[1] from a ([0-9]+) regex. Documented FP class (magic-quotes SQLi killer, 2026-07-25)."
+    }
+  ],
+  "manual_review": "aal_url_stats_save_action is nopriv with a public front-end nonce, but the flagged unprepared query (aal_stats.php:327) puts $_POST['link'] inside a QUOTED context (WHERE `link` = '$link') with no wp_unslash/stripslashes anywhere on the path - WP magic quotes leaves the quote as \\' so the string cannot be escaped. The cloaked branch (:323) interpolates $matches[1] from a ([0-9]+) regex. Documented FP class (magic-quotes SQLi killer, 2026-07-25)."
+}

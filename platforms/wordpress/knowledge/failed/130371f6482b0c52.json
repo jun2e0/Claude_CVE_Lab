@@ -1,0 +1,60 @@
+{
+  "id": "130371f6482b0c52",
+  "target": "another-wordpress-classifieds-plugin",
+  "version": "4.4.8",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "functions.php",
+  "line": 233,
+  "code": "$value = call_user_func( $function, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -233 +233 @@\n+        // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n         $value = call_user_func( $function, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf3f2e92ea7251d61f0e785e5dd1e67aa0bb20f7930dd271c5d9ffbfe01803fe",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:31:13.075762+00:00",
+  "updated_at": "2026-07-25T06:50:00.549784+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:00.549797+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "awpcp_sanitize_value/awpcp_apply_function_deep call_user_func the $sanitize/$function callback passed in by AWPCP's own callers, never a request value. The two echo sites run the content through wp_kses_post() and the tag/attributes through esc_attr()/awpcp_html_attributes()."
+    }
+  ],
+  "manual_review": "awpcp_sanitize_value/awpcp_apply_function_deep call_user_func the $sanitize/$function callback passed in by AWPCP's own callers, never a request value. The two echo sites run the content through wp_kses_post() and the tag/attributes through esc_attr()/awpcp_html_attributes()."
+}

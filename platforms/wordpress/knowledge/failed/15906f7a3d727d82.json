@@ -1,0 +1,67 @@
+{
+  "id": "15906f7a3d727d82",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/customfeed.php",
+  "line": 83,
+  "code": "$handle = fopen($_FILES['aal_import_file']['tmp_name'], \"r\");",
+  "source": "$_FILES",
+  "sink": "fopen",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches fopen, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modules/customfeed.php\n+++ b/modules/customfeed.php\n@@ -83 +83 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($handle) and restrict to a known base dir\n \t\t\t\t$handle = fopen($_FILES['aal_import_file']['tmp_name'], \"r\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.293194+00:00",
+  "updated_at": "2026-07-25T06:50:01.454169+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:01.454181+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Feed import runs from the admin module screen ('publish_pages'); the read path is the uploaded temp file / admin-configured feed, not request-controlled."
+    }
+  ],
+  "manual_review": "Feed import runs from the admin module screen ('publish_pages'); the read path is the uploaded temp file / admin-configured feed, not request-controlled."
+}

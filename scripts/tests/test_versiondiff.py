@@ -8,6 +8,12 @@ import sys
 import tempfile
 from pathlib import Path
 
+try:
+    # cp949 consoles choke on the em-dash / arrows these tests print (see CLAUDE.md).
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 WS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WS / "scripts"))
 from rt import versiondiff as vd  # noqa: E402

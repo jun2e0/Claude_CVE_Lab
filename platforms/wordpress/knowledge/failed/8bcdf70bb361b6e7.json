@@ -1,0 +1,61 @@
+{
+  "id": "8bcdf70bb361b6e7",
+  "target": "wp-auto-affiliate-links",
+  "version": "6.9.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/shareasale/shareasale.php",
+  "line": 133,
+  "code": "$handle = fopen($_FILES['aal_shareasalefeed']['tmp_name'], \"r\");",
+  "source": "$_FILES",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [second-order stored->read]: taint reaches fopen",
+  "diff": "--- a/modules/shareasale/shareasale.php\n+++ b/modules/shareasale/shareasale.php\n@@ -133 +133 @@\n+\t\t// FIX: use an allowlist; validate_file($handle) and restrict to a known base dir\n \t\t$handle = fopen($_FILES['aal_shareasalefeed']['tmp_name'], \"r\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [second-order stored->read]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672d1f9036d85bea6443604f2dd43456a26ca7855946ca477d28a2904f6bedf7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:27:44.012394+00:00",
+  "updated_at": "2026-07-25T06:50:45.330081+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:45.330097+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fopen($_FILES[...]['tmp_name']) reads the PHP-controlled upload temp path, not a user-supplied path - not LFI. The importer screen is admin-only."
+    }
+  ],
+  "manual_review": "fopen($_FILES[...]['tmp_name']) reads the PHP-controlled upload temp path, not a user-supplied path - not LFI. The importer screen is admin-only."
+}

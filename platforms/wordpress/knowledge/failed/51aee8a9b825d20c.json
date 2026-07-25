@@ -1,0 +1,52 @@
+{
+  "id": "51aee8a9b825d20c",
+  "target": "yith-woocommerce-product-add-ons",
+  "version": "4.32.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:enable_disable_addon",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-yith-wapo-admin.php",
+  "line": 112,
+  "code": "enable_disable_addon -> enable_disable_addon()",
+  "source": "",
+  "sink": "unauth-ajax:enable_disable_addon",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler enable_disable_addon() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wapo_action'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler enable_disable_addon() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wapo_action'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "25c026a1d8272117b32f710271b85d518ba6480ec7231c20a62ae48611b42c26",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:32:26.422632+00:00",
+  "updated_at": "2026-07-25T06:50:22.904615+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:22.904632+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "enable_disable_block / enable_disable_addon are nopriv-registered with no capability check, but they verify the 'wapo_action' nonce, which is minted only in the admin list table (includes/admin-tables/class-yith-wapo-blocks-list-table.php:83) - not obtainable by an unauthenticated or low-privileged user. (The sibling sortable_blocks/sortable_addons, which use the PUBLIC 'addons-nonce', are Confirmed separately.)"
+    }
+  ],
+  "manual_review": "enable_disable_block / enable_disable_addon are nopriv-registered with no capability check, but they verify the 'wapo_action' nonce, which is minted only in the admin list table (includes/admin-tables/class-yith-wapo-blocks-list-table.php:83) - not obtainable by an unauthenticated or low-privileged user. (The sibling sortable_blocks/sortable_addons, which use the PUBLIC 'addons-nonce', are Confirmed separately.)"
+}

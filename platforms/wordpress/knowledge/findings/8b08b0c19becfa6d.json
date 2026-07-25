@@ -1,0 +1,79 @@
+{
+  "id": "8b08b0c19becfa6d",
+  "target": "yith-woocommerce-product-add-ons",
+  "version": "4.32.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:sortable_addons",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-yith-wapo-admin.php",
+  "line": 118,
+  "code": "sortable_addons -> sortable_addons()",
+  "source": "",
+  "sink": "unauth-ajax:sortable_addons",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler sortable_addons() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['addons-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler sortable_addons() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['addons-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "method": "fully unauthenticated HTTP POST (no cookies at all) to /wp-admin/admin-ajax.php",
+      "recon": "the required nonce is the FRONT-END nonce: wp_create_nonce(\"addons-nonce\") is localized to the public front script at includes/class-yith-wapo-front.php:144, so a logged-out GET of the site home page yields it",
+      "request": "action=sortable_addons&security=<public addons-nonce>&id=..&previd=..&nextid=..&blockid=..",
+      "state_before": "wp_yith_wapo_blocks: id1 Gift wrap p=1, id2 Engraving p=2, id3 Warranty p=3",
+      "state_after": "id3 Warranty p=0 (now first), id1 p=1, id2 p=2",
+      "response": "HTTP 200 {\"success\":true,\"data\":{\"itemID\":3,\"itemPriority\":0}}",
+      "root_cause": "sortable_blocks()/sortable_addons() are registered for wp_ajax_nopriv_ (includes/class-yith-wapo-admin.php:116,118) and gated ONLY by check_ajax_referer(\"addons-nonce\") - a nonce minted for the public front end. No current_user_can(). They $wpdb->update() the admin-owned yith_wapo_blocks / yith_wapo_addons tables.",
+      "impact": "unauthenticated visitor reorders the shop owner-configured product add-on blocks/options (display order of the product page options)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N (5.3) - honest: ordering only, no content/secret exposure",
+      "notes": "Same defect and same fix as sortable_blocks (one patch covers both); confirmed by code path parity - sortable_blocks was the dynamically exercised one."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "method": "fully unauthenticated HTTP POST (no cookies at all) to /wp-admin/admin-ajax.php",
+    "recon": "the required nonce is the FRONT-END nonce: wp_create_nonce(\"addons-nonce\") is localized to the public front script at includes/class-yith-wapo-front.php:144, so a logged-out GET of the site home page yields it",
+    "request": "action=sortable_addons&security=<public addons-nonce>&id=..&previd=..&nextid=..&blockid=..",
+    "state_before": "wp_yith_wapo_blocks: id1 Gift wrap p=1, id2 Engraving p=2, id3 Warranty p=3",
+    "state_after": "id3 Warranty p=0 (now first), id1 p=1, id2 p=2",
+    "response": "HTTP 200 {\"success\":true,\"data\":{\"itemID\":3,\"itemPriority\":0}}",
+    "root_cause": "sortable_blocks()/sortable_addons() are registered for wp_ajax_nopriv_ (includes/class-yith-wapo-admin.php:116,118) and gated ONLY by check_ajax_referer(\"addons-nonce\") - a nonce minted for the public front end. No current_user_can(). They $wpdb->update() the admin-owned yith_wapo_blocks / yith_wapo_addons tables.",
+    "impact": "unauthenticated visitor reorders the shop owner-configured product add-on blocks/options (display order of the product page options)",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N (5.3) - honest: ordering only, no content/secret exposure",
+    "notes": "Same defect and same fix as sortable_blocks (one patch covers both); confirmed by code path parity - sortable_blocks was the dynamically exercised one."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "25c026a1d8272117b32f710271b85d518ba6480ec7231c20a62ae48611b42c26",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:32:26.443946+00:00",
+  "updated_at": "2026-07-25T06:41:53.893558+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T06:41:53.893569+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

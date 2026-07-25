@@ -1,0 +1,60 @@
+{
+  "id": "75d791a306caa8d6",
+  "target": "jetpack-search",
+  "version": "7.0.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "jetpack_vendor/automattic/jetpack-connection/src/class-client.php",
+  "line": 268,
+  "code": "return wp_remote_request( $url, $args );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $args/$url)]: taint reaches wp_remote",
+  "diff": "--- a/jetpack_vendor/automattic/jetpack-connection/src/class-client.php\n+++ b/jetpack_vendor/automattic/jetpack-connection/src/class-client.php\n@@ -268 +268 @@\n+// FIX: wp_http_validate_url( $url ) + host allowlist before the request\n return wp_remote_request( $url, $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $args/$url)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "49f18418e4dbf3e7013269ba8866e87419422e4d35a193d95c4275a24fbb050a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T06:30:11.457345+00:00",
+  "updated_at": "2026-07-25T06:50:35.044099+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T06:50:35.044115+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every candidate is inside jetpack_vendor/automattic/* - Automattic's own vendored Jetpack packages (connection, sync, jitm, search), not this plugin's code. Spot-checked the product-code hit: pattern_content_from_template() builds its path as __DIR__ . '/templates/' . basename($template_file) so traversal is stripped, and the connection 'SSRF' targets are the fixed WordPress.com API hosts. Vendor-SDK FP class (note: precision.py suppresses 'vendor/' but not 'jetpack_vendor/')."
+    }
+  ],
+  "manual_review": "Every candidate is inside jetpack_vendor/automattic/* - Automattic's own vendored Jetpack packages (connection, sync, jitm, search), not this plugin's code. Spot-checked the product-code hit: pattern_content_from_template() builds its path as __DIR__ . '/templates/' . basename($template_file) so traversal is stripped, and the connection 'SSRF' targets are the fixed WordPress.com API hosts. Vendor-SDK FP class (note: precision.py suppresses 'vendor/' but not 'jetpack_vendor/')."
+}
