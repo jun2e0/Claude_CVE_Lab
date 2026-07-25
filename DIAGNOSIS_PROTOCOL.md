@@ -35,7 +35,14 @@
 각 단계 상세:
 
 ### 1단계 — 조사·선정 (대상/개수 + 접근제어 신호)
-- `pick_targets.py --min <installs>` 로 미스캔 후보 목록.
+- **⭐ 표준 풀(사용자 지시, 2026-07-25 확인) — 따로 말이 없으면 이걸 쓴다:**
+  ```
+  python scripts/pick_targets.py --count 30 --min 1000 --max 50000 --all --browse updated --random --seed <N>
+  ```
+  **최근 갱신된 것 전체에서 무작위**(설치 1k~50k, 30개). R44부터 계속 이 풀이었고 이제 기본값으로 문서화한다.
+  `--seed` 는 재현용으로 매 라운드 박는다. 다르게 하려면 **사용자가 지시할 때만** 바꾼다.
+  - ⚠ **`--browse popular` / `top-rated` 는 이 프로젝트의 기본 선택지가 아니다.** `browse` 는 wordpress.org API 가 갖는 4값 enum(`updated|new|popular|top-rated`)이라 스크립트가 그대로 노출할 뿐이고, **`pick_targets.py` 자신의 설계 주석이 "hardened mega-popular 말고 감시가 적은 중간 설치대역을 노려라"** 라고 못박고 있다. 인기 상위는 이미 털린 하드닝된 대상이라 수율이 낮다. 옵션 나열할 때 이걸 동등한 선택지처럼 제시하지 말 것.
+- (참고) `pick_targets.py --min <installs>` 의 카테고리 인테이크 모드는 `--all` 이전의 구방식이다.
 - **공격 표면 열거**(전체 대상): `wp_ajax_nopriv_`·`wp_ajax_`·`register_rest_route`·`admin_post_(nopriv_)`·`add_shortcode`·업로드·프론트 훅 개수 + 코드량.
 - **접근제어 신호 동시 수집**: `authz.py` 를 이 단계에 같이 돌려 "미인증 진입점 + 민감 동작 + 누락 guard"를 뽑는다 → 2단계 대상 선정·정밀분석에 바로 쓴다. (authz를 후행 엔진이 아니라 1·2단계에 통합)
 - 산출: **진단 대상 집합 + 3티어 배분.** `triage.py`가 공격표면 점수(미인증 BAC·함수간 흐름·고위험 sink에 가중)로 랭킹 → **T1(전체정독) 상위 ~5 · T2(흐름슬라이스) 다음 ~10 · T3(정찰만) 나머지**. 버킷 크기는 `bulk_scan --tier1 N --tier2 M`으로 조절, **표면 0은 항상 T3**(쿼터 채우려 승격 안 함). 원칙은 "최대한 많이 정밀 진단"이므로 표면이 넓으면 T1/T2를 키운다.
@@ -116,6 +123,7 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
   2. `api.wordpress.org/plugins/info/1.0/<slug>.json` 의 `versions` 로 받을 수 있는 버전을 확인하고, **그 CVE 의 취약 버전을 실제로 내려받아 내가 지목한 함수를 읽는다.**
   3. 그때도 결함이 있었다면 내 건은 신규가 아니라 **불완전 패치/재도입**이다 → 반드시 **그 CVE 를 인용해 "incomplete fix" 로 제출**한다(독립 발견처럼 내면 중복 처리되고 벤더도 링크를 못 받는다).
   4. 반대로 그 함수가 **그 시점 이후 추가**됐거나 패치가 **다른 파일만** 건드렸다면 신규다 — 이것도 diff 로 증명해서 리포트에 적는다.
+  **⭐ F-3-R. 조사 결과는 결론이 무엇이든 사용자에게 보고한다 (사용자 지시 2026-07-25).** `duplicate` 가 나왔다고 **조용히 닫고 넘어가지 말 것.** 확정 취약점이 나오면 (a) 무엇을 확정했는지, (b) CVE 조사에서 무엇이 나왔는지(충돌 CVE·발행일·취약버전), (c) 그래서 결론이 new / incomplete_fix / duplicate 중 무엇이고 왜인지를 **전부 보고**한다. 중복 판정은 실패가 아니라 **조사 결과**이고, 사용자는 그 판단 근거를 볼 권리가 있다(특히 "우리가 제출해서 발행된 CVE"인지 "남이 먼저 찾은 것"인지는 사용자만 아는 정보다). 라운드 요약에도 확정건별로 이 세 줄을 남긴다.
   **이 절차는 `engine6`(`scripts/cve_check.py`)로 기계화돼 있고 `coverage_reconcile.py` 게이트가 강제한다** — 확정건에 결론(`new`/`incomplete_fix`/`duplicate`)이 없으면 라운드가 `FAIL (CVE-DD-MISSING=n)` 로 안 닫힌다. 사용: `--audit`(전수 상태) → `--finding <id>`(충돌 후보) → `--fetch <slug> <ver>`(취약버전 소스) → `--resolve <id> --verdict ... --evidence "..."`.
   (R46 실증: `yith-woocommerce-product-add-ons` 4.32.0 미인증 `sortable_blocks` 는 **CVE-2023-46635 의 불완전 패치**였다 — 4.2.0 에선 네 핸들러 전부 게이트가 없었고, 4.2.1 이 nonce 를 넣으면서 `enable_disable_*` 엔 admin nonce(`wapo_action`), `sortable_*` 엔 **공개 프론트 nonce**(`addons-nonce`)를 골라 미인증 경로가 남았다. 반대로 같은 라운드 `gdpr-compliant-recaptcha-for-all-forms` 는 공개된 CSRF ≤4.1.1 패치가 `class-settings-menu.php` 만 건드렸고 `delete_message` 는 4.1.1→5.0 이 동일 → **신규 확정**.) **패치 버전이 wordpress.org 에서 내려간 경우(YITH 4.2.1)엔 "취약버전 vs 현재버전" 비교로 대체**할 수 있다.
 - **F-2. 제출 단위 = 결함 단위이지 엔드포인트 단위가 아니다.** 여러 엔드포인트가 **같은 인에이블러 + 같은 결함 패턴 + 같은 패치**를 공유하면 **리포트 1건**으로 묶는다(쪼개면 중복 처리). 대신 본문에 엔드포인트 인벤토리를 넣어 벤더가 각 지점을 고치게 한다. 반대로 인에이블러가 다르면(예: nonce 자체가 없는 핸들러, 미인증 + `post_status` 미검사) **별개 결함이므로 분리**한다. poc 폴더도 이 단위를 따른다([[POC_FORMAT.md]] "취약점당 1폴더" = 결함당 1폴더).

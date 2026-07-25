@@ -15,6 +15,10 @@
 
 취약점 스캔 파이프라인은 `scripts/`에 구현되어 있다. 상세는 [scripts/README.md](scripts/README.md) 참고.
 
+**라운드 표준 풀(따로 지시 없으면 이것):** `--count 30 --min 1000 --max 50000 --all --browse updated --random` — **최근 갱신된 것 전체에서 무작위**. `--browse popular`/`top-rated`는 기본 선택지가 아니다(하드닝된 인기 대상은 수율이 낮다 — `pick_targets.py` 설계 주석). 상세는 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) 1단계.
+
+**확정 취약점이 나오면 CVE 조사 결과를 결론과 무관하게 보고한다** — `duplicate`여도 조용히 닫지 않는다(프로토콜 F-3-R).
+
 ```bash
 # 로컬 Docker WordPress 대상 기동 (최초 1회)
 docker compose -f platforms/wordpress/target/docker-compose.yml up -d
