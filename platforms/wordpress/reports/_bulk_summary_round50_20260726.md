@@ -40,6 +40,31 @@ check.
 | `whp_confirm_transfer` | `:2150` | `pending` → **`on-hold`** + attacker-chosen `_whp_transfer_sender/bank/last4` + order note + staff notification ✅ confirmed |
 | `whp_support_request` | `:2424` | attacker-written order note on any order |
 | `whp_upload_receipt` | `:2207` | image upload — **well built** (finfo sniffing, 5 MB cap, `wp_handle_upload`); reachable, but not the impactful part |
+| `wpaap_frontend_ai_verify` | `wpaap-ajax-handler.php:1101` (nopriv at `:645`) | runs the shop's **paid AI Vision** check on the attacker's receipt, stamps `_whp_ai_verify_result` — **added 2026-07-26, see below** |
+
+### Scope correction — does it touch payment? (user-flagged)
+
+The user asked whether this touches payment. It does, more than my first pass reported: I had listed
+`wpaap-ajax-handler.php:1107` as "a fifth consumer of the same token" **without reading it**. It is a
+fifth *unauthenticated* endpoint (`nopriv` at `:645`) whose ownership check (`:1117`) only applies to
+logged-in callers.
+
+Chained unauthenticated, the attacker fabricates the transfer record → attaches a receipt image →
+makes **the shop's own AI** adjudicate it and write the verdict onto the order. `valid` orders then feed
+the operator's ready-to-confirm queue (`wpaap_vf_list` `:1231`, `wpaap_vf_stats` `:1311`). Every
+corroborating signal the operator sees is attacker-supplied.
+
+**It is still not a payment bypass, and is not written up as one.** The only path to `processing` is
+`wpaap_ajax_aipay_order_action_handler` (`:674`) — `check_ajax_referer('wpaap_generate_nonce')` **and**
+`current_user_can('manage_options')`, no `nopriv` registration. A human confirms, and reaching `valid`
+is image forgery against a prompt that receives the real order total and the shop's receiving account.
+
+Secondary impact worth its own line: each call spends one paid AI Vision request on the shop's key, and
+the rate limit is **per order**, so iterating order IDs burns credits uncapped.
+
+**CVSS unchanged (8.2)** — integrity already covered order-record manipulation and this does not cross
+into payment completion. **Venue unchanged (WPScan)** — the Patchstack exclusion is about the object
+class, and a narrative stopping one human click short must not be used to argue past it.
 
 Reproduced with a session that **never held a cookie** (verified empty before and after): order 106
 went `pending` → `on-hold` carrying `_whp_transfer_sender='RT ATTACKER'`, and a second untouched
