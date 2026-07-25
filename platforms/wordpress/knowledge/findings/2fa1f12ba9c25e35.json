@@ -1,0 +1,94 @@
+{
+  "id": "2fa1f12ba9c25e35",
+  "target": "wp-helper-lite",
+  "version": "4.7.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:whp_upload_receipt",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions/class.wps-frontend-setup-function.php",
+  "line": 2039,
+  "code": "whp_upload_receipt -> whp_ajax_upload_receipt()",
+  "source": "",
+  "sink": "unauth-ajax:whp_upload_receipt",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler whp_ajax_upload_receipt() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['whp_confirm_transfer_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler whp_ajax_upload_receipt() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['whp_confirm_transfer_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "vuln_class": "broken_access_control",
+      "cwe": "CWE-862 (+ CWE-639 IDOR)",
+      "target": "wp-helper-lite 4.7.5",
+      "entry_point": "GET /?page_id=<checkout>&order-received=<id>  then POST /wp-admin/admin-ajax.php action=whp_cancel_order_expired | whp_confirm_transfer (wp_ajax_nopriv_)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N",
+      "cvss_score": 8.2,
+      "privilege_required": "unauthenticated",
+      "evidence": "ROOT CAUSE — one defect, one fix. whp_thankyou_enqueue() (functions/class.wps-frontend-setup-function.php:2072-2090) takes $order_id = absint(get_query_var('order-received')), does only 'if (!wc_get_order($order_id)) return;' with NO WooCommerce order-key check, and then wp_localize_script()s three per-order nonces into the PUBLIC page: transfer_nonce = wp_create_nonce('whp_confirm_transfer_'.$order_id), cancel_nonce = 'whp_cancel_expired_'.$order_id, support_nonce = 'whp_support_request_'.$order_id. Four wp_ajax_nopriv_ handlers registered at :2033-2040 then accept exactly those nonces as their ONLY gate - no capability check, no ownership check, and crucially no order-key check: whp_confirm_transfer (:2150), whp_cancel_order_expired (:2414), whp_support_request (:2424), whp_upload_receipt (:2207). A fifth consumer of the same token lives in functions/wpaap-ajax-handler.php:1107 (wpaap_frontend_ai_verify). The order id is the ONLY thing separating one customer's order from another's, and the endpoint that hands out the matching nonce accepts any order id - so the nonce is not a secret at all. DYNAMICALLY REPRODUCED end to end, cookie-less, against wp-helper-lite 4.7.5 + WooCommerce in the lab (requests.Session with an empty cookie jar, verified empty before and after): (1) GET /?page_id=9&order-received=106 - the checkout page id plus the order-received query var, NO order key - returned the victim order's nonces in the page source (transfer 8a024a7de3 / cancel 06f98a157a / support c3e8a6b03c). Note /checkout/order-received/106/ with a WRONG key 404s, so the pretty permalink is not the vector - the query-var form is. (2) POST admin-ajax.php action=whp_confirm_transfer with that nonce -> HTTP 200 success. State check by wp-cli: order 106 went pending -> ON-HOLD, and attacker-controlled metadata was persisted - _whp_transfer_sender='RT ATTACKER', _whp_transfer_bank='RT BANK', _whp_transfer_last4='9999', _whp_transfer_confirmed_at set - plus an order note and a shop-staff notification dispatch. (3) POST action=whp_cancel_order_expired against a SECOND, untouched pending order (107) -> state check: pending -> CANCELLED. SELF-CORRECTION worth keeping: the first cancel attempt (against 106) returned {\"success\":true,\"message\":\"Cancelled\"} but the order stayed on-hold, because whp_cron_cancel_order() (:2143-2148) requires has_status('pending') and my own confirm_transfer had already moved it. The response lies; only the state is evidence (protocol E-2). That is why the cancellation was re-tested on a clean pending order. HONEST IMPACT BOUNDS: Confidentiality LOW - the same unauthenticated page also leaks that order's total, the shop bank account and the per-order transfer reference, but not the customer's full record. Integrity HIGH - an unauthenticated attacker can enumerate order ids and (a) cancel every pending order in the shop, destroying the order pipeline and restoring stock, and (b) falsely mark orders as 'customer confirmed bank transfer' with fabricated sender/bank details, which is precisely the signal this plugin exists to give shop staff. Availability N - the site itself is unaffected. The upload sibling is well built and is NOT the impactful part: whp_upload_receipt content-sniffs the MIME with finfo against an image allow-list, caps at 5MB and defers to wp_handle_upload. PRECONDITION (stated, not hidden): the plugin's WooCommerce thank-you module must be enabled (whp_woo_thankyou_enable) - it is the feature these endpoints belong to, and it is configured from the plugin's own settings screen. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N = 8.2.",
+      "hygiene": "lab orders 106/107 removed after verification"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "vuln_class": "broken_access_control",
+    "cwe": "CWE-862 (+ CWE-639 IDOR)",
+    "target": "wp-helper-lite 4.7.5",
+    "entry_point": "GET /?page_id=<checkout>&order-received=<id>  then POST /wp-admin/admin-ajax.php action=whp_cancel_order_expired | whp_confirm_transfer (wp_ajax_nopriv_)",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N",
+    "cvss_score": 8.2,
+    "privilege_required": "unauthenticated",
+    "evidence": "ROOT CAUSE — one defect, one fix. whp_thankyou_enqueue() (functions/class.wps-frontend-setup-function.php:2072-2090) takes $order_id = absint(get_query_var('order-received')), does only 'if (!wc_get_order($order_id)) return;' with NO WooCommerce order-key check, and then wp_localize_script()s three per-order nonces into the PUBLIC page: transfer_nonce = wp_create_nonce('whp_confirm_transfer_'.$order_id), cancel_nonce = 'whp_cancel_expired_'.$order_id, support_nonce = 'whp_support_request_'.$order_id. Four wp_ajax_nopriv_ handlers registered at :2033-2040 then accept exactly those nonces as their ONLY gate - no capability check, no ownership check, and crucially no order-key check: whp_confirm_transfer (:2150), whp_cancel_order_expired (:2414), whp_support_request (:2424), whp_upload_receipt (:2207). A fifth consumer of the same token lives in functions/wpaap-ajax-handler.php:1107 (wpaap_frontend_ai_verify). The order id is the ONLY thing separating one customer's order from another's, and the endpoint that hands out the matching nonce accepts any order id - so the nonce is not a secret at all. DYNAMICALLY REPRODUCED end to end, cookie-less, against wp-helper-lite 4.7.5 + WooCommerce in the lab (requests.Session with an empty cookie jar, verified empty before and after): (1) GET /?page_id=9&order-received=106 - the checkout page id plus the order-received query var, NO order key - returned the victim order's nonces in the page source (transfer 8a024a7de3 / cancel 06f98a157a / support c3e8a6b03c). Note /checkout/order-received/106/ with a WRONG key 404s, so the pretty permalink is not the vector - the query-var form is. (2) POST admin-ajax.php action=whp_confirm_transfer with that nonce -> HTTP 200 success. State check by wp-cli: order 106 went pending -> ON-HOLD, and attacker-controlled metadata was persisted - _whp_transfer_sender='RT ATTACKER', _whp_transfer_bank='RT BANK', _whp_transfer_last4='9999', _whp_transfer_confirmed_at set - plus an order note and a shop-staff notification dispatch. (3) POST action=whp_cancel_order_expired against a SECOND, untouched pending order (107) -> state check: pending -> CANCELLED. SELF-CORRECTION worth keeping: the first cancel attempt (against 106) returned {\"success\":true,\"message\":\"Cancelled\"} but the order stayed on-hold, because whp_cron_cancel_order() (:2143-2148) requires has_status('pending') and my own confirm_transfer had already moved it. The response lies; only the state is evidence (protocol E-2). That is why the cancellation was re-tested on a clean pending order. HONEST IMPACT BOUNDS: Confidentiality LOW - the same unauthenticated page also leaks that order's total, the shop bank account and the per-order transfer reference, but not the customer's full record. Integrity HIGH - an unauthenticated attacker can enumerate order ids and (a) cancel every pending order in the shop, destroying the order pipeline and restoring stock, and (b) falsely mark orders as 'customer confirmed bank transfer' with fabricated sender/bank details, which is precisely the signal this plugin exists to give shop staff. Availability N - the site itself is unaffected. The upload sibling is well built and is NOT the impactful part: whp_upload_receipt content-sniffs the MIME with finfo against an image allow-list, caps at 5MB and defers to wp_handle_upload. PRECONDITION (stated, not hidden): the plugin's WooCommerce thank-you module must be enabled (whp_woo_thankyou_enable) - it is the feature these endpoints belong to, and it is configured from the plugin's own settings screen. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N = 8.2.",
+    "hygiene": "lab orders 106/107 removed after verification"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9df4a17340d76dc356fac8f3e5fea0fac9d2161bd3fa8dd82d7341619d4bce67",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T15:27:30.224563+00:00",
+  "updated_at": "2026-07-25T15:57:59.059923+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T15:46:07.391472+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "ROOT CAUSE — one defect, one fix. whp_thankyou_enqueue() (functions/class.wps-frontend-setup-function.php:2072-2090) takes $order_id = absint(get_query_var('order-received')), does only 'if (!wc_get_order($order_id)) return;' with NO WooCommerce order-key check, and then wp_localize_script()s three per-order nonces into the PUBLIC page: transfer_nonce = wp_create_nonce('whp_confirm_transfer_'.$order_id), cancel_nonce = 'whp_cancel_expired_'.$order_id, support_nonce = 'whp_support_request_'.$order_id. Four wp_ajax_nopriv_ handlers registered at :2033-2040 then accept exactly those nonces as their ONLY gate - no capability check, no ownership check, and crucially no order-key check: whp_confirm_transfer (:2150), whp_cancel_order_expired (:2414), whp_support_request (:2424), whp_upload_receipt (:2207). A fifth consumer of the same token lives in functions/wpaap-ajax-handler.php:1107 (wpaap_frontend_ai_verify). The order id is the ONLY thing separating one customer's order from another's, and the endpoint that hands out the matching nonce accepts any order id - so the nonce is not a secret at all. DYNAMICALLY REPRODUCED end to end, cookie-less, against wp-helper-lite 4.7.5 + WooCommerce in the lab (requests.Session with an empty cookie jar, verified empty before and after): (1) GET /?page_id=9&order-received=106 - the checkout page id plus the order-received query var, NO order key - returned the victim order's nonces in the page source (transfer 8a024a7de3 / cancel 06f98a157a / support c3e8a6b03c). Note /checkout/order-received/106/ with a WRONG key 404s, so the pretty permalink is not the vector - the query-var form is. (2) POST admin-ajax.php action=whp_confirm_transfer with that nonce -> HTTP 200 success. State check by wp-cli: order 106 went pending -> ON-HOLD, and attacker-controlled metadata was persisted - _whp_transfer_sender='RT ATTACKER', _whp_transfer_bank='RT BANK', _whp_transfer_last4='9999', _whp_transfer_confirmed_at set - plus an order note and a shop-staff notification dispatch. (3) POST action=whp_cancel_order_expired against a SECOND, untouched pending order (107) -> state check: pending -> CANCELLED. SELF-CORRECTION worth keeping: the first cancel attempt (against 106) returned {\"success\":true,\"message\":\"Cancelled\"} but the order stayed on-hold, because whp_cron_cancel_order() (:2143-2148) requires has_status('pending') and my own confirm_transfer had already moved it. The response lies; only the state is evidence (protocol E-2). That is why the cancellation was re-tested on a clean pending order. HONEST IMPACT BOUNDS: Confidentiality LOW - the same unauthenticated page also leaks that order's total, the shop bank account and the per-order transfer reference, but not the customer's full record. Integrity HIGH - an unauthenticated attacker can enumerate order ids and (a) cancel every pending order in the shop, destroying the order pipeline and restoring stock, and (b) falsely mark orders as 'customer confirmed bank transfer' with fabricated sender/bank details, which is precisely the signal this plugin exists to give shop staff. Availability N - the site itself is unaffected. The upload sibling is well built and is NOT the impactful part: whp_upload_receipt content-sniffs the MIME with finfo against an image allow-list, caps at 5MB and defers to wp_handle_upload. PRECONDITION (stated, not hidden): the plugin's WooCommerce thank-you module must be enabled (whp_woo_thankyou_enable) - it is the feature these endpoints belong to, and it is configured from the plugin's own settings screen. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N = 8.2."
+    },
+    {
+      "at": "2026-07-25T15:57:59.059945+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Quick check raised a DUPLICATE SUSPECT so I went down to full F-3, and the decisive version turned out to be unobtainable — recording probably_new rather than new, and stating the gap. Conflict: CVE-2025-24737 (CWE-862 Missing Authorization, AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N, 'from n/a through <= 4.6.1') — same CWE, same unauthenticated access, same plugin. wordpress.org no longer serves 4.5/4.6/4.6.1 (available: 3.2, 4.0.1, 4.3, 4.4, 4.7-4.7.5), so I read 4.4, the closest version inside that CVE's range. In 4.4 the plugin is a different codebase (mbwp_* / woocommmerce-toolkit/) and the WooCommerce thank-you module does not exist at all: no whp_confirm_transfer, no whp_cancel_order_expired, no order-received handling. Its nopriv surface is saveTempo / removeDataTempo / getSettingInfo / showHtmlPanel / mbwp_send_mail — ungated helpers of exactly the shape a generic 'Accessing Functionality Not Properly Constrained by ACLs' advisory would describe, which is consistent with CVE-2025-24737 covering that old toolkit rather than this module. WHAT REMAINS UNVERIFIED: I could not read 4.5/4.6/4.6.1, so I cannot exclude that the thank-you module was introduced there and that CVE-2025-24737 is about it. NVD's text is generic and names no function. BEFORE SUBMITTING, a human must read the Patchstack advisory page for CVE-2025-24737 (and CVE-2024-9065, which does name whp_smtp_send_mail_test) to confirm which function each covers."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-25T15:57:59.059881+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Quick check raised a DUPLICATE SUSPECT so I went down to full F-3, and the decisive version turned out to be unobtainable — recording probably_new rather than new, and stating the gap. Conflict: CVE-2025-24737 (CWE-862 Missing Authorization, AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N, 'from n/a through <= 4.6.1') — same CWE, same unauthenticated access, same plugin. wordpress.org no longer serves 4.5/4.6/4.6.1 (available: 3.2, 4.0.1, 4.3, 4.4, 4.7-4.7.5), so I read 4.4, the closest version inside that CVE's range. In 4.4 the plugin is a different codebase (mbwp_* / woocommmerce-toolkit/) and the WooCommerce thank-you module does not exist at all: no whp_confirm_transfer, no whp_cancel_order_expired, no order-received handling. Its nopriv surface is saveTempo / removeDataTempo / getSettingInfo / showHtmlPanel / mbwp_send_mail — ungated helpers of exactly the shape a generic 'Accessing Functionality Not Properly Constrained by ACLs' advisory would describe, which is consistent with CVE-2025-24737 covering that old toolkit rather than this module. WHAT REMAINS UNVERIFIED: I could not read 4.5/4.6/4.6.1, so I cannot exclude that the thank-you module was introduced there and that CVE-2025-24737 is about it. NVD's text is generic and names no function. BEFORE SUBMITTING, a human must read the Patchstack advisory page for CVE-2025-24737 (and CVE-2024-9065, which does name whp_smtp_send_mail_test) to confirm which function each covers.",
+    "candidates": []
+  }
+}
