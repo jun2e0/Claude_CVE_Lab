@@ -1,0 +1,52 @@
+{
+  "id": "9a51f628d862db0d",
+  "target": "groovy-menu-free",
+  "version": "1.4.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:gm_save_auto_integration",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/modules/core/inc/GroovyMenuSettings.php",
+  "line": 34,
+  "code": "wp_ajax_gm_save_auto_integration -> saveAutoIntegration()",
+  "source": "",
+  "sink": "authed-ajax:gm_save_auto_integration",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax saveAutoIntegration() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax saveAutoIntegration() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "125d27690e951cf03c739586acfd5ccf5d7bb6929d9c0256dbc1ded5d612fd32",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:04:06.335514+00:00",
+  "updated_at": "2026-07-25T02:10:33.154634+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.154650+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: saveSettings/saveStyles (wp_ajax_ only) are gated by wp_verify_nonce('gm_nonce_preset_save') + GroovyMenuRoleCapabilities::presetEdit() (current_user_can('groovy_menu_edit_preset*') custom caps, "
+    }
+  ],
+  "manual_review": "R40: saveSettings/saveStyles (wp_ajax_ only) are gated by wp_verify_nonce('gm_nonce_preset_save') + GroovyMenuRoleCapabilities::presetEdit() (current_user_can('groovy_menu_edit_preset*') custom caps, class-8); nonce minted at GroovyMenuSettings.php:2405 on the admin preset page. The old unauth CVE-2019-16117 is patched. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "fbb3b746805c1260",
+  "target": "download-now-for-woocommerce",
+  "version": "3.6.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/settings/common/rest-endpoints/class-error-logs-endpoint.php",
+  "line": 134,
+  "code": "$content = file_get_contents( $full_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/settings/common/rest-endpoints/class-error-logs-endpoint.php\n+++ b/includes/settings/common/rest-endpoints/class-error-logs-endpoint.php\n@@ -134 +134 @@\n+// FIX: use an allowlist; validate_file($content) and restrict to a known base dir\n $content = file_get_contents( $full_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eccdddebc2b13eb5866e50be17c7a380b000c22a9c834c067c324544907c88dd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:01:38.085214+00:00",
+  "updated_at": "2026-07-25T02:10:33.208630+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.208642+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard;"
+    }
+  ],
+  "manual_review": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard; the license-endpoint wp_remote_get and the nav-tab echoes are admin settings-framework (manage_options). FP."
+}

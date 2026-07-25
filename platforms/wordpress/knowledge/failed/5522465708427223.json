@@ -1,0 +1,61 @@
+{
+  "id": "5522465708427223",
+  "target": "download-now-for-woocommerce",
+  "version": "3.6.5",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/settings/specific/rest-endpoints/class-stats-endpoint.php",
+  "line": 787,
+  "code": "error_log('Free Downloads Stats - Save request body: ' . print_r($body, true));",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/settings/specific/rest-endpoints/class-stats-endpoint.php\n+++ b/includes/settings/specific/rest-endpoints/class-stats-endpoint.php\n@@ -787 +787 @@\n+            // FIX: esc_html( $body )   /* or esc_attr / wp_kses_post depending on context */\n             error_log('Free Downloads Stats - Save request body: ' . print_r($body, true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eccdddebc2b13eb5866e50be17c7a380b000c22a9c834c067c324544907c88dd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:01:37.887356+00:00",
+  "updated_at": "2026-07-25T02:10:33.119896+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.119911+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard;"
+    }
+  ],
+  "manual_review": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard; the license-endpoint wp_remote_get and the nav-tab echoes are admin settings-framework (manage_options). FP."
+}

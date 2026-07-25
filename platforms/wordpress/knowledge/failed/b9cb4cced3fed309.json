@@ -1,0 +1,66 @@
+{
+  "id": "b9cb4cced3fed309",
+  "target": "groovy-menu-free",
+  "version": "1.4.8",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "template/Preview.php",
+  "line": 113,
+  "code": "?><html <?php echo $rtl_flag ? 'dir=\"rtl\"' : ''; ?>>",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/template/Preview.php\n+++ b/template/Preview.php\n@@ -113 +113 @@\n+// FIX: esc_html( $rtl_flag )   /* or esc_attr / wp_kses_post depending on context */\n ?><html <?php echo $rtl_flag ? 'dir=\"rtl\"' : ''; ?>>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "125d27690e951cf03c739586acfd5ccf5d7bb6929d9c0256dbc1ded5d612fd32",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:04:06.268201+00:00",
+  "updated_at": "2026-07-25T02:10:33.171831+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.171903+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: saveSettings/saveStyles (wp_ajax_ only) are gated by wp_verify_nonce('gm_nonce_preset_save') + GroovyMenuRoleCapabilities::presetEdit() (current_user_can('groovy_menu_edit_preset*') custom caps, "
+    }
+  ],
+  "manual_review": "R40: saveSettings/saveStyles (wp_ajax_ only) are gated by wp_verify_nonce('gm_nonce_preset_save') + GroovyMenuRoleCapabilities::presetEdit() (current_user_can('groovy_menu_edit_preset*') custom caps, class-8); nonce minted at GroovyMenuSettings.php:2405 on the admin preset page. The old unauth CVE-2019-16117 is patched. FP."
+}

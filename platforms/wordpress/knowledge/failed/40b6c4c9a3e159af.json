@@ -1,0 +1,52 @@
+{
+  "id": "40b6c4c9a3e159af",
+  "target": "ymc-smart-filter",
+  "version": "3.12.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ymc_delete_choices_icons",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/core/admin/Ajax.php",
+  "line": 36,
+  "code": "wp_ajax_ymc_delete_choices_icons -> ymc_delete_choices_icons()",
+  "source": "",
+  "sink": "authed-ajax:ymc_delete_choices_icons",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ymc_delete_choices_icons() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ymc_delete_choices_icons() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "48cd4929337e19771138524e63c2b08e5acce851ccc87c9d16bf44cd90fb1925",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:02:18.703860+00:00",
+  "updated_at": "2026-07-25T02:10:33.113978+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.113988+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: the 11 admin/Ajax.php handlers verify wp_verify_nonce($_POST['nonce_code'], token_b) but token_b (Plugin::token_b) is minted (Load_Scripts.php:62/75) ONLY when $screen->id is 'ymc_filters'/'edit-"
+    }
+  ],
+  "manual_review": "R40: the 11 admin/Ajax.php handlers verify wp_verify_nonce($_POST['nonce_code'], token_b) but token_b (Plugin::token_b) is minted (Load_Scripts.php:62/75) ONLY when $screen->id is 'ymc_filters'/'edit-ymc_filters', and that CPT registers show_ui => current_user_can('manage_options') (Cpt.php:29) -> non-admins have no such screen and cannot obtain token_b. Effectively admin-only despite the missing current_user_can. FP."
+}

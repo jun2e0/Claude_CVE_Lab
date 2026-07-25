@@ -1,0 +1,60 @@
+{
+  "id": "06e2009f059d932e",
+  "target": "download-now-for-woocommerce",
+  "version": "3.6.5",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/settings/organization/divi-engine/rest-endpoints/class-license-rest-endpoint.php",
+  "line": 281,
+  "code": "$data = wp_remote_get($request_uri);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $license_key/$plugin_id)]: taint reaches wp_remote",
+  "diff": "--- a/includes/settings/organization/divi-engine/rest-endpoints/class-license-rest-endpoint.php\n+++ b/includes/settings/organization/divi-engine/rest-endpoints/class-license-rest-endpoint.php\n@@ -281 +281 @@\n+// FIX: wp_http_validate_url( $data ) + host allowlist before the request\n $data = wp_remote_get($request_uri);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $license_key/$plugin_id)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eccdddebc2b13eb5866e50be17c7a380b000c22a9c834c067c324544907c88dd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:01:38.185227+00:00",
+  "updated_at": "2026-07-25T02:10:33.091693+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.091701+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard;"
+    }
+  ],
+  "manual_review": "R40: the error-logs REST endpoints (file_get_contents/file_put_contents on $full_path) have permission_callback current_user_can('manage_options') + realpath()+strpos(uploads_basedir) traversal guard; the license-endpoint wp_remote_get and the nav-tab echoes are admin settings-framework (manage_options). FP."
+}

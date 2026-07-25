@@ -1,0 +1,60 @@
+{
+  "id": "efc7f6b17dbf8c2e",
+  "target": "advanced-product-search-for-woo",
+  "version": "1.2.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/predic-widget/class/fields/class-predic-widget-select-field.php",
+  "line": 119,
+  "code": "$select_options = call_user_func( $this->options['callable'] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $this)]: taint reaches call_user_func",
+  "diff": "--- a/lib/predic-widget/class/fields/class-predic-widget-select-field.php\n+++ b/lib/predic-widget/class/fields/class-predic-widget-select-field.php\n@@ -119 +119 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $select_options ) + allowlist\n $select_options = call_user_func( $this->options['callable'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $this)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bbcd38630f76f5efd197f62baae00db9ac0d880486a5814b40a153bec4ce9939",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:01:48.731925+00:00",
+  "updated_at": "2026-07-25T02:10:33.201718+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.201734+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: apsw_get_woo_search_result (nopriv) is a by-design public product search built on new WP_Query('s'=>esc_html(sanitize_text_field), tax_query terms sanitized) -- WP core handles the SQL; output is"
+    }
+  ],
+  "manual_review": "R40: apsw_get_woo_search_result (nopriv) is a by-design public product search built on new WP_Query('s'=>esc_html(sanitize_text_field), tax_query terms sanitized) -- WP core handles the SQL; output is esc_html'd. No raw SQL, no XSS. FP."
+}

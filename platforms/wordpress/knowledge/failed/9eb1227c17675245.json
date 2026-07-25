@@ -1,0 +1,60 @@
+{
+  "id": "9eb1227c17675245",
+  "target": "qr-redirector",
+  "version": "2.0.4",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "qr-redirector.php",
+  "line": 123,
+  "code": "header( 'Location: '.$url, true );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header",
+  "diff": "--- a/qr-redirector.php\n+++ b/qr-redirector.php\n@@ -123 +123 @@\n+// FIX: strip CR/LF and sanitize before header( $url )\n header( 'Location: '.$url, true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "58ff5ad55b25f6b072ab4d63b686916d9e9efc85e850279a26e1a7a487a82924",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:02:42.375287+00:00",
+  "updated_at": "2026-07-25T02:10:33.156820+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.156842+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: the header('Location: '.$url) redirect takes $url from the qrcode post's own qr_redirect_url meta (admin-set when creating the QR), not from the request -> by-design redirect, not an open redirec"
+    }
+  ],
+  "manual_review": "R40: the header('Location: '.$url) redirect takes $url from the qrcode post's own qr_redirect_url meta (admin-set when creating the QR), not from the request -> by-design redirect, not an open redirect; the value/meta echoes (343/347/567/593/602) are admin metabox displays of admin-set qrcode meta. FP."
+}

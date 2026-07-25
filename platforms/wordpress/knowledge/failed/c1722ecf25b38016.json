@@ -1,0 +1,67 @@
+{
+  "id": "c1722ecf25b38016",
+  "target": "webappick-pdf-invoice-for-woocommerce",
+  "version": "3.7.85",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-woo-invoice-hooks.php",
+  "line": 176,
+  "code": "$get_font_content = file_get_contents( $_FILES['file']['tmp_name'] ); //phpcs:ignore",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-woo-invoice-hooks.php\n+++ b/includes/class-woo-invoice-hooks.php\n@@ -176 +176 @@\n+\t\t// FIX: use an allowlist; validate_file($get_font_content) and restrict to a known base dir\n \t\t$get_font_content = file_get_contents( $_FILES['file']['tmp_name'] ); //phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "88cfb2aa6cc3e8008c90350d640ffa8cea4eac64f6ed83073456b684f7800ac0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:02:59.518063+00:00",
+  "updated_at": "2026-07-25T02:10:33.178476+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T02:10:33.178503+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R40: generate_invoice/packing_slip (wp_ajax_ only) require is_user_logged_in + wp_verify_nonce('woo_invoice_ajax_nonce') AND an ownership/role check -- single order_id allowed only for administrator/s"
+    }
+  ],
+  "manual_review": "R40: generate_invoice/packing_slip (wp_ajax_ only) require is_user_logged_in + wp_verify_nonce('woo_invoice_ajax_nonce') AND an ownership/role check -- single order_id allowed only for administrator/shop_manager OR get_current_user_id()===$order->get_user_id(); bulk order_ids only for admin/shop_manager. No IDOR. save_pdf_template/font upload require current_user_can('manage_options'). FP."
+}

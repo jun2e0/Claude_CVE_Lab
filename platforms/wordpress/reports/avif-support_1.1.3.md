@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `avif-support` v1.1.3
+
+- Generated: 2026-07-25 02:02:29Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Plugin SHA256: `08648929a1e65aa6fe9172ed05d56a04963d87c4d29b9f425d9a7fab01de7cf7`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          avif-support
+Version:         1.1.3
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

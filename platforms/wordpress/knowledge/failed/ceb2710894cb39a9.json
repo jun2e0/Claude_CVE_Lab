@@ -1,0 +1,59 @@
+{
+  "id": "ceb2710894cb39a9",
+  "target": "webappick-pdf-invoice-for-woocommerce",
+  "version": "3.7.85",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/class-woo-invoice-hooks.php",
+  "line": 232,
+  "code": "file_put_contents( $zip_path, $get_font_content ); //phpcs:ignore",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_put_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-woo-invoice-hooks.php\n+++ b/includes/class-woo-invoice-hooks.php\n@@ -232 +232 @@\n+\t\t\t    // FIX: sanitize_file_name( basename( $zip_path ) ) + base-dir containment check\n \t\t\t    file_put_contents( $zip_path, $get_font_content ); //phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "88cfb2aa6cc3e8008c90350d640ffa8cea4eac64f6ed83073456b684f7800ac0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T02:02:59.566452+00:00",
+  "updated_at": "2026-07-25T02:02:59.566465+00:00",
+  "attempts": 1,
+  "history": []
+}
