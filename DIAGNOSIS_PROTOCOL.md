@@ -116,6 +116,8 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
 ### G. 반복 오탐 클래스 선(先) 소거 (메모리 [[scan-recurring-fp-classes]])
 벤더 SDK(freemius/CMB2/Redux) · 하드코딩 호스트 SSRF · by-ref 정제/화이트리스트/prepare/absint · 파일레벨 가드 · self-scoped nopriv(호출자 본인만) · 죽은 등록/코드. **이 클래스들은 3단계 `precision.py`가 자동 억제하지만, 2단계 수동 리뷰에서도 먼저 배제한다.**
 
+**⚠ WP magic quotes = 따옴표 기반 SQLi의 도달성 킬러 (2026-07-25, engine3 동적 반증 2회: MPG 라우팅 + newsletter-subscription-form).** WordPress 는 매 요청 `wp_magic_quotes()` 로 `$_GET/$_POST/$_COOKIE/$_REQUEST` 에 **자동 슬래시**를 붙인다(코드가 `wp_unslash()` 하기 전까지). 그래서 **raw `$_GET[x]` 를 `... LIKE '$x'` / `= '$x'` 같은 따옴표 문맥의 unprepared 쿼리에 넣어도, `'` 가 이미 `\'` 로 escape 돼 문자열을 못 빠져나간다 → 표준 WP 에선 SQLi 아님.** semgrep 의 `rt-wp-sqli-wpdb` 와 taint 엔진은 이 슬래싱을 모델링하지 않으므로 **raw-$_GET→쿼리 히트를 finding 으로 올리기 전 반드시 확인**하라: (1) sink 문맥이 **따옴표 안**인가(따옴표 안이면 magic-quotes 로 대개 방어됨), (2) 코드가 값에 `wp_unslash`/`stripslashes` 를 걸어 **원래 따옴표를 되살리는가**(그러면 진짜 SQLi), (3) **숫자/식별자 문맥**(`= $id`, `ORDER BY $col`, `LIMIT $n` — 따옴표 없음)인가(그러면 magic-quotes 무관, 진짜 후보), (4) 소스가 `$_SERVER`/헤더/파일 등 **슬래싱 안 되는 곳**인가. 이 넷 중 하나면 실제 SQLi 후보, 아니면(=따옴표 문맥+unslash 없음+GET/POST 소스) **FP**. 확실치 않으면 **동적으로 SLEEP/UNION 을 실제 HTTP 로 쏴 확인**(응답 로그에 `\'` 가 보이면 슬래싱에 막힌 것). 코드가 "취약하게 보이는 sink" 여도 **도달성/악용가능성을 동적으로 증명하기 전엔 confirmed 라고 단정하지 말 것**(정적만으로 "확정" 표현 금지).
+
 ---
 
 ## precision.py — 3단계 자동 정밀 후처리 (§3)
