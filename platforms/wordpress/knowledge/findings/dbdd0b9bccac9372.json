@@ -36,7 +36,7 @@
   "plugin_sha256": "ca016854d89b909f7da6bb993167f434270d910065382bfbdadaf76cc427c4e4",
   "os": "Windows 11",
   "first_seen": "2026-07-25T05:18:15.279139+00:00",
-  "updated_at": "2026-07-25T05:35:47.107529+00:00",
+  "updated_at": "2026-07-25T05:43:03.617424+00:00",
   "attempts": 1,
   "history": [
     {
@@ -44,11 +44,17 @@
       "engine": "manual",
       "verdict": "noted_weakness",
       "evidence": "R44 MANUAL REVIEW: real BUT bearer-token-gated broken authorization (not cleanly exploitable). mxchat-basic registers nopriv session handlers; mxchat_fetch_conversation_history (integrator.php:441) claims a 'SECURITY FIX: verify session ownership' but on owner-mismatch it OVERWRI"
+    },
+    {
+      "at": "2026-07-25T05:43:03.617399+00:00",
+      "engine": "manual",
+      "verdict": "xss_absent",
+      "evidence": " || XSS-TO-ADMIN VERIFIED ABSENT (deep review 2026-07-25): the admin transcripts viewer (admin-transcripts-page.php + js/mxchat_transcripts.js consuming mxchat_fetch_conversation) escapes everything -- user_name/email/sub via jQuery .text() (:27/:28/:41), page"
     }
   ],
   "vuln_type": "broken_access_control",
   "severity": "low",
   "reachability": "unauth nopriv, but gated by a 128-bit CSPRNG session_id bearer token (needs token leak); XSS-to-admin unverified",
-  "manual_review": "R44 MANUAL REVIEW: real BUT bearer-token-gated broken authorization (not cleanly exploitable). mxchat-basic registers nopriv session handlers; mxchat_fetch_conversation_history (integrator.php:441) claims a 'SECURITY FIX: verify session ownership' but on owner-mismatch it OVERWRITES the owner (update_option mxchat_session_owner_{id}) and returns get_option(mxchat_history_{id}) ANYWAY (no deny path); mxchat_fetch_new_messages has NO ownership check at all -> both return arbitrary session chat history by session_id. HOWEVER session_id is a 128-bit CSPRNG (window.crypto.getRandomValues, chat-script.js generateSessionId) = an unguessable bearer token, and mxchat_refresh_nonce hands the chat nonce to anyone -> so it is the vendor's explicit 'session_id IS the credential' model: no enumeration, exploit needs the victim's token (leak/XSS). PDF/Word upload is wp_check_filetype .pdf/.docx only + forced random .pdf name (not arbitrary upload). Possible token-independent vector = stored XSS via an unauth chat message rendered in the admin conversation viewer -- UNVERIFIED (admin JS observed using textContent). Net: genuine broken-authz code smell, limited practical exploitability; kept for follow-up, NOT a clean finding.",
-  "manual_verdict": "broken_authz_bearer_token_gated"
+  "manual_review": "R44 MANUAL REVIEW: real BUT bearer-token-gated broken authorization (not cleanly exploitable). mxchat-basic registers nopriv session handlers; mxchat_fetch_conversation_history (integrator.php:441) claims a 'SECURITY FIX: verify session ownership' but on owner-mismatch it OVERWRITES the owner (update_option mxchat_session_owner_{id}) and returns get_option(mxchat_history_{id}) ANYWAY (no deny path); mxchat_fetch_new_messages has NO ownership check at all -> both return arbitrary session chat history by session_id. HOWEVER session_id is a 128-bit CSPRNG (window.crypto.getRandomValues, chat-script.js generateSessionId) = an unguessable bearer token, and mxchat_refresh_nonce hands the chat nonce to anyone -> so it is the vendor's explicit 'session_id IS the credential' model: no enumeration, exploit needs the victim's token (leak/XSS). PDF/Word upload is wp_check_filetype .pdf/.docx only + forced random .pdf name (not arbitrary upload). Possible token-independent vector = stored XSS via an unauth chat message rendered in the admin conversation viewer -- UNVERIFIED (admin JS observed using textContent). Net: genuine broken-authz code smell, limited practical exploitability; kept for follow-up, NOT a clean finding. || XSS-TO-ADMIN VERIFIED ABSENT (deep review 2026-07-25): the admin transcripts viewer (admin-transcripts-page.php + js/mxchat_transcripts.js consuming mxchat_fetch_conversation) escapes everything -- user_name/email/sub via jQuery .text() (:27/:28/:41), page url/title via escapeHtml() (:35), feedback via .text() (:51); message content is interpolated raw as ${msg.content} (:77) BUT the PHP handler wp_kses()es it (class-mxchat-admin.php:3471, allowlist b/strong/i/em/u/br/p/ul/ol/li/a[href,title,target,class] -> strips <script>/event-handlers, and href protocol-filtered so javascript:/data: are removed). So no stored XSS. CONCLUSION: mxchat-basic has no cleanly-exploitable finding -- the broken session-ownership authz is real but bearer-token-gated (128-bit CSPRNG session_id), and the only token-independent vector (admin-viewer stored XSS) is properly escaped. Not packageable; at most a hardening report to the vendor (make fetch_conversation_history DENY on owner mismatch instead of overwriting).",
+  "manual_verdict": "broken_authz_token_gated_xss_verified_absent"
 }
