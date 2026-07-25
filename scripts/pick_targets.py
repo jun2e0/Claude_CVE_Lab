@@ -39,6 +39,16 @@ CATEGORIES = [
     "watermark image", "qr code generator", "webhook automation", "sms notification",
     "store locator map", "video embed", "frontend dashboard", "custom admin menu",
     "bulk edit", "duplicate post", "media replace", "advanced custom form",
+    # --- 2026-07-25 expansion: the original 26 categories' 10k-1M pools were exhausted;
+    # add further vuln-rich categories (frontend submission, upload, access control, payment,
+    # file ops, user content) to open a fresh unscanned pool.
+    "lms learning management", "booking appointment reservation", "event calendar management",
+    "forum community", "photo gallery", "job board listing", "business directory",
+    "real estate property", "donation crowdfunding", "backup migration", "file manager",
+    "popup builder", "social login", "email newsletter", "poll voting",
+    "review testimonial", "chat live support", "invoice billing", "table builder",
+    "slider carousel", "landing page builder", "cookie consent gdpr",
+    "maintenance mode coming soon", "custom post type", "form builder",
 ]
 
 
