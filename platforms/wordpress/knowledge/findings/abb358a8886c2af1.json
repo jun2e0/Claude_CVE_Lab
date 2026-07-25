@@ -1,0 +1,34 @@
+{
+  "id": "abb358a8886c2af1",
+  "target": "newsletter-subscription-form",
+  "file": "newsletter-subscription-form.php",
+  "line": 99,
+  "vuln_type": "sql_injection",
+  "status": "Candidate",
+  "engine": "semgrep+manual",
+  "severity": "high",
+  "confidence": "high",
+  "verdict": "likely_true_positive",
+  "manual_verdict": "likely_true_positive_unauth_sqli",
+  "reachability": "unauthenticated (template_redirect; GET ?act_code=&email=, no auth/nonce/sanitize)",
+  "code": "$wpdb->get_row(\"... WHERE `email` LIKE '$email' AND `act_code` LIKE '$act_code'\")",
+  "manual_review": "engine2(semgrep) BACKSTOP CATCH + manual confirm (missed by engine0/1b + my R41 manual review, which was marked FP). UNAUTHENTICATED SQL INJECTION. newsletter-subscription-form.php:91 nls_maintenance_mode_template_redirect() is hooked on add_action('template_redirect',...) (:120) -> runs on EVERY frontend request, no auth, no nonce. When ?act_code= is present (:92) it takes $act_code=$_GET['act_code'] (:93) and $email=$_GET['email'] (:94) RAW (no sanitize/prepare) and runs $wpdb->get_row(\"SELECT * FROM `$table_name` WHERE `email` LIKE '$email' AND `act_code` LIKE '$act_code'\") (:99) and later $wpdb->query(\"UPDATE ... WHERE `email`='$email'\") (:107). Both $email and $act_code are attacker-controlled and unescaped -> classic unauth SQLi via GET /?act_code=<payload>&email=<payload>. (Sibling handlers use sanitize_email/nonce, which is why R41 wrongly generalized 'nonce'd + sanitized' -- this confirmation handler is neither.) Also select_template2.php:123 has the same pattern with sanitize_text_field($act_code) (quotes survive). Severity HIGH (unauth SQLi, DB read + admin hash exfil). NOT dynamically confirmed yet.",
+  "created_at": "2026-07-25T04:47:51.067533+00:00",
+  "updated_at": "2026-07-25T04:47:51.067549+00:00",
+  "history": [
+    {
+      "at": "2026-07-25T04:47:51.067552+00:00",
+      "engine": "semgrep",
+      "verdict": "new_flow",
+      "evidence": "rt-wp-sqli-wpdb at :99/:107; taint-missed"
+    },
+    {
+      "at": "2026-07-25T04:47:51.067554+00:00",
+      "engine": "manual",
+      "verdict": "likely_true_positive",
+      "evidence": "engine2(semgrep) BACKSTOP CATCH + manual confirm (missed by engine0/1b + my R41 manual review, which was marked FP). UNAUTHENTICATED SQL INJECTION. newsletter-subscription-form.php:91 nls_maintenance_mode_template_redirect() is hooked on add_action('template_redirect',...) (:120) -> runs on EVERY fr"
+    }
+  ],
+  "cve_related": "",
+  "version": "1.5.8"
+}
