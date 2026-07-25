@@ -1,0 +1,52 @@
+{
+  "id": "1716af79b62e4746",
+  "target": "simple-social-buttons",
+  "version": "7.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ssb_fetch_data",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "simple-social-buttons.php",
+  "line": 414,
+  "code": "ssb_fetch_data -> ssb_ajax_fetch_fresh_data()",
+  "source": "",
+  "sink": "unauth-ajax:ssb_fetch_data",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ssb_ajax_fetch_fresh_data() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ssb_security'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ssb_ajax_fetch_fresh_data() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ssb_security'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c8692bd013d13bc45d698640cb79e1bb4c6cc1a5bc2a0f36493f14072260ab3a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T09:59:08.710122+00:00",
+  "updated_at": "2026-07-25T11:30:31.465217+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:30:31.465231+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ssb_track_share_click (:415) validates check_ajax_referer('ssb_track_share_click'), casts the post id to (int), sanitize_key()s the network and checks it against ssb_get_internal_share_trackable_networks(), then rate-limits per post/network/agent. The outbound calls in the fetch handler go to the social networks' fixed count APIs with the site's own permalink. (The arbitrary-post meta write on the sibling handler is kept as an annotated Candidate.)"
+    }
+  ],
+  "manual_review": "ssb_track_share_click (:415) validates check_ajax_referer('ssb_track_share_click'), casts the post id to (int), sanitize_key()s the network and checks it against ssb_get_internal_share_trackable_networks(), then rate-limits per post/network/agent. The outbound calls in the fetch handler go to the social networks' fixed count APIs with the site's own permalink. (The arbitrary-post meta write on the sibling handler is kept as an annotated Candidate.)"
+}

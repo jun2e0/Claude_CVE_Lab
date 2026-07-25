@@ -1,0 +1,60 @@
+{
+  "id": "6333e7ca78032ee8",
+  "target": "advanced-301-and-302-redirect",
+  "version": "1.8.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "include/secondary-page.php",
+  "line": 189,
+  "code": "$checking_if_request_already_exists = $wpdb->query(\"SELECT * FROM \" . $yydev_secondary_table_name . \" where request_url = '{$request_url}'\");",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/include/secondary-page.php\n+++ b/include/secondary-page.php\n@@ -189 +189 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $checking_if_request_already_exists )   /* never interpolate raw */\n $checking_if_request_already_exists = $wpdb->query(\"SELECT * FROM \" . $yydev_secondary_table_name . \" where request_url = '{$request_url}'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3e8f3dda2999038800ad9b9e8905079dcc355cb827177937a7c5a5a5c043059f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:04:05.258220+00:00",
+  "updated_at": "2026-07-25T11:31:32.966923+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:31:32.966940+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same manage_options-gated options screen; the flagged query is the same quoted-context / magic-quotes shape and the printed values are the administrator's own saved redirect rows."
+    }
+  ],
+  "manual_review": "Same manage_options-gated options screen; the flagged query is the same quoted-context / magic-quotes shape and the printed values are the administrator's own saved redirect rows."
+}

@@ -4,9 +4,9 @@
   "version": "4.4.5",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:pws_install_cities",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "includes/class-install.php",
   "line": 15,
@@ -25,9 +25,34 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "Authenticated ajax install_cities() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "vuln_class": "broken_access_control",
+      "cwe": "CWE-862",
+      "target": "persian-woocommerce-shipping 4.4.5",
+      "entry_point": "POST /wp-admin/admin-ajax.php  action=pws_install_cities",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+      "cvss_score": 5.4,
+      "privilege_required": "subscriber (any authenticated user)",
+      "evidence": "includes/class-install.php:15 registers add_action('wp_ajax_pws_install_cities', [$this,'install_cities']) and install_cities() (:58) starts straight at the transient guard - there is NO check_ajax_referer and NO current_user_can anywhere in the handler. The sibling handlers in the same plugin do check a nonce (class-notice.php:199 check_ajax_referer('pws_dismiss_notice'), :216 check_ajax_referer('pws_update_notice')), so the omission is specific to this one action. Reproduced in the local Docker lab against WooCommerce 10.9.4 + pws 4.4.5: (1) with NO session -> HTTP 400 body '0' (proves the action is wp_ajax_ only, not nopriv); (2) with a plain SUBSCRIBER cookie (user 32, user_can manage_options=false, manage_woocommerce=false) and NO nonce field at all -> HTTP 200 body 'true'. State check by wp-cli: state_city taxonomy went 0 -> 1425 terms and option pws_install_cities was set to 1. So one low-privilege request drives ~1.4k wp_insert_term writes under set_time_limit(0). Honest impact bounds: the loop is idempotent (array_diff against installed cities), so on a shop that already installed the city list the expensive path does not re-fire; the real effects are (a) integrity - any province/city the shop owner deleted to restrict shipping coverage is silently restored, and (b) availability/resource - the first run on a shop that has not installed cities costs ~1.4k term inserts from a single request. The 10-minute 'pws_installing_cities' transient is NOT a rate limit: it is deleted at the end of a successful run, so runs can be chained back to back. Missing nonce additionally makes it CSRF-triggerable against an admin. Nothing is read back to the attacker (C:N).",
+      "hygiene": "test subscriber user 32 (pwslow) removed after verification"
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "vuln_class": "broken_access_control",
+    "cwe": "CWE-862",
+    "target": "persian-woocommerce-shipping 4.4.5",
+    "entry_point": "POST /wp-admin/admin-ajax.php  action=pws_install_cities",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+    "cvss_score": 5.4,
+    "privilege_required": "subscriber (any authenticated user)",
+    "evidence": "includes/class-install.php:15 registers add_action('wp_ajax_pws_install_cities', [$this,'install_cities']) and install_cities() (:58) starts straight at the transient guard - there is NO check_ajax_referer and NO current_user_can anywhere in the handler. The sibling handlers in the same plugin do check a nonce (class-notice.php:199 check_ajax_referer('pws_dismiss_notice'), :216 check_ajax_referer('pws_update_notice')), so the omission is specific to this one action. Reproduced in the local Docker lab against WooCommerce 10.9.4 + pws 4.4.5: (1) with NO session -> HTTP 400 body '0' (proves the action is wp_ajax_ only, not nopriv); (2) with a plain SUBSCRIBER cookie (user 32, user_can manage_options=false, manage_woocommerce=false) and NO nonce field at all -> HTTP 200 body 'true'. State check by wp-cli: state_city taxonomy went 0 -> 1425 terms and option pws_install_cities was set to 1. So one low-privilege request drives ~1.4k wp_insert_term writes under set_time_limit(0). Honest impact bounds: the loop is idempotent (array_diff against installed cities), so on a shop that already installed the city list the expensive path does not re-fire; the real effects are (a) integrity - any province/city the shop owner deleted to restrict shipping coverage is silently restored, and (b) availability/resource - the first run on a shop that has not installed cities costs ~1.4k term inserts from a single request. The 10-minute 'pws_installing_cities' transient is NOT a rate limit: it is deleted at the end of a successful run, so runs can be chained back to back. Missing nonce additionally makes it CSRF-triggerable against an admin. Nothing is read back to the attacker (C:N).",
+    "hygiene": "test subscriber user 32 (pwslow) removed after verification"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -36,7 +61,31 @@
   "plugin_sha256": "d926d6eebf0120660d6f7700b3561831298a8a11028b3e3cded5b242fa34197e",
   "os": "Windows 11",
   "first_seen": "2026-07-25T09:58:03.640590+00:00",
-  "updated_at": "2026-07-25T09:58:03.640600+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-07-25T11:17:27.369248+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T11:17:17.800411+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "includes/class-install.php:15 registers add_action('wp_ajax_pws_install_cities', [$this,'install_cities']) and install_cities() (:58) starts straight at the transient guard - there is NO check_ajax_referer and NO current_user_can anywhere in the handler. The sibling handlers in the same plugin do check a nonce (class-notice.php:199 check_ajax_referer('pws_dismiss_notice'), :216 check_ajax_referer('pws_update_notice')), so the omission is specific to this one action. Reproduced in the local Docker lab against WooCommerce 10.9.4 + pws 4.4.5: (1) with NO session -> HTTP 400 body '0' (proves the action is wp_ajax_ only, not nopriv); (2) with a plain SUBSCRIBER cookie (user 32, user_can manage_options=false, manage_woocommerce=false) and NO nonce field at all -> HTTP 200 body 'true'. State check by wp-cli: state_city taxonomy went 0 -> 1425 terms and option pws_install_cities was set to 1. So one low-privilege request drives ~1.4k wp_insert_term writes under set_time_limit(0). Honest impact bounds: the loop is idempotent (array_diff against installed cities), so on a shop that already installed the city list the expensive path does not re-fire; the real effects are (a) integrity - any province/city the shop owner deleted to restrict shipping coverage is silently restored, and (b) availability/resource - the first run on a shop that has not installed cities costs ~1.4k term inserts from a single request. The 10-minute 'pws_installing_cities' transient is NOT a rate limit: it is deleted at the end of a successful run, so runs can be chained back to back. Missing nonce additionally makes it CSRF-triggerable against an admin. Nothing is read back to the attacker (C:N)."
+    },
+    {
+      "at": "2026-07-25T11:17:27.369252+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "F-3 source-level check, not a listing check. NVD knows exactly 1 CVE for this plugin: CVE-2025-30898 (CWE-79 stored XSS, CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:L, 'from n/a through <= 4.2.3') - different CWE, different vector, different S/UI. No conflict candidate at all for CWE-862. Then downloaded the 4.2.3 source (the last version that CVE covers) and read includes/class-install.php directly: line 15 registers wp_ajax_pws_install_cities identically and install_cities() at :58 already had NO check_ajax_referer and NO current_user_can back then. So the missing-authorization defect predates the only published advisory and was not what that advisory described - it is unreported, not a silent fix or an incomplete patch."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-25T11:17:27.369230+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "cve": "",
+    "evidence": "F-3 source-level check, not a listing check. NVD knows exactly 1 CVE for this plugin: CVE-2025-30898 (CWE-79 stored XSS, CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:L, 'from n/a through <= 4.2.3') - different CWE, different vector, different S/UI. No conflict candidate at all for CWE-862. Then downloaded the 4.2.3 source (the last version that CVE covers) and read includes/class-install.php directly: line 15 registers wp_ajax_pws_install_cities identically and install_cities() at :58 already had NO check_ajax_referer and NO current_user_can back then. So the missing-authorization defect predates the only published advisory and was not what that advisory described - it is unreported, not a silent fix or an incomplete patch.",
+    "candidates": []
+  }
 }

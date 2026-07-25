@@ -1,0 +1,60 @@
+{
+  "id": "cbc37abf4301ea8d",
+  "target": "wdesignkit",
+  "version": "2.6.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/hooks/class-wdkit-widget-ajax.php",
+  "line": 571,
+  "code": "rename( $get_img, $put_img );",
+  "source": "",
+  "sink": "rename",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches rename",
+  "diff": "--- a/includes/admin/hooks/class-wdkit-widget-ajax.php\n+++ b/includes/admin/hooks/class-wdkit-widget-ajax.php\n@@ -571 +571 @@\n+// FIX: sanitize_file_name( basename( $get_img ) ) + base-dir containment check\n rename( $get_img, $put_img );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches rename"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0aa8be704757b9086316f143129965dc2496c786e62419d466ba956ad6e2dc84",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T09:56:13.346911+00:00",
+  "updated_at": "2026-07-25T11:32:56.613325+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:32:56.613339+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reached only through apply_filters('wp_wdkit_widget_ajax', ...) fired inside the gated dispatcher above, and the filter callback re-applies the SAME nonce + manage_options check (class-wdkit-widget-ajax.php:79-83) - two independent gates. The wp_handle_upload/rename sites in wkit_create_widget therefore require an administrator."
+    }
+  ],
+  "manual_review": "Reached only through apply_filters('wp_wdkit_widget_ajax', ...) fired inside the gated dispatcher above, and the filter callback re-applies the SAME nonce + manage_options check (class-wdkit-widget-ajax.php:79-83) - two independent gates. The wp_handle_upload/rename sites in wkit_create_widget therefore require an administrator."
+}

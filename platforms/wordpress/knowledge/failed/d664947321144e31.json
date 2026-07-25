@@ -1,0 +1,61 @@
+{
+  "id": "d664947321144e31",
+  "target": "link-library",
+  "version": "7.9.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "rsspreview.php",
+  "line": 31,
+  "code": "<title><?php echo ( empty( $_GET['feed'] ) ) ? 'RSS_PHP' : 'RSS_PHP: ' . $link->post_title; ?></title>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/rsspreview.php\n+++ b/rsspreview.php\n@@ -31 +31 @@\n+\t\t// FIX: esc_html( $_GET['feed'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t<title><?php echo ( empty( $_GET['feed'] ) ) ? 'RSS_PHP' : 'RSS_PHP: ' . $link->post_title; ?></title>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3987ba495969c1a83286b9934af2e7fb90359c7db20a779dbd6d1a0e2b87bea7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:00:24.779989+00:00",
+  "updated_at": "2026-07-25T11:33:06.934145+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:33:06.934160+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$linkid/$previewcount are intval()'d; the feed URL goes through wp_safe_remote_get, which rejects private hosts; the reflected title was stored esc_html'd. See the link-library.php record for the full disproof."
+    }
+  ],
+  "manual_review": "$linkid/$previewcount are intval()'d; the feed URL goes through wp_safe_remote_get, which rejects private hosts; the reflected title was stored esc_html'd. See the link-library.php record for the full disproof."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "248a27467bc2c77c",
+  "target": "nelio-ab-testing",
+  "version": "8.5.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/rest/class-nelio-ab-testing-proxy-rest-controller.php",
+  "line": 71,
+  "code": "$response = wp_remote_get( $url );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/includes/rest/class-nelio-ab-testing-proxy-rest-controller.php\n+++ b/includes/rest/class-nelio-ab-testing-proxy-rest-controller.php\n@@ -71 +71 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_get( $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "818a43911c6952ca5adb6d1b0484678476e6114819df0ba565eeb60df9ee1ad2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:04:46.175106+00:00",
+  "updated_at": "2026-07-25T11:30:39.615406+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:30:39.615421+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The __return_true proxy route is not even registered unless an administrator sets cloud_proxy_setting['mode'] to 'rest' with a value matching /^\\/[a-z0-9-]+\\/[a-z0-9-]+$/ (:311-323). When it is, the destination is nab_get_api_url(), a hardcoded api.nelioabtesting.com / neliosoftware.com base; the caller-supplied 'path' is sanitize_text_field'd and appended AFTER the base path, so it is a path segment and cannot change the host. Not SSRF."
+    }
+  ],
+  "manual_review": "The __return_true proxy route is not even registered unless an administrator sets cloud_proxy_setting['mode'] to 'rest' with a value matching /^\\/[a-z0-9-]+\\/[a-z0-9-]+$/ (:311-323). When it is, the destination is nab_get_api_url(), a hardcoded api.nelioabtesting.com / neliosoftware.com base; the caller-supplied 'path' is sanitize_text_field'd and appended AFTER the base path, so it is a path segment and cannot change the host. Not SSRF."
+}

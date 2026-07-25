@@ -1,0 +1,60 @@
+{
+  "id": "64faa75d56d39bfe",
+  "target": "stylish-cost-calculator",
+  "version": "8.4.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "stylish-cost-ajax.php",
+  "line": 1296,
+  "code": "$json1        = json_decode( file_get_contents( __DIR__ . '/assets/templates/' . $data_example . '.json' ), true );",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/stylish-cost-ajax.php\n+++ b/stylish-cost-ajax.php\n@@ -1296 +1296 @@\n+// FIX: use an allowlist; validate_file($json1) and restrict to a known base dir\n $json1        = json_decode( file_get_contents( __DIR__ . '/assets/templates/' . $data_example . '.json' ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e003990138783f6ab4ecb23c363d0ff58aa2dc9155efb96951ec80030f2c7497",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T09:58:46.821887+00:00",
+  "updated_at": "2026-07-25T11:31:35.531712+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:31:35.531727+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every wp_ajax_ action in this file is registered INSIDE 'if (current_user_can(\"manage_options\"))' (stylish-cost-ajax.php:18), so for a subscriber the action is never hooked at all and admin-ajax answers 0 - a registration-time capability check that is evaluated in the same request, hence effective. The single nopriv action, sccUpdateUrlStats (:96), verifies check_ajax_referer('calculator-front-page'.$calcId) and its sink is a $wpdb->prepare()d UPDATE of a JSON stats blob (urlStatsController::save)."
+    }
+  ],
+  "manual_review": "Every wp_ajax_ action in this file is registered INSIDE 'if (current_user_can(\"manage_options\"))' (stylish-cost-ajax.php:18), so for a subscriber the action is never hooked at all and admin-ajax answers 0 - a registration-time capability check that is evaluated in the same request, hence effective. The single nopriv action, sccUpdateUrlStats (:96), verifies check_ajax_referer('calculator-front-page'.$calcId) and its sink is a $wpdb->prepare()d UPDATE of a JSON stats blob (urlStatsController::save)."
+}

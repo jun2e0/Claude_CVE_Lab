@@ -1,0 +1,61 @@
+{
+  "id": "4cf89d27d8fc4cad",
+  "target": "motopress-hotel-booking-lite",
+  "version": "6.2.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/advanced/api/controllers/v1/delete-blocks-controller.php",
+  "line": 67,
+  "code": "'include'  => $request->get_param( 'block_ids' ),",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/advanced/api/controllers/v1/delete-blocks-controller.php\n+++ b/includes/advanced/api/controllers/v1/delete-blocks-controller.php\n@@ -67 +67 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($request) and restrict to a known base dir\n \t\t\t\t'include'  => $request->get_param( 'block_ids' ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5130a32c653cbb823a3b501531764d661f067f33e58b50948890708deb50f90a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:02:00.327175+00:00",
+  "updated_at": "2026-07-25T11:31:16.565910+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:31:16.565929+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "is_request_allowed() returns current_user_can(CapabilitiesAndRoles::MANAGE_RULES) (:43) and block_ids is schema-constrained to an array of integers >= 1."
+    }
+  ],
+  "manual_review": "is_request_allowed() returns current_user_can(CapabilitiesAndRoles::MANAGE_RULES) (:43) and block_ids is schema-constrained to an array of integers >= 1."
+}

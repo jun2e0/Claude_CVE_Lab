@@ -1,0 +1,80 @@
+{
+  "id": "b13a3c3f6abd9b7b",
+  "target": "link-library",
+  "version": "7.9.3",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "link-library.php",
+  "line": 2094,
+  "code": "$linklibraryoutput .= \"\\n<!-- RSS Library Settings Info:\" . print_r( $options, true ) . \"-->\\n\";",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches print_r",
+  "diff": "--- a/link-library.php\n+++ b/link-library.php\n@@ -2094 +2094 @@\n+// FIX: esc_html( $linklibraryoutput )   /* or esc_attr / wp_kses_post depending on context */\n $linklibraryoutput .= \"\\n<!-- RSS Library Settings Info:\" . print_r( $options, true ) . \"-->\\n\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches print_r"
+    },
+    {
+      "verdict": "not_confirmed",
+      "engine": "engine3-dynamic",
+      "target": "link-library 7.9.3",
+      "entry_point": "GET /?link_library_rss_preview=1&linkid=<id>",
+      "evidence": "Chased the rsspreview path as a candidate unauthenticated stored SSRF and it does NOT hold. The chain is real up to the last step: link-library.php:2288 ll_template_redirect() dispatches on !empty($_GET['link_library_rss_preview']) for ANY front-end request with no auth and no option check; rsspreview.php:4 takes $linkid=intval($_GET['linkid']) and reads get_post_meta($linkid,'link_rss') regardless of post_status; and an unauthenticated visitor CAN store that meta, because the public submission form writes it at usersubmission.php:485 (esc_url only, which permits http/https). Verified end to end in the lab: a cookie-less POST stored link_rss=http://internal-secret/ on pending post 100, and a cookie-less GET /?link_library_rss_preview=1&linkid=100 reached the branch (the page rendered 'RSS_PHP: RT SSRF probe'). It stops at the sink: fetch_feed() goes through wp_safe_remote_get(), and WP core's wp_http_validate_url() rejects private/internal hosts. Confirmed directly - wp_http_validate_url('http://internal-secret/') === false and fetch_feed() returns 'WP HTTP Error: A valid URL was not provided.'; the internal nginx access log recorded NO request. What is left is the ability to make the site fetch an arbitrary PUBLIC URL, which is what WP's own feed widgets do by design and which wp_safe_remote_get is the accepted control for. Not an SSRF finding. Note the post_title reflection at rsspreview.php:31 is also safe: the title is stored esc_html'd at usersubmission.php:442."
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "engine": "engine3-dynamic",
+    "target": "link-library 7.9.3",
+    "entry_point": "GET /?link_library_rss_preview=1&linkid=<id>",
+    "evidence": "Chased the rsspreview path as a candidate unauthenticated stored SSRF and it does NOT hold. The chain is real up to the last step: link-library.php:2288 ll_template_redirect() dispatches on !empty($_GET['link_library_rss_preview']) for ANY front-end request with no auth and no option check; rsspreview.php:4 takes $linkid=intval($_GET['linkid']) and reads get_post_meta($linkid,'link_rss') regardless of post_status; and an unauthenticated visitor CAN store that meta, because the public submission form writes it at usersubmission.php:485 (esc_url only, which permits http/https). Verified end to end in the lab: a cookie-less POST stored link_rss=http://internal-secret/ on pending post 100, and a cookie-less GET /?link_library_rss_preview=1&linkid=100 reached the branch (the page rendered 'RSS_PHP: RT SSRF probe'). It stops at the sink: fetch_feed() goes through wp_safe_remote_get(), and WP core's wp_http_validate_url() rejects private/internal hosts. Confirmed directly - wp_http_validate_url('http://internal-secret/') === false and fetch_feed() returns 'WP HTTP Error: A valid URL was not provided.'; the internal nginx access log recorded NO request. What is left is the ability to make the site fetch an arbitrary PUBLIC URL, which is what WP's own feed widgets do by design and which wp_safe_remote_get is the accepted control for. Not an SSRF finding. Note the post_title reflection at rsspreview.php:31 is also safe: the title is stored esc_html'd at usersubmission.php:442."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3987ba495969c1a83286b9934af2e7fb90359c7db20a779dbd6d1a0e2b87bea7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:00:25.166883+00:00",
+  "updated_at": "2026-07-25T11:32:32.634398+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T11:27:48.798802+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "Chased the rsspreview path as a candidate unauthenticated stored SSRF and it does NOT hold. The chain is real up to the last step: link-library.php:2288 ll_template_redirect() dispatches on !empty($_GET['link_library_rss_preview']) for ANY front-end request with no auth and no option check; rsspreview.php:4 takes $linkid=intval($_GET['linkid']) and reads get_post_meta($linkid,'link_rss') regardless of post_status; and an unauthenticated visitor CAN store that meta, because the public submission form writes it at usersubmission.php:485 (esc_url only, which permits http/https). Verified end to end in the lab: a cookie-less POST stored link_rss=http://internal-secret/ on pending post 100, and a cookie-less GET /?link_library_rss_preview=1&linkid=100 reached the branch (the page rendered 'RSS_PHP: RT SSRF probe'). It stops at the sink: fetch_feed() goes through wp_safe_remote_get(), and WP core's wp_http_validate_url() rejects private/internal hosts. Confirmed directly - wp_http_validate_url('http://internal-secret/') === false and fetch_feed() returns 'WP HTTP Error: A valid URL was not provided.'; the internal nginx access log recorded NO request. What is left is the ability to make the site fetch an arbitrary PUBLIC URL, which is what WP's own feed widgets do by design and which wp_safe_remote_get is the accepted control for. Not an SSRF finding. Note the post_title reflection at rsspreview.php:31 is also safe: the title is stored esc_html'd at usersubmission.php:442."
+    },
+    {
+      "at": "2026-07-25T11:32:32.634417+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ll_template_redirect dispatch. The rsspreview branch was chased as an unauthenticated stored SSRF and disproved at the sink: fetch_feed() -> wp_safe_remote_get() -> wp_http_validate_url(), which core returns false for on private hosts (verified: the internal nginx logged no request). The post_title reflected by rsspreview.php:31 is stored esc_html'd at usersubmission.php:442."
+    }
+  ],
+  "dynamic_verdict": "not_confirmed",
+  "manual_review": "ll_template_redirect dispatch. The rsspreview branch was chased as an unauthenticated stored SSRF and disproved at the sink: fetch_feed() -> wp_safe_remote_get() -> wp_http_validate_url(), which core returns false for on private hosts (verified: the internal nginx logged no request). The post_title reflected by rsspreview.php:31 is stored esc_html'd at usersubmission.php:442."
+}

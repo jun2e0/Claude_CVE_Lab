@@ -1,0 +1,60 @@
+{
+  "id": "6e83174c9a0a16c1",
+  "target": "yith-infinite-scrolling",
+  "version": "2.10.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 449,
+  "code": "$elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/plugin-fw/includes/class-yit-metabox.php\n+++ b/plugin-fw/includes/class-yit-metabox.php\n@@ -449 +449 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $elements_value[ $key ] ) + allowlist\n $elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "645ebfcf6d9c7b4f3273a17d6466490ba6a546be0d5561a2a353ccb4bc88ee5c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T09:55:00.842462+00:00",
+  "updated_at": "2026-07-25T11:31:43.993580+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T11:31:43.993597+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "YITH's shared vendor framework bundle. Enumerated: save_toggle_element requires wp_verify_nonce('metaboxes-fields-nonce') whose only mint site is the metabox template (plugin-fw/templates/metaboxes/tab.php:77), rendered on post-edit screens; class-yith-bh-onboarding's save_options is dead weight in this plugin because nothing hooks the 'yith_bh_onboarding' filter, so $options is always array() and the write branch never runs; the call_user_func targets are the framework's own 'yith-sanitize-callback' entries from its field map, not request values; the sysinfo require_once paths are fixed template names chosen from the framework's own tab map. Vendor-SDK FP class, consistent with the R46 finding on the same framework."
+    }
+  ],
+  "manual_review": "YITH's shared vendor framework bundle. Enumerated: save_toggle_element requires wp_verify_nonce('metaboxes-fields-nonce') whose only mint site is the metabox template (plugin-fw/templates/metaboxes/tab.php:77), rendered on post-edit screens; class-yith-bh-onboarding's save_options is dead weight in this plugin because nothing hooks the 'yith_bh_onboarding' filter, so $options is always array() and the write branch never runs; the call_user_func targets are the framework's own 'yith-sanitize-callback' entries from its field map, not request values; the sysinfo require_once paths are fixed template names chosen from the framework's own tab map. Vendor-SDK FP class, consistent with the R46 finding on the same framework."
+}
