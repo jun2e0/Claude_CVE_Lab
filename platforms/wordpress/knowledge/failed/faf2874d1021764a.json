@@ -1,0 +1,60 @@
+{
+  "id": "faf2874d1021764a",
+  "target": "vikbooking",
+  "version": "1.8.14",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/controller.php",
+  "line": 9806,
+  "code": "@unlink($pwhere);",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/admin/controller.php\n+++ b/admin/controller.php\n@@ -9806 +9806 @@\n+// FIX: sanitize_file_name( basename( $pwhere ) ) + base-dir containment check\n @unlink($pwhere);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2b62a5eca9a958dbc419b673de7d5f74b8d1551abc82587bd4873ea888f960f2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:51:50.401818+00:00",
+  "updated_at": "2026-07-25T17:05:36.843157+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:05:36.843171+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REAL residual risk, kept as an annotated Candidate. This is the round's near-miss and the static and dynamic results disagreed, so both are recorded. STATIC PICTURE (looks bad): vikbooking.php:203-204 registers wp_ajax_nopriv_vikbooking -> handle_vikbooking_ajax() -> VikBookingBody::getHtml() -> process(), which builds a controller with JController::getInstance('VikBooking', VIKBOOKING_BASE). That resolver picks the folder with $folder = $app->isAdmin() ? 'admin' : 'site' (libraries/adapter/mvc/controller.php:140), and the application decides the client as follows (libraries/adapter/application/application.php:99-110): on admin-ajax.php it does NOT use is_admin() but reads $this->input->get('vik_ajax_client', 'administrator') - i.e. the ADMIN controller is the DEFAULT for AJAX. I then swept admin/controller.php: 257 public tasks, of which 103 contain an authorise()/nonce check, 128 neither check nor write, and 26 WRITE (dbo->execute/setQuery, ->store(), JFile::, unlink) with NO authorise() call in the method body - including getbookingsinfo, alterbooking, searchcustomer, exportcustomerslaunch, csvexportlaunch, sendcustomemail, do_refundtn. DYNAMIC PICTURE (it does not hold): tested in the lab against vikbooking 1.8.14 and every probe was refused, guarded and unguarded tasks alike. Anonymous (empty cookie jar): POST admin-ajax.php action=vikbooking&task=searchcustomer&kw=a&nopin=1 -> HTTP 303 Location: index.php with an empty body, i.e. the task never ran; same for orphanscount, donut_charts_data, and for the authorise()-guarded removeorder; same with option=com_vikbooking or page=vikbooking added. Logged-in SUBSCRIBER (manage_options=no): HTTP 403 'You are not authorised to access this resource.' for the unguarded tasks as well as the guarded one. Control that proves the dispatcher itself works: the same request with vik_ajax_client=site returns real site-controller JSON (HTTP 200). So an effective admin-access gate exists on the administrator client, upstream of the per-task checks. I could NOT pinpoint the exact line within this round's budget - the 403 string JERROR_ALERTNOAUTHOR appears in many per-task checks and in libraries/mvc/admin/controllers/override.php:52-58, none of which is the controller serving these requests - and I am recording that gap rather than claiming either a finding or a clean bill of health. My initial 'authorise() per method' sweep was the wrong unit of analysis: the gate is upstream, so counting per-method checks overstated the exposure. WHY IT IS STILL WORTH A RECORD: the 26 unguarded write tasks are real, and the only thing between them and an unauthenticated caller is that single upstream gate on a code path whose client is chosen by a REQUEST PARAMETER (vik_ajax_client) that defaults to 'administrator'. If that gate is ever relaxed, moved, or bypassed, the exposure is immediate and large."
+    }
+  ],
+  "manual_review": "REAL residual risk, kept as an annotated Candidate. This is the round's near-miss and the static and dynamic results disagreed, so both are recorded. STATIC PICTURE (looks bad): vikbooking.php:203-204 registers wp_ajax_nopriv_vikbooking -> handle_vikbooking_ajax() -> VikBookingBody::getHtml() -> process(), which builds a controller with JController::getInstance('VikBooking', VIKBOOKING_BASE). That resolver picks the folder with $folder = $app->isAdmin() ? 'admin' : 'site' (libraries/adapter/mvc/controller.php:140), and the application decides the client as follows (libraries/adapter/application/application.php:99-110): on admin-ajax.php it does NOT use is_admin() but reads $this->input->get('vik_ajax_client', 'administrator') - i.e. the ADMIN controller is the DEFAULT for AJAX. I then swept admin/controller.php: 257 public tasks, of which 103 contain an authorise()/nonce check, 128 neither check nor write, and 26 WRITE (dbo->execute/setQuery, ->store(), JFile::, unlink) with NO authorise() call in the method body - including getbookingsinfo, alterbooking, searchcustomer, exportcustomerslaunch, csvexportlaunch, sendcustomemail, do_refundtn. DYNAMIC PICTURE (it does not hold): tested in the lab against vikbooking 1.8.14 and every probe was refused, guarded and unguarded tasks alike. Anonymous (empty cookie jar): POST admin-ajax.php action=vikbooking&task=searchcustomer&kw=a&nopin=1 -> HTTP 303 Location: index.php with an empty body, i.e. the task never ran; same for orphanscount, donut_charts_data, and for the authorise()-guarded removeorder; same with option=com_vikbooking or page=vikbooking added. Logged-in SUBSCRIBER (manage_options=no): HTTP 403 'You are not authorised to access this resource.' for the unguarded tasks as well as the guarded one. Control that proves the dispatcher itself works: the same request with vik_ajax_client=site returns real site-controller JSON (HTTP 200). So an effective admin-access gate exists on the administrator client, upstream of the per-task checks. I could NOT pinpoint the exact line within this round's budget - the 403 string JERROR_ALERTNOAUTHOR appears in many per-task checks and in libraries/mvc/admin/controllers/override.php:52-58, none of which is the controller serving these requests - and I am recording that gap rather than claiming either a finding or a clean bill of health. My initial 'authorise() per method' sweep was the wrong unit of analysis: the gate is upstream, so counting per-method checks overstated the exposure. WHY IT IS STILL WORTH A RECORD: the 26 unguarded write tasks are real, and the only thing between them and an unauthenticated caller is that single upstream gate on a code path whose client is chosen by a REQUEST PARAMETER (vik_ajax_client) that defaults to 'administrator'. If that gate is ever relaxed, moved, or bypassed, the exposure is immediate and large."
+}

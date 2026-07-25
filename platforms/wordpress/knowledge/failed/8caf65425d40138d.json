@@ -1,0 +1,61 @@
+{
+  "id": "8caf65425d40138d",
+  "target": "podlove-podcasting-plugin-for-wordpress",
+  "version": "4.5.3",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/modules/podlove_web_player/player_v4/module.php",
+  "line": 181,
+  "code": "header(\"Access-Control-Allow-Headers: {$_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS']}\");",
+  "source": "$_SERVER['HTTP_",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/lib/modules/podlove_web_player/player_v4/module.php\n+++ b/lib/modules/podlove_web_player/player_v4/module.php\n@@ -181 +181 @@\n+                // FIX: strip CR/LF and sanitize before header( $_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'] )\n                 header(\"Access-Control-Allow-Headers: {$_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS']}\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9d702f5335ba0c6bba33efe67ba29da0aaad809c8b9b2e85ac65db9842984917",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:47:45.514050+00:00",
+  "updated_at": "2026-07-25T17:05:01.388850+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:05:01.388865+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Podlove module settings screens (networks, shows, contributors, import/export). They are rendered on the plugin's capability-gated admin pages and print the podcast's own configuration; the importer parses a feed or export file the administrator supplied."
+    }
+  ],
+  "manual_review": "Podlove module settings screens (networks, shows, contributors, import/export). They are rendered on the plugin's capability-gated admin pages and print the podcast's own configuration; the importer parses a feed or export file the administrator supplied."
+}

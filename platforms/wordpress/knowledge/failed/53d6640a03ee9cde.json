@@ -1,0 +1,52 @@
+{
+  "id": "53d6640a03ee9cde",
+  "target": "info-cards",
+  "version": "3.0.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:icbGetBlocks",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/rootPlugin/inc/RestAPI.php",
+  "line": 12,
+  "code": "wp_ajax_icbGetBlocks -> icbGetBlocks_callback()",
+  "source": "",
+  "sink": "authed-ajax:icbGetBlocks",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Authenticated ajax icbGetBlocks_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax icbGetBlocks_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2b2495e57993fd2b8230061761bad83ac620c54f1a99039a3ab08c1cd14c5f06",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:42:26.414037+00:00",
+  "updated_at": "2026-07-25T17:04:45.017782+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:04:45.017802+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ncbPosts_callback verifies wp_verify_nonce($_POST['_wpnonce'], 'wp_rest'|'wp_ajax') and then only runs \\ICB\\Posts::getPosts($queryAttr, $pageNumber), a WP_Query over published posts for the card widget, with the page number int-cast. It is a public read endpoint by design and exposes nothing that the site does not already publish."
+    }
+  ],
+  "manual_review": "ncbPosts_callback verifies wp_verify_nonce($_POST['_wpnonce'], 'wp_rest'|'wp_ajax') and then only runs \\ICB\\Posts::getPosts($queryAttr, $pageNumber), a WP_Query over published posts for the card widget, with the page number int-cast. It is a public read endpoint by design and exposes nothing that the site does not already publish."
+}

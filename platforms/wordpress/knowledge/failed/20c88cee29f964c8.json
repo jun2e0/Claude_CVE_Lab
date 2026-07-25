@@ -1,0 +1,53 @@
+{
+  "id": "20c88cee29f964c8",
+  "target": "disco",
+  "version": "1.4.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:disco_dismiss_compatible_plugin_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ajax/Ajax.php",
+  "line": 38,
+  "code": "wp_ajax_disco_dismiss_compatible_plugin_notice -> dismiss_compatible_plugin_notice()",
+  "source": "",
+  "sink": "authed-ajax:disco_dismiss_compatible_plugin_notice",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_compatible_plugin_notice() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_compatible_plugin_notice() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a71c8eb3e81e708e6b144593f7980ab529eaa541e5a69dced61edc77a857adf3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:52:43.752765+00:00",
+  "updated_at": "2026-07-25T17:04:21.923021+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:04:21.923037+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax/Ajax.php:32 registers wp_ajax_nopriv_your_method -> your_method() - literal scaffolding left in the shipped plugin. Read it rather than assuming: the method (:50-58) builds a hardcoded array('message' => 'Saved', 'ID' => 1), cleans the buffer and wp_send_json_success()es it. It reads no request input and touches no state. Sloppy (a boilerplate action name in WordPress's global AJAX namespace, liable to collide) but not a vulnerability. The sibling handlers dismiss the review notice - the explicitly-rejected admin-notice class."
+    }
+  ],
+  "manual_review": "ajax/Ajax.php:32 registers wp_ajax_nopriv_your_method -> your_method() - literal scaffolding left in the shipped plugin. Read it rather than assuming: the method (:50-58) builds a hardcoded array('message' => 'Saved', 'ID' => 1), cleans the buffer and wp_send_json_success()es it. It reads no request input and touches no state. Sloppy (a boilerplate action name in WordPress's global AJAX namespace, liable to collide) but not a vulnerability. The sibling handlers dismiss the review notice - the explicitly-rejected admin-notice class."
+}

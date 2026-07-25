@@ -1,0 +1,60 @@
+{
+  "id": "289d36e6d638aa3c",
+  "target": "contact-form-to-db",
+  "version": "1.7.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "contact_form_to_db.php",
+  "line": 1043,
+  "code": "$file_downloaded = readfile( $save_file_path . '/' . $file_name );",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/contact_form_to_db.php\n+++ b/contact_form_to_db.php\n@@ -1043 +1043 @@\n+// FIX: use an allowlist; validate_file($file_downloaded) and restrict to a known base dir\n $file_downloaded = readfile( $save_file_path . '/' . $file_name );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0761729578e8b8123e0b17d770f9cb46bd7e86480e972505e5be728a560df70d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:44:50.816404+00:00",
+  "updated_at": "2026-07-25T17:04:24.137563+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:04:24.137579+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Message manager. The admin screens are registered with add_menu_page(..., 'edit_posts', ...) (:39) and the Pro submenus with 'manage_options' (:40-41); the bulk actions require check_admin_referer(plugin_basename(__FILE__), 'cntctfrmtdb_manager_nonce_name') (:702). Of the three AJAX actions, cntctfrmtdb_read_message (:2308) and cntctfrmtdb_change_status (:2339) both call check_ajax_referer with the plugin nonce. cntctfrmtdb_show_attachment (:2322) does NOT - I read it specifically because that inconsistency is the shape that has produced real findings - but it is a Pro-upsell stub: it echoes a fixed 'available in Pro version' placeholder image and die()s, touching no message data at all. NOTE for the record: the manager screen itself sits at 'edit_posts', so a Contributor can read stored contact-form submissions. That is a PII exposure with no broader security impact, which is explicitly outside Patchstack scope and too thin for WPScan on its own; recorded here rather than filed."
+    }
+  ],
+  "manual_review": "Message manager. The admin screens are registered with add_menu_page(..., 'edit_posts', ...) (:39) and the Pro submenus with 'manage_options' (:40-41); the bulk actions require check_admin_referer(plugin_basename(__FILE__), 'cntctfrmtdb_manager_nonce_name') (:702). Of the three AJAX actions, cntctfrmtdb_read_message (:2308) and cntctfrmtdb_change_status (:2339) both call check_ajax_referer with the plugin nonce. cntctfrmtdb_show_attachment (:2322) does NOT - I read it specifically because that inconsistency is the shape that has produced real findings - but it is a Pro-upsell stub: it echoes a fixed 'available in Pro version' placeholder image and die()s, touching no message data at all. NOTE for the record: the manager screen itself sits at 'edit_posts', so a Contributor can read stored contact-form submissions. That is a PII exposure with no broader security impact, which is explicitly outside Patchstack scope and too thin for WPScan on its own; recorded here rather than filed."
+}

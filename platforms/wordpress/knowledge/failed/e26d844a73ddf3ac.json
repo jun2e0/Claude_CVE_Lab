@@ -1,0 +1,52 @@
+{
+  "id": "e26d844a73ddf3ac",
+  "target": "wp-postratings",
+  "version": "1.91.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:postratings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-postratings.php",
+  "line": 524,
+  "code": "postratings -> process_ratings()",
+  "source": "",
+  "sink": "unauth-ajax:postratings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler process_ratings() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['postratings_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler process_ratings() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['postratings_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "013aa873f0f4e501a4fd4f550cf6812205e158d051e018d176220f232652551d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:44:13.587810+00:00",
+  "updated_at": "2026-07-25T17:05:28.032179+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:05:28.032192+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The nopriv 'postratings' action is the plugin's by-design public rating endpoint. It is the feature: an anonymous visitor rates a post. Ratings are integer-cast, the post id is int-cast, and duplicate voting is limited by the plugin's configured logging method (IP/cookie/username) - a rating widget's accepted trust model, not an access-control defect."
+    }
+  ],
+  "manual_review": "The nopriv 'postratings' action is the plugin's by-design public rating endpoint. It is the feature: an anonymous visitor rates a post. Ratings are integer-cast, the post id is int-cast, and duplicate voting is limited by the plugin's configured logging method (IP/cookie/username) - a rating widget's accepted trust model, not an access-control defect."
+}

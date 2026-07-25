@@ -1,0 +1,62 @@
+{
+  "id": "325422f201ebcbb4",
+  "target": "podlove-podcasting-plugin-for-wordpress",
+  "version": "4.5.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/modules/seasons/settings/settings.php",
+  "line": 269,
+  "code": "echo '<h3>'.sprintf(__('Edit Season: %s', 'podlove-podcasting-plugin-for-wordpress'), $season->title).'</h3>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/lib/modules/seasons/settings/settings.php\n+++ b/lib/modules/seasons/settings/settings.php\n@@ -269 +269 @@\n+        // FIX: esc_html( $season )   /* or esc_attr / wp_kses_post depending on context */\n         echo '<h3>'.sprintf(__('Edit Season: %s', 'podlove-podcasting-plugin-for-wordpress'), $season->title).'</h3>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9d702f5335ba0c6bba33efe67ba29da0aaad809c8b9b2e85ac65db9842984917",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:47:45.593301+00:00",
+  "updated_at": "2026-07-25T17:04:30.119406+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:04:30.119422+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Podlove module settings screens (networks, shows, contributors, import/export). They are rendered on the plugin's capability-gated admin pages and print the podcast's own configuration; the importer parses a feed or export file the administrator supplied."
+    }
+  ],
+  "manual_review": "Podlove module settings screens (networks, shows, contributors, import/export). They are rendered on the plugin's capability-gated admin pages and print the podcast's own configuration; the importer parses a feed or export file the administrator supplied."
+}

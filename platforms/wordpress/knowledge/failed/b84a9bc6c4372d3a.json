@@ -1,0 +1,59 @@
+{
+  "id": "b84a9bc6c4372d3a",
+  "target": "podlove-podcasting-plugin-for-wordpress",
+  "version": "4.5.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "lib/settings/tools.php",
+  "line": 144,
+  "code": "wp_redirect(admin_url('admin.php?page='.$_REQUEST['page']));",
+  "source": "$_REQUEST",
+  "sink": "wp_redirect",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/settings/tools.php\n+++ b/lib/settings/tools.php\n@@ -144 +144 @@\n+                // FIX: wp_safe_redirect( wp_validate_redirect( $_REQUEST['page'], home_url() ) )\n                 wp_redirect(admin_url('admin.php?page='.$_REQUEST['page']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9d702f5335ba0c6bba33efe67ba29da0aaad809c8b9b2e85ac65db9842984917",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:47:45.823864+00:00",
+  "updated_at": "2026-07-25T16:47:45.823874+00:00",
+  "attempts": 1,
+  "history": []
+}

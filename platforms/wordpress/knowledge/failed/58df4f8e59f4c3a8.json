@@ -1,0 +1,58 @@
+{
+  "id": "58df4f8e59f4c3a8",
+  "target": "wp-postratings",
+  "version": "1.91.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "postratings-manager.php",
+  "line": 257,
+  "code": "$postratings_logs = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM {$wpdb->ratings} WHERE 1=1 {$postratings_where} ORDER BY {$postratings_sortby} {$postratings_sortorder} LIMIT %d, %d\", $offset, $postratings_log_perpage ) );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/postratings-manager.php\n+++ b/postratings-manager.php\n@@ -257 +257 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $postratings_logs )   /* never interpolate raw */\n $postratings_logs = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM {$wpdb->ratings} WHERE 1=1 {$postratings_where} ORDER BY {$postratings_sortby} {$postratings_sortorder} LIMIT %d, %d\", $offset, $postratings_log_perpage ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "013aa873f0f4e501a4fd4f550cf6812205e158d051e018d176220f232652551d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:44:13.474648+00:00",
+  "updated_at": "2026-07-25T16:44:13.474657+00:00",
+  "attempts": 1,
+  "history": []
+}

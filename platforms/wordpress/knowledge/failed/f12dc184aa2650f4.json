@@ -1,0 +1,60 @@
+{
+  "id": "f12dc184aa2650f4",
+  "target": "windpress",
+  "version": "3.2.86",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Core/Cache.php",
+  "line": 85,
+  "code": "$result = call_user_func($callback, $metadata);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $callback/$metadata)]: taint reaches call_user_func",
+  "diff": "--- a/src/Core/Cache.php\n+++ b/src/Core/Cache.php\n@@ -85 +85 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result = call_user_func($callback, $metadata);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $callback/$metadata)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c5a9ffdd315e84a4612224aaef0f6d1c4e272d420d1e75d62cbe42e3dd5b5a0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:45:25.342198+00:00",
+  "updated_at": "2026-07-25T17:05:33.919022+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:05:33.919038+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Cache writer operating on the plugin's own generated CSS inside its cache directory; the path is built from the plugin's constants, not from request input."
+    }
+  ],
+  "manual_review": "Cache writer operating on the plugin's own generated CSS inside its cache directory; the path is built from the plugin's constants, not from request input."
+}

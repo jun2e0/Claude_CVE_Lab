@@ -1,0 +1,52 @@
+{
+  "id": "58e99b61f1d78142",
+  "target": "social-pug",
+  "version": "1.36.3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:dpsp_ajax_lite_save_and_activate_license",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-social-pug.php",
+  "line": 296,
+  "code": "dpsp_ajax_lite_save_and_activate_license -> dpsp_ajax_lite_save_and_activate_license()",
+  "source": "",
+  "sink": "unauth-ajax:dpsp_ajax_lite_save_and_activate_license",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler dpsp_ajax_lite_save_and_activate_license() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dpsp_nonce_lite_save_and_activate_license'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler dpsp_ajax_lite_save_and_activate_license() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dpsp_nonce_lite_save_and_activate_license'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9da7845a9d27e6be5570092050fb6ed8f637072835e5aaf7e79057e013d4892",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T16:46:32.455003+00:00",
+  "updated_at": "2026-07-25T17:04:45.750270+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T17:04:45.750289+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "dpsp_ajax_lite_save_and_activate_license is registered for BOTH wp_ajax_ and wp_ajax_nopriv_ (:295-296) and its handler (inc/functions-admin.php:27-57) checks only the 'dpsp_nonce_lite_save_and_activate_license' nonce with NO capability check before update_option('dpsp_settings') / update_option('mv_grow_license') - a genuine hardening gap. It is not crossable: that nonce is minted only in inc/admin/views/view-footer-unlock-features.php, which is rendered exclusively by the plugin's capability-gated admin submenu pages (view-submenu-page-dashboard/extensions/settings/toolkit and the sidebar page). WP nonces bind to the user, so a low-privileged account cannot obtain a valid one, and an anonymous caller cannot either because the view never renders for logged-out visitors - which also makes the nopriv registration pointless. Hardening gap, not a privilege boundary."
+    }
+  ],
+  "manual_review": "dpsp_ajax_lite_save_and_activate_license is registered for BOTH wp_ajax_ and wp_ajax_nopriv_ (:295-296) and its handler (inc/functions-admin.php:27-57) checks only the 'dpsp_nonce_lite_save_and_activate_license' nonce with NO capability check before update_option('dpsp_settings') / update_option('mv_grow_license') - a genuine hardening gap. It is not crossable: that nonce is minted only in inc/admin/views/view-footer-unlock-features.php, which is rendered exclusively by the plugin's capability-gated admin submenu pages (view-submenu-page-dashboard/extensions/settings/toolkit and the sidebar page). WP nonces bind to the user, so a low-privileged account cannot obtain a valid one, and an anonymous caller cannot either because the view never renders for logged-out visitors - which also makes the nopriv registration pointless. Hardening gap, not a privilege boundary."
+}
