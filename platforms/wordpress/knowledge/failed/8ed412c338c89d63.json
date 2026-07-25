@@ -1,0 +1,65 @@
+{
+  "id": "8ed412c338c89d63",
+  "target": "propertyhive",
+  "version": "2.2.6",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-ph-ajax.php",
+  "line": 839,
+  "code": "$response = wp_remote_post(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-ph-ajax.php\n+++ b/includes/class-ph-ajax.php\n@@ -839 +839 @@\n+                // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n                 $response = wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "00be1239056ad3841d0b1b9cce97c8a7d4fde106e60b3f65046450031a31ace7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T01:42:09.701013+00:00",
+  "updated_at": "2026-07-25T01:53:27.550653+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T01:53:27.550661+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R39: the 84 candidates are admin report forms (echo ' selected'/' checked'), dry_run admin email-preview debug echoes, and the frontend member-portal handlers (login/register/lost_password/reset_passw"
+    }
+  ],
+  "manual_review": "R39: the 84 candidates are admin report forms (echo ' selected'/' checked'), dry_run admin email-preview debug echoes, and the frontend member-portal handlers (login/register/lost_password/reset_password/userdetails) each gated by their own per-action check_ajax_referer and scoped to get_current_user_id() (ph_userdetails updates only the current user -- no IDOR); admin actions (add/delete-note) require current_user_can('manage_propertyhive'); the wp_remote_post is a hardcoded Cloudflare Turnstile siteverify URL (not SSRF). FP."
+}

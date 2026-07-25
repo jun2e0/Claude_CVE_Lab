@@ -1,0 +1,61 @@
+{
+  "id": "385c740b0c183ef1",
+  "target": "propertyhive",
+  "version": "2.2.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/reports/class-ph-report-lettings-property-stock-analysis.php",
+  "line": 939,
+  "code": "return <?php if ($metric_two == 'price') { echo '\"£\" + '; } ?>v<?php if ($metric_two == 'price') { echo ' + \" PCM\"'; } ?>;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/admin/reports/class-ph-report-lettings-property-stock-analysis.php\n+++ b/includes/admin/reports/class-ph-report-lettings-property-stock-analysis.php\n@@ -939 +939 @@\n+\t\t\t        // FIX: esc_html( $metric_two )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t        return <?php if ($metric_two == 'price') { echo '\"£\" + '; } ?>v<?php if ($metric_two == 'price') { echo ' + \" PCM\"'; } ?>;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "00be1239056ad3841d0b1b9cce97c8a7d4fde106e60b3f65046450031a31ace7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T01:42:08.736487+00:00",
+  "updated_at": "2026-07-25T01:53:27.455799+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T01:53:27.455821+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R39: the 84 candidates are admin report forms (echo ' selected'/' checked'), dry_run admin email-preview debug echoes, and the frontend member-portal handlers (login/register/lost_password/reset_passw"
+    }
+  ],
+  "manual_review": "R39: the 84 candidates are admin report forms (echo ' selected'/' checked'), dry_run admin email-preview debug echoes, and the frontend member-portal handlers (login/register/lost_password/reset_password/userdetails) each gated by their own per-action check_ajax_referer and scoped to get_current_user_id() (ph_userdetails updates only the current user -- no IDOR); admin actions (add/delete-note) require current_user_can('manage_propertyhive'); the wp_remote_post is a hardcoded Cloudflare Turnstile siteverify URL (not SSRF). FP."
+}

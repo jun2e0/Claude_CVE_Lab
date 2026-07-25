@@ -1,0 +1,64 @@
+{
+  "id": "3c000586490ca253",
+  "target": "sms-alert",
+  "version": "3.9.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "template/sms_campaign.php",
+  "line": 194,
+  "code": "<a href=\"<?php echo $_SERVER['HTTP_REFERER']; ?>\" style=\"margin-top:20px; margin-left:10px;\"> Go Back</a>",
+  "source": "$_SERVER['HTTP_",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/template/sms_campaign.php\n+++ b/template/sms_campaign.php\n@@ -194 +194 @@\n+                      // FIX: esc_html( $_SERVER['HTTP_REFERER'] )   /* or esc_attr / wp_kses_post depending on context */\n                       <a href=\"<?php echo $_SERVER['HTTP_REFERER']; ?>\" style=\"margin-top:20px; margin-left:10px;\"> Go Back</a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "90392a556f15a2fef3ae31147ab5e983e3c4755f5349b05f507aa2a132d82f2a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T01:42:50.032269+00:00",
+  "updated_at": "2026-07-25T01:53:27.459999+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T01:53:27.460007+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R39: saveShareCartData (nopriv) is a by-design public share-cart gated by check_ajax_referer('smsalert_wp_sharecart_nonce') with phone-number validation (checkPhoneNos) + sanitize_text_field, writing "
+    }
+  ],
+  "manual_review": "R39: saveShareCartData (nopriv) is a by-design public share-cart gated by check_ajax_referer('smsalert_wp_sharecart_nonce') with phone-number validation (checkPhoneNos) + sanitize_text_field, writing the visitor's own cart. The sms_campaign.php:194 echo $_SERVER['HTTP_REFERER'] is an admin-template reflected-Referer (browsers URL-encode the Referer, and it renders only for an admin viewing the campaign page) = low-value/not-exploitable. FP."
+}

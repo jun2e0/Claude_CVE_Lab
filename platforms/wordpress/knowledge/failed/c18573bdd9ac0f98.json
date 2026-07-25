@@ -1,0 +1,52 @@
+{
+  "id": "c18573bdd9ac0f98",
+  "target": "mapster-wp-maps",
+  "version": "1.24.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:acf_photo_gallery_remove_photo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/acf-photo-gallery-field/includes/acf_photo_gallery_remove_photo.php",
+  "line": 33,
+  "code": "wp_ajax_acf_photo_gallery_remove_photo -> acf_photo_gallery_remove_photo()",
+  "source": "",
+  "sink": "authed-ajax:acf_photo_gallery_remove_photo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Authenticated ajax acf_photo_gallery_remove_photo() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax acf_photo_gallery_remove_photo() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "82bb115977f068f0293fe6472ffb99f7910658075ff7d32127c54213b1e8c163",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T01:43:37.066063+00:00",
+  "updated_at": "2026-07-25T01:53:27.627558+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T01:53:27.627569+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R39: most candidates are the VENDORED ACF l10n translation return-arrays (noise). acf_photo_gallery_edit_save/remove_photo (wp_ajax_ only, no nopriv) are gated by wp_verify_nonce('acf_photo_gallery_ed"
+    }
+  ],
+  "manual_review": "R39: most candidates are the VENDORED ACF l10n translation return-arrays (noise). acf_photo_gallery_edit_save/remove_photo (wp_ajax_ only, no nopriv) are gated by wp_verify_nonce('acf_photo_gallery_edit_save') minted in render_field.php:59 -> reachable by a user who can EDIT a post carrying an acf_photo_gallery field (Contributor+ with ACF configured). NOTE: they update wp_update_post/update_post_meta on an attacker-chosen $attachment with NO per-object current_user_can -> a GENUINE authenticated attachment-title/caption/meta IDOR, but NARROW (needs an editable acf_photo_gallery field) + MODERATE impact + this is the upstream 'ACF Photo Gallery Field' third-party library vendored into mapster (finding really belongs upstream). Below packaging bar; recorded honestly, not inflated."
+}
