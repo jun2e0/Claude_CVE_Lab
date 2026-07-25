@@ -1,0 +1,52 @@
+{
+  "id": "5cb6ee20779f2277",
+  "target": "fastpixel-website-accelerator",
+  "version": "1.9.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:fastpixel_request_new_key",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "inc/backend/controllers/actions.php",
+  "line": 23,
+  "code": "wp_ajax_fastpixel_request_new_key -> ajax_request_new_key()",
+  "source": "",
+  "sink": "authed-ajax:fastpixel_request_new_key",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_request_new_key() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_request_new_key() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b2723ee3b1b470620a2b3ca2dd67b5f086ae112c66e0a47840df240663fcc9a4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:54:30.811001+00:00",
+  "updated_at": "2026-07-25T14:22:33.740614+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:22:33.740603+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL inconsistency, kept as Candidate. actions.php:15-20 reads sanitize_key($_REQUEST['fastpixel-action']) and hooks run_action() on admin_init, which instantiates 'FASTPIXEL\\FASTPIXEL_Action_' . $action and calls its do_action(). admin_init fires for ANY logged-in user, and the action classes gate themselves inconsistently: purge-cache.php:27, purge-object-cache.php:22 and purge-single-cache.php:24 all check current_user_can('manage_options') alongside their nonce, but generate-ac.php:20 and update-wp-cache.php:20 check ONLY a nonce. Not exploitable as a privilege boundary: those two nonces (fastpixel_generate_ac, fastpixel_update_wp_cache) are minted only inside the plugin's diagnostics view (diag-tests/ac-file.php:21, diag-tests/wp-cache.php:30), rendered on the admin.php?page=...-settings screen which requires manage_options, and WP nonces bind to the user - so no lower role can obtain a valid one. The dynamic class name is additionally constrained by sanitize_key() plus the fixed FASTPIXEL_Action_ prefix and a class_exists() test, so only the plugin's own seven action classes are reachable. Hardening gap (a nonce used where the siblings also demand a capability), not a crossable boundary."
+    }
+  ],
+  "manual_review": "REAL inconsistency, kept as Candidate. actions.php:15-20 reads sanitize_key($_REQUEST['fastpixel-action']) and hooks run_action() on admin_init, which instantiates 'FASTPIXEL\\FASTPIXEL_Action_' . $action and calls its do_action(). admin_init fires for ANY logged-in user, and the action classes gate themselves inconsistently: purge-cache.php:27, purge-object-cache.php:22 and purge-single-cache.php:24 all check current_user_can('manage_options') alongside their nonce, but generate-ac.php:20 and update-wp-cache.php:20 check ONLY a nonce. Not exploitable as a privilege boundary: those two nonces (fastpixel_generate_ac, fastpixel_update_wp_cache) are minted only inside the plugin's diagnostics view (diag-tests/ac-file.php:21, diag-tests/wp-cache.php:30), rendered on the admin.php?page=...-settings screen which requires manage_options, and WP nonces bind to the user - so no lower role can obtain a valid one. The dynamic class name is additionally constrained by sanitize_key() plus the fixed FASTPIXEL_Action_ prefix and a class_exists() test, so only the plugin's own seven action classes are reachable. Hardening gap (a nonce used where the siblings also demand a capability), not a crossable boundary."
+}

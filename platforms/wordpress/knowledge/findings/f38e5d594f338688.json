@@ -1,0 +1,89 @@
+{
+  "id": "f38e5d594f338688",
+  "target": "real3d-flipbook-lite",
+  "version": "5.0.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:pdf",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Real3DFlipbook.php",
+  "line": 501,
+  "code": "pdf -> serve_pdf()",
+  "source": "",
+  "sink": "unauth-ajax:pdf",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax entry 'pdf' -> serve_pdf() (handler unresolved; review authorization)",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax entry 'pdf' -> serve_pdf() (handler unresolved; review authorization)"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "vuln_class": "broken_access_control",
+      "cwe": "CWE-862",
+      "target": "real3d-flipbook-lite 5.0.5",
+      "entry_point": "POST /wp-admin/admin-ajax.php  action=pdf (wp_ajax_nopriv_)",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "cvss_score": 5.3,
+      "privilege_required": "unauthenticated",
+      "evidence": "includes/Real3DFlipbook.php:500-501 registers add_action('wp_ajax_pdf', array($this,'serve_pdf')) AND add_action('wp_ajax_nopriv_pdf', array($this,'serve_pdf')) - but the method serve_pdf DOES NOT EXIST. Verified exhaustively rather than by a single grep: the only two occurrences of the string in the whole plugin are those registrations, the class 'Real3DFlipbook' declares no parent (no extends), imports no traits, and defines no __call magic method, so there is no indirect resolution. Result: an unauthenticated caller reaches an undefined callback. Reproduced cookie-less against real3d-flipbook-lite 5.0.5 in the local Docker lab: POST /wp-admin/admin-ajax.php action=pdf with an empty cookie jar -> HTTP 500 'There has been a critical error on this website.', and debug.log records Uncaught Error: Call to undefined method ... serve_pdf in wp-includes/class-wp-hook.php:341 with the trace running through admin-ajax.php:207 do_action('wp_ajax_nopriv_...'). Measured, not assumed: 5 requests grew debug.log 40,701 -> 43,576 bytes (~575 B/request), and padding the body with 4 KB did NOT change the growth - what is logged is the fixed-size stack trace, not attacker-controlled content. HONEST IMPACT BOUNDS: nothing is disclosed (C:N) and nothing is written (I:N); the endpoint dies before doing any work. The impact is bounded, sustained error-log and CPU consumption driven from an unauthenticated source, plus a 500 on a generically-named action ('pdf') that any other plugin might also want. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L = 5.3. This is a low-value finding and is written up as such."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "vuln_class": "broken_access_control",
+    "cwe": "CWE-862",
+    "target": "real3d-flipbook-lite 5.0.5",
+    "entry_point": "POST /wp-admin/admin-ajax.php  action=pdf (wp_ajax_nopriv_)",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+    "cvss_score": 5.3,
+    "privilege_required": "unauthenticated",
+    "evidence": "includes/Real3DFlipbook.php:500-501 registers add_action('wp_ajax_pdf', array($this,'serve_pdf')) AND add_action('wp_ajax_nopriv_pdf', array($this,'serve_pdf')) - but the method serve_pdf DOES NOT EXIST. Verified exhaustively rather than by a single grep: the only two occurrences of the string in the whole plugin are those registrations, the class 'Real3DFlipbook' declares no parent (no extends), imports no traits, and defines no __call magic method, so there is no indirect resolution. Result: an unauthenticated caller reaches an undefined callback. Reproduced cookie-less against real3d-flipbook-lite 5.0.5 in the local Docker lab: POST /wp-admin/admin-ajax.php action=pdf with an empty cookie jar -> HTTP 500 'There has been a critical error on this website.', and debug.log records Uncaught Error: Call to undefined method ... serve_pdf in wp-includes/class-wp-hook.php:341 with the trace running through admin-ajax.php:207 do_action('wp_ajax_nopriv_...'). Measured, not assumed: 5 requests grew debug.log 40,701 -> 43,576 bytes (~575 B/request), and padding the body with 4 KB did NOT change the growth - what is logged is the fixed-size stack trace, not attacker-controlled content. HONEST IMPACT BOUNDS: nothing is disclosed (C:N) and nothing is written (I:N); the endpoint dies before doing any work. The impact is bounded, sustained error-log and CPU consumption driven from an unauthenticated source, plus a 500 on a generically-named action ('pdf') that any other plugin might also want. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L = 5.3. This is a low-value finding and is written up as such."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1dfce423104c2d1960368c5325d949036ef0c9ab4622916e6f1da5d3ab6ab20e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:52:25.405117+00:00",
+  "updated_at": "2026-07-25T14:19:41.264399+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T14:17:01.505263+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "includes/Real3DFlipbook.php:500-501 registers add_action('wp_ajax_pdf', array($this,'serve_pdf')) AND add_action('wp_ajax_nopriv_pdf', array($this,'serve_pdf')) - but the method serve_pdf DOES NOT EXIST. Verified exhaustively rather than by a single grep: the only two occurrences of the string in the whole plugin are those registrations, the class 'Real3DFlipbook' declares no parent (no extends), imports no traits, and defines no __call magic method, so there is no indirect resolution. Result: an unauthenticated caller reaches an undefined callback. Reproduced cookie-less against real3d-flipbook-lite 5.0.5 in the local Docker lab: POST /wp-admin/admin-ajax.php action=pdf with an empty cookie jar -> HTTP 500 'There has been a critical error on this website.', and debug.log records Uncaught Error: Call to undefined method ... serve_pdf in wp-includes/class-wp-hook.php:341 with the trace running through admin-ajax.php:207 do_action('wp_ajax_nopriv_...'). Measured, not assumed: 5 requests grew debug.log 40,701 -> 43,576 bytes (~575 B/request), and padding the body with 4 KB did NOT change the growth - what is logged is the fixed-size stack trace, not attacker-controlled content. HONEST IMPACT BOUNDS: nothing is disclosed (C:N) and nothing is written (I:N); the endpoint dies before doing any work. The impact is bounded, sustained error-log and CPU consumption driven from an unauthenticated source, plus a 500 on a generically-named action ('pdf') that any other plugin might also want. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L = 5.3. This is a low-value finding and is written up as such."
+    },
+    {
+      "at": "2026-07-25T14:19:41.264403+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "F-3 source-level check with an explicit patch diff, because this plugin HAS a CWE-862 CVE that overlaps our class and version range - the exact trap that produced the R46 failure. NVD knows 8 CVEs for real3d-flipbook-lite. The direct conflict candidate is CVE-2026-25423 (CWE-862 Missing Authorization, CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:L/A:L, 'from n/a through <= 4.19.1'). Downloading 4.19.1 was NOT sufficient to clear it, because the defective registration already exists there: includes/Real3DFlipbook.php:498-499 registers wp_ajax_pdf / wp_ajax_nopriv_pdf to serve_pdf and 'function serve_pdf' is absent in 4.19.1 too. So I identified what CVE-2026-25423 actually patched by diffing 4.19.1 against 4.19.2: the only security-relevant change in the whole release is in the admin menu registration - 4.19.1 registered the Settings submenu with $capability = get_option('real3dflipbook_capability','publish_posts') (i.e. Author-level by default) and 4.19.2 replaced that argument with the literal 'manage_options'. That is the missing-authorization issue the CVE describes, and its PR:H scoring is consistent with a privileged-user settings page rather than an unauthenticated endpoint. The nopriv 'pdf' action was untouched by that patch and is still bound to an undefined method in 5.0.5. Different line, different entry point, different privilege level - not a duplicate and not an incomplete fix of CVE-2026-25423. The remaining 7 CVEs are CWE-79 XSS, CWE-434 upload and two 2016 CWE-22 traversals, none matching."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-25T14:19:41.264379+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "cve": "",
+    "evidence": "F-3 source-level check with an explicit patch diff, because this plugin HAS a CWE-862 CVE that overlaps our class and version range - the exact trap that produced the R46 failure. NVD knows 8 CVEs for real3d-flipbook-lite. The direct conflict candidate is CVE-2026-25423 (CWE-862 Missing Authorization, CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:N/I:L/A:L, 'from n/a through <= 4.19.1'). Downloading 4.19.1 was NOT sufficient to clear it, because the defective registration already exists there: includes/Real3DFlipbook.php:498-499 registers wp_ajax_pdf / wp_ajax_nopriv_pdf to serve_pdf and 'function serve_pdf' is absent in 4.19.1 too. So I identified what CVE-2026-25423 actually patched by diffing 4.19.1 against 4.19.2: the only security-relevant change in the whole release is in the admin menu registration - 4.19.1 registered the Settings submenu with $capability = get_option('real3dflipbook_capability','publish_posts') (i.e. Author-level by default) and 4.19.2 replaced that argument with the literal 'manage_options'. That is the missing-authorization issue the CVE describes, and its PR:H scoring is consistent with a privileged-user settings page rather than an unauthenticated endpoint. The nopriv 'pdf' action was untouched by that patch and is still bound to an undefined method in 5.0.5. Different line, different entry point, different privilege level - not a duplicate and not an incomplete fix of CVE-2026-25423. The remaining 7 CVEs are CWE-79 XSS, CWE-434 upload and two 2016 CWE-22 traversals, none matching.",
+    "candidates": []
+  }
+}

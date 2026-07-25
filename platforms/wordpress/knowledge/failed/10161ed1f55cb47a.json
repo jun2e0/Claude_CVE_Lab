@@ -1,0 +1,60 @@
+{
+  "id": "10161ed1f55cb47a",
+  "target": "master-addons",
+  "version": "3.1.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/admin/popup-builder/class-popup-admin.php",
+  "line": 419,
+  "code": "$cached_raw = json_decode(file_get_contents($cache_file), true);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/admin/popup-builder/class-popup-admin.php\n+++ b/inc/admin/popup-builder/class-popup-admin.php\n@@ -419 +419 @@\n+// FIX: use an allowlist; validate_file($cached_raw) and restrict to a known base dir\n $cached_raw = json_decode(file_get_contents($cache_file), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c0231cd11ef6919d4409b3800cc4bdc62ffa69ac14853408247fbf97f7da56df",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:50:57.738253+00:00",
+  "updated_at": "2026-07-25T14:22:04.984384+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:22:04.984398+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin side of the popup builder: the CPT screens are registered under the plugin's admin menu and the flagged include path at :419 is a fixed template filename from the plugin's own directory. (The unauthenticated defect in this feature is Confirmed on class-popup-frontend.php:34 and is a different file.)"
+    }
+  ],
+  "manual_review": "Admin side of the popup builder: the CPT screens are registered under the plugin's admin menu and the flagged include path at :419 is a fixed template filename from the plugin's own directory. (The unauthenticated defect in this feature is Confirmed on class-popup-frontend.php:34 and is a different file.)"
+}

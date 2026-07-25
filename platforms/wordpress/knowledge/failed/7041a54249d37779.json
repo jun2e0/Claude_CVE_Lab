@@ -1,0 +1,60 @@
+{
+  "id": "7041a54249d37779",
+  "target": "master-addons",
+  "version": "3.1.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/admin/templates/kits/class-importer.php",
+  "line": 693,
+  "code": "$manifest_content = file_get_contents($manifest_path);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/admin/templates/kits/class-importer.php\n+++ b/inc/admin/templates/kits/class-importer.php\n@@ -693 +693 @@\n+// FIX: use an allowlist; validate_file($manifest_content) and restrict to a known base dir\n $manifest_content = file_get_contents($manifest_path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c0231cd11ef6919d4409b3800cc4bdc62ffa69ac14853408247fbf97f7da56df",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:50:57.857099+00:00",
+  "updated_at": "2026-07-25T14:22:42.935908+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:22:42.935926+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Template-kit import/AJAX surface: every handler in class-ajax-handlers.php opens with wp_verify_nonce(..., 'jltma_template_kits_nonce_action' | 'master_addons_nonce') AND current_user_can('manage_options') (or current_user_can('import') at :231, which is an administrator capability) - see :32, :231, :276, :304, :379, :418. The flagged LFI/SSRF sites in class-importer.php sit behind those handlers and operate on the kit archive the administrator just downloaded from the vendor endpoint."
+    }
+  ],
+  "manual_review": "Template-kit import/AJAX surface: every handler in class-ajax-handlers.php opens with wp_verify_nonce(..., 'jltma_template_kits_nonce_action' | 'master_addons_nonce') AND current_user_can('manage_options') (or current_user_can('import') at :231, which is an administrator capability) - see :32, :231, :276, :304, :379, :418. The flagged LFI/SSRF sites in class-importer.php sit behind those handlers and operate on the kit archive the administrator just downloaded from the vendor endpoint."
+}

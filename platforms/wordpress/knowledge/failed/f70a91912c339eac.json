@@ -1,0 +1,65 @@
+{
+  "id": "f70a91912c339eac",
+  "target": "auto-install-free-ssl",
+  "version": "4.7.0",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "FreeSSLAuto/src/Admin/HomeOptions.php",
+  "line": 814,
+  "code": "wp_redirect( $this->factory->upgrade_url( $coupon_code, \"checkout=true&plan_id=17218&plan_name=pro&billing_cycle=annual&pricing_id=19771\" . (( $coupon_code ? \"&hide_coupon=true&currency=usd\" : \"&currency=usd\" )) ) );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_redirect, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/FreeSSLAuto/src/Admin/HomeOptions.php\n+++ b/FreeSSLAuto/src/Admin/HomeOptions.php\n@@ -814 +814 @@\n+                    // FIX: wp_safe_redirect( wp_validate_redirect( $this, home_url() ) )\n                     wp_redirect( $this->factory->upgrade_url( $coupon_code, \"checkout=true&plan_id=17218&plan_name=pro&billing_cycle=annual&pricing_id=19771\" . (( $coupon_code ? \"&hide_coupon=true&currency=usd\" : \"&currency=usd\" )) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "950baca9d2e3d71861c32712df41468198a1be7a8ff6237e7f557ec0d211eebf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:48:01.227879+00:00",
+  "updated_at": "2026-07-25T14:23:37.069565+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:23:37.069583+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every flagged site lives on the plugin's admin screens, all registered through admin_menu and gated by current_user_can('manage_options') (auto-install-free-ssl.php:160, HomeOptions.php:206). The single AJAX action, wp_ajax_aifs_update_option (auto-install-free-ssl.php:750), begins with current_user_can('manage_options') and then wp_verify_nonce(..., 'aifs-settings-nonce') (HomeOptions.php:206-211), and the option key it writes is forced into the 'aifs_' namespace ('aifs_' . sanitize_text_field(...)) so it cannot reach arbitrary WordPress options. There is no nopriv registration anywhere in the plugin; the only non-admin hooks are init callbacks that just instantiate the classes."
+    }
+  ],
+  "manual_review": "Every flagged site lives on the plugin's admin screens, all registered through admin_menu and gated by current_user_can('manage_options') (auto-install-free-ssl.php:160, HomeOptions.php:206). The single AJAX action, wp_ajax_aifs_update_option (auto-install-free-ssl.php:750), begins with current_user_can('manage_options') and then wp_verify_nonce(..., 'aifs-settings-nonce') (HomeOptions.php:206-211), and the option key it writes is forced into the 'aifs_' namespace ('aifs_' . sanitize_text_field(...)) so it cannot reach arbitrary WordPress options. There is no nopriv registration anywhere in the plugin; the only non-admin hooks are init callbacks that just instantiate the classes."
+}

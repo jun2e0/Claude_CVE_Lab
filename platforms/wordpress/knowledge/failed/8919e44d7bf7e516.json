@@ -1,0 +1,60 @@
+{
+  "id": "8919e44d7bf7e516",
+  "target": "js-support-ticket",
+  "version": "3.1.6",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/classes/user.php",
+  "line": 217,
+  "code": "$jsst_tickets = jssupportticket::$_db->get_results($jsst_query);",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/classes/user.php\n+++ b/includes/classes/user.php\n@@ -217 +217 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $jsst_tickets )   /* never interpolate raw */\n         $jsst_tickets = jssupportticket::$_db->get_results($jsst_query);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c960820d78962fec170833067a72b484482b6bedbc979ee30c62eff8c962276",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T14:00:59.150213+00:00",
+  "updated_at": "2026-07-25T14:22:50.682999+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:22:50.683015+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Eight SQL sites, checked individually. Seven use jssupportticket::$_db->prepare() with %d/%s placeholders and are additionally guarded by is_numeric() on the id (:171, :202, :215, :229, :234, :266, :275). The one unprepared query is :180, WHERE socialid = '\" . JSST_sanitizeData($_COOKIE['jssupportticket-socialid']) . \"'. It is not injectable: WP's wp_magic_quotes() slashes $_COOKIE, JSST_sanitizeData() is a thin wrapper over sanitize_text_field() (js-support-ticket.php:1134-1143) which does not unslash, so the quote arrives as \\' inside the quoted context - the documented magic-quotes SQLi FP class. It is also dead in practice: every writer in this release sets socialid to null (user.php:61, jsst-hooks.php:164/321, jssupportticket/model.php:2016, thirdpartyimport/model.php x3), so the branch never matches a row."
+    }
+  ],
+  "manual_review": "Eight SQL sites, checked individually. Seven use jssupportticket::$_db->prepare() with %d/%s placeholders and are additionally guarded by is_numeric() on the id (:171, :202, :215, :229, :234, :266, :275). The one unprepared query is :180, WHERE socialid = '\" . JSST_sanitizeData($_COOKIE['jssupportticket-socialid']) . \"'. It is not injectable: WP's wp_magic_quotes() slashes $_COOKIE, JSST_sanitizeData() is a thin wrapper over sanitize_text_field() (js-support-ticket.php:1134-1143) which does not unslash, so the quote arrives as \\' inside the quoted context - the documented magic-quotes SQLi FP class. It is also dead in practice: every writer in this release sets socialid to null (user.php:61, jsst-hooks.php:164/321, jssupportticket/model.php:2016, thirdpartyimport/model.php x3), so the branch never matches a row."
+}

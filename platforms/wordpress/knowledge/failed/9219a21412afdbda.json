@@ -1,0 +1,52 @@
+{
+  "id": "9219a21412afdbda",
+  "target": "easy-facebook-likebox",
+  "version": "6.7.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:esf_save_general_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-esf-admin.php",
+  "line": 23,
+  "code": "wp_ajax_esf_save_general_settings -> esf_save_general_settings()",
+  "source": "",
+  "sink": "authed-ajax:esf_save_general_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax esf_save_general_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax esf_save_general_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7e41a08ebb560e9b518392603ba37b85bff1d2e8f56709eec755eb78296f6c2f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T14:03:35.974520+00:00",
+  "updated_at": "2026-07-25T14:22:56.201152+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:22:56.201165+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All five AJAX actions (esf_change_module_status, esf_remove_access_token, esf_save_general_settings, esf_save_gdpr_settings, esf_save_translation_settings) call the shared gate esf_check_ajax_referer() as their first statement, and that helper (includes/core-functions.php:966-970) requires BOTH check_ajax_referer('esf-ajax-nonce','nonce') AND current_user_can('manage_options'). F-1 sweep: every caller of the shared gate was enumerated and none bypasses it. All are wp_ajax_ only."
+    }
+  ],
+  "manual_review": "All five AJAX actions (esf_change_module_status, esf_remove_access_token, esf_save_general_settings, esf_save_gdpr_settings, esf_save_translation_settings) call the shared gate esf_check_ajax_referer() as their first statement, and that helper (includes/core-functions.php:966-970) requires BOTH check_ajax_referer('esf-ajax-nonce','nonce') AND current_user_can('manage_options'). F-1 sweep: every caller of the shared gate was enumerated and none bypasses it. All are wp_ajax_ only."
+}

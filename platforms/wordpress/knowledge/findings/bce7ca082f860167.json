@@ -1,0 +1,61 @@
+{
+  "id": "bce7ca082f860167",
+  "target": "quick-interest-slider",
+  "version": "3.1.8",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "register.php",
+  "line": 500,
+  "code": "$movefile = wp_handle_upload( $uploadedfile, $upload_overrides );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/register.php\n+++ b/register.php\n@@ -500 +500 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t$movefile = wp_handle_upload( $uploadedfile, $upload_overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1377b338ba673fde8f63f65b0aa93a4450c81c14b177187ce5a07478eab39cb1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T13:53:03.340646+00:00",
+  "updated_at": "2026-07-25T14:23:10.163367+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T14:23:10.163357+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL but not submittable, kept as Candidate. qis_process_form() (register.php:416) runs from the PUBLIC shortcode on any front-end POST carrying qissubmit (quick-interest-slider.php:283-291) with no nonce, and reaches wp_handle_upload($_FILES['attachment'], ['test_form' => false]) at :500 - so an unauthenticated visitor can write files into wp-content/uploads/qis/. What bounds it, checked rather than assumed: the destination name is passed through preg_replace('/[^A-Za-z0-9. ]/','',$name) (:494), which strips '/', '\\\\' and every other traversal character, and the call supplies NO 'mimes' override, so WordPress core's own wp_check_filetype_and_ext() allow-list applies unmodified - grepped the whole plugin for upload_mimes / 'mimes' => / wp_check_filetype and found nothing, so the allow-list is not widened anywhere. Same conclusion as the R47 link-library upload: a genuine unauthenticated-upload surface with no dangerous file type and no path control in a stock configuration."
+    }
+  ],
+  "manual_review": "REAL but not submittable, kept as Candidate. qis_process_form() (register.php:416) runs from the PUBLIC shortcode on any front-end POST carrying qissubmit (quick-interest-slider.php:283-291) with no nonce, and reaches wp_handle_upload($_FILES['attachment'], ['test_form' => false]) at :500 - so an unauthenticated visitor can write files into wp-content/uploads/qis/. What bounds it, checked rather than assumed: the destination name is passed through preg_replace('/[^A-Za-z0-9. ]/','',$name) (:494), which strips '/', '\\\\' and every other traversal character, and the call supplies NO 'mimes' override, so WordPress core's own wp_check_filetype_and_ext() allow-list applies unmodified - grepped the whole plugin for upload_mimes / 'mimes' => / wp_check_filetype and found nothing, so the allow-list is not widened anywhere. Same conclusion as the R47 link-library upload: a genuine unauthenticated-upload surface with no dangerous file type and no path control in a stock configuration."
+}
