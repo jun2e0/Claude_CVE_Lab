@@ -1,0 +1,60 @@
+{
+  "id": "b6875468303e7da0",
+  "target": "shiptastic-for-woocommerce",
+  "version": "5.1.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Ajax.php",
+  "line": 1482,
+  "code": "$ids = $wpdb->get_col(",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col",
+  "diff": "--- a/src/Ajax.php\n+++ b/src/Ajax.php\n@@ -1482 +1482 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $ids )   /* never interpolate raw */\n $ids = $wpdb->get_col(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6ee6e17d0e0c09daf1a349072f09e9ec8a368d5eda5857297b0b656be7ae3c96",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:17:31.127579+00:00",
+  "updated_at": "2026-07-25T05:35:47.078010+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T05:35:47.078020+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R44 T3 recon-only / lower-signal (all-mode 1k-50k): admin-gated/by-design/nonce-on-admin-page/prepared/gateway-verified/vendored; no low-priv-reachable high-impact sink. Manual FP."
+    }
+  ],
+  "manual_review": "R44 T3 recon-only / lower-signal (all-mode 1k-50k): admin-gated/by-design/nonce-on-admin-page/prepared/gateway-verified/vendored; no low-priv-reachable high-impact sink. Manual FP."
+}

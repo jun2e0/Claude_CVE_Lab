@@ -1,0 +1,52 @@
+{
+  "id": "21f0d3000a7c2616",
+  "target": "storegrowth-sales-booster",
+  "version": "2.1.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:spsg_stock_bar_save_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/stock-bar/includes/Ajax.php",
+  "line": 31,
+  "code": "wp_ajax_spsg_stock_bar_save_settings -> save_settings()",
+  "source": "",
+  "sink": "authed-ajax:spsg_stock_bar_save_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "483a8451c0abfe1fc25f6fab237e74669daf11256cca965984c48a59824fa970",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:24:25.986017+00:00",
+  "updated_at": "2026-07-25T05:35:46.945304+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T05:35:46.945316+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R44: the 12 save_settings handlers are check_ajax_referer('spsg_ajax_nonce') gated with no cap, BUT spsg_ajax_nonce is wp_localize_script'd only inside admin_enqueue_scripts when $"
+    }
+  ],
+  "manual_review": "R44: the 12 save_settings handlers are check_ajax_referer('spsg_ajax_nonce') gated with no cap, BUT spsg_ajax_nonce is wp_localize_script'd only inside admin_enqueue_scripts when $hook === modules/settings_page_hook (Assets.php:85/108) -> minted only on the plugin's admin pages -> a Subscriber cannot obtain it (class-7 FP). fly_cart_frontend call_user_func([$this,$method]) is bounded by sanitize_key + method_exists to this class's cart methods with a sanitize_text_field'd arg. FP."
+}

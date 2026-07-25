@@ -1,0 +1,60 @@
+{
+  "id": "1e2c5c6ee34320c3",
+  "target": "mxchat-basic",
+  "version": "3.2.14",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-mxchat-admin.php",
+  "line": 8080,
+  "code": "echo '<input type=\"radio\" name=\"post_type_visibility_mode\" value=\"exclude\" ' . checked($visibility_mode, 'exclude', false) . ' />';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/includes/class-mxchat-admin.php\n+++ b/includes/class-mxchat-admin.php\n@@ -8080 +8080 @@\n+// FIX: esc_html( $visibility_mode )   /* or esc_attr / wp_kses_post depending on context */\n echo '<input type=\"radio\" name=\"post_type_visibility_mode\" value=\"exclude\" ' . checked($visibility_mode, 'exclude', false) . ' />';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ca016854d89b909f7da6bb993167f434270d910065382bfbdadaf76cc427c4e4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:18:15.038148+00:00",
+  "updated_at": "2026-07-25T05:35:46.942569+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T05:35:46.942583+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R44: PDF/Word upload = wp_check_filetype .pdf/.docx-only + forced random .pdf/.docx save name (not arbitrary upload); admin radio-button echoes use checked() (no reflection); wp_re"
+    }
+  ],
+  "manual_review": "R44: PDF/Word upload = wp_check_filetype .pdf/.docx-only + forced random .pdf/.docx save name (not arbitrary upload); admin radio-button echoes use checked() (no reflection); wp_remote_* target the configured AI-provider/license hosts (not attacker-controlled); admin_settings echoes are manage_options. (The nopriv session-history authz weakness is kept separately as an annotated candidate.)"
+}

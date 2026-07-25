@@ -1,0 +1,61 @@
+{
+  "id": "dea40f76acf026af",
+  "target": "corvuspay-woocommerce-integration",
+  "version": "2.7.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-wc-gateway-corvuspay.php",
+  "line": 1396,
+  "code": "if ( openssl_pkcs12_read( file_get_contents( $_FILES[ $parameter ]['tmp_name'] ), $pem_array, $_POST[ \"{$parameter}_password\" ] ) ) {",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/class-wc-gateway-corvuspay.php\n+++ b/includes/class-wc-gateway-corvuspay.php\n@@ -1396 +1396 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($_FILES[ $parameter ]) and restrict to a known base dir\n \t\t\t\tif ( openssl_pkcs12_read( file_get_contents( $_FILES[ $parameter ]['tmp_name'] ), $pem_array, $_POST[ \"{$parameter}_password\" ] ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e05002ff746ee6496227c091e55cfb15db0d1a5326b8fda5d17e321a8728eb97",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:26:21.460338+00:00",
+  "updated_at": "2026-07-25T05:35:47.111504+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T05:35:47.111516+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R44: openssl_pkcs12_read(file_get_contents($_FILES[cert])) + $_POST[password] is the admin payment-gateway certificate upload in the WooCommerce gateway settings (manage_woocommerc"
+    }
+  ],
+  "manual_review": "R44: openssl_pkcs12_read(file_get_contents($_FILES[cert])) + $_POST[password] is the admin payment-gateway certificate upload in the WooCommerce gateway settings (manage_woocommerce); unlink is temp-file cleanup. FP."
+}

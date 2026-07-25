@@ -1,0 +1,57 @@
+{
+  "id": "a3966420426d58c7",
+  "target": "doneren-met-mollie",
+  "version": "2.11.0",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "includes/class-admin.php",
+  "line": 209,
+  "code": "wp_redirect('?page=' . sanitize_text_field($_REQUEST['page']) . '&msg=delete-ok');",
+  "source": "$_REQUEST",
+  "sink": "wp_redirect",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-admin.php\n+++ b/includes/class-admin.php\n@@ -209 +209 @@\n+                // FIX: wp_safe_redirect( wp_validate_redirect( $_REQUEST['page'], home_url() ) )\n                 wp_redirect('?page=' . sanitize_text_field($_REQUEST['page']) . '&msg=delete-ok');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "66451947f096a419b99e13dd735dc8f7e6fd576061efc061dfc49889e78c9245",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:26:39.413388+00:00",
+  "updated_at": "2026-07-25T05:26:39.413399+00:00",
+  "attempts": 1,
+  "history": []
+}

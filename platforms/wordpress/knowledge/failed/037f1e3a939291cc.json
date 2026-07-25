@@ -1,0 +1,64 @@
+{
+  "id": "037f1e3a939291cc",
+  "target": "storegrowth-sales-booster",
+  "version": "2.1.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "modules/fly-cart/includes/Ajax.php",
+  "line": 88,
+  "code": "'htmlResponse'      => call_user_func( array( $this, $method ), $data ),",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/modules/fly-cart/includes/Ajax.php\n+++ b/modules/fly-cart/includes/Ajax.php\n@@ -88 +88 @@\n+\t\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n \t\t\t\t\t'htmlResponse'      => call_user_func( array( $this, $method ), $data ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "483a8451c0abfe1fc25f6fab237e74669daf11256cca965984c48a59824fa970",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T05:24:25.915467+00:00",
+  "updated_at": "2026-07-25T05:35:46.916751+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T05:35:46.916763+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "R44: the 12 save_settings handlers are check_ajax_referer('spsg_ajax_nonce') gated with no cap, BUT spsg_ajax_nonce is wp_localize_script'd only inside admin_enqueue_scripts when $"
+    }
+  ],
+  "manual_review": "R44: the 12 save_settings handlers are check_ajax_referer('spsg_ajax_nonce') gated with no cap, BUT spsg_ajax_nonce is wp_localize_script'd only inside admin_enqueue_scripts when $hook === modules/settings_page_hook (Assets.php:85/108) -> minted only on the plugin's admin pages -> a Subscriber cannot obtain it (class-7 FP). fly_cart_frontend call_user_func([$this,$method]) is bounded by sanitize_key + method_exists to this class's cart methods with a sanitize_text_field'd arg. FP."
+}
