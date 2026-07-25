@@ -1,0 +1,33 @@
+{
+  "id": "0d3cb8655d9ae3e8",
+  "target": "email-subscribe",
+  "file": "wp-email-subscription.php",
+  "line": 814,
+  "vuln_type": "sql_injection",
+  "status": "Candidate",
+  "engine": "semgrep+manual",
+  "severity": "low",
+  "confidence": "high",
+  "verdict": "true_positive_admin_gated",
+  "manual_verdict": "real_orderby_sqli_admin_gated",
+  "reachability": "authenticated ADMIN (cap es_email_subscribe_view_subscribers); no nonce -> CSRF-able",
+  "code": "$query .= \" order by $order_by $order_pos\";  // $order_by=trim($_GET[order_by]) unsanitized",
+  "manual_review": "engine2(semgrep) backstop + manual review: GENUINE ORDER BY SQL injection but ADMIN-cap-gated (low VDP value). In the Manage Subscribers admin page ($order_by=trim($_GET['order_by']) :734, $order_pos=trim($_GET['order_pos']) :739, NO sanitize/whitelist) it builds $query.=\" order by $order_by $order_pos\" (:814) -> ORDER BY is an unquoted identifier context, so WP magic quotes does NOT protect it (magic-quotes only escapes quotes) -> real SQLi via ?order_by=<payload>. BUT the page is add_submenu_page('...subscribers_management', cap 'es_email_subscribe_view_subscribers') which is add_cap()'d to the administrator role (:294) -> requires an admin. There is also NO nonce on the listing, so it is CSRF-able (trick an admin into clicking ?order_by=...), but the SQLi still runs in an already-privileged admin context. Per protocol, admin-gated SQLi is not VDP-acceptable (admins are trusted on single-site); CSRF-to-admin-SQLi is borderline/low. $offset/$rows_per_page are intval'd (safe). Recorded honestly as real-but-admin-gated; not packageable as unauth/low-priv. (Contrast: the ORDER BY = the magic-quotes bypass case #3 from DIAGNOSIS_PROTOCOL G.)",
+  "created_at": "2026-07-25T05:04:11.719088+00:00",
+  "updated_at": "2026-07-25T05:04:11.719103+00:00",
+  "history": [
+    {
+      "at": "2026-07-25T05:04:11.719105+00:00",
+      "engine": "semgrep",
+      "verdict": "new_flow",
+      "evidence": "rt-wp-sqli-wpdb ORDER BY; taint-missed"
+    },
+    {
+      "at": "2026-07-25T05:04:11.719108+00:00",
+      "engine": "manual",
+      "verdict": "true_positive_admin_gated",
+      "evidence": "engine2(semgrep) backstop + manual review: GENUINE ORDER BY SQL injection but ADMIN-cap-gated (low VDP value). In the Manage Subscribers admin page ($order_by=trim($_GET['order_by']) :734, $order_pos=trim($_GET['order_pos']) :739, NO sanitize/whitelist) it builds $query.=\" order "
+    }
+  ],
+  "version": "1.2.28"
+}
