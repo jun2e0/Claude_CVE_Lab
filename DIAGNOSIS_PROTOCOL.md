@@ -116,6 +116,7 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
   2. `api.wordpress.org/plugins/info/1.0/<slug>.json` 의 `versions` 로 받을 수 있는 버전을 확인하고, **그 CVE 의 취약 버전을 실제로 내려받아 내가 지목한 함수를 읽는다.**
   3. 그때도 결함이 있었다면 내 건은 신규가 아니라 **불완전 패치/재도입**이다 → 반드시 **그 CVE 를 인용해 "incomplete fix" 로 제출**한다(독립 발견처럼 내면 중복 처리되고 벤더도 링크를 못 받는다).
   4. 반대로 그 함수가 **그 시점 이후 추가**됐거나 패치가 **다른 파일만** 건드렸다면 신규다 — 이것도 diff 로 증명해서 리포트에 적는다.
+  **이 절차는 `engine6`(`scripts/cve_check.py`)로 기계화돼 있고 `coverage_reconcile.py` 게이트가 강제한다** — 확정건에 결론(`new`/`incomplete_fix`/`duplicate`)이 없으면 라운드가 `FAIL (CVE-DD-MISSING=n)` 로 안 닫힌다. 사용: `--audit`(전수 상태) → `--finding <id>`(충돌 후보) → `--fetch <slug> <ver>`(취약버전 소스) → `--resolve <id> --verdict ... --evidence "..."`.
   (R46 실증: `yith-woocommerce-product-add-ons` 4.32.0 미인증 `sortable_blocks` 는 **CVE-2023-46635 의 불완전 패치**였다 — 4.2.0 에선 네 핸들러 전부 게이트가 없었고, 4.2.1 이 nonce 를 넣으면서 `enable_disable_*` 엔 admin nonce(`wapo_action`), `sortable_*` 엔 **공개 프론트 nonce**(`addons-nonce`)를 골라 미인증 경로가 남았다. 반대로 같은 라운드 `gdpr-compliant-recaptcha-for-all-forms` 는 공개된 CSRF ≤4.1.1 패치가 `class-settings-menu.php` 만 건드렸고 `delete_message` 는 4.1.1→5.0 이 동일 → **신규 확정**.) **패치 버전이 wordpress.org 에서 내려간 경우(YITH 4.2.1)엔 "취약버전 vs 현재버전" 비교로 대체**할 수 있다.
 - **F-2. 제출 단위 = 결함 단위이지 엔드포인트 단위가 아니다.** 여러 엔드포인트가 **같은 인에이블러 + 같은 결함 패턴 + 같은 패치**를 공유하면 **리포트 1건**으로 묶는다(쪼개면 중복 처리). 대신 본문에 엔드포인트 인벤토리를 넣어 벤더가 각 지점을 고치게 한다. 반대로 인에이블러가 다르면(예: nonce 자체가 없는 핸들러, 미인증 + `post_status` 미검사) **별개 결함이므로 분리**한다. poc 폴더도 이 단위를 따른다([[POC_FORMAT.md]] "취약점당 1폴더" = 결함당 1폴더).
 

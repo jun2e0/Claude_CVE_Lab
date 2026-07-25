@@ -28,7 +28,7 @@ import re
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
-from rt import kb, config  # noqa: E402
+from rt import kb, config, cvecheck  # noqa: E402
 
 # 후보가 "수동으로 처리됐다"고 인정하는 history 엔진들.
 MANUAL_ENGINES = {
@@ -64,6 +64,16 @@ def _is_authz_or_dataflow_single(entry: dict) -> bool:
         or "authz" in " ".join(engines)
         or "custom-df" in engines
     )
+
+
+def _cve_gate(slugs: list[str]) -> list[dict]:
+    """확정건은 CVE 실사 결론이 기록돼 있어야 한다 (protocol F-3 / engine6).
+
+    '동적으로 터졌다'와 '신규다'는 다른 주장이다. 공개 어드바이저리는 함수명을 안 적으므로
+    목록 조회만으로 신규를 결론낼 수 없다(R46: 확정건 하나가 CVE-2023-46635 의 불완전
+    패치였다). 결론(new/incomplete_fix/duplicate)을 KB 에 남기지 않으면 라운드를 못 닫는다.
+    """
+    return cvecheck.unresolved(slugs)
 
 
 def reconcile(slugs: list[str]) -> int:
@@ -128,8 +138,25 @@ def reconcile(slugs: list[str]) -> int:
         print(f"\n(참고) auto-FP 중 authz/dataflow 단독 {total_spotcheck}건은 protocol상 "
               f"T3에서도 스팟체크 권고 대상 — 필요시 --show-spotcheck 로 나열)")
 
-    print("\nGATE:", "PASS (UNREAD=0)" if total_unread == 0 else f"FAIL (UNREAD={total_unread})")
-    return 0 if total_unread == 0 else 1
+    # ---- CVE 실사 게이트 (확정건 전용) ----
+    cve_todo = _cve_gate(slugs)
+    if cve_todo:
+        print(f"\n### CVE 실사 미기록 {len(cve_todo)}건 — 확정건은 결론 없이 라운드를 닫을 수 없다 ###")
+        for e in cve_todo:
+            print(f"  {e.get('id')}  {e.get('target')} {e.get('version')}  "
+                  f"{e.get('file')}:{e.get('line')}  [{e.get('vuln_class')}]")
+        print("  >>> python scripts/cve_check.py --finding <id>   (충돌 후보 확인)")
+        print("  >>> python scripts/cve_check.py --resolve <id> --verdict new|incomplete_fix|duplicate "
+              "[--cve CVE-...] --evidence \"어느 버전의 무엇을 읽었는지\"")
+    elif total_confirmed:
+        print(f"\n(CVE 실사) 확정 {total_confirmed}건 전부 결론 기록됨.")
+
+    ok = total_unread == 0 and not cve_todo
+    parts = []
+    parts.append("UNREAD=0" if total_unread == 0 else f"UNREAD={total_unread}")
+    parts.append("CVE-DD=0" if not cve_todo else f"CVE-DD-MISSING={len(cve_todo)}")
+    print("\nGATE:", ("PASS (" if ok else "FAIL (") + ", ".join(parts) + ")")
+    return 0 if ok else 1
 
 
 def show_spotcheck(slugs: list[str]) -> None:

@@ -46,6 +46,7 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 로컬 Docker 동적 PoC로 실증(confirmed/not_confirmed). **BAC는 쿠키·논스 없는 미인증 프로버**로 로그아웃 실행 여부를 표준 거부 baseline과 대조해 자동확정.
 - **engine 4 (백스톱, 접근제어):** `rt/authz.py` — 비인증 진입점 + 민감동작 + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. taint가 못 보는 "누락된 검사" 부류 전담. **nonce≠인가**(미인증 진입점의 공개 nonce 탐지).
 - **engine 5 (n-day, 버전 diff):** `rt/versiondiff.py` — 최신 vs 직전 버전 diff로 **조용히 추가된 인가가드/정제** 또는 **제거된 고위험 sink**를 잡아 이전버전 n-day 후보를 만든다.
+- **engine 6 (CVE 실사, 종료 게이트):** `rt/cvecheck.py` + `scripts/cve_check.py` — **동적으로 터졌다 ≠ 신규다.** 공개 어드바이저리는 취약 함수명을 거의 안 적으므로 "그 버전 항목이 없다"는 신규의 증거가 못 된다(R46 실패: 확정건이 CVE-2023-46635의 **불완전 패치**였다 — CWE도 CVSS 벡터도 동일). NVD를 슬러그+표시이름으로 조회해 **충돌 후보**(같은 CWE / 동일 CVSS 벡터 / 같은 권한요건)를 뽑고, 그 CVE의 **취약 버전 소스를 내려받아** 문제의 함수를 직접 읽게 한 뒤, 결론(`new`/`incomplete_fix`/`duplicate`)을 KB에 남겨야 한다. **`coverage_reconcile.py`가 이걸 게이트로 강제** — 확정건에 결론이 없으면 라운드를 못 닫는다(`GATE: ... CVE-DD=0`). 기계가 강제하는 건 "후보마다 결론을 적었는가"이지 "결론이 옳은가"가 아니다.
 - 결과(성공/실패 모두)는 **레코드-단위 파일**로 저장된다 — `platforms/<platform>/knowledge/{findings,failed,sinks,sources}/<key>.json`(생태계별)과 `core/knowledge/{patches,payloads}/` + `techniques.json`(교차지식). fingerprint(=파일명) 기반 누적·갱신되어 다음 스캔에서 자동 참조되고, **파일-per-레코드라 협업자가 동시에 기록해도 git 충돌이 없다**(같은 finding을 둘 다 고칠 때만 충돌). Claude 수동 판정은 `kb.mark_manual_fp()`(오탐) / `apply_dynamic()`(확정)으로 기록.
 - 리포트는 `platforms/<platform>/reports/<slug>_<version>.md`에 **diff 형식 패치 제안 + 근거**로 생성된다.
 

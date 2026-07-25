@@ -55,7 +55,7 @@
   "plugin_sha256": "a769533dadd652aa38f52937ddbb12937f58e7782d0c44707785bbbebb7cf885",
   "os": "Windows 11",
   "first_seen": "2026-07-24T07:23:04.759943+00:00",
-  "updated_at": "2026-07-24T07:51:29.776380+00:00",
+  "updated_at": "2026-07-25T09:33:45.952882+00:00",
   "attempts": 2,
   "history": [
     {
@@ -63,10 +63,27 @@
       "engine": "dynamic",
       "verdict": "confirmed",
       "evidence": "R28: exercised real SubmissionController::get_file_value() via reflection; file-field value '../../rt_poc_escaped.txt' moved a file OUT of wp-content/uploads/ into wp-content/ (control value stayed inside atbdp_temp/). Confirms path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename. Reachable via add_listing_action (nonce + Contributor edit_posts, or unauth if guest submission enabled). Source is any existing file (file_exists gate only)."
+    },
+    {
+      "at": "2026-07-25T09:33:45.952886+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "R28 에서 이미 소스로 확인한 건: CVE-2025-10488(미인증 arbitrary file move, add_listing_action AJAX)의 불완전 패치다. 벤더는 class-add-listing.php:596 에 sanitize_file_name() 을 넣어 AJAX 이미지 경로만 고쳤고, 리팩터된 REST/SubmissionController 경로(includes/classes/class-submission-controller.php:200 의 rename($temp_dir.$value, $target_dir.$value))에는 적용하지 않아 8.8.7 에서 REST V2 create_item/update_item 으로 여전히 도달한다. KB 의 cve_related 필드에 'incomplete-fix variant' 로 이미 기록돼 있던 것을 engine6 형식으로 정규화."
     }
   ],
   "dynamic_verdict": "confirmed",
   "manual_review": "R28 CONFIRMED (dynamic reflection on real SubmissionController::get_file_value) + full reachability traced. Path traversal in rename($temp_dir.$value, $target_dir.$value); $value=File_Field::get_value()=raw unsanitized filename (directorist_get_var returns raw; File_Field does not override get_value). REACHABILITY: REST API V2 create_item/update_item (POST /wp-json/directorist/v2/listings), registered unconditionally on rest_api_init (rest-api/init.php:138-142). Perm = check_post_permissions(create) = current_user_can(publish_at_biz_dirs), which class-roles.php:104-142 grants to SUBSCRIBER (and author/contributor/customer/vendor) by default -> Subscriber-level. The AJAX add_listing_action path does NOT reach this sink (file fields hit the default switch case = stored as meta; images use the PATCHED class-add-listing.php:596 sanitize_file_name path). CONTEXT: incomplete fix of CVE-2025-10488 (unauth arbitrary file move via add_listing_action, fixed <=8.4.9 by sanitize_file_name in class-add-listing.php). The refactored REST/SubmissionController path lacks that sanitization -> traversal persists in 8.8.7. Precondition: target directory submission form must contain a file-type custom field. Impact: authenticated (Subscriber) arbitrary file MOVE/rename; source can be any existing file (file_exists gate only); placement offset-constrained (source & target share $value) -> integrity/DoS + conditional exposure, not clean RCE (temp upload blocks .php via wp_handle_upload).",
   "cve_related": "CVE-2025-10488 (incomplete-fix variant)",
-  "reachability": "subscriber (REST API V2 create_item; publish_at_biz_dirs default-granted)"
+  "reachability": "subscriber (REST API V2 create_item; publish_at_biz_dirs default-granted)",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-25T09:33:45.952864+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "cve": "CVE-2025-10488",
+    "evidence": "R28 에서 이미 소스로 확인한 건: CVE-2025-10488(미인증 arbitrary file move, add_listing_action AJAX)의 불완전 패치다. 벤더는 class-add-listing.php:596 에 sanitize_file_name() 을 넣어 AJAX 이미지 경로만 고쳤고, 리팩터된 REST/SubmissionController 경로(includes/classes/class-submission-controller.php:200 의 rename($temp_dir.$value, $target_dir.$value))에는 적용하지 않아 8.8.7 에서 REST V2 create_item/update_item 으로 여전히 도달한다. KB 의 cve_related 필드에 'incomplete-fix variant' 로 이미 기록돼 있던 것을 engine6 형식으로 정규화.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2025-10488"
 }
