@@ -35,9 +35,22 @@
       "method": "engine1b_dataflow_taint",
       "result": "miss",
       "detail": ""
+    },
+    {
+      "verdict": "not_confirmed",
+      "engine": "engine3_dynamic",
+      "class": "sql_injection_sink_unreachable",
+      "evidence": "engine3 dynamic (local Docker, MPG 4.1.8): SINK IS INJECTABLE but UNAUTH HTTP REACHABILITY IS BLOCKED. Sink proof (wp eval-file, $wp->request set to 'rtx%22union select concat(user_login,0x3a,user_pass),9 from wp_users limit 1-- -'): mpg_get_request_uri() urldecoded it and mpg_spintax_shortcode ran SELECT ... WHERE `url`=\"/rtx\"union select ... limit 1-- -/\" and returned admin:$wp$2y$10$... (admin password hash exfiltrated). BUT HTTP reachability test: a page carrying [mpg_spintax project_id=1] at /rtsp/ fires the query only with url=\"/rtsp/\" (the fixed clean slug); unauth requests to /rtsp%22union.../ , /rtsp/%22union... and /rtsp/foo%22bar/ ALL return 404 and the query NEVER fires (verified via a query-logging mu-plugin). Root cause: mpg_get_request_uri()=urldecode($wp->request) is only ever the routed page path -- a regular page has a fixed slug, and MPG virtual-page routing (CoreModel::mpg_get_redirect_rules) requires an EXACT match (generate_path_variants returns only [base_path] in default config; $needs_path_variants[$single_url] === needed_path), so an injected URL never renders the shortcode. Conclusion: real injectable unprepared-query SINK but NOT an exploitable unauth SQLi in standard config -- only reachable if [mpg_spintax] is placed in a global/404-rendered area (atypical admin misconfig). Latent/hardening bug (should use $wpdb->prepare); NOT a packageable unauth vuln. Not the known admin CVE-2023-2607/2608 either.",
+      "note": "sink injectable (hash exfil via eval-file) but HTTP-unreachable unauth in standard config (exact-match routing + fixed slugs)"
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "engine": "engine3_dynamic",
+    "class": "sql_injection_sink_unreachable",
+    "evidence": "engine3 dynamic (local Docker, MPG 4.1.8): SINK IS INJECTABLE but UNAUTH HTTP REACHABILITY IS BLOCKED. Sink proof (wp eval-file, $wp->request set to 'rtx%22union select concat(user_login,0x3a,user_pass),9 from wp_users limit 1-- -'): mpg_get_request_uri() urldecoded it and mpg_spintax_shortcode ran SELECT ... WHERE `url`=\"/rtx\"union select ... limit 1-- -/\" and returned admin:$wp$2y$10$... (admin password hash exfiltrated). BUT HTTP reachability test: a page carrying [mpg_spintax project_id=1] at /rtsp/ fires the query only with url=\"/rtsp/\" (the fixed clean slug); unauth requests to /rtsp%22union.../ , /rtsp/%22union... and /rtsp/foo%22bar/ ALL return 404 and the query NEVER fires (verified via a query-logging mu-plugin). Root cause: mpg_get_request_uri()=urldecode($wp->request) is only ever the routed page path -- a regular page has a fixed slug, and MPG virtual-page routing (CoreModel::mpg_get_redirect_rules) requires an EXACT match (generate_path_variants returns only [base_path] in default config; $needs_path_variants[$single_url] === needed_path), so an injected URL never renders the shortcode. Conclusion: real injectable unprepared-query SINK but NOT an exploitable unauth SQLi in standard config -- only reachable if [mpg_spintax] is placed in a global/404-rendered area (atypical admin misconfig). Latent/hardening bug (should use $wpdb->prepare); NOT a packageable unauth vuln. Not the known admin CVE-2023-2607/2608 either.",
+    "note": "sink injectable (hash exfil via eval-file) but HTTP-unreachable unauth in standard config (exact-match routing + fixed slugs)"
+  },
   "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
   "rule_id": "",
   "wordpress": "",
@@ -46,19 +59,26 @@
   "plugin_sha256": "8a2c5308d8229c61673aa1bd0534f4a250dbb9aab8bb820bf014cb2bad98eaf6",
   "os": "Windows 11",
   "first_seen": "2026-07-25T03:00:43.224230+00:00",
-  "updated_at": "2026-07-25T03:11:41.117133+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-25T03:53:59.746846+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-25T03:11:41.117142+00:00",
       "engine": "manual",
       "verdict": "likely_true_positive",
       "evidence": "R43 MANUAL REVIEW -> LIKELY TRUE POSITIVE (potential UNAUTH SQL injection), reachability pending dynamic verify. multiple-pages-generator-by-porthas 4.1.8 controllers/SpintaxController.php:66 mpg_spintax_shortcode runs $wpdb->get_results('SELECT `spintax_string`,`id` FROM '.$table.' WHERE `url` = \"'"
+    },
+    {
+      "at": "2026-07-25T03:53:59.746866+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "engine3 dynamic (local Docker, MPG 4.1.8): SINK IS INJECTABLE but UNAUTH HTTP REACHABILITY IS BLOCKED. Sink proof (wp eval-file, $wp->request set to 'rtx%22union select concat(user_login,0x3a,user_pass),9 from wp_users limit 1-- -'): mpg_get_request_uri() urldecoded it and mpg_spintax_shortcode ran SELECT ... WHERE `url`=\"/rtx\"union select ... limit 1-- -/\" and returned admin:$wp$2y$10$... (admin password hash exfiltrated). BUT HTTP reachability test: a page carrying [mpg_spintax project_id=1] at /rtsp/ fires the query only with url=\"/rtsp/\" (the fixed clean slug); unauth requests to /rtsp%22union.../ , /rtsp/%22union... and /rtsp/foo%22bar/ ALL return 404 and the query NEVER fires (verified via a query-logging mu-plugin). Root cause: mpg_get_request_uri()=urldecode($wp->request) is only ever the routed page path -- a regular page has a fixed slug, and MPG virtual-page routing (CoreModel::mpg_get_redirect_rules) requires an EXACT match (generate_path_variants returns only [base_path] in default config; $needs_path_variants[$single_url] === needed_path), so an injected URL never renders the shortcode. Conclusion: real injectable unprepared-query SINK but NOT an exploitable unauth SQLi in standard config -- only reachable if [mpg_spintax] is placed in a global/404-rendered area (atypical admin misconfig). Latent/hardening bug (should use $wpdb->prepare); NOT a packageable unauth vuln. Not the known admin CVE-2023-2607/2608 either."
     }
   ],
   "vuln_type": "sql_injection",
-  "severity": "high",
+  "severity": "low",
   "reachability": "unauthenticated (frontend [mpg_spintax] shortcode + urldecoded request URI) -- pending routing confirmation",
-  "manual_review": "R43 MANUAL REVIEW -> LIKELY TRUE POSITIVE (potential UNAUTH SQL injection), reachability pending dynamic verify. multiple-pages-generator-by-porthas 4.1.8 controllers/SpintaxController.php:66 mpg_spintax_shortcode runs $wpdb->get_results('SELECT `spintax_string`,`id` FROM '.$table.' WHERE `url` = \"'.$requested_url.'\" and `block_id` = \"'.$block_id.'\"') with NO prepare/escaping. $requested_url = MPG_Helper::mpg_get_request_uri() (helpers/Helper.php:209) which URLDECODEs $wp->request (so %22 -> a real double-quote that closes the string). block_id is sanitize_title (safe). The query FIRES whenever the [mpg_spintax project_id=\"N\"] shortcode renders, regardless of whether a row matches -> so it is an unauth SQLi IF an attacker-chosen URL containing %22 is routed to a page/template carrying that shortcode (MPG virtual-page routing via template_redirect mpg_view_multipages_standard serves the project template for its URL space). NOT the known CVE-2023-2607/2608 (those are admin orderby/order in <=3.3.17); this is a distinct frontend request-URI sink in the CURRENT 4.1.8. Needs: (1) confirm MPG serves the shortcode template for a %22-containing URL (dynamic), (2) re-confirm no dedup CVE for THIS sink. Severity HIGH if reachable (unauth SQLi). NOT dynamically confirmed yet.",
-  "manual_verdict": "likely_true_positive"
+  "manual_review": "R43 MANUAL REVIEW -> LIKELY TRUE POSITIVE (potential UNAUTH SQL injection), reachability pending dynamic verify. multiple-pages-generator-by-porthas 4.1.8 controllers/SpintaxController.php:66 mpg_spintax_shortcode runs $wpdb->get_results('SELECT `spintax_string`,`id` FROM '.$table.' WHERE `url` = \"'.$requested_url.'\" and `block_id` = \"'.$block_id.'\"') with NO prepare/escaping. $requested_url = MPG_Helper::mpg_get_request_uri() (helpers/Helper.php:209) which URLDECODEs $wp->request (so %22 -> a real double-quote that closes the string). block_id is sanitize_title (safe). The query FIRES whenever the [mpg_spintax project_id=\"N\"] shortcode renders, regardless of whether a row matches -> so it is an unauth SQLi IF an attacker-chosen URL containing %22 is routed to a page/template carrying that shortcode (MPG virtual-page routing via template_redirect mpg_view_multipages_standard serves the project template for its URL space). NOT the known CVE-2023-2607/2608 (those are admin orderby/order in <=3.3.17); this is a distinct frontend request-URI sink in the CURRENT 4.1.8. Needs: (1) confirm MPG serves the shortcode template for a %22-containing URL (dynamic), (2) re-confirm no dedup CVE for THIS sink. Severity HIGH if reachable (unauth SQLi). NOT dynamically confirmed yet. || DYNAMIC RESULT: engine3 dynamic (local Docker, MPG 4.1.8): SINK IS INJECTABLE but UNAUTH HTTP REACHABILITY IS BLOCKED. Sink proof (wp eval-file, $wp->request set to 'rtx%22union select concat(user_login,0x3a,user_pass),9 from wp_users limit 1-- -'): mpg_get_request_uri() urldecoded it and mpg_spintax_shortcode ran SELECT ... WHERE `url`=\"/rtx\"union select ... limit 1-- -/\" and returned admin:$wp$2y$10$... (admin password hash exfiltrated). BUT HTTP reachability test: a page carrying [mpg_spintax project_id=1] at /rtsp/ fires the query only with url=\"/rtsp/\" (the fixed clean slug); unauth requests to /rtsp%22union.../ , /rtsp/%22union... and /rtsp/foo%22bar/ ALL return 404 and the query NEVER fires (verified via a query-logging mu-plugin). Root cause: mpg_get_request_uri()=urldecode($wp->request) is only ever the routed page path -- a regular page has a fixed slug, and MPG virtual-page routing (CoreModel::mpg_get_redirect_rules) requires an EXACT match (generate_path_variants returns only [base_path] in default config; $needs_path_variants[$single_url] === needed_path), so an injected URL never renders the shortcode. Conclusion: real injectable unprepared-query SINK but NOT an exploitable unauth SQLi in standard config -- only reachable if [mpg_spintax] is placed in a global/404-rendered area (atypical admin misconfig). Latent/hardening bug (should use $wpdb->prepare); NOT a packageable unauth vuln. Not the known admin CVE-2023-2607/2608 either.",
+  "manual_verdict": "sink_injectable_but_unauth_unreachable",
+  "dynamic_verdict": "not_confirmed"
 }
