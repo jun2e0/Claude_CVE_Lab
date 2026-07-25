@@ -42,7 +42,7 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   - **T3 (정찰만)** — 나머지: 자동 결과 신뢰하되 **authz(BAC)·dataflow 단독 히트는 스팟체크**
   점수는 자동이 판정 못하는 부류(미인증 BAC·함수간 흐름)에 가중치를 둬 실제 버그가 T3에 묻히지 않게 한다. `bulk_scan`이 끝에 이 3티어 리뷰 플랜을 출력.
 - **engine 1b (백스톱, 함수간 taint):** `rt/dataflow.py` — engine1(단일행)이 구조적으로 못 보는 **다단계·문자열concat·함수간(interprocedural)·2차(stored→read)** 흐름 전담. 단독 검출 시 `likely_true_positive_dataflow`(🟢). `--no-dataflow`로 비활성.
-- **engine 2 (백스톱, 교차):** `rt/semgrep_engine.py` — Claude가 놓쳤을 흐름을 잡는 안전망(독립 2차 신호).
+- **engine 2 (백스톱, 교차):** `rt/semgrep_engine.py` — Claude가 놓쳤을 흐름을 잡는 안전망(독립 2차 신호). **`semgrep/semgrep` Docker 이미지로 실행된다**(호스트 CLI 미설치 → `docker run --rm -v <소스>:/src -v docker/semgrep/rules:/rules semgrep/semgrep semgrep scan`). 즉 **engine2는 Docker + 이미지 pull이 필요**하다(`docker pull semgrep/semgrep:latest`, `available()`=`docker image inspect`로 확인). **이미지가 있으면 기본으로 켜라 — `bulk_scan.py`/`scan_plugin.py`에 `--no-semgrep`을 습관적으로 붙이지 말 것**(백스톱을 끄는 것이다). 부득이 끌 땐(이미지·Docker 부재 등) 반드시 "engine2 백스톱 꺼짐"을 사용자에게 고지한다. 비용: 플러그인당 Docker 스캔 ~10–30s로 대량 라운드가 느려진다(백스톱의 대가).
 - **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 로컬 Docker 동적 PoC로 실증(confirmed/not_confirmed). **BAC는 쿠키·논스 없는 미인증 프로버**로 로그아웃 실행 여부를 표준 거부 baseline과 대조해 자동확정.
 - **engine 4 (백스톱, 접근제어):** `rt/authz.py` — 비인증 진입점 + 민감동작 + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. taint가 못 보는 "누락된 검사" 부류 전담. **nonce≠인가**(미인증 진입점의 공개 nonce 탐지).
 - **engine 5 (n-day, 버전 diff):** `rt/versiondiff.py` — 최신 vs 직전 버전 diff로 **조용히 추가된 인가가드/정제** 또는 **제거된 고위험 sink**를 잡아 이전버전 n-day 후보를 만든다.
@@ -84,6 +84,7 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - **작업 전 `git pull`** — 협업자가 올린 KB(지식)·툴킷 변경을 먼저 받는다(충돌 방지). 진단 대상 코드는 GitHub이 아니라 wordpress.org에서 취득한다.
 - **작업 후 `git commit` + `git push`** — 갱신된 KB(`core/knowledge/`, `platforms/*/knowledge/`)·리포트·툴킷을 공유한다. 공유되는 "학습"은 RAG용 JSON이지 모델 가중치가 아니다. KB는 **레코드-단위 파일**(`findings/<id>.json` 등)이라 둘이 서로 다른 취약점을 올려도 다른 파일 → **동시 push 충돌 없음**.
 - **`poc/`(확정 익스플로잇)·`plugins/`·`themes/`·`snapshots/`·`__pycache__`는 올리지 않는다**(gitignore). 특히 `poc/`는 미패치 0-day라 히스토리에서도 제거됨 → 저장소는 **반드시 private 유지**, `git push --all`/`--mirror` 금지(로컬 백업 ref 유출 방지).
+- **⭐ 지식·변경·수정사항은 이 저장소(깃허브)에 기록한다 — Claude의 개인 로컬 메모리(`~/.claude/.../memory/`)가 아니라 (2026-07-25 사용자 지시).** 개인 메모리는 **협업자가 못 보는 로컬 파일**이라, 프로젝트에 관한 결정·프로토콜·툴킷 동작·학습(예: "engine2는 Docker 이미지로 돈다", FP 패턴, 진단 규칙)은 반드시 **공유 문서/코드에 반영**해야 한다: 프로토콜/운영 규칙 → `CLAUDE.md`·`DIAGNOSIS_PROTOCOL.md`, 코드 동작 → `scripts/`·`scripts/README.md`, 취약점 지식 → KB JSON. 그런 변경이 생기면 **개인 메모리에만 남기지 말고 해당 저장소 파일을 고쳐 `commit`+`push`** 한다(개인 메모리는 Claude 개인 recall 인덱스일 뿐, 공유 지식의 원본이 아니다). 요약: **"바뀌면 깃허브에."**
 
 ---
 
