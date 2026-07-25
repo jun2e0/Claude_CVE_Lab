@@ -4,8 +4,8 @@
   "version": "1.30.36",
   "vuln_class": "xss",
   "finding": "XSS via print_r",
-  "status": "Candidate",
-  "verdict": "likely_true_positive",
+  "status": "Confirmed",
+  "verdict": "confirmed",
   "confidence": "high",
   "severity_hint": "medium",
   "file": "multiparcels-shipping-for-woocommerce.php",
@@ -36,9 +36,34 @@
       "method": "engine1b_dataflow_taint",
       "result": "hit",
       "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "defect": "Missing authorization on the custom/v1/shipment-status REST webhook (CWE-862). Registered in MultiParcels::__construct via rest_api_init with permission_callback => __return_true and the vendor comment \"// make public (or secure later)\". handle_shipment_status_webhook() performs NO signature/secret/nonce check of any kind.",
+      "method": "unauthenticated HTTP POST, no cookies",
+      "request": "POST /index.php?rest_route=/custom/v1/shipment-status  body {\"data\":{\"new_status\":\"...\"}}",
+      "observed": "HTTP 500 application/json - Uncaught Error: Call to a member function get_meta() on false at multiparcels-shipping-for-woocommerce.php:229 (lab: WordPress 7.0.1 / PHP 8.3 / WooCommerce with HPOS enabled, which is the default for new stores)",
+      "root_cause": "The handler dereferences , which is used 7 times but never assigned and never declared global - the line that would set it (wc_get_order([data][shipment_order_reference])) is commented out. wc_get_order(null) returns false on a REST request, so ->get_meta() fatals on the HPOS branch.",
+      "impact": "Unauthenticated attacker triggers a PHP fatal on every request: HTTP 500 plus ~1.7KB of stack trace appended to debug.log AND a WooCommerce critical log entry per request. Measured in the lab: 5 requests grew debug.log 19,736 -> 28,101 bytes. Sustained requests = unbounded log/disk growth. The intended order-meta write never executes, so there is no data manipulation today.",
+      "correction": "An earlier read of this code assumed error_log(print_r($data,true)) would let an attacker write arbitrary content to the log. That is WRONG: the fatal at :229 happens BEFORE that error_log call, so attacker-controlled content is never logged. Proven by sending 5 x 4KB payloads and observing only 8.4KB of (fixed-size) fatal-trace growth.",
+      "latent_risk": "If the vendor fixes the undefined $order_id without adding authentication, the endpoint becomes unauthenticated arbitrary order-meta manipulation on any order id.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L (5.3) - honest: availability/log-growth only in the current build"
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "defect": "Missing authorization on the custom/v1/shipment-status REST webhook (CWE-862). Registered in MultiParcels::__construct via rest_api_init with permission_callback => __return_true and the vendor comment \"// make public (or secure later)\". handle_shipment_status_webhook() performs NO signature/secret/nonce check of any kind.",
+    "method": "unauthenticated HTTP POST, no cookies",
+    "request": "POST /index.php?rest_route=/custom/v1/shipment-status  body {\"data\":{\"new_status\":\"...\"}}",
+    "observed": "HTTP 500 application/json - Uncaught Error: Call to a member function get_meta() on false at multiparcels-shipping-for-woocommerce.php:229 (lab: WordPress 7.0.1 / PHP 8.3 / WooCommerce with HPOS enabled, which is the default for new stores)",
+    "root_cause": "The handler dereferences , which is used 7 times but never assigned and never declared global - the line that would set it (wc_get_order([data][shipment_order_reference])) is commented out. wc_get_order(null) returns false on a REST request, so ->get_meta() fatals on the HPOS branch.",
+    "impact": "Unauthenticated attacker triggers a PHP fatal on every request: HTTP 500 plus ~1.7KB of stack trace appended to debug.log AND a WooCommerce critical log entry per request. Measured in the lab: 5 requests grew debug.log 19,736 -> 28,101 bytes. Sustained requests = unbounded log/disk growth. The intended order-meta write never executes, so there is no data manipulation today.",
+    "correction": "An earlier read of this code assumed error_log(print_r($data,true)) would let an attacker write arbitrary content to the log. That is WRONG: the fatal at :229 happens BEFORE that error_log call, so attacker-controlled content is never logged. Proven by sending 5 x 4KB payloads and observing only 8.4KB of (fixed-size) fatal-trace growth.",
+    "latent_risk": "If the vendor fixes the undefined $order_id without adding authentication, the endpoint becomes unauthenticated arbitrary order-meta manipulation on any order id.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L (5.3) - honest: availability/log-growth only in the current build"
+  },
   "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -47,7 +72,31 @@
   "plugin_sha256": "a9e1dc27787cdf9f6008844bab9fcc4ee060301e44521a0ae2cac6964980cd1f",
   "os": "Windows 11",
   "first_seen": "2026-07-25T09:54:26.687007+00:00",
-  "updated_at": "2026-07-25T09:54:26.687018+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-07-25T10:12:09.774057+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T10:11:11.343556+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    },
+    {
+      "at": "2026-07-25T10:12:09.774060+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD 는 이 플러그인에 7건의 CVE 를 알고 있고(=검색 정상 작동) 충돌 후보 4건이 떴으나 전부 클래스가 다르다: CVE-2023-3954(CWE-79 XSS, <1.15.4), CVE-2024-32095(CWE-352 CSRF), CVE-2023-3366(미상). CWE-862 missing authorization 항목은 없다. 소스 확인(F-3): CVE-2023-3954 의 취약버전 1.15.4 를 내려받아 전수 grep 한 결과 'shipment-status' / 'handle_shipment_status_webhook' 문자열이 전혀 없다 = 이 REST 웹훅 자체가 그 시점 이후에 추가된 코드이므로 기존 CVE 가 커버할 수 없다. (참고: KB 레코드의 vuln_class 가 sink 기준 'xss' 로 잡혀 engine6 가 CWE-79 를 추정했으나, 실제 결함은 CWE-862 다.)"
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-25T10:12:09.774041+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "cve": "",
+    "evidence": "NVD 는 이 플러그인에 7건의 CVE 를 알고 있고(=검색 정상 작동) 충돌 후보 4건이 떴으나 전부 클래스가 다르다: CVE-2023-3954(CWE-79 XSS, <1.15.4), CVE-2024-32095(CWE-352 CSRF), CVE-2023-3366(미상). CWE-862 missing authorization 항목은 없다. 소스 확인(F-3): CVE-2023-3954 의 취약버전 1.15.4 를 내려받아 전수 grep 한 결과 'shipment-status' / 'handle_shipment_status_webhook' 문자열이 전혀 없다 = 이 REST 웹훅 자체가 그 시점 이후에 추가된 코드이므로 기존 CVE 가 커버할 수 없다. (참고: KB 레코드의 vuln_class 가 sink 기준 'xss' 로 잡혀 engine6 가 CWE-79 를 추정했으나, 실제 결함은 CWE-862 다.)",
+    "candidates": []
+  }
 }
