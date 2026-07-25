@@ -1,0 +1,52 @@
+{
+  "id": "9878183ce563615a",
+  "target": "woo-rfq-for-woocommerce",
+  "version": "2.4.14",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:gplswoo_get_submit_order_label",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "woo-rfq-includes/woo-rfq-functions.php",
+  "line": 1909,
+  "code": "wp_ajax_gplswoo_get_submit_order_label -> gplswoo_get_submit_order_label()",
+  "source": "",
+  "sink": "authed-ajax:gplswoo_get_submit_order_label",
+  "guards": [
+    "logged_in"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Authenticated ajax gplswoo_get_submit_order_label() writes state with no capability/ownership check (guards=['logged_in']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax gplswoo_get_submit_order_label() writes state with no capability/ownership check (guards=['logged_in']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "980d12622da82d151eea21121546874fc93374b44e9b7f92bcd84fadf5d813e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:12:48.072148+00:00",
+  "updated_at": "2026-07-25T12:40:14.684227+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:40:14.684243+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "gplswoo_ajax_add_to_favs (:2052, nopriv) does parse out $_wpnonce and then never verify it - a genuine missing check - but there is no boundary to cross: for a logged-out caller the write goes to that visitor's own guest session, and the logged-in branch records a favourite for get_current_user_id(), i.e. the caller themselves, never a chosen user. The insert itself is properly parameterised ($wpdb->prepare with ten %s placeholders, np_add_fav_rec :1926-1941). The only side effect of a bogus product_id is wc_get_product() returning false and the request erroring for the caller. gplswoo_get_submit_order_label returns public cart/checkout URLs and label strings."
+    }
+  ],
+  "manual_review": "gplswoo_ajax_add_to_favs (:2052, nopriv) does parse out $_wpnonce and then never verify it - a genuine missing check - but there is no boundary to cross: for a logged-out caller the write goes to that visitor's own guest session, and the logged-in branch records a favourite for get_current_user_id(), i.e. the caller themselves, never a chosen user. The insert itself is properly parameterised ($wpdb->prepare with ten %s placeholders, np_add_fav_rec :1926-1941). The only side effect of a bogus product_id is wc_get_product() returning false and the request erroring for the caller. gplswoo_get_submit_order_label returns public cart/checkout URLs and label strings."
+}

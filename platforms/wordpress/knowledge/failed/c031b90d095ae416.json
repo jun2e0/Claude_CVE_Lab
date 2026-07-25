@@ -1,0 +1,60 @@
+{
+  "id": "c031b90d095ae416",
+  "target": "wp-downloadmanager",
+  "version": "1.69.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "download-manager.php",
+  "line": 445,
+  "code": "$get_total_files = $wpdb->get_var(\"SELECT COUNT(file_id) FROM $wpdb->downloads WHERE 1=1 $file_search_query\");",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/download-manager.php\n+++ b/download-manager.php\n@@ -445 +445 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $get_total_files )   /* never interpolate raw */\n $get_total_files = $wpdb->get_var(\"SELECT COUNT(file_id) FROM $wpdb->downloads WHERE 1=1 $file_search_query\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c1e7aaa524de4b251685343881fc29227079d2639b524ed1362ac3b54d786262",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:20:20.635500+00:00",
+  "updated_at": "2026-07-25T12:40:28.067748+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:40:28.067766+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin screen: the file begins with 'if (! current_user_can(\"manage_downloads\")) ...' (:3) and the capability is added ONLY to the administrator role at activation (wp-downloadmanager.php:1610-1614) - no option or filter grants it to anyone else, so every unprepared query and echo on this screen is administrator-only and not VDP-eligible."
+    }
+  ],
+  "manual_review": "Admin screen: the file begins with 'if (! current_user_can(\"manage_downloads\")) ...' (:3) and the capability is added ONLY to the administrator role at activation (wp-downloadmanager.php:1610-1614) - no option or filter grants it to anyone else, so every unprepared query and echo on this screen is administrator-only and not VDP-eligible."
+}

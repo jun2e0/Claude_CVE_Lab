@@ -1,0 +1,60 @@
+{
+  "id": "47e95161547efe71",
+  "target": "clearfy",
+  "version": "2.4.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "low",
+  "file": "includes/classes/class.configurate-performance.php",
+  "line": 366,
+  "code": "wp_redirect($new_url, 301);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/classes/class.configurate-performance.php\n+++ b/includes/classes/class.configurate-performance.php\n@@ -366 +366 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $new_url, home_url() ) )\n wp_redirect($new_url, 301);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99537deffca810821f5fbb0c47e85b3515860ed525e3ae11f3a11fb0fef5db95",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:22:09.152035+00:00",
+  "updated_at": "2026-07-25T12:39:45.682216+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:39:45.682204+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL but not submittable, kept as Candidate. includes/classes/class.configurate-performance.php:361-367 builds $requested_url = (is_ssl()?'https':'http').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'], strips the feed permastruct from it, and passes the result to wp_redirect() - NOT wp_safe_redirect(), so WP's allowed-hosts check never runs and the Host header lands directly in a 301 Location. Why it is not submittable as-is: a browser sets Host from the URL it was given, so a lured victim cannot be made to send an attacker's Host. Reaching it needs a proxy/CDN that forwards a caller-controlled Host, or a cache that stores the poisoned 301 - and the redirect path is not one this plugin caches. Patchstack also excludes open redirect from scope outright. Recorded honestly as a real missing-validation defect with no demonstrated attack path rather than inflated into an advisory."
+    }
+  ],
+  "manual_review": "REAL but not submittable, kept as Candidate. includes/classes/class.configurate-performance.php:361-367 builds $requested_url = (is_ssl()?'https':'http').'://'.$_SERVER['HTTP_HOST'].$_SERVER['REQUEST_URI'], strips the feed permastruct from it, and passes the result to wp_redirect() - NOT wp_safe_redirect(), so WP's allowed-hosts check never runs and the Host header lands directly in a 301 Location. Why it is not submittable as-is: a browser sets Host from the URL it was given, so a lured victim cannot be made to send an attacker's Host. Reaching it needs a proxy/CDN that forwards a caller-controlled Host, or a cache that stores the poisoned 301 - and the redirect path is not one this plugin caches. Patchstack also excludes open redirect from scope outright. Recorded honestly as a real missing-validation defect with no demonstrated attack path rather than inflated into an advisory."
+}

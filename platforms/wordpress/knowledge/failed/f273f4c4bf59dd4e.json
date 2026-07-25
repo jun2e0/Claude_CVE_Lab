@@ -1,0 +1,60 @@
+{
+  "id": "f273f4c4bf59dd4e",
+  "target": "wp-downloadmanager",
+  "version": "1.69.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "download-add.php",
+  "line": 86,
+  "code": "$addfile = $wpdb->query(\"INSERT INTO $wpdb->downloads VALUES (0, '$file', '$file_name', '$file_des', '$file_size', $file_category, '$file_date', '$file_date', '$file_date', $file_hits, $file_permission)\");",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/download-add.php\n+++ b/download-add.php\n@@ -86 +86 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $addfile )   /* never interpolate raw */\n $addfile = $wpdb->query(\"INSERT INTO $wpdb->downloads VALUES (0, '$file', '$file_name', '$file_des', '$file_size', $file_category, '$file_date', '$file_date', '$file_date', $file_hits, $file_permission)\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c1e7aaa524de4b251685343881fc29227079d2639b524ed1362ac3b54d786262",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:20:20.519211+00:00",
+  "updated_at": "2026-07-25T12:40:38.403533+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:40:38.403549+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same administrator-only gate at :3 (manage_downloads). The flagged upload is the admin's own 'Add File' form."
+    }
+  ],
+  "manual_review": "Same administrator-only gate at :3 (manage_downloads). The flagged upload is the admin's own 'Add File' form."
+}

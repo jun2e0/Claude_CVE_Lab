@@ -1,0 +1,65 @@
+{
+  "id": "5d565cad36fae9f0",
+  "target": "jsm-show-post-meta",
+  "version": "4.9.0",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/post.php",
+  "line": 147,
+  "code": "if ( empty( $_POST[ 'obj_id' ] ) || empty( $_POST[ 'meta_key' ] ) ) die( -1 );",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/post.php\n+++ b/lib/post.php\n@@ -147 +147 @@\n+\t\t\t// FIX: esc_html( $_POST[ 'obj_id' ] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\tif ( empty( $_POST[ 'obj_id' ] ) || empty( $_POST[ 'meta_key' ] ) ) die( -1 );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a174bbf27a92f4989328349d9b96d4e63d86c7f9c3c661d6906014aa9bc17be4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:30:55.301319+00:00",
+  "updated_at": "2026-07-25T12:39:57.774870+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:39:57.774885+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The AJAX handler returns unless SucomUtilWP::doing_ajax(), then calls check_ajax_referer(JSMSPM_NONCE_NAME, '_ajax_nonce', true) and die(-1)s on a missing obj_id / meta_key (:143-147)."
+    }
+  ],
+  "manual_review": "The AJAX handler returns unless SucomUtilWP::doing_ajax(), then calls check_ajax_referer(JSMSPM_NONCE_NAME, '_ajax_nonce', true) and die(-1)s on a missing obj_id / meta_key (:143-147)."
+}

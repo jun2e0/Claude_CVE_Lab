@@ -1,0 +1,60 @@
+{
+  "id": "50f98f6af119a92b",
+  "target": "miniorange-oauth-20-server",
+  "version": "6.2.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "errorlogs/class-mo-oauth-server-debug.php",
+  "line": 38,
+  "code": "$message       = '[ ' . $time . ' UTC]: ' . print_r( $message, true ) . PHP_EOL; //phpcs:ignore -- This is in debug logs.",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $message)]: taint reaches print_r",
+  "diff": "--- a/errorlogs/class-mo-oauth-server-debug.php\n+++ b/errorlogs/class-mo-oauth-server-debug.php\n@@ -38 +38 @@\n+// FIX: esc_html( $message )   /* or esc_attr / wp_kses_post depending on context */\n $message       = '[ ' . $time . ' UTC]: ' . print_r( $message, true ) . PHP_EOL; //phpcs:ignore -- This is in debug logs.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $message)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9c2704b6a1383a17e87e95b463816432f6d687eb03569b1e9b44f8c08b7a7015",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:29:05.211538+00:00",
+  "updated_at": "2026-07-25T12:39:49.517964+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:39:49.517978+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "print_r($message) is written to the plugin's own log FILE via error_log(..., 3, $file_location), not echoed to a page; the log directory is created with MO_OAuth_Server_File_Protection::mo_oauth_server_create_protection_files() which drops .htaccess / index protection. Log-write FP class."
+    }
+  ],
+  "manual_review": "print_r($message) is written to the plugin's own log FILE via error_log(..., 3, $file_location), not echoed to a page; the log directory is created with MO_OAuth_Server_File_Protection::mo_oauth_server_create_protection_files() which drops .htaccess / index protection. Log-write FP class."
+}

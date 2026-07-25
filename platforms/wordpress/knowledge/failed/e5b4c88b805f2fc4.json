@@ -1,0 +1,60 @@
+{
+  "id": "e5b4c88b805f2fc4",
+  "target": "clearfy",
+  "version": "2.4.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "components/cache/includes/helpers.php",
+  "line": 405,
+  "code": "@unlink($path . \"wp-content/wp-cache-config.php\");",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/components/cache/includes/helpers.php\n+++ b/components/cache/includes/helpers.php\n@@ -405 +405 @@\n+\t\t\t// FIX: sanitize_file_name( basename( $path ) ) + base-dir containment check\n \t\t\t@unlink($path . \"wp-content/wp-cache-config.php\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99537deffca810821f5fbb0c47e85b3515860ed525e3ae11f3a11fb0fef5db95",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:22:09.200417+00:00",
+  "updated_at": "2026-07-25T12:40:35.764090+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:40:35.764164+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Cache maintenance helpers, none of which take request input. singleDeleteCache() is called only from components/cache/includes/cache.php:49/58/66 as singleDeleteCache(false, $post->ID) on post transition hooks, so the value interpolated into the term_relationships query at :717 is a real post object's ID, not a parameter. delete_cache_of_term() derives $path from the term's own permalink, and modifyHtaccess() is invoked from the admin boot / performance screen (admin/boot.php:104, class-pages-performance-cache.php:321) with the site root path. The unlink/file_put_contents targets are the plugin's own cache tree and the site .htaccess."
+    }
+  ],
+  "manual_review": "Cache maintenance helpers, none of which take request input. singleDeleteCache() is called only from components/cache/includes/cache.php:49/58/66 as singleDeleteCache(false, $post->ID) on post transition hooks, so the value interpolated into the term_relationships query at :717 is a real post object's ID, not a parameter. delete_cache_of_term() derives $path from the term's own permalink, and modifyHtaccess() is invoked from the admin boot / performance screen (admin/boot.php:104, class-pages-performance-cache.php:321) with the site root path. The unlink/file_put_contents targets are the plugin's own cache tree and the site .htaccess."
+}

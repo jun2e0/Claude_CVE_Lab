@@ -1,0 +1,61 @@
+{
+  "id": "55b07710e4c72dbd",
+  "target": "geeky-bot",
+  "version": "2.0.0-beta.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Admin/Menu.php",
+  "line": 1019,
+  "code": "<div class=\"notice <?php echo !empty($_GET['gb_knowledge_failed']) ? 'notice-warning' : 'notice-success'; ?> is-dismissible\"><p>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/Admin/Menu.php\n+++ b/includes/Admin/Menu.php\n@@ -1019 +1019 @@\n+                // FIX: esc_html( $_GET['gb_knowledge_failed'] )   /* or esc_attr / wp_kses_post depending on context */\n                 <div class=\"notice <?php echo !empty($_GET['gb_knowledge_failed']) ? 'notice-warning' : 'notice-success'; ?> is-dismissible\"><p>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33e71a290fdd3ce5620add290fe83c2f40c1e610b5ad7503579164f369d25bfe",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:18:30.977070+00:00",
+  "updated_at": "2026-07-25T12:39:54.076893+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:39:54.076907+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The notice block prints only absint()'d counters from $_GET and a CSS class chosen by a boolean test; every string is wrapped in esc_html__ / printf with %d placeholders, on an admin screen."
+    }
+  ],
+  "manual_review": "The notice block prints only absint()'d counters from $_GET and a CSS class chosen by a boolean test; every string is wrapped in esc_html__ / printf with %d placeholders, on an admin screen."
+}

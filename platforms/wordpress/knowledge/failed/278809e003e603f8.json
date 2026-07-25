@@ -1,0 +1,58 @@
+{
+  "id": "278809e003e603f8",
+  "target": "clearfy",
+  "version": "2.4.3",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "components/cache/includes/todo_cdn.php",
+  "line": 268,
+  "code": "$response = wp_remote_get($_GET[\"url\"], array('timeout' => 20, 'user-agent' => \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:64.0) Gecko/20100101 Firefox/64.0\"));",
+  "source": "$_GET",
+  "sink": "wp_remote",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/components/cache/includes/todo_cdn.php\n+++ b/components/cache/includes/todo_cdn.php\n@@ -268 +268 @@\n+\t\t\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t\t\t$response = wp_remote_get($_GET[\"url\"], array('timeout' => 20, 'user-agent' => \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:64.0) Gecko/20100101 Firefox/64.0\"));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99537deffca810821f5fbb0c47e85b3515860ed525e3ae11f3a11fb0fef5db95",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:22:09.178045+00:00",
+  "updated_at": "2026-07-25T12:22:09.178061+00:00",
+  "attempts": 1,
+  "history": []
+}

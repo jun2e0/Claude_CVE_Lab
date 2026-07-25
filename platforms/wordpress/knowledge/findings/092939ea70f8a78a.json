@@ -1,0 +1,50 @@
+{
+  "id": "092939ea70f8a78a",
+  "target": "th-product-compare",
+  "version": "1.4.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:tpcp_compare_reset_data",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "admin/back/init.php",
+  "line": 10,
+  "code": "wp_ajax_tpcp_compare_reset_data -> reset()",
+  "source": "",
+  "sink": "authed-ajax:tpcp_compare_reset_data",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax reset() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax reset() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0c836c8229dd074eff28b8ad994720d54feef38e0d51b4e0ca161d7f7fc486ba",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:26:06.276917+00:00",
+  "updated_at": "2026-07-25T12:39:29.308323+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:39:29.308312+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL but low impact, kept as Candidate. admin/back/init.php:10 registers wp_ajax_tpcp_compare_reset_data -> reset() (:154), which checks check_user_permission() but does NOT call check_ajax_referer - the sibling save() (:64-67) does verify check_ajax_referer('tpcp_plugin_nonce'), so the omission is inconsistent within the same class. An Editor or Administrator lured to an attacker page therefore has delete_option('th_compare_option') executed (CWE-352), wiping the compare widget's configuration. Below the submission bar: it needs Editor+ (Patchstack's form hard-blocks Editor and above, and the destroyed data is one non-sensitive widget option), the effect is recoverable by re-saving settings, and it requires user interaction. Separate note on the same file: check_user_permission() matches ROLE NAMES (array_intersect(array('editor','administrator'), $user->roles)) instead of a capability. That is fragile - it ignores custom roles that legitimately hold manage_options - but it fails CLOSED, so it is not a privilege bypass."
+    }
+  ],
+  "manual_review": "REAL but low impact, kept as Candidate. admin/back/init.php:10 registers wp_ajax_tpcp_compare_reset_data -> reset() (:154), which checks check_user_permission() but does NOT call check_ajax_referer - the sibling save() (:64-67) does verify check_ajax_referer('tpcp_plugin_nonce'), so the omission is inconsistent within the same class. An Editor or Administrator lured to an attacker page therefore has delete_option('th_compare_option') executed (CWE-352), wiping the compare widget's configuration. Below the submission bar: it needs Editor+ (Patchstack's form hard-blocks Editor and above, and the destroyed data is one non-sensitive widget option), the effect is recoverable by re-saving settings, and it requires user interaction. Separate note on the same file: check_user_permission() matches ROLE NAMES (array_intersect(array('editor','administrator'), $user->roles)) instead of a capability. That is fragile - it ignores custom roles that legitimately hold manage_options - but it fails CLOSED, so it is not a privilege bypass."
+}

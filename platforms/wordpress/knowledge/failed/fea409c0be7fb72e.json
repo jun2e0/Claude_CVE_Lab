@@ -1,0 +1,60 @@
+{
+  "id": "fea409c0be7fb72e",
+  "target": "wp-downloadmanager",
+  "version": "1.69.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "wp-downloadmanager.php",
+  "line": 522,
+  "code": "$categories = $wpdb->get_results(\"SELECT file_category, COUNT(file_id) as category_files, SUM(file_size) category_size, SUM(file_hits) as category_hits FROM $wpdb->downloads WHERE 1=1 $category_sql $search_sql AND file_permission != -2 GROUP BY file_category\");",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-downloadmanager.php\n+++ b/wp-downloadmanager.php\n@@ -522 +522 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $categories )   /* never interpolate raw */\n $categories = $wpdb->get_results(\"SELECT file_category, COUNT(file_id) as category_files, SUM(file_size) category_size, SUM(file_hits) as category_hits FROM $wpdb->downloads WHERE 1=1 $category_sql $search_sql AND file_permission != -2 GROUP BY file_category\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c1e7aaa524de4b251685343881fc29227079d2639b524ed1362ac3b54d786262",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T12:20:20.701506+00:00",
+  "updated_at": "2026-07-25T12:40:40.601784+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-25T12:40:40.601800+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "These two hits are in downloads_page(), the PUBLIC download listing, so the authorization argument does not apply - they were checked on their own terms and hold. Every request value reaching the SQL is neutralised at :489-492: dl_cat and dl_page are (int) cast, and dl_search goes through strip_tags(addslashes(trim(...))) before being interpolated into the quoted LIKE('%...%') context, so the quote cannot be escaped on a utf8mb4 connection. The ORDER BY / LIMIT tokens come from get_option('download_sort'), an admin setting, not the request. The unauthenticated download_file() handler (template_redirect, :162) is likewise clean: dl_id is (int) cast and dl_name is addslashes()'d into a double-quoted comparison. NOTE for the round report - a real code smell found here that is NOT a submittable bug: download_search_highlight() (:424-428) interpolates the user's search term into a preg_replace PATTERN. On PHP 7+ the /e modifier is gone, and the code appends a trailing '\\w*/i' so a closing-delimiter injection always yields an invalid modifier string rather than a usable pattern; the worst outcome is a PCRE warning or backtracking on short DB-sourced subjects."
+    }
+  ],
+  "manual_review": "These two hits are in downloads_page(), the PUBLIC download listing, so the authorization argument does not apply - they were checked on their own terms and hold. Every request value reaching the SQL is neutralised at :489-492: dl_cat and dl_page are (int) cast, and dl_search goes through strip_tags(addslashes(trim(...))) before being interpolated into the quoted LIKE('%...%') context, so the quote cannot be escaped on a utf8mb4 connection. The ORDER BY / LIMIT tokens come from get_option('download_sort'), an admin setting, not the request. The unauthenticated download_file() handler (template_redirect, :162) is likewise clean: dl_id is (int) cast and dl_name is addslashes()'d into a double-quoted comparison. NOTE for the round report - a real code smell found here that is NOT a submittable bug: download_search_highlight() (:424-428) interpolates the user's search term into a preg_replace PATTERN. On PHP 7+ the /e modifier is gone, and the code appends a trailing '\\w*/i' so a closing-delimiter injection always yields an invalid modifier string rather than a usable pattern; the worst outcome is a PCRE warning or backtracking on short DB-sourced subjects."
+}
