@@ -34,6 +34,17 @@ poc/
 | **submit.md** | **영문 본문 + 한글(KO) 병기** | Patchstack/WPScan 제출용(영문 표준) |
 | **poc.py** (코드/주석) | **영문** | 코드 |
 
+> ⚠ **PoC 폴더를 만들기 전에 이 문서를 처음부터 다시 읽어라 (2026-07-26 R55, 사용자 지적).**
+> R55 `profit-products-tables-for-woocommerce` 건에서 내가 이 문서를 안 보고 기억으로 써서 **4개 파일 중
+> 3개를 규격에서 벗어나게** 만들었다:
+> - `VERIFY.md` — **한글 + §3-1 의 9단계 고정 구조**여야 하는데 영문 자유서술로 씀
+> - `helper.php` — **`?rt_<slug>_verify=1` 버튼 페이지 mu-plugin**(상태 🟢/🔴 + ①공격/②확인/리셋)이어야
+>   하는데 `wp eval-file` 용 셋업 스크립트로 씀
+> - `submit.md` — 섹션 순서가 **A=PATCHSTACK, B=WPSCAN** 고정인데 뒤집어 씀 + `## 0. Shared facts` 표 누락
+>   + OWASP class 를 `A01:` 형식으로 씀(실제 값은 `A1: …`) + **type 에 `Missing Authorization` 을 씀 —
+>   그 값은 Patchstack 드롭다운에 아예 없다**(§3-3 에 이미 경고돼 있던 바로 그 실수를 반복).
+> 규격은 전부 이 문서 안에 이미 적혀 있었다. **기억으로 쓰지 말고 §2·§3 을 그때그때 열어서 대조할 것.**
+
 ## 3. 각 파일 양식
 
 ### 3-1. VERIFY.md — "직접 확인 가이드" (한글, 아래 9단계 고정)
