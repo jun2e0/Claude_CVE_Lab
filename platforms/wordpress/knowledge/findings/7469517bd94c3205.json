@@ -1,0 +1,45 @@
+{
+  "id": "7469517bd94c3205",
+  "target": "wp-easy-pay",
+  "version": "4.5.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via Square customers->cards->delete",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "modules/payments/payment-helper-functions.php",
+  "line": 999,
+  "code": "function wpep_delete_cof(){ wpep_require_payment_post_nonce(); $square_customer_id=$post['customer_id']; $card_on_file=str_replace('doc:','ccof:',$post['card_on_file']); $api_client->customers->cards->delete(customerId,cardId); }",
+  "source": "$_POST['customer_id'],$_POST['card_on_file'] (nopriv)",
+  "sink": "Square customers->cards->delete",
+  "guards": [
+    "public_frontend_nonce(payment_nonce)"
+  ],
+  "engines": [
+    "manual",
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Unauthenticated BAC / IDOR against the merchant's Square customers. nopriv AJAX 'wpep_delete_cof' (payment-helper-functions.php:1028/1029) gated only by the public payment_nonce reads attacker-supplied customer_id + card_on_file and calls the merchant Square client customers->cards->delete() with NO ownership check -> a logged-out attacker can delete ANY stored card of ANY of the merchant's customers. CONDITIONAL: requires knowing valid opaque Square customerId/cardId (not sequentially enumerable) and a configured live Square gateway; not dynamically confirmed in the lab (no live Square creds). Same public nonce also lets wpep_payment_request read $_POST['amount'] verbatim (client-controlled charge amount = price tampering) and update_option('cof_to_use'/'customer_id_to_use',...) unauthenticated.",
+  "diff": "--- a/modules/payments/payment-helper-functions.php\n+++ b/modules/payments/payment-helper-functions.php\n@@ wpep_delete_cof() @@\n+    // A public payment nonce is not authorization. Require login + verify the card\n+    // belongs to the current user before deleting.\n+    if ( ! is_user_logged_in() ) { wp_die(); }\n+    $owned = (array) get_user_meta( get_current_user_id(), 'wpep_square_customer_cof', true );\n+    // ... assert $card_on_file is within $owned before delete ...\n",
+  "verification": [
+    {
+      "method": "manual_review",
+      "result": "candidate",
+      "detail": "unauth nonce-only; needs opaque Square ids + live gateway; not dyn-confirmed"
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual.unauth-cof-delete-idor",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:49:01.688103+00:00",
+  "updated_at": "2026-07-26T06:49:01.688103+00:00",
+  "attempts": 1,
+  "history": []
+}

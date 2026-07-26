@@ -1,0 +1,50 @@
+{
+  "id": "a3acbb1b4c781db6",
+  "target": "wp-easy-pay",
+  "version": "4.5.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpep_delete_confirm",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpep-setup.php",
+  "line": 30,
+  "code": "wp_ajax_wpep_delete_confirm -> funct_wpep_delete_confirm()",
+  "source": "",
+  "sink": "authed-ajax:wpep_delete_confirm",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax funct_wpep_delete_confirm() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax funct_wpep_delete_confirm() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1295c300fe830884f89441ed55286683dab16e6850c1e42aa40b964764e66041",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T06:31:12.077916+00:00",
+  "updated_at": "2026-07-26T06:49:03.640113+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:49:03.640113+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not BAC. funct_wpep_delete_confirm/_draft_confirm/_restore_confirm all call wpep_ajax_get_valid_payment_form($cap) (wpep-setup.php:1644) which does wpep_ajax_verify_global_nonce() + asserts post_type==wp_easy_pay + current_user_can($cap,$form_id) (delete_post/edit_post/publish_post). engine4 flagged missing cap because it could not follow the helper. Properly guarded."
+    }
+  ],
+  "manual_review": "Not BAC. funct_wpep_delete_confirm/_draft_confirm/_restore_confirm all call wpep_ajax_get_valid_payment_form($cap) (wpep-setup.php:1644) which does wpep_ajax_verify_global_nonce() + asserts post_type==wp_easy_pay + current_user_can($cap,$form_id) (delete_post/edit_post/publish_post). engine4 flagged missing cap because it could not follow the helper. Properly guarded."
+}

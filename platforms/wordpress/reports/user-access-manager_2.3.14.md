@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `user-access-manager` v2.3.14
 
-- Generated: 2026-07-22 08:56:39Z
+- Generated: 2026-07-26 06:32:29Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6c7c0e0c077c3c8e51a84e9229c2e73e5f5eedc234b4b53dfa0011d6bf1094e3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `audio-player-block` v1.6.2
 
-- Generated: 2026-07-26 03:00:44Z
+- Generated: 2026-07-26 06:26:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2f86e4d336798e71b6720afdb6a3b27d510104f2f7b62cb2c4ab5f9f981c8ca1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-post-widget` v3.4.3
 
-- Generated: 2026-07-23 04:12:50Z
+- Generated: 2026-07-26 06:27:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ac3632e42182073c39ddd6691ecbf4d3fe0752e942c30efe0da22051cecae4ca`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

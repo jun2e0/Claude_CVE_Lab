@@ -1,0 +1,85 @@
+{
+  "id": "a3f01d0f29a1ff52",
+  "target": "wp-easy-pay",
+  "version": "4.5.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_handle_upload",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/payments/square-payments.php",
+  "line": 73,
+  "code": "function wpep_file_upload(){ if(!wpep_verify_payment_post_nonce()){...} ... $files=$_FILES['file']; wp_handle_upload($uploadedfile, ['test_form'=>false]); } // nopriv, gated only by public payment_nonce",
+  "source": "$_FILES['file'] (nopriv) gated only by public payment_nonce",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "public_frontend_nonce(payment_nonce)"
+  ],
+  "engines": [
+    "manual",
+    "authz"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated file upload. nopriv AJAX 'wpep_file_upload' (square-payments.php:16/17 -> function :73) is reachable by logged-out users; the ONLY gate is wpep_verify_payment_post_nonce() = wp_verify_nonce($_POST['wpep_payment_nonce'],'payment_nonce'). That nonce is minted for EVERY frontend visitor and rendered in the public payment form (form-render-shortcode.php:407 wp_localize_script wpep_local_vars.wpep_payment_nonce; views/frontend/parent-view.php:267 & popup-form.php:194 hidden input name=wpep_payment_nonce). A WordPress nonce is a CSRF token, not authorization -> a logged-out attacker scrapes it from any published [wpep-form] page and invokes wp_handle_upload($_FILES['file'],['test_form'=>false]) with NO capability/ownership check and NO binding to an actual payment/form submission. Restricted to WordPress default-allowed MIME types (no upload_mimes filter adds svg/html/php) -> NOT RCE and NOT stored XSS; impact is unauthenticated storage abuse / disk exhaustion (DoS) and arbitrary file hosting on the victim domain (phishing/malware under the site's TLS/trust). The shortcode gates render on is_ssl()+configured Square token, i.e. the normal HTTPS payment deployment; on such sites the nonce is publicly present.",
+  "diff": "--- a/modules/payments/square-payments.php\n+++ b/modules/payments/square-payments.php\n@@ wpep_file_upload() @@\n+    // A public CSRF nonce is not authorization. Bind uploads to an authenticated\n+    // context or a validated in-progress form submission, rate-limit, and restrict types.\n     if ( ! wpep_verify_payment_post_nonce() ) { wp_die(...); }\n+    $overrides = array( 'test_form' => false, 'mimes' => array(\n+        'jpg|jpeg|jpe' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif',\n+        'pdf' => 'application/pdf' ) ); // allowlist only what the form actually needs\n-    $upload_overrides = array( 'test_form' => false );\n+    $upload_overrides = $overrides;\n",
+  "verification": [
+    {
+      "method": "engine3_manual_dynamic",
+      "result": "confirmed",
+      "detail": "Anonymous (no cookies): scraped wpep_payment_nonce=09da18383b from public [wpep-form] page 15; POST admin-ajax.php action=wpep_file_upload -> .txt and .jpg ACCEPTED (uploaded_file_url=/wp-content/uploads/2026/07/rt_proof.txt, publicly retrievable); .php/.svg/.html REJECTED ('not allowed to upload this file type') -> mime-restricted, no RCE/XSS."
+    },
+    {
+      "verdict": "confirmed",
+      "class": "broken_access_control",
+      "method": "engine3_manual_dynamic",
+      "evidence": "wp-easy-pay 4.5.3, WP 7.0.1, PHP 8.3. Published [wpep-form id=14] on page 15 (HTTPS-shimmed lab). Anonymous GET scraped name=wpep_payment_nonce value=09da18383b. Anonymous multipart POST admin-ajax.php action=wpep_file_upload: rt_proof.txt -> uploaded_file_url=/wp-content/uploads/2026/07/rt_proof.txt (retrievable); GIF accepted; .php/.svg/.html REJECTED (not allowed file type). No cookies -> unauthenticated. Mime-restricted.",
+      "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L ~5.4",
+      "at": "2026-07-26"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "broken_access_control",
+    "method": "engine3_manual_dynamic",
+    "evidence": "wp-easy-pay 4.5.3, WP 7.0.1, PHP 8.3. Published [wpep-form id=14] on page 15 (HTTPS-shimmed lab). Anonymous GET scraped name=wpep_payment_nonce value=09da18383b. Anonymous multipart POST admin-ajax.php action=wpep_file_upload: rt_proof.txt -> uploaded_file_url=/wp-content/uploads/2026/07/rt_proof.txt (retrievable); GIF accepted; .php/.svg/.html REJECTED (not allowed file type). No cookies -> unauthenticated. Mime-restricted.",
+    "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L ~5.4",
+    "at": "2026-07-26"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual.unauth-file-upload-payment-nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:49:00.946148+00:00",
+  "updated_at": "2026-07-26T06:52:14.495280+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T06:49:59.994829+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "wp-easy-pay 4.5.3, WP 7.0.1, PHP 8.3. Published [wpep-form id=14] on page 15 (HTTPS-shimmed lab). Anonymous GET scraped name=wpep_payment_nonce value=09da18383b. Anonymous multipart POST admin-ajax.php action=wpep_file_upload: rt_proof.txt -> uploaded_file_url=/wp-content/uploads/2026/07/rt_proof.txt (retrievable); GIF accepted; .php/.svg/.html REJECTED (not allowed file type). No cookies -> unauthenticated. Mime-restricted."
+    },
+    {
+      "at": "2026-07-26T06:52:14.495280+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Quick-flag was a CWE-862 collision with CVE-2026-12738, NOT a duplicate. All 3 known wp-easy-pay CVEs are different endpoints: CVE-2026-12738 (funct_wpep_draft_confirm authz bypass, subscriber+, set posts to draft, <=4.5.0, PATCHED in 4.5.1 by adding wpep_ajax_get_valid_payment_form() current_user_can gate - verified present in 4.5.3); CVE-2024-5861 (wpep_square_disconnect missing cap, <=4.2.3); CVE-2021-4411 (wpep_download_transaction_in_excel CSRF, <=3.2.3). My finding is unauthenticated wpep_file_upload (square-payments.php:73, nopriv, gated only by public payment_nonce) -> wp_handle_upload; distinct function, unauth (not subscriber+), file-upload impact, present in 4.5.3 (latest). No advisory matches. Vendor is actively patching authz (4.5.1), so human confirmation required before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T06:52:14.495280+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Quick-flag was a CWE-862 collision with CVE-2026-12738, NOT a duplicate. All 3 known wp-easy-pay CVEs are different endpoints: CVE-2026-12738 (funct_wpep_draft_confirm authz bypass, subscriber+, set posts to draft, <=4.5.0, PATCHED in 4.5.1 by adding wpep_ajax_get_valid_payment_form() current_user_can gate - verified present in 4.5.3); CVE-2024-5861 (wpep_square_disconnect missing cap, <=4.2.3); CVE-2021-4411 (wpep_download_transaction_in_excel CSRF, <=3.2.3). My finding is unauthenticated wpep_file_upload (square-payments.php:73, nopriv, gated only by public payment_nonce) -> wp_handle_upload; distinct function, unauth (not subscriber+), file-upload impact, present in 4.5.3 (latest). No advisory matches. Vendor is actively patching authz (4.5.1), so human confirmation required before submission.",
+    "candidates": []
+  }
+}

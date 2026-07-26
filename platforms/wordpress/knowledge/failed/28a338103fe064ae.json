@@ -1,0 +1,52 @@
+{
+  "id": "28a338103fe064ae",
+  "target": "woo-postnl",
+  "version": "5.9.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:postnl_send_smart_return_email",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Order/Single.php",
+  "line": 48,
+  "code": "wp_ajax_postnl_send_smart_return_email -> postnl_send_smart_return_email()",
+  "source": "",
+  "sink": "authed-ajax:postnl_send_smart_return_email",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax postnl_send_smart_return_email() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax postnl_send_smart_return_email() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2be69b5d3fa5ce374d48552d9089ab6b281dbd00ac9d50002266b5a38dc99347",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T06:33:00.796239+00:00",
+  "updated_at": "2026-07-26T06:57:05.781880+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:57:05.781880+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not unauth BAC. postnl_send_smart_return_email (and sibling order handlers) are nopriv-registered but gated by wp_verify_nonce($_POST['security'],'postnl_send_smart_return_email') / check_ajax_referer('create-postnl-label',...); those nonces are minted only on the admin order-edit meta box, so a guest cannot obtain them. Nonce holds. FP."
+    }
+  ],
+  "manual_review": "Not unauth BAC. postnl_send_smart_return_email (and sibling order handlers) are nopriv-registered but gated by wp_verify_nonce($_POST['security'],'postnl_send_smart_return_email') / check_ajax_referer('create-postnl-label',...); those nonces are minted only on the admin order-edit meta box, so a guest cannot obtain them. Nonce holds. FP."
+}

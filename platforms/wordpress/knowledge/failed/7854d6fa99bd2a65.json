@@ -1,0 +1,52 @@
+{
+  "id": "7854d6fa99bd2a65",
+  "target": "wp-easy-pay",
+  "version": "4.5.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpep_reset_donation_goal",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpep-setup.php",
+  "line": 26,
+  "code": "wp_ajax_wpep_reset_donation_goal -> wpep_reset_donation_goal()",
+  "source": "",
+  "sink": "authed-ajax:wpep_reset_donation_goal",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpep_reset_donation_goal() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpep_reset_donation_goal() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1295c300fe830884f89441ed55286683dab16e6850c1e42aa40b964764e66041",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T06:31:12.054783+00:00",
+  "updated_at": "2026-07-26T06:57:08.331296+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:57:08.331296+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Low, not VDP. wpep_reset_donation_goal is wp_ajax_ only (authed), nonce-gated (donation-goal-nonce), no cap check -> a logged-in holder of that nonce can update_post_meta($form_id,'wpep_donation_goal_achieved',0) on an arbitrary post id. Impact is a single boolean flag on the plugin's own feature (cross-object but non-destructive); the nonce is minted only in admin donation UI. Not VDP-worthy."
+    }
+  ],
+  "manual_review": "Low, not VDP. wpep_reset_donation_goal is wp_ajax_ only (authed), nonce-gated (donation-goal-nonce), no cap check -> a logged-in holder of that nonce can update_post_meta($form_id,'wpep_donation_goal_achieved',0) on an arbitrary post id. Impact is a single boolean flag on the plugin's own feature (cross-object but non-destructive); the nonce is minted only in admin donation UI. Not VDP-worthy."
+}
