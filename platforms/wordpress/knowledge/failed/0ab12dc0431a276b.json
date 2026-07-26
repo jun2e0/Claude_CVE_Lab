@@ -1,0 +1,52 @@
+{
+  "id": "0ab12dc0431a276b",
+  "target": "cf-geoplugin",
+  "version": "8.9.7",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "inc/classes/Utilities.php",
+  "line": 696,
+  "code": "return wp_redirect($location, $status, CFGP_NAME); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External redirects are supported for validated URLs in this branch.",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/inc/classes/Utilities.php\n+++ b/inc/classes/Utilities.php\n@@ -696 +696 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $location, home_url() ) )\n return wp_redirect($location, $status, CFGP_NAME); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External redirects are supported for validated URLs in this branch.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "97c6a24c7fd4751a76da0204638ebf467bab8d59bcc2a6b1585a13a8c74d906b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:03:54.473218+00:00",
+  "updated_at": "2026-07-26T15:03:54.473228+00:00",
+  "attempts": 1,
+  "history": []
+}

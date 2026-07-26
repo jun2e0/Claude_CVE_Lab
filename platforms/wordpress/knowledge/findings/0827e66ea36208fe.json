@@ -1,0 +1,74 @@
+{
+  "id": "0827e66ea36208fe",
+  "target": "wp-migration-duplicator",
+  "version": "1.5.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wp_mgdp_populate_feedback",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-wp-migration-duplicator-admin.php",
+  "line": 469,
+  "code": "add_action('wp_ajax_wp_mgdp_populate_feedback', ...) -> wp_mgdp_populate_feedback(): get_attached_file(sanitize_text_field($_POST['file'])) -> wp_mail(...)",
+  "source": "$_POST['file']",
+  "sink": "authed-ajax:wp_mgdp_populate_feedback",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "entry=authed-ajax. Manual F-1 sweep of the plugin's own guard wrapper Wp_Migration_Duplicator_Security_Helper::check_write_access() (logged-in + nonce + manage_options): 18 of 22 entry points call it, 4 do not. wp_mgdp_populate_feedback() has no capability and no nonce check, so any authenticated subscriber can make the site wp_mail() an ARBITRARY attachment (get_attached_file($_POST['file']), including private/unattached media) plus attacker-controlled body text to the hardcoded vendor address support@webtoffee.com. Also unguarded: mgdp_plugin_file_tree (leaks the configured exclude/server path list), mgdp_get_file_size (recursive WP_CONTENT_DIR walk + SHOW TABLE STATUS from a subscriber; $_POST['data']['exclude'] is concatenated onto WP_CONTENT_DIR with only sanitize_text_field, which does not strip ../), and wt-mgdp_submit_feature. Same enabler and same one-line fix -> ONE defect per F-2.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-manual",
+      "evidence": "Subscriber (uid 37, role subscriber) POST admin-ajax.php action=wp_mgdp_populate_feedback&email=attacker@evil.test&message=pwned&file=135 -> HTTP 200 {\"success\":true}. Mailhog captured a mail To: support@webtoffee.com carrying attachment rt-private-secret.txt whose base64 body decodes to the private file's real bytes. Logged-out baseline for the same action returns 0 / HTTP 400, so the boundary is authenticated-subscriber (PR:L), NOT unauthenticated. mgdp_plugin_file_tree and wt-mgdp_submit_feature also returned success:true as the same subscriber.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-manual",
+    "evidence": "Subscriber (uid 37, role subscriber) POST admin-ajax.php action=wp_mgdp_populate_feedback&email=attacker@evil.test&message=pwned&file=135 -> HTTP 200 {\"success\":true}. Mailhog captured a mail To: support@webtoffee.com carrying attachment rt-private-secret.txt whose base64 body decodes to the private file's real bytes. Logged-out baseline for the same action returns 0 / HTTP 400, so the boundary is authenticated-subscriber (PR:L), NOT unauthenticated. mgdp_plugin_file_tree and wt-mgdp_submit_feature also returned success:true as the same subscriber.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T15:17:49.951002+00:00",
+  "updated_at": "2026-07-26T15:19:46.164821+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T15:17:49.973259+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber (uid 37, role subscriber) POST admin-ajax.php action=wp_mgdp_populate_feedback&email=attacker@evil.test&message=pwned&file=135 -> HTTP 200 {\"success\":true}. Mailhog captured a mail To: support@webtoffee.com carrying attachment rt-private-secret.txt whose base64 body decodes to the private file's real bytes. Logged-out baseline for the same action returns 0 / HTTP 400, so the boundary is authenticated-subscriber (PR:L), NOT unauthenticated. mgdp_plugin_file_tree and wt-mgdp_submit_feature also returned success:true as the same subscriber."
+    },
+    {
+      "at": "2026-07-26T15:19:46.164825+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Compared 1.4.1 (the version CVE-2023-45636 lists; CWE-862 Missing Authorization, WebToffee) against 1.5.9 with a transitive guard sweep of the plugin's own wrapper Wp_Migration_Duplicator_Security_Helper::check_write_access(). 1.4.1 had 9 AJAX handlers reaching NO capability/nonce check; 1.5.9 has 4. The vendor fixed the five state-changing ones (mgdp_plugin_save_settings, mgdp_plugin_save_schedule, mgdp_plugin_save_import_settings, wp_mgdp_populate_popup, wp_mgdp_test_ftp_ajax) and left four untouched: wp_mgdp_populate_feedback, mgdp_plugin_file_tree, mgdp_get_file_size, wt-mgdp_submit_feature. wp_mgdp_populate_feedback() is byte-identical between 1.4.1 and 1.5.9 except for the mail subject string - same get_attached_file(sanitize_text_field(POST file)) -> wp_mail() with no capability and no nonce. So this is NOT an independent new bug: it is the unfixed remainder of CVE-2023-45636 and must be submitted as an INCOMPLETE FIX citing that CVE (protocol F-3 step 3). The second NVD hit CVE-2025-24651 is CWE-532 log disclosure at ~1.5.3 - a different defect, not a conflict."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T15:19:46.164805+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2023-45636",
+    "evidence": "Compared 1.4.1 (the version CVE-2023-45636 lists; CWE-862 Missing Authorization, WebToffee) against 1.5.9 with a transitive guard sweep of the plugin's own wrapper Wp_Migration_Duplicator_Security_Helper::check_write_access(). 1.4.1 had 9 AJAX handlers reaching NO capability/nonce check; 1.5.9 has 4. The vendor fixed the five state-changing ones (mgdp_plugin_save_settings, mgdp_plugin_save_schedule, mgdp_plugin_save_import_settings, wp_mgdp_populate_popup, wp_mgdp_test_ftp_ajax) and left four untouched: wp_mgdp_populate_feedback, mgdp_plugin_file_tree, mgdp_get_file_size, wt-mgdp_submit_feature. wp_mgdp_populate_feedback() is byte-identical between 1.4.1 and 1.5.9 except for the mail subject string - same get_attached_file(sanitize_text_field(POST file)) -> wp_mail() with no capability and no nonce. So this is NOT an independent new bug: it is the unfixed remainder of CVE-2023-45636 and must be submitted as an INCOMPLETE FIX citing that CVE (protocol F-3 step 3). The second NVD hit CVE-2025-24651 is CWE-532 log disclosure at ~1.5.3 - a different defect, not a conflict.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2023-45636"
+}

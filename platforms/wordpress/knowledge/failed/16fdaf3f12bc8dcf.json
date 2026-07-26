@@ -1,0 +1,60 @@
+{
+  "id": "16fdaf3f12bc8dcf",
+  "target": "wp-migration-duplicator",
+  "version": "1.5.9",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "admin/modules/export/export.php",
+  "line": 423,
+  "code": "$ffp = fopen(Wp_Migration_Duplicator::$backup_dir . '/path_details'.$this->export_id.md5($backup_file_name).'.json', \"w\"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/modules/export/export.php\n+++ b/admin/modules/export/export.php\n@@ -423 +423 @@\n+// FIX: use an allowlist; validate_file($ffp) and restrict to a known base dir\n $ffp = fopen(Wp_Migration_Duplicator::$backup_dir . '/path_details'.$this->export_id.md5($backup_file_name).'.json', \"w\"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa0c25b1fa84191b607e5a991a56ad666afc9376fc45e1b38c6ba61e54ac2d48",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:00:25.175595+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Import/export/backup file sinks are all reached through the plugin's own guard Wp_Migration_Duplicator_Security_Helper::check_write_access() (is_user_logged_in + wp_verify_nonce + current_user_can('manage_options')), verified by reading the wrapper and sweeping all 22 entry points. The 4 handlers that genuinely BYPASS that wrapper are tracked separately as confirmed finding 0827e66ea36208fe (incomplete fix of CVE-2023-45636); these sink candidates are not those handlers. uninstall-feedback/backups wp_remote_post go to the vendor's hardcoded api_url (no attacker-controlled host)."
+    }
+  ],
+  "manual_review": "Import/export/backup file sinks are all reached through the plugin's own guard Wp_Migration_Duplicator_Security_Helper::check_write_access() (is_user_logged_in + wp_verify_nonce + current_user_can('manage_options')), verified by reading the wrapper and sweeping all 22 entry points. The 4 handlers that genuinely BYPASS that wrapper are tracked separately as confirmed finding 0827e66ea36208fe (incomplete fix of CVE-2023-45636); these sink candidates are not those handlers. uninstall-feedback/backups wp_remote_post go to the vendor's hardcoded api_url (no attacker-controlled host)."
+}

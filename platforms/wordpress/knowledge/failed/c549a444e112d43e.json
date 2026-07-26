@@ -1,0 +1,52 @@
+{
+  "id": "c549a444e112d43e",
+  "target": "logo-showcase-with-slick-slider",
+  "version": "3.3.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:lswss_process_db_migrate",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/lswss-db-upgrade.php",
+  "line": 304,
+  "code": "wp_ajax_lswss_process_db_migrate -> lswss_process_db_migrate()",
+  "source": "",
+  "sink": "authed-ajax:lswss_process_db_migrate",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax lswss_process_db_migrate() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax lswss_process_db_migrate() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "56818b9d37c8b99cc73a1251d28a0d8935fcec6c7a7fb38ccaee8bd0bb9a9e7b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:58:22.198066+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The wpdb->get_var is a literal 'SELECT FOUND_ROWS()'; the surrounding query interpolates only plugin constants ($prefix, $logo_post_type) and passes $limit through ->prepare('%d'). No request-controlled value reaches SQL. The db-upgrade routine is admin-screen only."
+    }
+  ],
+  "manual_review": "The wpdb->get_var is a literal 'SELECT FOUND_ROWS()'; the surrounding query interpolates only plugin constants ($prefix, $logo_post_type) and passes $limit through ->prepare('%d'). No request-controlled value reaches SQL. The db-upgrade routine is admin-screen only."
+}

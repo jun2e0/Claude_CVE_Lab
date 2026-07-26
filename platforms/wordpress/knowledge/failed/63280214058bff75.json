@@ -1,0 +1,60 @@
+{
+  "id": "63280214058bff75",
+  "target": "image-hover-effects-ultimate-visual-composer",
+  "version": "3.0.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Includes/Admin/Pages/Home.php",
+  "line": 84,
+  "code": "echo '<script type=\"text/javascript\"> document.location.href = \"' . $new_slug . '\"; </script>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/Includes/Admin/Pages/Home.php\n+++ b/Includes/Admin/Pages/Home.php\n@@ -84 +84 @@\n+// FIX: esc_html( $new_slug )   /* or esc_attr / wp_kses_post depending on context */\n echo '<script type=\"text/javascript\"> document.location.href = \"' . $new_slug . '\"; </script>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0772fa8b46e787fde9749937dcab69bb2090ed5698926a2d1db270041ced03e8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:59:34.848002+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "manual_import_json() requires wp_verify_nonce('oxilab-flipbox-import') AND current_user_can('upload_files'); file_get_contents reads the PHP-managed $_FILES tmp_name (G-3), and the value echoed into the JS redirect is admin_url(...styleid=$wpdb->insert_id), an integer the caller cannot influence. The nopriv oxiflip_design_css handler absint()s its id and returns CSS built from admin-configured rows via prepared %d queries."
+    }
+  ],
+  "manual_review": "manual_import_json() requires wp_verify_nonce('oxilab-flipbox-import') AND current_user_can('upload_files'); file_get_contents reads the PHP-managed $_FILES tmp_name (G-3), and the value echoed into the JS redirect is admin_url(...styleid=$wpdb->insert_id), an integer the caller cannot influence. The nopriv oxiflip_design_css handler absint()s its id and returns CSS built from admin-configured rows via prepared %d queries."
+}

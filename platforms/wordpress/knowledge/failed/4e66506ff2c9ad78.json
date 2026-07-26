@@ -1,0 +1,61 @@
+{
+  "id": "4e66506ff2c9ad78",
+  "target": "woo-redsys-gateway-light",
+  "version": "7.0.2",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/class-wc-gateway-bizum-redsys.php",
+  "line": 969,
+  "code": "$this->log->add( 'bizumredsys', 'HTTP Notification received: ' . print_r( $_POST, true ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.PHP.DevelopmentFunctions.error_log_print_r",
+  "source": "$_POST",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/classes/class-wc-gateway-bizum-redsys.php\n+++ b/classes/class-wc-gateway-bizum-redsys.php\n@@ -969 +969 @@\n+\t\t\t// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t$this->log->add( 'bizumredsys', 'HTTP Notification received: ' . print_r( $_POST, true ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.PHP.DevelopmentFunctions.error_log_print_r\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa0929fc6bded3046f5994b7374507c074d6f2e689bbf6316b3d9c6c535f6c3c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:07:58.494126+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "print_r($_POST, true) is concatenated into $this->log->add('redsys', ...) - the WooCommerce log FILE - and only when the gateway's debug setting is on. It is not an HTML output sink, so it is not XSS; WC's log viewer escapes on render. (Logging raw gateway callbacks is a CWE-532-style hygiene issue, not the reflected XSS the echo-family sink map suggests.)"
+    }
+  ],
+  "manual_review": "print_r($_POST, true) is concatenated into $this->log->add('redsys', ...) - the WooCommerce log FILE - and only when the gateway's debug setting is on. It is not an HTML output sink, so it is not XSS; WC's log viewer escapes on render. (Logging raw gateway callbacks is a CWE-532-style hygiene issue, not the reflected XSS the echo-family sink map suggests.)"
+}

@@ -1,0 +1,66 @@
+{
+  "id": "e8cb55dd0b4f1982",
+  "target": "waterwoo-pdf",
+  "version": "4.0.13",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/wwpdf-logging.php",
+  "line": 74,
+  "code": "echo wp_strip_all_tags( $_REQUEST['wwpdf-debug-log-contents'] );",
+  "source": "$_REQUEST",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/wwpdf-logging.php\n+++ b/classes/wwpdf-logging.php\n@@ -74 +74 @@\n+\t\t\t// FIX: esc_html( $_REQUEST['wwpdf-debug-log-contents'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo wp_strip_all_tags( $_REQUEST['wwpdf-debug-log-contents'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "96fb55f5b61a60739fb7d65750dcb6e09a84866f739d2ab97e4da833bd2a8443",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:04:25.317284+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The logging class writes to a plugin log file and is only rendered on the admin log screen; the echo is not reached by an unauthenticated request."
+    }
+  ],
+  "manual_review": "The logging class writes to a plugin log file and is only rendered on the admin log screen; the echo is not reached by an unauthenticated request."
+}

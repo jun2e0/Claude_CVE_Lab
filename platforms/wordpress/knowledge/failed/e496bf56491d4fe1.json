@@ -1,0 +1,65 @@
+{
+  "id": "e496bf56491d4fe1",
+  "target": "logo-showcase-with-slick-slider",
+  "version": "3.3.6",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/lswss-db-upgrade.php",
+  "line": 179,
+  "code": "$total_count = $wpdb->get_var( 'SELECT FOUND_ROWS();' );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wpdb->get_var, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/lswss-db-upgrade.php\n+++ b/includes/admin/lswss-db-upgrade.php\n@@ -179 +179 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $total_count )   /* never interpolate raw */\n \t\t\t$total_count = $wpdb->get_var( 'SELECT FOUND_ROWS();' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "56818b9d37c8b99cc73a1251d28a0d8935fcec6c7a7fb38ccaee8bd0bb9a9e7b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:58:22.160871+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The wpdb->get_var is a literal 'SELECT FOUND_ROWS()'; the surrounding query interpolates only plugin constants ($prefix, $logo_post_type) and passes $limit through ->prepare('%d'). No request-controlled value reaches SQL. The db-upgrade routine is admin-screen only."
+    }
+  ],
+  "manual_review": "The wpdb->get_var is a literal 'SELECT FOUND_ROWS()'; the surrounding query interpolates only plugin constants ($prefix, $logo_post_type) and passes $limit through ->prepare('%d'). No request-controlled value reaches SQL. The db-upgrade routine is admin-screen only."
+}

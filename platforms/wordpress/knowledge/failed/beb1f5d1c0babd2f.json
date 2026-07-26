@@ -1,0 +1,60 @@
+{
+  "id": "beb1f5d1c0babd2f",
+  "target": "core-framework",
+  "version": "1.10.4",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp/App/Frontend/Enqueue.php",
+  "line": 53,
+  "code": "file_put_contents( plugin_dir_path( CORE_FRAMEWORK_ABSOLUTE ) . '/assets/public/css/core_framework.css', get_option( 'core_framework_selected_preset_backup', '' ) );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [second-order stored->read]: taint reaches file_put_contents",
+  "diff": "--- a/wp/App/Frontend/Enqueue.php\n+++ b/wp/App/Frontend/Enqueue.php\n@@ -53 +53 @@\n+// FIX: sanitize_file_name( basename( $input ) ) + base-dir containment check\n file_put_contents( plugin_dir_path( CORE_FRAMEWORK_ABSOLUTE ) . '/assets/public/css/core_framework.css', get_option( 'core_framework_selected_preset_backup', '' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [second-order stored->read]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "17509a67413697efaea670d93093db4bab42287ee4c21b652c72ee72795c575a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:03:19.025615+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every REST route's permission_callback resolves to permission(), which is current_user_can('manage_options') && wp_verify_nonce($nonce,'wp_rest') - a real capability check, not a nonce-only gate (contrast protocol G-2). The file_put_contents paths are fixed plugin-asset filenames (core_framework[_<blog id>].css); only the CSS body is caller-supplied, and it is additionally screened for <script / expression( / javascript: / @import url(\"http."
+    }
+  ],
+  "manual_review": "Every REST route's permission_callback resolves to permission(), which is current_user_can('manage_options') && wp_verify_nonce($nonce,'wp_rest') - a real capability check, not a nonce-only gate (contrast protocol G-2). The file_put_contents paths are fixed plugin-asset filenames (core_framework[_<blog id>].css); only the CSS body is caller-supplied, and it is additionally screened for <script / expression( / javascript: / @import url(\"http."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "ad49ecca5448cfa5",
+  "target": "easyjobs",
+  "version": "2.8.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:easyjobs_save_company",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-easyjobs-admin.php",
+  "line": 142,
+  "code": "wp_ajax_easyjobs_save_company -> save_company()",
+  "source": "",
+  "sink": "authed-ajax:easyjobs_save_company",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_company() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_company() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "56ede5aa2726d8ea9c272d7566aed4a51f22f307295e34577d8bb4fce47d917c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:01:26.681647+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual F-1 sweep with transitive wrapper resolution (protocol G-4): 105 of 107 AJAX entry points reach Easyjobs_Helper::can_update_options() (= current_user_can('manage_options')) AND Easyjobs_Helper::verified_request() (= real wp_verify_nonce on 'easyjobs_react_nonce'). The messages module wraps both in a PRIVATE per-class $this->guard() - a wrapper around the wrapper - which is why a flat regex sweep first reported it as unguarded. The remaining 2 registrations (easyjobs_get_job_pipeline, easyjobs_save_category) name methods that do not exist, so they are dead registrations, not an open surface."
+    }
+  ],
+  "manual_review": "Manual F-1 sweep with transitive wrapper resolution (protocol G-4): 105 of 107 AJAX entry points reach Easyjobs_Helper::can_update_options() (= current_user_can('manage_options')) AND Easyjobs_Helper::verified_request() (= real wp_verify_nonce on 'easyjobs_react_nonce'). The messages module wraps both in a PRIVATE per-class $this->guard() - a wrapper around the wrapper - which is why a flat regex sweep first reported it as unguarded. The remaining 2 registrations (easyjobs_get_job_pipeline, easyjobs_save_category) name methods that do not exist, so they are dead registrations, not an open surface."
+}

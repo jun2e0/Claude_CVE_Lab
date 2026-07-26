@@ -1,0 +1,65 @@
+{
+  "id": "805f9294cdbd4bd0",
+  "target": "publishpress",
+  "version": "4.8.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "common/php/screen-options.php",
+  "line": 223,
+  "code": "call_user_func($panel['save_callback'], $_POST);",
+  "source": "$_POST",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/common/php/screen-options.php\n+++ b/common/php/screen-options.php\n@@ -223 +223 @@\n+                // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $panel['save_callback'] ) + allowlist\n                 call_user_func($panel['save_callback'], $_POST);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ccd98ca31ccf9ffe3c1a91156d7c7cae73842fdc7b8801c8b34aa2bcfa37bb7e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:02:21.283134+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The echo sinks are <input type=\"hidden\" value=\"<?php echo esc_attr(sanitize_key($_GET[...])) ?>\"> - sanitize_key strips everything outside [a-z0-9_-] and esc_attr escapes the quote. screen-options call_user_func uses a WP-core screen callback."
+    }
+  ],
+  "manual_review": "The echo sinks are <input type=\"hidden\" value=\"<?php echo esc_attr(sanitize_key($_GET[...])) ?>\"> - sanitize_key strips everything outside [a-z0-9_-] and esc_attr escapes the quote. screen-options call_user_func uses a WP-core screen callback."
+}

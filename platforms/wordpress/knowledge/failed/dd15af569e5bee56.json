@@ -1,0 +1,61 @@
+{
+  "id": "dd15af569e5bee56",
+  "target": "eazydocs",
+  "version": "2.13.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Admin/Import_Export.php",
+  "line": 694,
+  "code": "$raw = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local uploaded temp file.",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/Admin/Import_Export.php\n+++ b/includes/Admin/Import_Export.php\n@@ -694 +694 @@\n+\t\t// FIX: use an allowlist; validate_file($raw) and restrict to a known base dir\n \t\t$raw = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local uploaded temp file.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "907db9171f3f9f8027c520c9509c54a5f5d3d408e01c045e26bf8e92b155f60a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:05:20.607283+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All three entry points (admin_post_ezd_md_export / _md_import / _csv_sample) call check_admin_referer() plus a capability check (user_can_manage(), and per-post current_user_can('read_post'|'edit_post'|'publish_docs')). The file_get_contents/readfile targets are the PHP-managed upload tmp_name and a server-built export path."
+    }
+  ],
+  "manual_review": "All three entry points (admin_post_ezd_md_export / _md_import / _csv_sample) call check_admin_referer() plus a capability check (user_can_manage(), and per-post current_user_can('read_post'|'edit_post'|'publish_docs')). The file_get_contents/readfile targets are the PHP-managed upload tmp_name and a server-built export path."
+}

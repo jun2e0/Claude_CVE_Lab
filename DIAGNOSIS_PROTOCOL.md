@@ -213,6 +213,25 @@ R51(vikbooking)에 이어 **두 번째로 같은 실수**를 했다. `link-whisp
 헬퍼를 먼저 찾아 패턴에 넣는다.** 그리고 스윕 결과는 **가설**이므로 보고 전에 반드시 (a) 핸들러 본문을 읽고
 (b) 동적으로 찔러본다. 스윕 숫자를 그대로 리포트에 쓰지 말 것.
 
+**⭐ G-4 자동화: `scripts/guard_sweep.py` (2026-07-26, 같은 실수 세 번째 뒤 도구화).**
+`easyjobs` 에서 또 걸렸다 — 핸들러들이 `Easyjobs_Helper::can_update_options()` 를 **직접** 부르지 않고
+**클래스 전용 private `$this->guard()`** 안에서 부른다(래퍼의 래퍼). 손으로 만든 정규식은 "가드 없음 5건"
+이라고 했지만 실제로는 105/107 이 정상 가드였다. 그래서 스윕을 **호출을 따라가는(transitive)** 도구로 만들었다:
+```bash
+python scripts/guard_sweep.py platforms/wordpress/plugins/<slug>          # 전체 진입점
+python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
+```
+- 핸들러가 부르는 함수를 **기본 3홉까지** 따라가 진짜 WP 가드(`current_user_can`/`check_ajax_referer`/
+  `wp_verify_nonce`/…)에 닿는지 본다. 자체 래퍼는 `--guards` 로 추가할 수도 있지만, 대개 자동으로 찾는다.
+- 콜백이 `['Some_Class','method']` 인 정적 등록은 **두 번째** 원소가 메서드다. 첫 원소를 잡으면 전부
+  `HANDLER-NOT-FOUND` 로 새 나가므로(실제로 `user-activity-tracking-and-log` 9건이 그랬다) 주의.
+- **`wp_die` 는 가드 토큰이 아니다.** WP AJAX 핸들러의 표준 종료 함수라 가드로 세면 거의 모든 핸들러가
+  "가드 있음"이 되어 **조용한 미탐**이 난다 — 스윕에서 미탐은 오탐보다 나쁘다.
+- 출력은 여전히 **가설**이다. G-4 원칙(본문 정독 + 동적 프로브) 은 그대로 적용된다.
+- 실적(2026-07-26): 이 도구가 `wp-migration-duplicator` 의 확정건(22개 중 4개가 자체 게이트를 건너뜀)을
+  찾았고, 같은 도구를 **옛 버전(1.4.1)에 돌려** 9→4 로 줄어든 것을 보여 **CVE-2023-45636 의 불완전 패치**
+  임을 증명했다. 즉 F-1 스윕과 F-3 신규성 증명을 같은 도구로 한다.
+
 ---
 
 ## H. ⭐ 미인증 고위험 클래스를 함께 사냥한다 (사용자 지시 2026-07-26)

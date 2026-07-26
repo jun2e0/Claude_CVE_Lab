@@ -1,0 +1,60 @@
+{
+  "id": "0bed643f0976efec",
+  "target": "cf-geoplugin",
+  "version": "8.9.7",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/classes/Utilities.php",
+  "line": 713,
+  "code": "header(\"Location: {$location}\", true, $status);",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/inc/classes/Utilities.php\n+++ b/inc/classes/Utilities.php\n@@ -713 +713 @@\n+// FIX: strip CR/LF and sanitize before header( $location )\n header(\"Location: {$location}\", true, $status);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "97c6a24c7fd4751a76da0204638ebf467bab8d59bcc2a6b1585a13a8c74d906b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:03:54.506852+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The nopriv REST/AJAX surface is gated by plugin-issued API key + secret key + access token (cf_geoplugin_authenticate / _lookup), or by a CACHE_KEY + transient-hash match with wp_kses on output (shortcode/banner cache). The CSV import that reaches file_get_contents (SEO.php -> CFGP_CSV::import) requires current_user_can('manage_options') AND a valid '-seo-import-csv' nonce. The IP-lookup wp_remote_get targets a hardcoded server list."
+    }
+  ],
+  "manual_review": "The nopriv REST/AJAX surface is gated by plugin-issued API key + secret key + access token (cf_geoplugin_authenticate / _lookup), or by a CACHE_KEY + transient-hash match with wp_kses on output (shortcode/banner cache). The CSV import that reaches file_get_contents (SEO.php -> CFGP_CSV::import) requires current_user_can('manage_options') AND a valid '-seo-import-csv' nonce. The IP-lookup wp_remote_get targets a hardcoded server list."
+}

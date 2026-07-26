@@ -1,0 +1,61 @@
+{
+  "id": "f9f4bf82602e7550",
+  "target": "m-chart",
+  "version": "2.2.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "components/templates/iframe.php",
+  "line": 178,
+  "code": "echo $this->get_chart( $post->ID, $args );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/components/templates/iframe.php\n+++ b/components/templates/iframe.php\n@@ -178 +178 @@\n+\t\t// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n \t\techo $this->get_chart( $post->ID, $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d19c0e46694bd53a90ddc5fcedea1b325584d8ba3d1658e0a38f2fb11b8f088c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T15:07:27.457567+00:00",
+  "updated_at": "2026-07-26T15:24:56.832371+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T15:24:56.832371+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The public iframe template restricts $_GET to array_intersect_key(...get_chart_default_args) = show/width/share only, maps sanitize_text_field over them, and every consumer is typed or whitelisted: show/share are compared to string literals, width goes through is_numeric()/absint(), and the rendered image tag uses esc_url/absint/esc_attr."
+    }
+  ],
+  "manual_review": "The public iframe template restricts $_GET to array_intersect_key(...get_chart_default_args) = show/width/share only, maps sanitize_text_field over them, and every consumer is typed or whitelisted: show/share are compared to string literals, width goes through is_numeric()/absint(), and the rendered image tag uses esc_url/absint/esc_attr."
+}
