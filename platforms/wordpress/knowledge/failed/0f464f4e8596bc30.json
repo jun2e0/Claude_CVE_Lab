@@ -1,0 +1,60 @@
+{
+  "id": "0f464f4e8596bc30",
+  "target": "mp-restaurant-menu",
+  "version": "2.4.11",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "classes/models/shop/gateways/paypal.php",
+  "line": 212,
+  "code": "$menu_items = maybe_unserialize($payment_data['menu_items']);",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/classes/models/shop/gateways/paypal.php\n+++ b/classes/models/shop/gateways/paypal.php\n@@ -212 +212 @@\n+// FIX: json_decode($menu_items) OR unserialize($menu_items, ['allowed_classes' => false])\n $menu_items = maybe_unserialize($payment_data['menu_items']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b8ef77ada90e224769133cb027a9ca60181dd82523efb1dcbb8a6315c766e7bf",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T13:18:33.880547+00:00",
+  "updated_at": "2026-07-26T13:43:21.214103+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:43:21.214103+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "maybe_unserialize($payment_data['menu_items']) reads DB post_meta (_mprm_order_meta) written by the plugin, not HTTP input; reached only after a verified PayPal IPN passes currency+amount+purchase_key match AND status=='mprm-refunded'. Not attacker-controlled deserialization."
+    }
+  ],
+  "manual_review": "maybe_unserialize($payment_data['menu_items']) reads DB post_meta (_mprm_order_meta) written by the plugin, not HTTP input; reached only after a verified PayPal IPN passes currency+amount+purchase_key match AND status=='mprm-refunded'. Not attacker-controlled deserialization."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `email-template-customizer-for-woo` v1.3.2
 
-- Generated: 2026-07-24 05:37:49Z
+- Generated: 2026-07-26 13:20:20Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `92d55aaa1067b47e73c2c469661720a0706fdc020793826f7b514a3e42508ceb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

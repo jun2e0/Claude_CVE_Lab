@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `version-info` v2.0.3
 
-- Generated: 2026-07-24 04:45:50Z
+- Generated: 2026-07-26 13:22:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a939be616eca1ca976b6bad08b8bd093a76ef6220a2ac8276189de467d9151cb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

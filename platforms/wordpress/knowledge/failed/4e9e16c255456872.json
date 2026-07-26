@@ -1,0 +1,52 @@
+{
+  "id": "4e9e16c255456872",
+  "target": "reset-astra-customizer",
+  "version": "1.0.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:astra_theme_customizer_reset",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class-astra-theme-customizer-reset.php",
+  "line": 67,
+  "code": "wp_ajax_astra_theme_customizer_reset -> ajax_customizer_reset()",
+  "source": "",
+  "sink": "authed-ajax:astra_theme_customizer_reset",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_customizer_reset() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_customizer_reset() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3d3d9077b4a0dd98452378b8645f1ffea9a038c20ddc87f81e57d14dc2602d9c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T13:17:41.062122+00:00",
+  "updated_at": "2026-07-26T13:43:17.719342+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:43:17.719342+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax_customizer_reset() guarded by $this->wp_customize->is_preview(); $this->wp_customize only set in customize_register (customizer bootstrap). Action name lacks 'customize_' prefix so WP_Customize_Manager isn't auto-loaded on admin-ajax -> null/is_preview false for low-priv. Nonce enqueued only in customizer controls (edit_theme_options). Not subscriber-exploitable; authz engine missed the is_preview gate."
+    }
+  ],
+  "manual_review": "ajax_customizer_reset() guarded by $this->wp_customize->is_preview(); $this->wp_customize only set in customize_register (customizer bootstrap). Action name lacks 'customize_' prefix so WP_Customize_Manager isn't auto-loaded on admin-ajax -> null/is_preview false for low-priv. Nonce enqueued only in customizer controls (edit_theme_options). Not subscriber-exploitable; authz engine missed the is_preview gate."
+}

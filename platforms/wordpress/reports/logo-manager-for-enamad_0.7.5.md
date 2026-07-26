@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `logo-manager-for-enamad` v0.7.5
 
-- Generated: 2026-07-23 04:11:28Z
+- Generated: 2026-07-26 13:22:43Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `edb6cad30208099bbd4d4ecaa0252460d95c5ec013b1b69b3e5eb74fa2612cff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

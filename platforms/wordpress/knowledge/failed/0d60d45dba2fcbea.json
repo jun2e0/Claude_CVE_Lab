@@ -1,0 +1,60 @@
+{
+  "id": "0d60d45dba2fcbea",
+  "target": "qi-blocks",
+  "version": "1.5.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "helpers/helper.php",
+  "line": 204,
+  "code": "echo qi_blocks_get_template_part( $module, $template, $slug, $params );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $params)]: taint reaches echo",
+  "diff": "--- a/helpers/helper.php\n+++ b/helpers/helper.php\n@@ -204 +204 @@\n+// FIX: esc_html( $module )   /* or esc_attr / wp_kses_post depending on context */\n echo qi_blocks_get_template_part( $module, $template, $slug, $params );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $params)]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a9971ae6328cbcbdecb4beaabc90c61de6df5e7ba16bc523ee1dd20a1176ca2",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T13:22:00.487577+00:00",
+  "updated_at": "2026-07-26T13:43:22.905423+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:43:22.905423+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "qi_blocks_template_part echoes qi_blocks_get_template_part($module,$template,$slug,$params): generic block-render helper whose $params are Gutenberg block attributes set by post authors (edit-context, contributor+), escaping done inside each rendered template. Not an unauth sink; framework render path."
+    }
+  ],
+  "manual_review": "qi_blocks_template_part echoes qi_blocks_get_template_part($module,$template,$slug,$params): generic block-render helper whose $params are Gutenberg block attributes set by post authors (edit-context, contributor+), escaping done inside each rendered template. Not an unauth sink; framework render path."
+}

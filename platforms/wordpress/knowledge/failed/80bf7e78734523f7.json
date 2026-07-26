@@ -1,0 +1,61 @@
+{
+  "id": "80bf7e78734523f7",
+  "target": "flying-pages",
+  "version": "2.4.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "settings/index.php",
+  "line": 21,
+  "code": "class=\"nav-tab <?php echo $active_tab == 'settings' ? 'nav-tab-active' : ''; ?>\">Settings</a>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/settings/index.php\n+++ b/settings/index.php\n@@ -21 +21 @@\n+        // FIX: esc_html( $active_tab )   /* or esc_attr / wp_kses_post depending on context */\n         class=\"nav-tab <?php echo $active_tab == 'settings' ? 'nav-tab-active' : ''; ?>\">Settings</a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c100d9e352dea09bb9fd60ef2a55e861b763fba2f45625693560168e6ca58f1e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T13:18:06.214840+00:00",
+  "updated_at": "2026-07-26T13:43:18.856255+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:43:18.856255+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo outputs the ternary result ($active_tab=='settings' ? 'nav-tab-active' : '') i.e. a literal class string, NOT raw $_GET['tab']. $active_tab only used in == comparisons/switch, never echoed raw. Admin manage_options settings page. Not XSS."
+    }
+  ],
+  "manual_review": "echo outputs the ternary result ($active_tab=='settings' ? 'nav-tab-active' : '') i.e. a literal class string, NOT raw $_GET['tab']. $active_tab only used in == comparisons/switch, never echoed raw. Admin manage_options settings page. Not XSS."
+}
