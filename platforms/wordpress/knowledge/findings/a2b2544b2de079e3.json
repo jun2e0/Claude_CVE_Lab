@@ -1,0 +1,80 @@
+{
+  "id": "a2b2544b2de079e3",
+  "target": "upi-qr-code-payment-gateway",
+  "version": "1.4.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via woocommerce_api_dwu-payment -> wc_get_order($_POST['dwu_order_id'])->update_status($configured_status)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/classes/class.payment.php",
+  "line": 811,
+  "code": "$order = wc_get_order( absint( $_POST['dwu_order_id'] ) ); ... $order->set_transaction_id( $transaction_id ); $order->update_status( $status_to_update ); wc_reduce_stock_levels( $order->get_id() ); $order->update_meta_data( '_dwu_order_paid', 'yes' );",
+  "source": "$_POST['dwu_order_id'] / $_POST['dwu_order_key'] / $_POST['dwu_transaction_id']",
+  "sink": "woocommerce_api_dwu-payment -> wc_get_order($_POST['dwu_order_id'])->update_status($configured_status)",
+  "guards": [
+    "nonce(public)"
+  ],
+  "engines": [
+    "manual(engine1)",
+    "dynamic(engine3)"
+  ],
+  "agreement": true,
+  "rationale": "capture_payment() is bound to woocommerce_api_dwu-payment (class.payment.php:104), i.e. the unauthenticated /?wc-api=dwu-payment endpoint. Its ONLY gate is wp_verify_nonce($_POST['dwu_nonce'], 'dwu'), and that nonce is localized by payment_scripts() (class.payment.php:580) onto the public checkout / order-pay page, so any anonymous visitor who begins a checkout can read it - protocol G-2: a front-end-issued nonce guarding an unauthenticated endpoint is a CSRF token, not authorization. The handler then resolves the order purely from caller input - wc_get_order(absint($_POST['dwu_order_id'])), with a fallback to $_POST['dwu_order_key'] - and performs NO ownership, email, key or session check whatsoever before writing: it sets an attacker-supplied transaction id, calls update_status() with the configured completion status, reduces stock, and sets _dwu_order_paid = yes. Severity depends on a SUPPORTED setting, not a misconfiguration: 'Payment Complete Status' is a select whose options are pending / on-hold / processing / completed (class.payment.php:226-241). At the default 'on-hold' this is order tampering; where the merchant selects 'processing' or 'completed' - both offered in that dropdown - it is a complete unauthenticated payment bypass. Note also that the screenshot upload validates $_FILES['dwu_file']['type'], which is the client-supplied Content-Type and therefore forgeable; that particular path is nonetheless saved by media_handle_upload()'s own wp_check_filetype_and_ext().",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, upi-qr-code-payment-gateway active. Gateway id is dew-wc-upi, so its settings live in option woocommerce_dew-wc-upi_settings. RUN 1 (default-ish status): order 131 in 'pending'. Anonymous POST with no cookies to /?wc-api=dwu-payment with dwu_nonce=<nonce valid for user 0>, dwu_order_id=131, dwu_transaction_id=ATTACKER-FAKE-TXN-0001 -> HTTP 302. Order 131 went pending -> ON-HOLD and its transaction_id became 'ATTACKER-FAKE-TXN-0001'. The attacker had no relationship to that order. RUN 2 (merchant selected 'Completed' in the plugin's own dropdown): fresh order 132 in 'pending'. Same single anonymous POST with dwu_transaction_id=ATTACKER-NEVER-PAID -> HTTP 302, and order 132 became COMPLETED. That is a full payment bypass - no payment was ever made. The nonce used was produced in a user-0 context (wp eval-file --allow-root with no user), which is exactly what an anonymous visitor's checkout page carries.",
+      "payload": "POST /?wc-api=dwu-payment  dwu_nonce=<public>&dwu_order_id=<any>&dwu_transaction_id=<fake>",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5). Unconditional effect on any configuration: arbitrary order status change, attacker-chosen transaction id and forced stock reduction. Escalates to full unauthenticated payment bypass wherever the merchant picks Processing or Completed - both are options in the plugin's own settings dropdown, so this is a supported configuration, not a misconfiguration.",
+      "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, upi-qr-code-payment-gateway active. Gateway id is dew-wc-upi, so its settings live in option woocommerce_dew-wc-upi_settings. RUN 1 (default-ish status): order 131 in 'pending'. Anonymous POST with no cookies to /?wc-api=dwu-payment with dwu_nonce=<nonce valid for user 0>, dwu_order_id=131, dwu_transaction_id=ATTACKER-FAKE-TXN-0001 -> HTTP 302. Order 131 went pending -> ON-HOLD and its transaction_id became 'ATTACKER-FAKE-TXN-0001'. The attacker had no relationship to that order. RUN 2 (merchant selected 'Completed' in the plugin's own dropdown): fresh order 132 in 'pending'. Same single anonymous POST with dwu_transaction_id=ATTACKER-NEVER-PAID -> HTTP 302, and order 132 became COMPLETED. That is a full payment bypass - no payment was ever made. The nonce used was produced in a user-0 context (wp eval-file --allow-root with no user), which is exactly what an anonymous visitor's checkout page carries.",
+    "payload": "POST /?wc-api=dwu-payment  dwu_nonce=<public>&dwu_order_id=<any>&dwu_transaction_id=<fake>",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5). Unconditional effect on any configuration: arbitrary order status change, attacker-chosen transaction id and forced stock reduction. Escalates to full unauthenticated payment bypass wherever the merchant picks Processing or Completed - both are options in the plugin's own settings dropdown, so this is a supported configuration, not a misconfiguration.",
+    "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T14:15:39.106321+00:00",
+  "updated_at": "2026-07-26T14:17:54.026499+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T14:15:39.137752+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, upi-qr-code-payment-gateway active. Gateway id is dew-wc-upi, so its settings live in option woocommerce_dew-wc-upi_settings. RUN 1 (default-ish status): order 131 in 'pending'. Anonymous POST with no cookies to /?wc-api=dwu-payment with dwu_nonce=<nonce valid for user 0>, dwu_order_id=131, dwu_transaction_id=ATTACKER-FAKE-TXN-0001 -> HTTP 302. Order 131 went pending -> ON-HOLD and its transaction_id became 'ATTACKER-FAKE-TXN-0001'. The attacker had no relationship to that order. RUN 2 (merchant selected 'Completed' in the plugin's own dropdown): fresh order 132 in 'pending'. Same single anonymous POST with dwu_transaction_id=ATTACKER-NEVER-PAID -> HTTP 302, and order 132 became COMPLETED. That is a full payment bypass - no payment was ever made. The nonce used was produced in a user-0 context (wp eval-file --allow-root with no user), which is exactly what an anonymous visitor's checkout page carries."
+    },
+    {
+      "at": "2026-07-26T14:17:54.026502+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Both conflict candidates belong to a DIFFERENT plugin, verified against the wordpress.org API rather than assumed. Our target is slug 'upi-qr-code-payment-gateway' by Dew Technolab, current release 1.4.3, ~1,000 installs. CVE-2025-67969 explicitly names slug 'upi-qr-code-payment-for-woocommerce' and vendor 'knitpay' - a separate plugin, current release 1.6.3, ~20,000 installs. CVE-2026-56023 states '<= 1.6.2', a version line our plugin has never reached (its maximum published version is 1.4.3), and which matches knitpay's line exactly (vulnerable <=1.6.2, current 1.6.3). Source-level comparison of an older release was therefore unnecessary and would have been meaningless: there is no shared codebase to compare, because the two plugins are by different authors with different slugs. NOTE FOR THE SUBMITTER: the two plugins have confusingly similar names, so state the slug 'upi-qr-code-payment-gateway' and the author 'Dew Technolab' explicitly in the report so a triager does not close it as a duplicate of the knitpay CVEs."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T14:17:54.026484+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Both conflict candidates belong to a DIFFERENT plugin, verified against the wordpress.org API rather than assumed. Our target is slug 'upi-qr-code-payment-gateway' by Dew Technolab, current release 1.4.3, ~1,000 installs. CVE-2025-67969 explicitly names slug 'upi-qr-code-payment-for-woocommerce' and vendor 'knitpay' - a separate plugin, current release 1.6.3, ~20,000 installs. CVE-2026-56023 states '<= 1.6.2', a version line our plugin has never reached (its maximum published version is 1.4.3), and which matches knitpay's line exactly (vulnerable <=1.6.2, current 1.6.3). Source-level comparison of an older release was therefore unnecessary and would have been meaningless: there is no shared codebase to compare, because the two plugins are by different authors with different slugs. NOTE FOR THE SUBMITTER: the two plugins have confusingly similar names, so state the slug 'upi-qr-code-payment-gateway' and the author 'Dew Technolab' explicitly in the report so a triager does not close it as a duplicate of the knitpay CVEs.",
+    "candidates": []
+  }
+}

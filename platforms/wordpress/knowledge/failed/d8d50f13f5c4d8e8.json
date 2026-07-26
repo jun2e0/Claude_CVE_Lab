@@ -1,0 +1,60 @@
+{
+  "id": "d8d50f13f5c4d8e8",
+  "target": "woo-vipps",
+  "version": "6.0.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "payment/VippsCheckout.class.php",
+  "line": 1096,
+  "code": "<span class=\"vipps_checkout_widget_coupon_active_code\"><?php echo $code;?></span>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/payment/VippsCheckout.class.php\n+++ b/payment/VippsCheckout.class.php\n@@ -1096 +1096 @@\n+                                        // FIX: esc_html( $code )   /* or esc_attr / wp_kses_post depending on context */\n                                         <span class=\"vipps_checkout_widget_coupon_active_code\"><?php echo $code;?></span>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3eb34a39bdc00991d8488568f545ec3b9eef07ed5738b45f58f50059d0e7163a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:05:52.674619+00:00",
+  "updated_at": "2026-07-26T14:21:56.453909+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T14:21:56.453923+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "소스 정독 — 이번 라운드의 표적 부류(결제 콜백)라 우선 확인했다. 웹훅 검증이 hash_equals() 를 쓰고(Vipps.class.php:2954, 주석에 타이밍 공격 대비 명시), 날짜 헤더를 300초 leeway 로 검증하며, **검증 실패 시 로그만 남기고 즉시 `return;` 한다**(:2821-2823) — robokassa 가 무너진 바로 그 자리에서 올바르게 중단한다."
+    }
+  ],
+  "manual_review": "소스 정독 — 이번 라운드의 표적 부류(결제 콜백)라 우선 확인했다. 웹훅 검증이 hash_equals() 를 쓰고(Vipps.class.php:2954, 주석에 타이밍 공격 대비 명시), 날짜 헤더를 300초 leeway 로 검증하며, **검증 실패 시 로그만 남기고 즉시 `return;` 한다**(:2821-2823) — robokassa 가 무너진 바로 그 자리에서 올바르게 중단한다."
+}

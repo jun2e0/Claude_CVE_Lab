@@ -1,0 +1,60 @@
+{
+  "id": "92a28a8840ebabce",
+  "target": "paytm-payments",
+  "version": "2.8.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "woo-paytm.php",
+  "line": 259,
+  "code": "return $wpdb->get_row($sql, \"ARRAY_A\");",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $order_id)]: taint reaches wpdb->get_row",
+  "diff": "--- a/woo-paytm.php\n+++ b/woo-paytm.php\n@@ -259 +259 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->get_row($sql, \"ARRAY_A\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $order_id)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4f26e596cb17db811a849894aa964beaa9d959869e0257df3dc3701e2d9772b8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:08:32.528377+00:00",
+  "updated_at": "2026-07-26T14:21:37.767373+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T14:21:37.767389+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "소스 정독. check_paytm_response 가 add_action('init', ...) 에 걸려 robokassa 와 같은 훅 패턴이라 실패 분기를 정독했다. 체크섬 불일치 시 setStatusMessage($order, ERROR_CHECKSUM_MISMATCH) 를 부르지만, 그 시점 $order 는 class.paytm.php:557 에서 초기화된 **빈 배열**이고 setStatusMessage 는 `if (!empty($order))` 로 감싸져 있어 쓰기가 건너뛰어진다. 설계라기보다 우연에 가깝지만 결과적으로 안전하다."
+    }
+  ],
+  "manual_review": "소스 정독. check_paytm_response 가 add_action('init', ...) 에 걸려 robokassa 와 같은 훅 패턴이라 실패 분기를 정독했다. 체크섬 불일치 시 setStatusMessage($order, ERROR_CHECKSUM_MISMATCH) 를 부르지만, 그 시점 $order 는 class.paytm.php:557 에서 초기화된 **빈 배열**이고 setStatusMessage 는 `if (!empty($order))` 로 감싸져 있어 쓰기가 건너뛰어진다. 설계라기보다 우연에 가깝지만 결과적으로 안전하다."
+}

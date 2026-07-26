@@ -1,0 +1,60 @@
+{
+  "id": "af7fb37facc57a09",
+  "target": "simple-post-redirect",
+  "version": "1.8",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "simple-post-redirect.php",
+  "line": 124,
+  "code": "wp_redirect($url, 301);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect",
+  "diff": "--- a/simple-post-redirect.php\n+++ b/simple-post-redirect.php\n@@ -124 +124 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $url, home_url() ) )\n wp_redirect($url, 301);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c2f0687d522ec0e15824cdf3e012a4aa57307a65a390673bbd94a7d0adaaa496",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:09:09.016610+00:00",
+  "updated_at": "2026-07-26T14:21:43.341485+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T14:21:43.341499+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. 리다이렉트 대상은 포스트별 관리자 설정값이다."
+    }
+  ],
+  "manual_review": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. 리다이렉트 대상은 포스트별 관리자 설정값이다."
+}

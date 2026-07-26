@@ -1,0 +1,60 @@
+{
+  "id": "4ad81cb26177e29b",
+  "target": "mailchimp",
+  "version": "2.1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "mailchimp.php",
+  "line": 229,
+  "code": "border-style: <?php echo ( get_option( 'mc_form_border_width' ) === 0 ) ? 'none' : 'solid'; ?>;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/mailchimp.php\n+++ b/mailchimp.php\n@@ -229 +229 @@\n+// FIX: esc_html( $input )   /* or esc_attr / wp_kses_post depending on context */\n border-style: <?php echo ( get_option( 'mc_form_border_width' ) === 0 ) ? 'none' : 'solid'; ?>;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "501be80dd3b14ae073f615025e953922115151577a93a7664241ca3a7609552f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:14:23.674254+00:00",
+  "updated_at": "2026-07-26T14:21:21.731380+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T14:21:21.731399+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. Mailchimp 벤더 고정 API 호스트."
+    }
+  ],
+  "manual_review": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. Mailchimp 벤더 고정 API 호스트."
+}

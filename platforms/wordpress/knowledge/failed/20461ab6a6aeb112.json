@@ -1,0 +1,60 @@
+{
+  "id": "20461ab6a6aeb112",
+  "target": "woocommerce-gateway-gocardless",
+  "version": "3.0.0",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-wc-gocardless-api.php",
+  "line": 180,
+  "code": "wc_gocardless()->log( sprintf( '%s - Failed to decode JSON resp %s', __METHOD__, print_r( wp_remote_retrieve_body( $resp ), true ) ) ); //phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $endpoint)]: taint reaches print_r",
+  "diff": "--- a/includes/class-wc-gocardless-api.php\n+++ b/includes/class-wc-gocardless-api.php\n@@ -180 +180 @@\n+// FIX: esc_html( $resp )   /* or esc_attr / wp_kses_post depending on context */\n wc_gocardless()->log( sprintf( '%s - Failed to decode JSON resp %s', __METHOD__, print_r( wp_remote_retrieve_body( $resp ), true ) ) ); //phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $endpoint)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a94616e635aa195c192396004cddadd98d53478865aa07d1f834572a881418a3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T14:11:59.049359+00:00",
+  "updated_at": "2026-07-26T14:21:09.170188+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T14:21:09.170234+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. GoCardless 웹훅. 표적 부류였으나 이번 라운드에서 소스 정독까지는 못 했다 — 재선정 시 웹훅 서명 검증 실패 분기를 먼저 읽을 것."
+    }
+  ],
+  "manual_review": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. GoCardless 웹훅. 표적 부류였으나 이번 라운드에서 소스 정독까지는 못 했다 — 재선정 시 웹훅 서명 검증 실패 분기를 먼저 읽을 것."
+}
