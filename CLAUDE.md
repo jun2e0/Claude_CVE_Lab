@@ -96,7 +96,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 
 - 저장소: **private** GitHub `jun2e0/Claude_CVE_Lab` (친구와 공유). 기본 브랜치 `main`.
 - **작업 전 `git pull`** — 협업자가 올린 KB(지식)·툴킷 변경을 먼저 받는다(충돌 방지). 진단 대상 코드는 GitHub이 아니라 wordpress.org에서 취득한다.
-- **작업 후 `git commit` + `git push`** — 갱신된 KB(`core/knowledge/`, `platforms/*/knowledge/`)·리포트·툴킷을 공유한다. 공유되는 "학습"은 RAG용 JSON이지 모델 가중치가 아니다. KB는 **레코드-단위 파일**(`findings/<id>.json` 등)이라 둘이 서로 다른 취약점을 올려도 다른 파일 → **동시 push 충돌 없음**.
+- **작업 후 `git commit` + `git push`** — 갱신된 KB(`core/knowledge/`, `platforms/*/knowledge/`)·리포트·툴킷을 공유한다. 공유되는 "학습"은 RAG용 JSON이지 모델 가중치가 아니다. KB는 **레코드-단위 파일**(`findings/<id>.json` 등)이라 둘이 서로 다른 취약점을 올려도 다른 파일 → **findings/·failed/ 는 동시 push 충돌 없음**.
+- **⚠ 단, `knowledge/sinks/` 와 `core/knowledge/patches/` 는 충돌한다 (2026-07-26 R53 실측: 31건).** 이 둘은 레코드-단위가 아니라 **sink/patch 시그니처로 키가 잡힌 누적 집계**(`count` 정수 + `examples` 리스트)라, 두 사람이 겹치는 sink 종류를 스캔하면 같은 파일을 동시에 고친다. **해결 시 한쪽을 고르면 상대의 관측치가 조용히 사라진다.** 올바른 병합:
+  - `count` → `ours + theirs - base` (양쪽 증분을 모두 보존; base 는 `git show :1:<path>`)
+  - `examples` 등 리스트 → **합집합**(순서 유지, 원래 상한 유지)
+  - 리포트(`reports/*.md`)가 충돌하면 대개 `Generated:` 타임스탬프만 다르므로 아무거나 취해도 된다.
+  스크립트로 처리하려면 `:1`/`:2`/`:3` 스테이지를 읽어 위 규칙대로 다시 쓰고 `git add` 하면 된다.
 - **`poc/`(확정 익스플로잇)·`plugins/`·`themes/`·`snapshots/`·`__pycache__`는 올리지 않는다**(gitignore). 특히 `poc/`는 미패치 0-day라 히스토리에서도 제거됨 → 저장소는 **반드시 private 유지**, `git push --all`/`--mirror` 금지(로컬 백업 ref 유출 방지).
 - **⭐ 지식·변경·수정사항은 이 저장소(깃허브)에 기록한다 — Claude의 개인 로컬 메모리(`~/.claude/.../memory/`)가 아니라 (2026-07-25 사용자 지시).** 개인 메모리는 **협업자가 못 보는 로컬 파일**이라, 프로젝트에 관한 결정·프로토콜·툴킷 동작·학습(예: "engine2는 Docker 이미지로 돈다", FP 패턴, 진단 규칙)은 반드시 **공유 문서/코드에 반영**해야 한다: 프로토콜/운영 규칙 → `CLAUDE.md`·`DIAGNOSIS_PROTOCOL.md`, 코드 동작 → `scripts/`·`scripts/README.md`, 취약점 지식 → KB JSON. 그런 변경이 생기면 **개인 메모리에만 남기지 말고 해당 저장소 파일을 고쳐 `commit`+`push`** 한다(개인 메모리는 Claude 개인 recall 인덱스일 뿐, 공유 지식의 원본이 아니다). 요약: **"바뀌면 깃허브에."**
 
