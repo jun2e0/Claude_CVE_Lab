@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wordclever-ai-content-writer` v1.1.2
 
-- Generated: 2026-07-25 05:52:28Z
+- Generated: 2026-07-26 11:50:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9cd533a0a17537adb15c39de210bfd90dd294a526c97ba53eaa201e856f81813`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,52 @@
+{
+  "id": "591346e58cde3eb6",
+  "target": "jonradio-private-site",
+  "version": "4.2.1",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "includes/public.php",
+  "line": 328,
+  "code": "wp_redirect( $url ) goes to $url right after exit on the line that follows.",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect",
+  "diff": "--- a/includes/public.php\n+++ b/includes/public.php\n@@ -328 +328 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $url, home_url() ) )\n wp_redirect( $url ) goes to $url right after exit on the line that follows.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "409bfe51f4ec4f51213c895e21ded6084def41199545334b916a19c7bd9c66c3",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T11:49:22.955694+00:00",
+  "updated_at": "2026-07-26T11:49:22.955694+00:00",
+  "attempts": 1,
+  "history": []
+}

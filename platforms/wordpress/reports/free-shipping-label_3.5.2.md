@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `free-shipping-label` v3.5.2
 
-- Generated: 2026-07-25 13:52:44Z
+- Generated: 2026-07-26 11:52:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `800c3aa34b5c34c71409bb5fa2b87b6877163712441baf4015556118c34c3cea`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

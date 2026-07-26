@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `export-media-urls` v3.1
 
-- Generated: 2026-07-26 02:48:13Z
+- Generated: 2026-07-26 11:47:35Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `852744b35a98b3e6e71ed05559fcbd63f7a8f27bcb4309900c93c453fea6a88e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

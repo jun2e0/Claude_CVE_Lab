@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `omnisend-connect` v1.20.0
 
-- Generated: 2026-07-24 08:33:13Z
+- Generated: 2026-07-26 11:50:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `22ac6c63cf0a4c9095f4ad98648c2bde31e25473bc618b84f76856861474ebff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
