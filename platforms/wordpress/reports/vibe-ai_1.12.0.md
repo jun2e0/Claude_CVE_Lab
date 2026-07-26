@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `vibe-ai` v1.12.0
 
-- Generated: 2026-07-26 06:34:03Z
+- Generated: 2026-07-26 12:37:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c27d31936635ce7df15a84b00204153eb4217112a3142d32c885407b86e95643`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

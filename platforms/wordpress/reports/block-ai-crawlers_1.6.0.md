@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `block-ai-crawlers` v1.6.0
 
-- Generated: 2026-07-25 10:03:52Z
+- Generated: 2026-07-26 12:37:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `85ae05ae9c31db3cba818600c4f248143af9e1aa6cfc5f0cac2c95220abe19a4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

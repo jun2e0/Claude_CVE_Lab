@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `beyondseo` v1.2.3
 
-- Generated: 2026-07-26 02:57:23Z
+- Generated: 2026-07-26 12:43:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2f0c3686a3d5e5e38fde08fe78adb57c48334c4a1c998ea0b49135d9c6c23972`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

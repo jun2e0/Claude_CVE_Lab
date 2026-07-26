@@ -1,0 +1,42 @@
+{
+  "id": "207fc64a87c6181a",
+  "target": "rox-appointment-booking",
+  "version": "1.0.8",
+  "vuln_class": "payment_manipulation",
+  "finding": "PAYMENT_MANIPULATION via StripePaymentService::createAndConfirmPayment(client amount)",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Modules/FrontendBookingPanel/Services/PaymentProcessingService.php",
+  "line": 83,
+  "code": "createAndConfirmPayment((float)\\['amount'], ...) // client-controlled charge amount, no server-side service-price check",
+  "source": "$_POST/json params[amount] (client)",
+  "sink": "StripePaymentService::createAndConfirmPayment(client amount)",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Unauthenticated BookingConfirm REST (permissionCheck=return true) -> processPayment -> StripePaymentService::createAndConfirmPayment charges the client-supplied $params[amount]. No server-side authority price: saveOrder stores total_amount=$params[amount], validateAmount only checks global MIN/MAX range, no service-price lookup anywhere in the booking->payment flow. Customer books any service and pays an arbitrary amount (>= Stripe min). CODE-REVIEW CONFIRMED; dynamic Stripe charge not reproduced locally (external Stripe infra, out of lab scope). Precondition: Stripe payment enabled (normal for paid-booking site). CWE-345/CWE-472.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {
+    "status": "code_confirmed_dynamic_blocked",
+    "reason": "requires Stripe test infra (external) — not run per no-third-party-infra rule",
+    "flow": "BookingConfirm.php:131 -> PaymentProcessingService:83 -> StripePaymentService::createAndConfirmPayment -> PaymentIntent::create(amount=client)",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N=7.5",
+    "cve_dd": "probably_new (no rox-appointment-booking CVE found; search-depth)"
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32",
+  "first_seen": "2026-07-26T12:56:17.999779+00:00",
+  "updated_at": "2026-07-26T12:56:17.999779+00:00",
+  "attempts": 1,
+  "history": []
+}

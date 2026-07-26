@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `html5-audio-player` v2.7.5
 
-- Generated: 2026-07-25 12:27:44Z
+- Generated: 2026-07-26 12:36:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `71eca2f7b7ed8d98015b94b344516f4a7a3fc8ce7e4f4680847716474c29a82c`
+- Plugin SHA256: `ba020a79ca027c6421e576dbc15026e0d615416cc7bdcd9860c9416978ea84ec`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

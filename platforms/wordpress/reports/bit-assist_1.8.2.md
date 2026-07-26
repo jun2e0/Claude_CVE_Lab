@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `bit-assist` v1.8.2
 
-- Generated: 2026-07-22 10:09:18Z
+- Generated: 2026-07-26 12:37:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `72fe2082c571392e9090773041d052b2b82fde4ab5937d4d2f5d764f030f28fe`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

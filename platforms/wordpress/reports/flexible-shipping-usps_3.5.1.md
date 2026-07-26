@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `flexible-shipping-usps` v3.5.1
 
-- Generated: 2026-07-26 03:03:12Z
+- Generated: 2026-07-26 12:39:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2d260b32ec632f7a0cc7000657ec80378dc25b83b73c02cf751fa7adc7be4952`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,52 @@
+{
+  "id": "5c0a0d9f012f587a",
+  "target": "flow-flow-social-streams",
+  "version": "5.0.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ff_track_engagement",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/FFEngagementTracker.php",
+  "line": 35,
+  "code": "ff_track_engagement -> handleRequest()",
+  "source": "",
+  "sink": "unauth-ajax:ff_track_engagement",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler handleRequest() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ff_engagement'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler handleRequest() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ff_engagement'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4ed0bda8705c1f00d4721b4e7c0f4d0242a66d7d70dcaea44203159853ab1763",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T12:44:00.422440+00:00",
+  "updated_at": "2026-07-26T12:57:43.618708+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T12:57:43.618708+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv ff_track_engagement: front nonce + per-IP rate limit + whitelist event types + parameterized queries (?s/?n); only increments analytics engagement counts (low impact, no data/priv). FP."
+    }
+  ],
+  "manual_review": "nopriv ff_track_engagement: front nonce + per-IP rate limit + whitelist event types + parameterized queries (?s/?n); only increments analytics engagement counts (low impact, no data/priv). FP."
+}
