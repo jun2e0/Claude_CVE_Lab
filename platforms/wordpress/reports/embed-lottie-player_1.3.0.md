@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `embed-lottie-player` v1.3.0
 
-- Generated: 2026-07-25 02:03:27Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
-- Plugin SHA256: `49169d42b17369f88674e164051fb98f6dead66422392fdcdf09ff44e15d6070`
+- Generated: 2026-07-26 11:25:01Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `dda93ba2dfd6b565b9141c8419060e46ecfee3df2334b5002950e4b2d0bb8aee`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

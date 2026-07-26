@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `modal-popup-box` v2.1.3
 
-- Generated: 2026-07-26 05:47:17Z
+- Generated: 2026-07-26 11:27:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cd1ddeddceae58a2e216ad27294a01c3e4203ffafd5f14db1b0c88d8cdb771a2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

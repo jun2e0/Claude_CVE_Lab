@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `axeptio-sdk-integration` v2.6.4
 
-- Generated: 2026-07-25 16:43:57Z
+- Generated: 2026-07-26 11:30:47Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `33487759f012c60886dbe0faaaff33902b7fd09ba83a1c0316b9e54c97697574`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
