@@ -1,9 +1,12 @@
 #!/usr/bin/env python
 """Regression for triage.py — attack-surface scoring + 3-tier bucketing.
 
-Offline: uses lightweight stand-ins (only .verdict + .vuln_class are read by
-surface()). Checks:
-  - per-class weights (confirmed 6.0, authz 3.0, dataflow-solo 2.5, high-risk 2.0, other 0.5)
+Offline: uses lightweight stand-ins (only .verdict/.vuln_class/.rationale are read
+by surface()). Checks:
+  - per-class weights (confirmed 8.0, authz 3.0, high-risk 3.0, dataflow-solo 2.5,
+    xss 0.75, other 0.5)
+  - unauth bonuses (2026-07-27 directive): unauth +2.5, and +1.5 more when the
+    class is one of SSRF/XSS/SQLi/RCE/upload
   - false positives contribute nothing
   - a lone BAC (authz) outscores several XSS -> not buried in a low tier
   - rank-based buckets (~k1 / ~k2 / rest)
@@ -24,8 +27,10 @@ sys.path.insert(0, str(WS / "scripts"))
 from rt import triage  # noqa: E402
 
 
-def vf(verdict, vuln_class="xss"):
-    return F(verdict=verdict, vuln_class=vuln_class)
+def vf(verdict, vuln_class="xss", unauth=False):
+    # precision.py tags the resolved entry point into `rationale`; triage reads it.
+    return F(verdict=verdict, vuln_class=vuln_class,
+             rationale="entry=unauth" if unauth else "entry=authed")
 
 
 def approx(a, b):
@@ -43,24 +48,38 @@ def main():
     # 1. per-class weights
     check("authz_review -> 3.0", approx(triage.surface([vf("authz_review", "broken_access_control")])[0], 3.0))
     check("dataflow-solo -> 2.5", approx(triage.surface([vf("likely_true_positive_dataflow", "sqli")])[0], 2.5))
-    check("high-risk sink -> 2.0", approx(triage.surface([vf("likely_true_positive", "sqli")])[0], 2.0))
-    check("other -> 0.5", approx(triage.surface([vf("needs_review", "xss")])[0], 0.5))
-    check("confirmed -> 6.0", approx(triage.surface([vf("confirmed", "sqli")])[0], 6.0))
+    check("high-risk sink -> 3.0", approx(triage.surface([vf("likely_true_positive", "sqli")])[0], 3.0))
+    check("xss -> 0.75", approx(triage.surface([vf("needs_review", "xss")])[0], 0.75))
+    check("other -> 0.5", approx(triage.surface([vf("needs_review", "open_redirect")])[0], 0.5))
+    check("confirmed -> 8.0", approx(triage.surface([vf("confirmed", "sqli")])[0], 8.0))
     check("false-positive ignored -> 0", approx(triage.surface([vf("likely_false_positive", "sqli")])[0], 0.0))
 
-    # 2. a lone BAC (3.0) outscores 3 XSS (1.5) -> not buried
+    # 2. a lone BAC (3.0) outscores 3 XSS (2.25) -> not buried
     lone_bac = triage.surface([vf("authz_review", "bac")])[0]
     three_xss = triage.surface([vf("needs_review", "xss")] * 3)[0]
     check("lone BAC outscores 3 XSS", lone_bac > three_xss)
 
+    # 2b. 2026-07-27 directive: unauthenticated high-impact injection floats up.
+    unauth_sqli = triage.surface([vf("likely_true_positive", "sqli", unauth=True)])[0]
+    authed_sqli = triage.surface([vf("likely_true_positive", "sqli")])[0]
+    unauth_xss = triage.surface([vf("needs_review", "xss", unauth=True)])[0]
+    unauth_redir = triage.surface([vf("needs_review", "open_redirect", unauth=True)])[0]
+    check("unauth SQLi -> 7.0 (3.0 + 2.5 + 1.5)", approx(unauth_sqli, 7.0))
+    check("unauth SQLi outranks a lone authed BAC", unauth_sqli > lone_bac)
+    check("unauth XSS outranks a lone authed BAC", unauth_xss > lone_bac)
+    check("critical bonus only for the five classes",
+          approx(unauth_redir, 0.5 + 2.5) and unauth_sqli - authed_sqli > unauth_redir - 0.5)
+    check("confirmed still outranks any single candidate",
+          triage.surface([vf("confirmed", "sqli")])[0] > unauth_sqli)
+
     # 3 + 4. tier bucketing with floor (k1=2, k2=3)
     surfaces = [
-        ("a", [vf("confirmed", "sqli")]),                                       # 6.0
+        ("a", [vf("confirmed", "sqli")]),                                       # 8.0
         ("b", [vf("authz_review", "bac"), vf("authz_review", "bac")]),          # 6.0
-        ("c", [vf("likely_true_positive", "ssrf"), vf("likely_true_positive", "lfi")]),  # 4.0
+        ("c", [vf("likely_true_positive", "ssrf"), vf("likely_true_positive", "lfi")]),  # 6.0
         ("d", [vf("authz_review", "bac")]),                                     # 3.0
         ("e", [vf("likely_true_positive_dataflow", "sqli")]),                   # 2.5
-        ("f", [vf("needs_review", "xss")]),                                     # 0.5
+        ("f", [vf("needs_review", "xss")]),                                     # 0.75
         ("g", []),                                                              # 0
         ("h", [vf("likely_false_positive", "sqli")]),                           # 0
         ("i", []),                                                              # 0

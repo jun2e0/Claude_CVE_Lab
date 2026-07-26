@@ -85,6 +85,8 @@ SINKS: dict[str, list[tuple[str, str]]] = {
         ("assert", r"\bassert\s*\("),
         ("create_function", r"\bcreate_function\s*\("),
         ("call_user_func", r"\bcall_user_func(?:_array)?\s*\("),
+        # variable overwrite: extract($_POST) can clobber locals used as guards
+        ("extract", r"\bextract\s*\("),
         ("preg_replace_e", r"\bpreg_replace\s*\(\s*['\"].*/e['\"]"),
     ],
     "deserialize": [
@@ -95,10 +97,30 @@ SINKS: dict[str, list[tuple[str, str]]] = {
         ("wp_remote", r"\bwp_remote_(?:get|post|request|head)\s*\("),
         ("curl_exec", r"\bcurl_exec\s*\("),
         ("fsockopen", r"\bfsockopen\s*\("),
+        # 2026-07-27: curl SSRF was structurally INVISIBLE before these two.
+        # Taint enters at `curl_setopt($ch, CURLOPT_URL, $tainted)`, but the old
+        # sink was `curl_exec($ch)` — a line that references neither a source nor
+        # a tainted var, so scanner.py could never flag it. Scoped to CURLOPT_URL
+        # so a tainted POSTFIELDS/HTTPHEADER (not SSRF) does not match.
+        ("curl_setopt_url", r"\bcurl_setopt(?:_array)?\s*\([^;]*CURLOPT_URL"),
+        ("curl_init", r"\bcurl_init\s*\(\s*\$"),
     ],
+    # 2026-07-27: move_uploaded_file/wp_handle_upload alone miss most WP plugin
+    # upload paths — plugins overwhelmingly go through the media/sideload helpers.
     "file_upload": [
         ("move_uploaded_file", r"\bmove_uploaded_file\s*\("),
         ("wp_handle_upload", r"\bwp_handle_upload\s*\("),
+        ("wp_handle_sideload", r"\bwp_handle_sideload\s*\("),
+        ("media_handle_upload", r"\bmedia_handle_upload\s*\("),
+        ("media_handle_sideload", r"\bmedia_handle_sideload\s*\("),
+        ("wp_upload_bits", r"\bwp_upload_bits\s*\("),
+        ("wp_insert_attachment", r"\bwp_insert_attachment\s*\("),
+        # head of the remote-file->local-file chain. Classed as upload, NOT ssrf:
+        # download_url() goes through wp_safe_remote_get() (reject_unsafe_urls),
+        # and wp_http_validate_url() blocks private/loopback hosts and any port
+        # outside 80/443/8080 — so it is a poor SSRF primitive but a fine way to
+        # land an attacker-chosen file next to wp_handle_sideload().
+        ("download_url", r"\bdownload_url\s*\("),
     ],
     "open_redirect": [
         ("wp_redirect", r"\bwp_redirect\s*\("),

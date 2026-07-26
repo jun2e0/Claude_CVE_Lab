@@ -177,7 +177,52 @@ rules:
       - pattern: wp_remote_get(...)
       - pattern: wp_remote_post(...)
       - pattern: wp_remote_request(...)
+      - pattern: wp_remote_head(...)
       - pattern: curl_exec(...)
+      # 2026-07-26: curl_exec($ch) alone never matches - the URL is attached to
+      # the handle by a separate statement, so taint never reaches that line.
+      # These two are where request input actually becomes the request target.
+      - pattern: curl_setopt($CH, CURLOPT_URL, ...)
+      - pattern: curl_setopt_array(...)
+      - pattern: curl_init(...)
+      - pattern: fsockopen(...)
     pattern-sanitizers:
       - pattern: wp_http_validate_url(...)
       - pattern: esc_url_raw(...)
+      # wp_safe_remote_* set reject_unsafe_urls, which runs wp_http_validate_url
+      # (blocks private/loopback hosts, ports outside 80/443/8080).
+      - pattern: wp_safe_remote_get(...)
+      - pattern: wp_safe_remote_post(...)
+      - pattern: wp_safe_remote_request(...)
+
+  # ---------------------------------------------------------- File upload
+  - id: rt-wp-file-upload
+    languages: [php]
+    severity: ERROR
+    message: >
+      Arbitrary file upload: request input reaches an upload/sideload sink with no
+      wp_check_filetype_and_ext()/sanitize_file_name() on the path. Check who
+      decides the extension and whether the file lands in an executable location.
+    metadata:
+      vuln_class: file_upload
+    mode: taint
+    pattern-sources:
+      # NOT bare $_FILES: ['tmp_name'] is a PHP-managed path (protocol G-3) and
+      # flows into every upload sink, which would make this rule pure noise. The
+      # attacker-controlled fields are the client-supplied name and MIME type.
+      - pattern: $_FILES[...]['name']
+      - pattern: $_FILES[...]['type']
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+    pattern-sinks:
+      - pattern: move_uploaded_file(...)
+      - pattern: wp_handle_upload(...)
+      - pattern: wp_handle_sideload(...)
+      - pattern: media_handle_upload(...)
+      - pattern: media_handle_sideload(...)
+      - pattern: wp_upload_bits(...)
+    pattern-sanitizers:
+      - pattern: wp_check_filetype_and_ext(...)
+      - pattern: wp_check_filetype(...)
+      - pattern: sanitize_file_name(...)

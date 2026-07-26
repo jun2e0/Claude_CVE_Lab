@@ -13,6 +13,17 @@ tiers so Claude's deep-read (engine 1) is spent where the surface actually is.
 Scoring is deliberately weighted toward the classes automation is *worst* at
 judging (missing-authorization, interprocedural / 2nd-order taint) so a real BAC
 with few injection candidates is never buried in Tier 3 by a low candidate count.
+
+⭐ 2026-07-27 user directive: authorization bugs are fine, but the round must also
+hunt the *unauthenticated high-impact injection* classes — SSRF / XSS / SQLi /
+RCE / file upload. The weights below were re-balanced for that: high-risk
+injection sinks now sit at PARITY with authz (3.0, was 2.0), the unauthenticated
+bonus roughly doubled (2.5, was 1.5), and an extra bonus stacks when a candidate
+is BOTH unauth-reachable AND one of those five classes. XSS keeps a small
+per-candidate weight (0.75) on purpose: every plugin has dozens of echo sinks, so
+a large weight would let echo noise, not signal, decide the tier — an
+unauthenticated XSS is instead lifted by the unauth bonuses. See
+DIAGNOSIS_PROTOCOL.md "H. 미인증 고위험 클래스 우선".
 """
 from __future__ import annotations
 
@@ -26,19 +37,31 @@ _HIGH_RISK = {
     "ssti", "xxe",
 }
 
-# per-candidate weights (higher = pull the plugin up into a deeper tier)
-_W_CONFIRMED = 6.0   # already dynamically confirmed
-_W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy
-_W_DATAFLOW  = 2.5   # interprocedural / 2nd-order solo hit — sink-map-blind flow
-_W_HIGH      = 2.0   # high-risk injection sink candidate
-_W_OTHER     = 0.5   # any other positive candidate (xss/echo/needs_review/…)
+# The five classes the user asked to hunt explicitly (2026-07-27). Subset of
+# _HIGH_RISK plus xss, which is not "high risk" per-candidate but IS a real
+# submittable when it is reachable unauthenticated.
+_CRITICAL = {
+    "ssrf", "xss", "sqli", "sql_injection", "rce", "command_injection",
+    "file_upload", "upload", "arbitrary_file",
+}
 
-# ADDITIVE bonus (not a replacement bucket) for a candidate that precision.py
-# resolved to an unauthenticated / open-REST entry point. Deliberately modest:
-# it re-ranks *within* the existing weighting so unauth-reachable surface floats
-# up, WITHOUT letting a low-privilege class evict authenticated bugs from T1/T2 —
-# the confirmed findings of rounds 6-20 were almost all authenticated.
-_B_UNAUTH = 1.5
+# per-candidate weights (higher = pull the plugin up into a deeper tier)
+_W_CONFIRMED = 8.0   # already dynamically confirmed — always outranks a candidate
+_W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy
+_W_HIGH      = 3.0   # high-risk injection sink candidate (parity with authz, 2026-07-27)
+_W_DATAFLOW  = 2.5   # interprocedural / 2nd-order solo hit — sink-map-blind flow
+_W_XSS       = 0.75  # echo-family: noisy per candidate, so it leans on _B_UNAUTH*
+_W_OTHER     = 0.5   # any other positive candidate (open_redirect/needs_review/…)
+
+# ADDITIVE bonuses (not replacement buckets) for a candidate that precision.py
+# resolved to an unauthenticated / open-REST entry point. They re-rank *within*
+# the existing weighting, so unauth-reachable surface floats up without erasing
+# the authenticated classes that produced most confirmed findings so far.
+_B_UNAUTH = 2.5
+# stacks on top when that unauth-reachable candidate is also one of the five
+# classes above — i.e. exactly the "unauthenticated SSRF/XSS/SQLi/RCE/upload"
+# profile this project is now prioritising.
+_B_UNAUTH_CRITICAL = 1.5
 
 DEFAULT_K1 = 5       # top-K1 (surface>0) -> Tier 1 (full read)
 DEFAULT_K2 = 10      # next-K2 (surface>0) -> Tier 2 (flow-slice read)
@@ -64,7 +87,8 @@ def surface(vfs: list) -> tuple[float, dict]:
     (confirmed > authz > dataflow-solo > high-risk sink > other)."""
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
     sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0,
-           "other": 0, "unauth": 0, "total": len(pos)}
+           "xss": 0, "other": 0, "unauth": 0, "unauth_critical": 0,
+           "total": len(pos)}
     for v in pos:
         cls = (getattr(v, "vuln_class", "") or "").lower()
         verdict = getattr(v, "verdict", "")
@@ -76,16 +100,22 @@ def surface(vfs: list) -> tuple[float, dict]:
             sig["dataflow"] += 1
         elif cls in _HIGH_RISK:
             sig["high_risk"] += 1
+        elif cls == "xss":
+            sig["xss"] += 1
         else:
             sig["other"] += 1
         if is_unauth(v):
             sig["unauth"] += 1
+            if cls in _CRITICAL:
+                sig["unauth_critical"] += 1
     score = (sig["confirmed"] * _W_CONFIRMED
              + sig["authz"] * _W_AUTHZ
              + sig["dataflow"] * _W_DATAFLOW
              + sig["high_risk"] * _W_HIGH
+             + sig["xss"] * _W_XSS
              + sig["other"] * _W_OTHER
-             + sig["unauth"] * _B_UNAUTH)
+             + sig["unauth"] * _B_UNAUTH
+             + sig["unauth_critical"] * _B_UNAUTH_CRITICAL)
     return round(score, 2), sig
 
 
@@ -118,7 +148,8 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
 
 def _sig_str(sig: dict) -> str:
     parts = [f"{k}={sig[k]}" for k in
-             ("confirmed", "authz", "dataflow", "high_risk", "unauth", "other") if sig.get(k)]
+             ("confirmed", "authz", "dataflow", "high_risk", "xss",
+              "unauth", "unauth_critical", "other") if sig.get(k)]
     return ", ".join(parts) or "none"
 
 

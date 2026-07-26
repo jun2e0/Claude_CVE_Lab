@@ -215,6 +215,99 @@ R51(vikbooking)에 이어 **두 번째로 같은 실수**를 했다. `link-whisp
 
 ---
 
+## H. ⭐ 미인증 고위험 클래스를 함께 사냥한다 (사용자 지시 2026-07-26)
+
+> "인증도 좋은데 **비인가자가 하는 SSRF · XSS · SQLi · RCE · file upload** 같은 중대한 취약점들도
+> 찾을 수 있게 이 부분들도 집중해서 봐줘 앞으로."
+
+접근제어(BAC/IDOR)는 계속 본다 — 지금까지 확정건 대부분이 그 부류였고 자동화가 가장 못 보는 영역이다.
+**다만 그것만 보고 라운드를 닫지 않는다.** T1/T2 정독에서 위 다섯 클래스를 **미인증 도달성 기준으로** 함께
+전수 대조하고, 라운드 리포트에 **"이 다섯 클래스를 어디까지 봤는지"를 명시**한다.
+
+### H-0. 툴킷에 반영된 것 (2026-07-26)
+
+- **`triage.py` 가중치 재조정** — 고위험 인젝션 sink 를 authz 와 **동급(3.0, 이전 2.0)** 으로 올리고,
+  미인증 보너스를 `2.5`(이전 1.5)로 키웠으며, **미인증 ∩ 위 다섯 클래스**면 `+1.5` 를 더 얹는다.
+  결과: 미인증 SQLi 후보 하나(7.0)가 인증 필요한 BAC 하나(3.0)보다 위로 올라온다.
+  XSS 는 per-candidate 0.75 로 **낮게** 둔다 — 모든 플러그인에 echo sink 가 수십 개라 가중치를 높이면
+  **신호가 아니라 잡음이 티어를 결정**한다. 미인증 XSS 는 위 두 보너스로 떠오르게 한다.
+- **`rules.py` sink 사각지대 보완** — 아래 두 개는 **구조적으로 탐지 자체가 불가능**했다:
+  - **curl SSRF**: taint 는 `curl_setopt($ch, CURLOPT_URL, $tainted)` 에서 들어오는데 sink 는
+    `curl_exec($ch)` 였다. 그 줄엔 source 도 오염변수도 없으니 `scanner.py` 가 **영원히 못 잡는다**.
+    → `curl_setopt(...CURLOPT_URL...)` / `curl_init($var)` 추가. `CURLOPT_POSTFIELDS` 는 SSRF 가
+    아니므로 `CURLOPT_URL` 이 같은 줄에 있을 때만 매치하도록 좁혔다.
+  - **업로드**: `move_uploaded_file`·`wp_handle_upload` 둘뿐이라 WP 플러그인이 실제로 쓰는 미디어
+    헬퍼 경로를 전부 놓쳤다 → `wp_handle_sideload`·`media_handle_upload`·`media_handle_sideload`·
+    `wp_upload_bits`·`wp_insert_attachment`·`download_url` 추가.
+  - RCE 에 `extract(` 추가(=`extract($_POST)` 로 지역변수·가드 변수 덮어쓰기).
+
+### H-1. SSRF — WP 에서의 판정 기준은 딱 하나: **safe 변형을 썼는가**
+
+`wp_remote_get()` 은 검증을 **안 한다**. `wp_safe_remote_get()`(및 `_post/_head/_request`)만
+`reject_unsafe_urls = true` 를 붙여 `wp_http_validate_url()` 을 태운다. 그 함수는
+**`gethostbyname()` 으로 사설/루프백 IP 를 차단하고 포트를 80/443/8080 으로 제한**한다(로컬 코어 확인).
+- ⇒ **`wp_remote_*` + 사용자 URL = 진짜 SSRF 후보. `wp_safe_remote_*` 면 내부망 SSRF 는 아니다.**
+- ⇒ `download_url()` 은 내부적으로 `wp_safe_remote_get()` 이라 **SSRF 프리미티브로는 약하다.**
+  그래서 sink 분류를 `ssrf` 가 아니라 `file_upload` 로 뒀다 — 이 함수의 진짜 가치는
+  "공격자가 고른 원격 파일을 `wp_handle_sideload()` 옆에 떨어뜨리는" 체인의 머리다.
+- **cURL 은 이 보호가 전혀 없다.** 플러그인이 `curl_*` 로 직접 쏘면 검증은 100% 플러그인 몫이다.
+- 사냥터: 임포터/피드리더/oEmbed·미리보기, 이미지 프록시·아바타 캐시, 라이선스·업데이트 체크,
+  웹훅 테스터, PDF/스크린샷 생성.
+- **오탐 선소거(기존 A2 규칙)**: 목적지가 리터럴·상수·`home_url()` 이면 SSRF 아님.
+- `getimagesize()` 는 원격 URL 도 받지만 **sink 로 넣지 않았다** — 업로드 핸들러에서
+  `getimagesize($_FILES['x']['tmp_name'])` 형태가 압도적이라 상시 오탐이 된다. **수동 정독에서만** 본다.
+
+### H-2. SQLi — magic quotes 를 통과하는 자리만 진짜다
+
+전제는 위 **⚠ WP magic quotes** 항목 그대로. 그 필터를 통과하는 자리를 정확히 겨냥한다:
+- **따옴표 없는 문맥** — `ORDER BY $col`, `LIMIT $n`, `= $id`, 테이블/컬럼 식별자, `IN (...)` 를
+  `implode(',', $arr)` 로 조립한 경우. ← **여기가 실제 SQLi 가 사는 곳**
+- 코드가 `wp_unslash()`/`stripslashes()` 로 **따옴표를 되살린 뒤** 쿼리에 넣는 경우
+- 소스가 슬래싱을 안 받는 곳 — `$_SERVER['HTTP_*']`, 헤더, `php://input` 파싱 결과, 파일 내용
+- `$wpdb->prepare()` 를 **썼는데도** 터지는 형태: `'%s'` 처럼 이미 따옴표로 감싼 placeholder,
+  `%d` 에 배열을 넘김, prepare 결과를 다시 concat.
+
+### H-3. XSS — 미인증 도달 경로부터
+
+engine0 의 echo 히트를 위에서부터 읽지 말고, **미인증 진입점에서 출발**해 역방향으로 본다:
+- `wp_ajax_nopriv_` 핸들러가 응답에 입력을 그대로 담는가(특히 `wp_send_json` 아닌 raw echo/`die($msg)`)
+- 공개 숏코드 속성, 공개 폼의 검증 실패 메시지, `$_SERVER['REQUEST_URI']`/`PHP_SELF` 를 form action 에
+- **stored**: 미인증 제출(문의·후기·구독)이 저장돼 **관리자 화면에서 이스케이프 없이 출력**되는 형태.
+  이 부류는 engine1b(2차 taint)가 담당이지만 실제 판정은 정독이다.
+- 정직 표기: 관리자만 보는 화면의 저장형 XSS 는 **제출 가치가 있지만**(CSRF 없이 권한상승 경로),
+  admin 전용 반영형 XSS 는 F 규칙대로 VDP 부적격에 가깝다.
+
+### H-4. RCE — WP 에서 현실적인 경로는 5가지
+
+`system/exec` 직결은 거의 없다. 실제로는:
+1. **업로드 → `.php`/`.phar`/`.phtml` 착지**(H-5)
+2. **LFI → include** (경로가 업로드 디렉터리나 로그로 향하면 RCE)
+3. **PHP Object Injection** — 요청값을 `unserialize()`. **gadget chain 이 있어야** 실제 임팩트이므로
+   "POI 존재"와 "RCE 확정"을 혼동하지 말 것(정직성). WooCommerce/번들 라이브러리 존재 여부를 본다.
+4. **`call_user_func($_REQUEST['cb'], ...)`** — 콜백 자체가 요청에서 오는가만 본다(G-3: 인자만
+   오염된 건 FP).
+5. **`extract($_POST)` / `$$var`** — 인가 판정에 쓰는 지역변수를 덮어써 가드를 무력화.
+
+### H-5. File upload — 게이트 4개를 순서대로 확인
+
+1. **진입점이 미인증인가** (nopriv AJAX / `admin_post_nopriv` / `init` 훅 / open REST)
+2. **확장자·MIME 을 누가 정하는가** — `$_FILES['x']['name']` 을 그대로 믿는가,
+   `wp_check_filetype_and_ext()` 를 **거치는가**. `wp_handle_upload($file, ['test_form' => false])` 는
+   nonce 검사를 끄는 것이지 타입검사를 끄는 건 아니다 — 하지만 `mimes` 를 직접 넘겨 **php 를 허용**하는
+   플러그인이 실제로 있다.
+3. **착지 위치** — `wp_upload_dir()` 밖(플러그인 자체 폴더·`wp-content/` 루트)이면 `.htaccess`/`index.php`
+   보호가 없다. 실행 가능 경로인지 확인.
+4. **원격 사이드로드 체인** — `download_url()` → `wp_handle_sideload()` / `media_handle_sideload()`.
+   URL 은 검증돼도 **파일 이름·확장자는 응답의 `Content-Disposition`/URL 경로에서 오므로** 여기서
+   확장자 검사가 빠지면 그대로 임의 파일 쓰기다.
+
+### H-6. 리포트 표기
+
+라운드 요약에 **다섯 클래스별로 무엇을 봤는지 한 줄씩** 남긴다. "후보 0" 과 "안 봄" 은 다른 말이고,
+지금까지의 정직성 원칙(§커버리지 규율 5번)이 그대로 적용된다.
+
+---
+
 ## precision.py — 3단계 자동 정밀 후처리 (§3)
 
 `pipeline.scan_plugin()`의 `cross_verify` 직후 실행. 반복 오탐을 `likely_false_positive`로 자동 강등하고 접근제어 경계를 태깅한다(보수적 — 실제 버그 숨김 방지, 재현율 손실은 4·5단계가 커버):
@@ -279,6 +372,7 @@ Targets / T1(전체정독) / T2(흐름슬라이스) / T3(자동+스팟) / Candid
 T1 정독 플러그인: <list>
 T2 슬라이스 플러그인: <list>
 T3(자동만): <count>  · 스팟체크한 authz/dataflow 단독: <list>
+고위험 클래스 커버리지(§H): SSRF / XSS / SQLi / RCE / upload — 각 한 줄 (후보 수 + 어디까지 봤는지)
 VDP-submittable: <list or 0, with reason>
 CVE due-diligence: <existing CVE / none>
 ```

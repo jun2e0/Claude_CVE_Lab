@@ -30,6 +30,14 @@
 
 **확정 취약점이 나오면 CVE 조사 결과를 결론과 무관하게 보고한다** — `duplicate`여도 조용히 닫지 않는다(프로토콜 F-3-R).
 
+**⭐ 접근제어만 보지 않는다 — 미인증 SSRF·XSS·SQLi·RCE·file upload 를 함께 사냥한다 (사용자 지시 2026-07-26).**
+BAC/IDOR 는 계속 보되(자동화가 가장 못 보는 영역) **그것만 보고 라운드를 닫지 말 것.** 상세 사냥 절차와
+클래스별 판정 기준은 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) **§H**. 툴킷에도 반영돼 있다:
+`triage.py` 가 미인증 ∩ 이 다섯 클래스에 보너스를 얹어 T1/T2 로 끌어올리고, `rules.py` 에
+**curl SSRF**(`curl_setopt(...CURLOPT_URL...)` — 이전엔 sink 가 `curl_exec($ch)` 라 **구조적으로 탐지 불가**였다)와
+**미디어 사이드로드 업로드 경로**(`wp_handle_sideload`/`media_handle_*`/`wp_upload_bits`/`download_url`)를 추가했다.
+라운드 요약엔 다섯 클래스 커버리지를 한 줄씩 남긴다("후보 0" 과 "안 봄" 은 다른 말이다).
+
 ```bash
 # 로컬 Docker WordPress 대상 기동 (최초 1회)
 docker compose -f platforms/wordpress/target/docker-compose.yml up -d
