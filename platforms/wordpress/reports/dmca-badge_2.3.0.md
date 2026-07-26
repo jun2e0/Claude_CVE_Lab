@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `dmca-badge` v2.3.0
 
-- Generated: 2026-07-25 05:11:16Z
+- Generated: 2026-07-26 07:36:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ecfe6dd3ee14b6a796000e9667dcb513352548b46a9d21cb234c851aa85b710d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

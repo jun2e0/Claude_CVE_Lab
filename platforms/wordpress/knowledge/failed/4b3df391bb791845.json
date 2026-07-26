@@ -1,0 +1,60 @@
+{
+  "id": "4b3df391bb791845",
+  "target": "faz-cookie-manager",
+  "version": "1.24.0",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-geolocation.php",
+  "line": 635,
+  "code": "if ( ! copy( $entry->getPathname(), $staged ) ) {",
+  "source": "",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $edition)]: taint reaches copy",
+  "diff": "--- a/includes/class-geolocation.php\n+++ b/includes/class-geolocation.php\n@@ -635 +635 @@\n+// FIX: sanitize_file_name( basename( $entry ) ) + base-dir containment check\n if ( ! copy( $entry->getPathname(), $staged ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $edition)]: taint reaches copy"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d05f938b325ccf1860f450e30516e07298b75a6dc64b40a04fc0c1cf0949ee9d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:50.717257+00:00",
+  "updated_at": "2026-07-26T07:52:29.833467+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:52:29.833467+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not path traversal. copy() dest is $data_dir . '.' . $edition . '.' . wp_generate_uuid4() . '.tmp' (server-constructed); source is a .mmdb entry inside the downloaded MaxMind archive. No request-controlled path. FP."
+    }
+  ],
+  "manual_review": "Not path traversal. copy() dest is $data_dir . '.' . $edition . '.' . wp_generate_uuid4() . '.tmp' (server-constructed); source is a .mmdb entry inside the downloaded MaxMind archive. No request-controlled path. FP."
+}

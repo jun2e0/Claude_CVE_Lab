@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simpleanalytics` v1.109
 
-- Generated: 2026-07-25 16:49:19Z
+- Generated: 2026-07-26 07:34:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7348dc5dbb9d8a6d7f4d51c3adc76c095854bd148309bf9968f14261f2f0d8cc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,64 @@
+{
+  "id": "7a5358014ac47c84",
+  "target": "wpschoolpress",
+  "version": "2.2.46",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpsp-school-login.php",
+  "line": 503,
+  "code": "setcookie( $rp_cookie, $value, 0, $rp_path, COOKIE_DOMAIN, is_ssl(), true );",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/wpsp-school-login.php\n+++ b/wpsp-school-login.php\n@@ -503 +503 @@\n+        // FIX: strip CR/LF and sanitize before header( $rp_cookie )\n         setcookie( $rp_cookie, $value, 0, $rp_path, COOKIE_DOMAIN, is_ssl(), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4e4b920ee547e1b533d3f7a610e01d8ea77143daab4ee6366e190fc934e00ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:08.951018+00:00",
+  "updated_at": "2026-07-26T08:12:38.059054+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T08:12:38.059054+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not header injection. This is a standard WP password-reset cookie flow (copied from wp-login.php core). Cookie value is login:key from GET params, set with httpOnly=true. The cookie name is wp-resetpass-COOKIEHASH (fixed), path is from REQUEST_URI split on ?, domain is COOKIE_DOMAIN (server constant). setcookie path comes from explode(?, REQUEST_URI)[0] which cannot inject headers because PHP setcookie() percent-encodes special chars and blocks newlines since PHP 7.0.18+. Standard WP pattern, not exploitable. FP."
+    }
+  ],
+  "manual_review": "Not header injection. This is a standard WP password-reset cookie flow (copied from wp-login.php core). Cookie value is login:key from GET params, set with httpOnly=true. The cookie name is wp-resetpass-COOKIEHASH (fixed), path is from REQUEST_URI split on ?, domain is COOKIE_DOMAIN (server constant). setcookie path comes from explode(?, REQUEST_URI)[0] which cannot inject headers because PHP setcookie() percent-encodes special chars and blocks newlines since PHP 7.0.18+. Standard WP pattern, not exploitable. FP."
+}

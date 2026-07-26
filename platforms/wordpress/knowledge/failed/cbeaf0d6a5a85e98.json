@@ -1,0 +1,60 @@
+{
+  "id": "cbeaf0d6a5a85e98",
+  "target": "wpschoolpress",
+  "version": "2.2.46",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wpsp-layout.php",
+  "line": 71,
+  "code": "$full_name = $wpdb->get_var( $query );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/wpsp-layout.php\n+++ b/wpsp-layout.php\n@@ -71 +71 @@\n+    // FIX: $wpdb->prepare( \"... WHERE col = %s\", $full_name )   /* never interpolate raw */\n     $full_name = $wpdb->get_var( $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4e4b920ee547e1b533d3f7a610e01d8ea77143daab4ee6366e190fc934e00ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:08.964539+00:00",
+  "updated_at": "2026-07-26T07:52:09.130336+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:52:09.130336+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not SQLi. All three role-branches build $query via $wpdb->prepare(... %d, $current_user->ID); the old string-concat versions are commented out right above. get_var($query) runs a prepared statement. FP."
+    }
+  ],
+  "manual_review": "Not SQLi. All three role-branches build $query via $wpdb->prepare(... %d, $current_user->ID); the old string-concat versions are commented out right above. get_var($query) runs a prepared statement. FP."
+}

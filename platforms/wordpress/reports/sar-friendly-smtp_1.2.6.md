@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sar-friendly-smtp` v1.2.6
 
-- Generated: 2026-07-25 12:27:19Z
+- Generated: 2026-07-26 07:38:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0dfde1d7da1eb8a1b7987bffa2777ea004428bbd8f69854184ae5a840f321f0b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

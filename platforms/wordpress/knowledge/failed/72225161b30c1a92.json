@@ -1,0 +1,52 @@
+{
+  "id": "72225161b30c1a92",
+  "target": "mp3-music-player-by-sonaar",
+  "version": "5.13.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:load_post_by_ajax",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "sonaar-music.php",
+  "line": 135,
+  "code": "load_post_by_ajax -> load_post_by_ajax_callback()",
+  "source": "",
+  "sink": "unauth-ajax:load_post_by_ajax",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler load_post_by_ajax_callback() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sonaar_music_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler load_post_by_ajax_callback() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sonaar_music_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "808deab2089efa9a35d7cdca862b148cd824f781d7bfe546db0190dd7ac26982",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:32:12.080098+00:00",
+  "updated_at": "2026-07-26T07:52:17.429228+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:52:17.429228+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not BAC/injection. load_post_by_ajax nonce-gated; store-id validated to [a0-9-]; reads admin-authored album meta (alb_store_list/alb_tracklist) and do_shortcode's stored admin content. No attacker-controlled sink. FP."
+    }
+  ],
+  "manual_review": "Not BAC/injection. load_post_by_ajax nonce-gated; store-id validated to [a0-9-]; reads admin-authored album meta (alb_store_list/alb_tracklist) and do_shortcode's stored admin content. No attacker-controlled sink. FP."
+}

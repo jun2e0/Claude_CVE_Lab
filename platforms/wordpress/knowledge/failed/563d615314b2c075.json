@@ -1,0 +1,60 @@
+{
+  "id": "563d615314b2c075",
+  "target": "wpschoolpress",
+  "version": "2.2.46",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/wpsp-createTimetable.php",
+  "line": 81,
+  "code": "$get_sessions = unserialize($check_tt->heading);",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/wpsp-createTimetable.php\n+++ b/includes/wpsp-createTimetable.php\n@@ -81 +81 @@\n+// FIX: json_decode($get_sessions) OR unserialize($get_sessions, ['allowed_classes' => false])\n $get_sessions = unserialize($check_tt->heading);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4e4b920ee547e1b533d3f7a610e01d8ea77143daab4ee6366e190fc934e00ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:08.626240+00:00",
+  "updated_at": "2026-07-26T07:51:32.017321+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:51:32.017321+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not object injection. maybe_unserialize/unserialize operates on DB-sourced values (post/usermeta the plugin itself wrote), not on request input; no attacker-controlled serialized payload reaches it. FP."
+    }
+  ],
+  "manual_review": "Not object injection. maybe_unserialize/unserialize operates on DB-sourced values (post/usermeta the plugin itself wrote), not on request input; no attacker-controlled serialized payload reaches it. FP."
+}

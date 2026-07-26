@@ -1,0 +1,62 @@
+{
+  "id": "57447bf708f60124",
+  "target": "tour-booking-manager",
+  "version": "2.1.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/TTBM_Hotel_Data_Display.php",
+  "line": 343,
+  "code": "echo self::display_hotel_list( $hotel_data, $currency, $date_range, $list, $params );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/inc/TTBM_Hotel_Data_Display.php\n+++ b/inc/TTBM_Hotel_Data_Display.php\n@@ -343 +343 @@\n+            // FIX: esc_html( $hotel_data )   /* or esc_attr / wp_kses_post depending on context */\n             echo self::display_hotel_list( $hotel_data, $currency, $date_range, $list, $params );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60e9f31af4957916288bf30bfee37b5e481c0eac57e95476707c14bd4190069e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:33:34.053521+00:00",
+  "updated_at": "2026-07-26T07:52:22.793882+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:52:22.793882+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not XSS. $_GET['search_date_range'] flows to display_hotel_list but is emitted only via esc_attr (line 273) or parsed to Y-m-d dates in inline_room_book. FP."
+    }
+  ],
+  "manual_review": "Not XSS. $_GET['search_date_range'] flows to display_hotel_list but is emitted only via esc_attr (line 273) or parsed to Y-m-d dates in inline_room_book. FP."
+}

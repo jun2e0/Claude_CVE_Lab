@@ -1,0 +1,60 @@
+{
+  "id": "96456c8722936691",
+  "target": "wpschoolpress",
+  "version": "2.2.46",
+  "vuln_class": "rce",
+  "finding": "RCE via create_function",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/wpsp-ajaxworks-teacher.php",
+  "line": 119,
+  "code": "add_action('user_profile_update_errors', create_function('$a', '$a->add(\"avatar_error\",\"<strong>\".__(\"There was an error uploading the avatar:\",\"wpsp_teacher_photo_edit\").\"</strong> ' . esc_attr($avatar['error']) . '\");'));",
+  "source": "",
+  "sink": "create_function",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches create_function",
+  "diff": "--- a/lib/wpsp-ajaxworks-teacher.php\n+++ b/lib/wpsp-ajaxworks-teacher.php\n@@ -119 +119 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $a ) + allowlist\n add_action('user_profile_update_errors', create_function('$a', '$a->add(\"avatar_error\",\"<strong>\".__(\"There was an error uploading the avatar:\",\"wpsp_teacher_photo_edit\").\"</strong> ' . esc_attr($avatar['error']) . '\");'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches create_function"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4e4b920ee547e1b533d3f7a610e01d8ea77143daab4ee6366e190fc934e00ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:08.834023+00:00",
+  "updated_at": "2026-07-26T07:52:01.454550+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:52:01.454550+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not RCE. Deprecated create_function() in the avatar-upload error branch; body is static and the only dynamic part is esc_attr($avatar['error']) (a fixed WP upload-error string, single-quote encoded). Not attacker code. FP."
+    }
+  ],
+  "manual_review": "Not RCE. Deprecated create_function() in the avatar-upload error branch; body is static and the only dynamic part is esc_attr($avatar['error']) (a fixed WP upload-error string, single-quote encoded). Not attacker code. FP."
+}

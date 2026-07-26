@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-wallet` v1.6.8
 
-- Generated: 2026-07-24 07:19:59Z
+- Generated: 2026-07-26 07:37:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6eba61634134cec12f3ebc5ca4b99d8a607c4c49d5317c56736ed7fd12b2663f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

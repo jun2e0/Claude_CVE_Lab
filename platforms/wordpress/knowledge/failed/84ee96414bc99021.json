@@ -1,0 +1,52 @@
+{
+  "id": "84ee96414bc99021",
+  "target": "wpschoolpress",
+  "version": "2.2.46",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:UpdateExam",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpschoolpress.php",
+  "line": 154,
+  "code": "wp_ajax_UpdateExam -> wpsp_UpdateExam()",
+  "source": "",
+  "sink": "authed-ajax:UpdateExam",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpsp_UpdateExam() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpsp_UpdateExam() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e4e4b920ee547e1b533d3f7a610e01d8ea77143daab4ee6366e190fc934e00ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:35:09.441462+00:00",
+  "updated_at": "2026-07-26T07:51:58.418044+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T07:51:58.418044+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not BAC. Every DEFINED wpschoolpress AJAX handler carries a role gate inside its body — wpsp_AdminAuthenticate (admin), wpsp_Authenticate (admin/teacher), wpsp_StudentAuthenticate (student/parent, own record via get_current_user_id) or wpsp_AllAuthenticate — plus a per-action nonce. engine4 flagged the wp_ajax_ registration line only and did not see the in-body gate. The 4 actions with no gate (photoUpload/deletePhoto/AddParent/StudentProfile) have NO function definition anywhere -> dead registration (fatal on call), not an exploitable endpoint. FP."
+    }
+  ],
+  "manual_review": "Not BAC. Every DEFINED wpschoolpress AJAX handler carries a role gate inside its body — wpsp_AdminAuthenticate (admin), wpsp_Authenticate (admin/teacher), wpsp_StudentAuthenticate (student/parent, own record via get_current_user_id) or wpsp_AllAuthenticate — plus a per-action nonce. engine4 flagged the wp_ajax_ registration line only and did not see the in-body gate. The 4 actions with no gate (photoUpload/deletePhoto/AddParent/StudentProfile) have NO function definition anywhere -> dead registration (fatal on call), not an exploitable endpoint. FP."
+}

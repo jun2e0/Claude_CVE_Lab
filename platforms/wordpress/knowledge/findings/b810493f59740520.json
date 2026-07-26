@@ -1,0 +1,81 @@
+{
+  "id": "b810493f59740520",
+  "target": "tour-booking-manager",
+  "version": "2.1.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ttbm_daywise_delete_item",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/settings/tour/TTBM_Settings_itinery_builder.php",
+  "line": 24,
+  "code": "wp_ajax_ttbm_daywise_delete_item -> daywise_delete_item()",
+  "source": "",
+  "sink": "authed-ajax:ttbm_daywise_delete_item",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax daywise_delete_item() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax daywise_delete_item() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "Dynamic PoC confirmed: Contributor (user 4, edit_post=NO, edit_others_posts=NO) successfully modified Admin (user 1) post 24 ttbm_daywise_details meta. All 4 handlers (save/update/delete/sort) have nonce-only gate, no current_user_can(). Incomplete fix of CVE-2026-39565: FAQ sibling handlers were hardened with current_user_can(edit_post, post_id) but itinerary handlers were missed. Nonce leaked via admin_enqueue_scripts without cap guard.",
+      "engine": "dynamic",
+      "method": "wp_eval_file_as_contributor"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Dynamic PoC confirmed: Contributor (user 4, edit_post=NO, edit_others_posts=NO) successfully modified Admin (user 1) post 24 ttbm_daywise_details meta. All 4 handlers (save/update/delete/sort) have nonce-only gate, no current_user_can(). Incomplete fix of CVE-2026-39565: FAQ sibling handlers were hardened with current_user_can(edit_post, post_id) but itinerary handlers were missed. Nonce leaked via admin_enqueue_scripts without cap guard.",
+    "engine": "dynamic",
+    "method": "wp_eval_file_as_contributor"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60e9f31af4957916288bf30bfee37b5e481c0eac57e95476707c14bd4190069e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T07:33:34.309830+00:00",
+  "updated_at": "2026-07-26T08:13:14.540178+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T08:12:08.503189+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Dynamic PoC confirmed: Contributor (user 4, edit_post=NO, edit_others_posts=NO) successfully modified Admin (user 1) post 24 ttbm_daywise_details meta. All 4 handlers (save/update/delete/sort) have nonce-only gate, no current_user_can(). Incomplete fix of CVE-2026-39565: FAQ sibling handlers were hardened with current_user_can(edit_post, post_id) but itinerary handlers were missed. Nonce leaked via admin_enqueue_scripts without cap guard."
+    },
+    {
+      "at": "2026-07-26T08:13:14.540178+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "FAQ sibling handlers (TTBM_Settings_faq.php) got current_user_can(edit_post,post_id) in 2.1.7->2.1.8 hardening pass (current_user_can count 14->81 between 2.0.6 and 2.1.9). Itinerary handlers (TTBM_Settings_itinery_builder.php) are structurally identical but were missed. Same CWE-862, same PR:L auth level. This is the same class of bug that CVE-2026-39565 addressed in FAQ handlers, left unfixed in itinerary handlers."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T08:13:14.540178+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-39565",
+    "evidence": "FAQ sibling handlers (TTBM_Settings_faq.php) got current_user_can(edit_post,post_id) in 2.1.7->2.1.8 hardening pass (current_user_can count 14->81 between 2.0.6 and 2.1.9). Itinerary handlers (TTBM_Settings_itinery_builder.php) are structurally identical but were missed. Same CWE-862, same PR:L auth level. This is the same class of bug that CVE-2026-39565 addressed in FAQ handlers, left unfixed in itinerary handlers.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-39565"
+}
