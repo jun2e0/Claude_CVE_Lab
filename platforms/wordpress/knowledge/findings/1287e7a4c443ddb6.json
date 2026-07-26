@@ -1,0 +1,57 @@
+{
+  "id": "1287e7a4c443ddb6",
+  "target": "wp-google-places-review-slider",
+  "version": "18.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "admin/partials/review_list.php",
+  "line": 205,
+  "code": "$delete = $wpdb->query(\"DELETE FROM `\".$table_name.\"` WHERE `pagename` = '\".$delpagename.\"'\");",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/partials/review_list.php\n+++ b/admin/partials/review_list.php\n@@ -205 +205 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $delete )   /* never interpolate raw */\n \t\t\t\t$delete = $wpdb->query(\"DELETE FROM `\".$table_name.\"` WHERE `pagename` = '\".$delpagename.\"'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7132f6ee7e3301fd4865393ea55218f0b643f4f11c549f6f6667f2245c39ff2c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T08:31:47.387269+00:00",
+  "updated_at": "2026-07-26T08:31:47.388270+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `persian-elementor` v2.8.2
 
-- Generated: 2026-07-26 03:06:26Z
+- Generated: 2026-07-26 08:30:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `bafa358bafab50138cb33a9f6b741be931af45f2a604111dde56804f02b3d084`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

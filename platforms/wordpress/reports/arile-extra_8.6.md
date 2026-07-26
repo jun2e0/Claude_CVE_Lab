@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `arile-extra` v8.6
 
-- Generated: 2026-07-26 04:35:11Z
+- Generated: 2026-07-26 08:32:13Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `602945f07a2aaee6877e141bad54adf499ab1464b6994b399442985c60630408`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
