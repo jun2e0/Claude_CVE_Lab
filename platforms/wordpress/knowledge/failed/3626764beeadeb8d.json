@@ -1,0 +1,60 @@
+{
+  "id": "3626764beeadeb8d",
+  "target": "wp-db-backup",
+  "version": "2.5.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-db-backup.php",
+  "line": 1480,
+  "code": "echo apply_filters( 'wp_db_b_cron_recipient_input', $cron_recipient_input );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/wp-db-backup.php\n+++ b/wp-db-backup.php\n@@ -1480 +1480 @@\n+// FIX: esc_html( $cron_recipient_input )   /* or esc_attr / wp_kses_post depending on context */\n echo apply_filters( 'wp_db_b_cron_recipient_input', $cron_recipient_input );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1696bc57fdcda2a43f85a18331fb61a311e653a40399e3eb2a35043874055a53",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T11:16:16.912069+00:00",
+  "updated_at": "2026-07-26T13:03:26.994381+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:03:26.994396+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "백업 표면 전체가 admin-only 다 — can_user_backup() 이 current_user_can('import') 를 요구하고 (멀티사이트에선 is_site_admin() 까지), 백업 전달(deliver_backup -> readfile)·백업 생성 진입점이 모두 그 게이트 뒤에 있다. echo 2건은 관리자 화면 렌더링. **기록해둘 패턴(제출 대상 아님): validate_file() 의 traversal 검사가 error(['kind'=>'fatal']) 를 호출하는데 error() 안에 die/exit 가 없어 실행이 계속된다** — 즉 '..'/'./' 검사가 사실상 권고다. admin-only 라 영향은 없지만 '가드가 가드하지 않는' 형태의 표본."
+    }
+  ],
+  "manual_review": "백업 표면 전체가 admin-only 다 — can_user_backup() 이 current_user_can('import') 를 요구하고 (멀티사이트에선 is_site_admin() 까지), 백업 전달(deliver_backup -> readfile)·백업 생성 진입점이 모두 그 게이트 뒤에 있다. echo 2건은 관리자 화면 렌더링. **기록해둘 패턴(제출 대상 아님): validate_file() 의 traversal 검사가 error(['kind'=>'fatal']) 를 호출하는데 error() 안에 die/exit 가 없어 실행이 계속된다** — 즉 '..'/'./' 검사가 사실상 권고다. admin-only 라 영향은 없지만 '가드가 가드하지 않는' 형태의 표본."
+}

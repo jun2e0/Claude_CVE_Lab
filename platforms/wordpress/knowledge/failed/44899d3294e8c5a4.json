@@ -1,0 +1,61 @@
+{
+  "id": "44899d3294e8c5a4",
+  "target": "aibuddy-openai-chatgpt",
+  "version": "1.9",
+  "vuln_class": "rce",
+  "finding": "RCE via exec",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Rest.php",
+  "line": 505,
+  "code": "$response = $this->ai->exec( QueryFactory::message( $params['messages'], $params ) );",
+  "source": "",
+  "sink": "exec",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches exec with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches exec",
+  "diff": "--- a/src/Rest.php\n+++ b/src/Rest.php\n@@ -505 +505 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $response ) + allowlist\n \t\t\t$response = $this->ai->exec( QueryFactory::message( $params['messages'], $params ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches exec"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6309eb3edbd2e95f526a9586aaa6ef7efeafaa4332c48c923c592d54f40d3593",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T11:10:27.660065+00:00",
+  "updated_at": "2026-07-26T13:03:29.347205+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:03:29.347220+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/Rest.php 의 'exec' 히트 3건은 명령 실행이 아니다 — \\$this->ai->exec(...) 즉 AI 클라이언트 객체의 메서드명이 sink 이름과 겹친 G-3 계열 아티팩트다(R55 의 \\$include/\\$echo 와 같은 부류). 실제 위험인 라우트 권한은 확인했다: /ai/generator/* 는 AuthGate::authorized() = current_user_can('editor') || current_user_can('administrator') 이고 설정 라우트는 can_manage_options() 다. 역할명을 capability 로 쓰는 방식이라 커스텀 역할을 놓치지만 방향이 '닫히는' 쪽이라 저권한 API 키 남용은 불가. 나머지 2건은 공지 닫기 클래스."
+    }
+  ],
+  "manual_review": "src/Rest.php 의 'exec' 히트 3건은 명령 실행이 아니다 — \\$this->ai->exec(...) 즉 AI 클라이언트 객체의 메서드명이 sink 이름과 겹친 G-3 계열 아티팩트다(R55 의 \\$include/\\$echo 와 같은 부류). 실제 위험인 라우트 권한은 확인했다: /ai/generator/* 는 AuthGate::authorized() = current_user_can('editor') || current_user_can('administrator') 이고 설정 라우트는 can_manage_options() 다. 역할명을 capability 로 쓰는 방식이라 커스텀 역할을 놓치지만 방향이 '닫히는' 쪽이라 저권한 API 키 남용은 불가. 나머지 2건은 공지 닫기 클래스."
+}

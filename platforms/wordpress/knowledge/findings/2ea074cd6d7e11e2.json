@@ -1,0 +1,91 @@
+{
+  "id": "2ea074cd6d7e11e2",
+  "target": "robokassa",
+  "version": "1.8.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via parse_request:robokassa=result -> WC_Order($_REQUEST['InvId'])->update_status('failed')",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp_robokassa.php",
+  "line": 896,
+  "code": "} else { $returner = 'BAD SIGN'; try { $order = new WC_Order($_REQUEST['InvId']); $order->add_order_note('Bad CRC '.$crc_confirm.' . '.$_REQUEST['SignatureValue']); $order->update_status('failed'); } catch (Exception $e) {} }",
+  "source": "$_REQUEST['robokassa'] / $_REQUEST['InvId'] / $_REQUEST['SignatureValue'] / $_REQUEST['OutSum']",
+  "sink": "parse_request:robokassa=result -> WC_Order($_REQUEST['InvId'])->update_status('failed')",
+  "guards": [],
+  "engines": [
+    "manual(engine1)",
+    "dynamic(engine3)"
+  ],
+  "agreement": true,
+  "rationale": "robokassa_payment_wp_robokassa_checkPayment() is hooked to parse_request (wp_robokassa.php:405), so it runs on EVERY front-end request with no authentication. Its only entry gate is isset($_REQUEST['robokassa']) && $_REQUEST['robokassa'] === 'result'. It then computes an expected MD5 signature and compares it with $_REQUEST['SignatureValue'] using loose == (not hash_equals). The defect is in the FAILURE branch: when the signature does NOT match, the code still instantiates WC_Order($_REQUEST['InvId']) and calls update_status('failed') on it. So supplying any order id with a deliberately wrong signature forces that order to 'failed' - no authentication, no nonce, no secret required, in any configuration. Aggravating: the same branch writes the CORRECT expected signature into an order note ('Bad CRC '.$crc_confirm.' . '...), i.e. the plugin leaks the very value that would let a caller mark the order paid; and error_log(print_r($_REQUEST,true)) writes attacker input to the debug log. Separately, the expected signature is md5(OutSum:InvId:shoppass2:<fixed strings>), so on a site where the plugin is active but the merchant secret (robokassa_payment_shoppass2) has not been entered yet, the secret is empty and ANY caller can compute a valid signature offline and mark orders paid.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, robokassa 1.8.8 active. Note: the plugin fatals on activation if wp-content/plugins/robokassa/data/ is not writable (fwrite(false,...) at wp_robokassa.php:447 under PHP 8) - created that dir first. LEG 1 (unconditional, no secret needed): order 129 set to 'processing'. Anonymous GET with NO cookies: /?robokassa=result&InvId=129&OutSum=1.00&SignatureValue=DEADBEEFNOTAVALIDSIGNATURE -> HTTP 200, body 'BAD SIGN'. wp wc shop_order get 129 --field=status went processing -> FAILED. Order notes then contained: 'Bad CRC B8C82F9D682DCBEFBBEB4C1A80430E6B . DEADBEEFNOTAVALIDSIGNATURE' - i.e. the correct expected signature was written into the note by the failed attempt. LEG 2 (payment completion): replaying that leaked signature, still with no cookies, returned 'OK129' (the success branch) and moved the order from 'pending' to 'processing', i.e. robokassa_mark_order_payment_complete() ran. IMPORTANT CAVEAT, measured not assumed: `wp option get robokassa_payment_shoppass2` reported the option DOES NOT EXIST in this lab, so the plugin was active but unconfigured and the signature was computed over an EMPTY secret. On a properly configured store an attacker cannot compute the signature offline - leg 2 then requires reading the CRC that leg 1 writes into the order note, and order notes created by add_order_note() default to private/admin-visible. So: leg 1 is unconditional; leg 2 is conditional on either an unconfigured shoppass2 or the ability to read order notes. Do not present leg 2 as unconditional.",
+      "payload": "/?robokassa=result&InvId=<any order>&OutSum=1.00&SignatureValue=<anything>",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5) for leg 1 - unauthenticated forced 'failed' on any order; a reviewer could argue I:L (5.3). Leg 2 (marking orders paid) is conditional, see the caveat above.",
+      "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key (+ CWE-522 for writing the expected signature into an order note)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, robokassa 1.8.8 active. Note: the plugin fatals on activation if wp-content/plugins/robokassa/data/ is not writable (fwrite(false,...) at wp_robokassa.php:447 under PHP 8) - created that dir first. LEG 1 (unconditional, no secret needed): order 129 set to 'processing'. Anonymous GET with NO cookies: /?robokassa=result&InvId=129&OutSum=1.00&SignatureValue=DEADBEEFNOTAVALIDSIGNATURE -> HTTP 200, body 'BAD SIGN'. wp wc shop_order get 129 --field=status went processing -> FAILED. Order notes then contained: 'Bad CRC B8C82F9D682DCBEFBBEB4C1A80430E6B . DEADBEEFNOTAVALIDSIGNATURE' - i.e. the correct expected signature was written into the note by the failed attempt. LEG 2 (payment completion): replaying that leaked signature, still with no cookies, returned 'OK129' (the success branch) and moved the order from 'pending' to 'processing', i.e. robokassa_mark_order_payment_complete() ran. IMPORTANT CAVEAT, measured not assumed: `wp option get robokassa_payment_shoppass2` reported the option DOES NOT EXIST in this lab, so the plugin was active but unconfigured and the signature was computed over an EMPTY secret. On a properly configured store an attacker cannot compute the signature offline - leg 2 then requires reading the CRC that leg 1 writes into the order note, and order notes created by add_order_note() default to private/admin-visible. So: leg 1 is unconditional; leg 2 is conditional on either an unconfigured shoppass2 or the ability to read order notes. Do not present leg 2 as unconditional.",
+    "payload": "/?robokassa=result&InvId=<any order>&OutSum=1.00&SignatureValue=<anything>",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5) for leg 1 - unauthenticated forced 'failed' on any order; a reviewer could argue I:L (5.3). Leg 2 (marking orders paid) is conditional, see the caveat above.",
+    "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key (+ CWE-522 for writing the expected signature into an order note)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T13:01:21.872402+00:00",
+  "updated_at": "2026-07-26T13:01:46.021312+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T13:01:21.911414+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4, robokassa 1.8.8 active. Note: the plugin fatals on activation if wp-content/plugins/robokassa/data/ is not writable (fwrite(false,...) at wp_robokassa.php:447 under PHP 8) - created that dir first. LEG 1 (unconditional, no secret needed): order 129 set to 'processing'. Anonymous GET with NO cookies: /?robokassa=result&InvId=129&OutSum=1.00&SignatureValue=DEADBEEFNOTAVALIDSIGNATURE -> HTTP 200, body 'BAD SIGN'. wp wc shop_order get 129 --field=status went processing -> FAILED. Order notes then contained: 'Bad CRC B8C82F9D682DCBEFBBEB4C1A80430E6B . DEADBEEFNOTAVALIDSIGNATURE' - i.e. the correct expected signature was written into the note by the failed attempt. LEG 2 (payment completion): replaying that leaked signature, still with no cookies, returned 'OK129' (the success branch) and moved the order from 'pending' to 'processing', i.e. robokassa_mark_order_payment_complete() ran. IMPORTANT CAVEAT, measured not assumed: `wp option get robokassa_payment_shoppass2` reported the option DOES NOT EXIST in this lab, so the plugin was active but unconfigured and the signature was computed over an EMPTY secret. On a properly configured store an attacker cannot compute the signature offline - leg 2 then requires reading the CRC that leg 1 writes into the order note, and order notes created by add_order_note() default to private/admin-visible. So: leg 1 is unconditional; leg 2 is conditional on either an unconfigured shoppass2 or the ability to read order notes. Do not present leg 2 as unconditional."
+    },
+    {
+      "at": "2026-07-26T13:01:46.021315+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'robokassa' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2025-49958, CVE-2024-47395. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T13:01:46.021300+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'robokassa' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2025-49958, CVE-2024-47395. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-49958",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-47395",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "8c6fc61b35171ce8",
+  "target": "kadence-woocommerce-email-designer",
+  "version": "1.5.19",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-kadence-woomail-import-export.php",
+  "line": 208,
+  "code": "$file                    = wp_handle_upload( $_FILES['kadence-woomail-import-file'], $overrides );",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-kadence-woomail-import-export.php\n+++ b/includes/class-kadence-woomail-import-export.php\n@@ -208 +208 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t$file                    = wp_handle_upload( $_FILES['kadence-woomail-import-file'], $overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "feeb3234c9c6980c2f8e452ab854a2cdcf31611538fca6ebc31cd519fbcdb26c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T12:35:12.362540+00:00",
+  "updated_at": "2026-07-26T13:03:31.966436+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:03:31.966454+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "import/export 는 customize_register 훅에 걸려 있어 Customizer 부트스트랩의 edit_theme_options 게이트를 통과해야 도달하고, 그 위에 각각 wp_verify_nonce('kt-woomail-importing'/'kt-woomail-exporting') 가 있다. wp_handle_upload -> file_get_contents -> unlink 는 그 임포트가 방금 올린 자기 파일을 읽고 지우는 흐름이다. customizer echo 1건도 같은 화면."
+    }
+  ],
+  "manual_review": "import/export 는 customize_register 훅에 걸려 있어 Customizer 부트스트랩의 edit_theme_options 게이트를 통과해야 도달하고, 그 위에 각각 wp_verify_nonce('kt-woomail-importing'/'kt-woomail-exporting') 가 있다. wp_handle_upload -> file_get_contents -> unlink 는 그 임포트가 방금 올린 자기 파일을 읽고 지우는 흐름이다. customizer echo 1건도 같은 화면."
+}

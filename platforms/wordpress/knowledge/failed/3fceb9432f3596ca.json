@@ -1,0 +1,70 @@
+{
+  "id": "3fceb9432f3596ca",
+  "target": "tuxedo-big-file-uploads",
+  "version": "2.1.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "tuxedo_big_file_uploads.php",
+  "line": 643,
+  "code": "echo apply_filters( \"async_upload_{$type}\", $id );",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "auth",
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 3 engines agree input reaches echo, but the code path is guarded (auth, capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/tuxedo_big_file_uploads.php\n+++ b/tuxedo_big_file_uploads.php\n@@ -643 +643 @@\n+                    // FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n                     echo apply_filters( \"async_upload_{$type}\", $id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39b6a178c85ccc573874b1d8b7839c6b6c8abb737a44e91ed4dc5520940b36cb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T12:49:10.674702+00:00",
+  "updated_at": "2026-07-26T13:03:27.789795+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:03:27.789814+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax_chunk_receiver() 는 is_user_logged_in() + current_user_can('upload_files') + check_admin_referer('media-form') 로 게이트된다. \\$_REQUEST['name'] 이 정제 없이 들어오는 건 사실이지만 chunk_path() 가 sprintf('%s/%d-%s.part', temp_dir, blog_id, sha1(\\$file_name)) 로 **파일명을 해싱**하므로 경로 조작이 불가능하다(정제되지 않은 값은 해시 입력으로만 쓰임). 이후 \\$_FILES['async-upload']['tmp_name'] 을 코어 업로드 처리로 넘겨 mime/확장자 검사를 받는다. echo 1건은 관리자 화면."
+    }
+  ],
+  "manual_review": "ajax_chunk_receiver() 는 is_user_logged_in() + current_user_can('upload_files') + check_admin_referer('media-form') 로 게이트된다. \\$_REQUEST['name'] 이 정제 없이 들어오는 건 사실이지만 chunk_path() 가 sprintf('%s/%d-%s.part', temp_dir, blog_id, sha1(\\$file_name)) 로 **파일명을 해싱**하므로 경로 조작이 불가능하다(정제되지 않은 값은 해시 입력으로만 쓰임). 이후 \\$_FILES['async-upload']['tmp_name'] 을 코어 업로드 처리로 넘겨 mime/확장자 검사를 받는다. echo 1건은 관리자 화면."
+}
