@@ -1,0 +1,65 @@
+{
+  "id": "8fa1fb5163c74490",
+  "target": "shiptastic-integration-for-dhl",
+  "version": "4.2.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/Admin.php",
+  "line": 113,
+  "code": "<div class=\"notice fade <?php echo ( isset( $_GET['success'] ) ? 'updated' : 'error' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/Admin/Admin.php\n+++ b/src/Admin/Admin.php\n@@ -113 +113 @@\n+\t\t\t\t// FIX: esc_html( $_GET['success'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t<div class=\"notice fade <?php echo ( isset( $_GET['success'] ) ? 'updated' : 'error' );  // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "96fb116d90b9a1cfdf0182d43d20f086d329850e6e78f4d2b7bea747df8d7b47",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T13:34:35.841087+00:00",
+  "updated_at": "2026-07-26T13:42:29.186697+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:42:29.186712+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. DHL 벤더 고정 API 호스트."
+    }
+  ],
+  "manual_review": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않고 엔트리포인트·sink 종류로 판정했다. DHL 벤더 고정 API 호스트."
+}
