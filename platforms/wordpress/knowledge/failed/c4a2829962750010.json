@@ -1,0 +1,61 @@
+{
+  "id": "c4a2829962750010",
+  "target": "checkoutwc-lite",
+  "version": "11.3.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Admin/Pages/PageAbstract.php",
+  "line": 135,
+  "code": "<button type=\"button\" id=\"cfw_admin_header_save_button\" class=\"cfw-save-inactive cfw-shake-animation <?php echo $hide_settings_button ? 'invisible' : ''; ?> inline-flex items-center px-3.5 py-2 border border-transparent text-sm leading-4 font-medium rounded-full shadow-sm text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/Admin/Pages/PageAbstract.php\n+++ b/includes/Admin/Pages/PageAbstract.php\n@@ -135 +135 @@\n+\t\t\t\t\t\t// FIX: esc_html( $hide_settings_button )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t<button type=\"button\" id=\"cfw_admin_header_save_button\" class=\"cfw-save-inactive cfw-shake-animation <?php echo $hide_settings_button ? 'invisible' : ''; ?> inline-flex items-center px-3.5 py-2 border border-transparent text-sm leading-4 font-medium rounded-full shadow-sm text-white bg-blue-600 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1e7b743f1f37066b98040e3f2668d36ee13753aa7b9094568191e052b4be1ab7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:31:41.338346+00:00",
+  "updated_at": "2026-07-26T04:45:54.945410+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:54.945424+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Adapters/CartItemFactory.php:26 'include/require' is the local variable $include ($include = $exists && $non_zero && $visible) — the same engine artifact class as R52's $args['include']. Admin/Pages/Advanced.php:209 is the settings-import screen (admin-gated) reading back the file it just moved. EDD_SL_Plugin_Updater.php is the vendored Easy Digital Downloads licensing SDK talking to its fixed vendor host. KlarnaPayment/PageAbstract echoes render plugin-owned strings on admin screens."
+    }
+  ],
+  "manual_review": "Adapters/CartItemFactory.php:26 'include/require' is the local variable $include ($include = $exists && $non_zero && $visible) — the same engine artifact class as R52's $args['include']. Admin/Pages/Advanced.php:209 is the settings-import screen (admin-gated) reading back the file it just moved. EDD_SL_Plugin_Updater.php is the vendored Easy Digital Downloads licensing SDK talking to its fixed vendor host. KlarnaPayment/PageAbstract echoes render plugin-owned strings on admin screens."
+}

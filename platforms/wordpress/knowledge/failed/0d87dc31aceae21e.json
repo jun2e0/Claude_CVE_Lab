@@ -1,0 +1,52 @@
+{
+  "id": "0d87dc31aceae21e",
+  "target": "drag-and-drop-multiple-file-upload-for-woocommerce",
+  "version": "1.1.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:dnd_wc_dismiss_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/functions/functions-dnd-upload-wc.php",
+  "line": 24,
+  "code": "wp_ajax_dnd_wc_dismiss_notice -> dndmfu_wc_notice_dismissal()",
+  "source": "",
+  "sink": "authed-ajax:dnd_wc_dismiss_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dndmfu_wc_notice_dismissal() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dndmfu_wc_notice_dismissal() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cb620adeebf0097aa0bf6b7ce7407324b201eb814c3aa7e51112ada871284cd9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:40:08.663386+00:00",
+  "updated_at": "2026-07-26T04:44:55.178405+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:44:55.178420+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv upload (and a nopriv endpoint that hands out the nonce), so the gate is effectively open — but the upload itself is layered: sanitize_file_name, is_uploaded_file, an admin-configurable extension allowlist checked by regex AND dndmfu_wc_validate_type, then wp_check_filetype_and_ext against WordPress's default mime list (which excludes php, so even an admin who adds 'php' to the plugin's own allowlist cannot land executable code), 60-uploads/min throttling and per-token subfolders. dnd_wc_dismiss_notice is the usual notice-dismiss class."
+    }
+  ],
+  "manual_review": "nopriv upload (and a nopriv endpoint that hands out the nonce), so the gate is effectively open — but the upload itself is layered: sanitize_file_name, is_uploaded_file, an admin-configurable extension allowlist checked by regex AND dndmfu_wc_validate_type, then wp_check_filetype_and_ext against WordPress's default mime list (which excludes php, so even an admin who adds 'php' to the plugin's own allowlist cannot land executable code), 60-uploads/min throttling and per-token subfolders. dnd_wc_dismiss_notice is the usual notice-dismiss class."
+}

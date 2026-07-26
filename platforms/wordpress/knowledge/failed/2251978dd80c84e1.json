@@ -1,0 +1,59 @@
+{
+  "id": "2251978dd80c84e1",
+  "target": "toocheke-companion",
+  "version": "2.11",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "inc/class-toocheke-companion-likes.php",
+  "line": 206,
+  "code": "wp_redirect(get_permalink($post_id));",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/class-toocheke-companion-likes.php\n+++ b/inc/class-toocheke-companion-likes.php\n@@ -206 +206 @@\n+                            // FIX: wp_safe_redirect( wp_validate_redirect( $post_id, home_url() ) )\n                             wp_redirect(get_permalink($post_id));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "20a7ecda93aba98894d557e7da45a500aca8656fc834c226e5030dfe843f8f4a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:27:04.671886+00:00",
+  "updated_at": "2026-07-26T04:27:04.671897+00:00",
+  "attempts": 1,
+  "history": []
+}

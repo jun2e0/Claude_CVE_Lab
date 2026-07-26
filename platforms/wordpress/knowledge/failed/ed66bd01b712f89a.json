@@ -1,0 +1,52 @@
+{
+  "id": "ed66bd01b712f89a",
+  "target": "link-whisper",
+  "version": "0.9.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpil_error_reset_data",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/Wpil/Error.php",
+  "line": 19,
+  "code": "wp_ajax_wpil_error_reset_data -> ajaxErrorResetData()",
+  "source": "",
+  "sink": "authed-ajax:wpil_error_reset_data",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajaxErrorResetData() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajaxErrorResetData() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1531411082c7b346cb4cd23516d604479155cc2c545d43e8685fd6873821692f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:34:41.326046+00:00",
+  "updated_at": "2026-07-26T04:46:13.778790+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:46:13.778809+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reviewed as the round's T1 (surface 106.5). 79 registered AJAX actions, only ONE nopriv (wpil_link_clicked), and that one sanitises everything it stores (intval / esc_url_raw / sanitize_text_field) and refuses callers with edit_posts. Every SQLi/LFI/XSS sink flagged here (Dashboard, Error, Export, AI, ClickTracker report queries, Table/Error, report templates) sits behind the plugin's capability-gated admin screens (Base.php:79/168/400/755 current_user_can) or behind Wpil_Base::verify_nonce(), which binds the nonce to $user->ID . $action and is minted only in wizard/admin templates on those same gated screens. METHOD NOTE: my automated F-1 sweep initially reported 10 handlers with 'no capability AND no nonce'. That was MY error — the regex did not know about the custom verify_nonce() wrapper. Reading the bodies disproved it. Same failure shape as R51's vikbooking sweep: a guard sweep is a hypothesis, and it must be taught the plugin's own guard helpers before it means anything."
+    }
+  ],
+  "manual_review": "Reviewed as the round's T1 (surface 106.5). 79 registered AJAX actions, only ONE nopriv (wpil_link_clicked), and that one sanitises everything it stores (intval / esc_url_raw / sanitize_text_field) and refuses callers with edit_posts. Every SQLi/LFI/XSS sink flagged here (Dashboard, Error, Export, AI, ClickTracker report queries, Table/Error, report templates) sits behind the plugin's capability-gated admin screens (Base.php:79/168/400/755 current_user_can) or behind Wpil_Base::verify_nonce(), which binds the nonce to $user->ID . $action and is minted only in wizard/admin templates on those same gated screens. METHOD NOTE: my automated F-1 sweep initially reported 10 handlers with 'no capability AND no nonce'. That was MY error — the regex did not know about the custom verify_nonce() wrapper. Reading the bodies disproved it. Same failure shape as R51's vikbooking sweep: a guard sweep is a hypothesis, and it must be taught the plugin's own guard helpers before it means anything."
+}

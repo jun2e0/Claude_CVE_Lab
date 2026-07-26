@@ -1,0 +1,60 @@
+{
+  "id": "b5b755a04702691b",
+  "target": "morkva-ua-shipping",
+  "version": "1.11.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "classes/shipping_methods/mrkv-ua-shipping-methods-ajax.php",
+  "line": 518,
+  "code": "require_once MRKV_UA_SHIPPING_PLUGIN_PATH . 'classes/shipping_methods/' . $current_ship_key . '/api/mrkv-ua-shipping-api-' . $current_ship_key . '.php';",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/classes/shipping_methods/mrkv-ua-shipping-methods-ajax.php\n+++ b/classes/shipping_methods/mrkv-ua-shipping-methods-ajax.php\n@@ -518 +518 @@\n+// FIX: use an allowlist; validate_file($current_ship_key) and restrict to a known base dir\n require_once MRKV_UA_SHIPPING_PLUGIN_PATH . 'classes/shipping_methods/' . $current_ship_key . '/api/mrkv-ua-shipping-api-' . $current_ship_key . '.php';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6cbb5fff7317e5290709c5b11cc37f318700b0cc05757a6467bce17eca22ca63",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:35:52.689171+00:00",
+  "updated_at": "2026-07-26T04:45:49.432331+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:49.432351+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The 'LFI' requires require_once of classes/shipping_methods/<key>/api/... where <key> is validated with in_array($current_ship_key, array_keys(MRKV_UA_SHIPPING_LIST), true) — a strict allowlist, so no traversal. Every AJAX handler in this file checks BOTH wp_verify_nonce('mrkv_ua_ship_nonce') AND current_user_can('edit_shop_orders'). The PDF template's wp_remote target is the carrier's fixed API host."
+    }
+  ],
+  "manual_review": "The 'LFI' requires require_once of classes/shipping_methods/<key>/api/... where <key> is validated with in_array($current_ship_key, array_keys(MRKV_UA_SHIPPING_LIST), true) — a strict allowlist, so no traversal. Every AJAX handler in this file checks BOTH wp_verify_nonce('mrkv_ua_ship_nonce') AND current_user_can('edit_shop_orders'). The PDF template's wp_remote target is the carrier's fixed API host."
+}

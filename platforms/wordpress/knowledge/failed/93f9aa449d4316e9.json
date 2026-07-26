@@ -1,0 +1,60 @@
+{
+  "id": "93f9aa449d4316e9",
+  "target": "gspeech",
+  "version": "3.21.3",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/gspeech_backend.php",
+  "line": 168,
+  "code": "echo '{\"e\":\"bad_field\",\"field\":\"'.$f.'\"}';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/gspeech_backend.php\n+++ b/includes/gspeech_backend.php\n@@ -168 +168 @@\n+// FIX: esc_html( $f )   /* or esc_attr / wp_kses_post depending on context */\n echo '{\"e\":\"bad_field\",\"field\":\"'.$f.'\"}';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "00d2ce74e7574d6a2a0334697a1bfb832bab0315ac2d909baab7a4097c18b01b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:32:35.786277+00:00",
+  "updated_at": "2026-07-26T04:45:40.468240+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:40.468254+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "streamer.php is genuinely directly reachable — it does define('ABSPATH',1) and THEN checks defined('ABSPATH'), so its own 'no direct access' guard is self-defeating, and $_GET['l'] / $_GET['token'] are interpolated unsanitised. It is still not SSRF: they land in the QUERY STRING of a hard-coded http://translate.google.com/translate_tts URL, the host cannot be changed from a query parameter, and CURLOPT_FOLLOWLOCATION is not set. Impact is limited to using the site as an unauthenticated proxy to one fixed Google endpoint. Recorded as a real code defect, not a submittable vulnerability. gspeech_backend.php hits are admin-side."
+    }
+  ],
+  "manual_review": "streamer.php is genuinely directly reachable — it does define('ABSPATH',1) and THEN checks defined('ABSPATH'), so its own 'no direct access' guard is self-defeating, and $_GET['l'] / $_GET['token'] are interpolated unsanitised. It is still not SSRF: they land in the QUERY STRING of a hard-coded http://translate.google.com/translate_tts URL, the host cannot be changed from a query parameter, and CURLOPT_FOLLOWLOCATION is not set. Impact is limited to using the site as an unauthenticated proxy to one fixed Google endpoint. Recorded as a real code defect, not a submittable vulnerability. gspeech_backend.php hits are admin-side."
+}

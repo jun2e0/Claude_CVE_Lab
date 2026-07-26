@@ -1,0 +1,60 @@
+{
+  "id": "93e4351e227dd3a7",
+  "target": "squirrly-seo",
+  "version": "14.1.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controllers/Research.php",
+  "line": 591,
+  "code": "fwrite( $fp, $row->keyword . PHP_EOL );",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/controllers/Research.php\n+++ b/controllers/Research.php\n@@ -591 +591 @@\n+\t\t\t\t\t\t// FIX: sanitize_file_name( basename( $fp ) ) + base-dir containment check\n \t\t\t\t\t\tfwrite( $fp, $row->keyword . PHP_EOL );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6e3a8df9659c16ba33bce98f40f41e50c906eb9aaa4773ed1bd250e7babdc440",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:37:31.731729+00:00",
+  "updated_at": "2026-07-26T04:45:39.520539+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:39.520553+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "controllers/Api.php:127 is not an echo sink — it is a local variable literally named $echo, JSON-encoded into a WP_REST_Response, on an endpoint gated by an HMAC signature plus a timestamp-skew check (SQ_Classes_Helpers_SiteAuth::verify). Research.php/SeoSettings.php fopen calls use LITERAL filenames under _SQ_CACHE_DIR_ (e.g. fopen(_SQ_CACHE_DIR_ . 'file.txt','w')). Redirects.php:88 sends Location: get_permalink($row->post_id) — an internal permalink from the plugin's own redirect table, not request input. RemoteController wp_remote targets are the vendor's fixed API host."
+    }
+  ],
+  "manual_review": "controllers/Api.php:127 is not an echo sink — it is a local variable literally named $echo, JSON-encoded into a WP_REST_Response, on an endpoint gated by an HMAC signature plus a timestamp-skew check (SQ_Classes_Helpers_SiteAuth::verify). Research.php/SeoSettings.php fopen calls use LITERAL filenames under _SQ_CACHE_DIR_ (e.g. fopen(_SQ_CACHE_DIR_ . 'file.txt','w')). Redirects.php:88 sends Location: get_permalink($row->post_id) — an internal permalink from the plugin's own redirect table, not request input. RemoteController wp_remote targets are the vendor's fixed API host."
+}

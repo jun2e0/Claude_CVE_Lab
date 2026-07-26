@@ -1,0 +1,52 @@
+{
+  "id": "e49c88d9f62ba80d",
+  "target": "toocheke-companion",
+  "version": "2.11",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:toocheke_notify_update_prefs",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-toocheke-companion-notifications.php",
+  "line": 124,
+  "code": "toocheke_notify_update_prefs -> toocheke_notifications_ajax_update_prefs()",
+  "source": "",
+  "sink": "unauth-ajax:toocheke_notify_update_prefs",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler toocheke_notifications_ajax_update_prefs() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['toocheke_notify_public_action'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler toocheke_notifications_ajax_update_prefs() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['toocheke_notify_public_action'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "20a7ecda93aba98894d557e7da45a500aca8656fc834c226e5030dfe843f8f4a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:27:05.074953+00:00",
+  "updated_at": "2026-07-26T04:46:07.273328+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:46:07.273344+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reviewed in full (surface 17.5). The two unauth handlers are properly bounded: toocheke_notify_update_prefs requires a per-subscriber capability token generated as bin2hex(random_bytes(32)) — the public nonce is not the authorisation, the token is; and toocheke_record_post_view / toocheke_process_like only bump a view counter and a like, which is the feature itself. The admin turnstile test is current_user_can('manage_options') gated. NOTED, not filed: create_verification_hash() in class-toocheke-image-access-protection.php:244 derives its secret from site_url().home_url().DB_NAME and truncates md5 to 10 chars — weak, but the 'protection' it guards is URL obfuscation only (the originals remain at their normal uploads paths), so forging the hash grants nothing an attacker could not already fetch."
+    }
+  ],
+  "manual_review": "Reviewed in full (surface 17.5). The two unauth handlers are properly bounded: toocheke_notify_update_prefs requires a per-subscriber capability token generated as bin2hex(random_bytes(32)) — the public nonce is not the authorisation, the token is; and toocheke_record_post_view / toocheke_process_like only bump a view counter and a like, which is the feature itself. The admin turnstile test is current_user_can('manage_options') gated. NOTED, not filed: create_verification_hash() in class-toocheke-image-access-protection.php:244 derives its secret from site_url().home_url().DB_NAME and truncates md5 to 10 chars — weak, but the 'protection' it guards is URL obfuscation only (the originals remain at their normal uploads paths), so forging the hash grants nothing an attacker could not already fetch."
+}

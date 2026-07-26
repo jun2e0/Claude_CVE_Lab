@@ -186,6 +186,18 @@ engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으
 - **`call_user_func($cb, $tainted)`** : 오염된 건 **인자**이고 콜백은 내부 설정이면 FP. 콜백 자체가 요청에서
   오는지만 본다(대개 `is_callable()`/화이트리스트가 붙어 있다).
 - **`file_get_contents('php://input')`** / `$_FILES[...]['tmp_name']` : 리터럴·PHP 관리 경로다.
+- **변수 이름이 sink 이름과 같은 경우 (2026-07-26 R53 추가)** : `$include = $exists && $visible;` 가
+  include/require 로(`checkoutwc-lite/includes/Adapters/CartItemFactory.php:26`), `$echo` 라는 지역변수가
+  echo XSS 로(`squirrly-seo/controllers/Api.php:127`) 잡힌다. R52 의 `$args['include']` 와 같은 부류다.
+
+**⚠ G-4. 가드 스윕(F-1 자동화)은 그 플러그인의 "커스텀 가드 래퍼"를 먼저 찾고 나서 돌려라 (2026-07-26 R53).**
+R51(vikbooking)에 이어 **두 번째로 같은 실수**를 했다. `link-whisper` 의 79개 AJAX 핸들러를 정규식으로 훑어
+"capability 도 nonce 도 없는 핸들러 10건"(그 중 `wpil_wizard_save_oai_key` — OpenAI API 키 저장)을 뽑았는데,
+**전부 오탐**이었다. 이유: 그 플러그인은 `check_ajax_referer` 가 아니라 자체 래퍼
+`Wpil_Base::verify_nonce($key)` 를 쓰고, 그 래퍼는 nonce 를 `$user->ID . $key` 에 묶는다. 내 정규식이 그걸
+몰랐다. **절차: 스윕 전에 `grep -n "function .*\(nonce\|permission\|verify\|check\)" ` 로 플러그인 자체 가드
+헬퍼를 먼저 찾아 패턴에 넣는다.** 그리고 스윕 결과는 **가설**이므로 보고 전에 반드시 (a) 핸들러 본문을 읽고
+(b) 동적으로 찔러본다. 스윕 숫자를 그대로 리포트에 쓰지 말 것.
 
 ---
 

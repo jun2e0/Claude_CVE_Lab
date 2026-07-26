@@ -1,0 +1,61 @@
+{
+  "id": "eaa2180ac66b1f1f",
+  "target": "link-whisper",
+  "version": "0.9.6",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/Wpil/Error.php",
+  "line": 2033,
+  "code": "$wpdb->query(\"UPDATE {$wpdb->prefix}wpil_broken_links SET `code` = 768, `ignore_link` = 1 WHERE `id` IN (\" . implode(',', $links) . \")\");",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, semgrep) agree tainted input reaches wpdb->query with no sanitizer/guard on the path.",
+  "diff": "--- a/core/Wpil/Error.php\n+++ b/core/Wpil/Error.php\n@@ -2033 +2033 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n         $wpdb->query(\"UPDATE {$wpdb->prefix}wpil_broken_links SET `code` = 768, `ignore_link` = 1 WHERE `id` IN (\" . implode(',', $links) . \")\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1531411082c7b346cb4cd23516d604479155cc2c545d43e8685fd6873821692f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:34:39.956847+00:00",
+  "updated_at": "2026-07-26T04:46:11.401837+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:46:11.401852+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reviewed as the round's T1 (surface 106.5). 79 registered AJAX actions, only ONE nopriv (wpil_link_clicked), and that one sanitises everything it stores (intval / esc_url_raw / sanitize_text_field) and refuses callers with edit_posts. Every SQLi/LFI/XSS sink flagged here (Dashboard, Error, Export, AI, ClickTracker report queries, Table/Error, report templates) sits behind the plugin's capability-gated admin screens (Base.php:79/168/400/755 current_user_can) or behind Wpil_Base::verify_nonce(), which binds the nonce to $user->ID . $action and is minted only in wizard/admin templates on those same gated screens. METHOD NOTE: my automated F-1 sweep initially reported 10 handlers with 'no capability AND no nonce'. That was MY error — the regex did not know about the custom verify_nonce() wrapper. Reading the bodies disproved it. Same failure shape as R51's vikbooking sweep: a guard sweep is a hypothesis, and it must be taught the plugin's own guard helpers before it means anything."
+    }
+  ],
+  "manual_review": "Reviewed as the round's T1 (surface 106.5). 79 registered AJAX actions, only ONE nopriv (wpil_link_clicked), and that one sanitises everything it stores (intval / esc_url_raw / sanitize_text_field) and refuses callers with edit_posts. Every SQLi/LFI/XSS sink flagged here (Dashboard, Error, Export, AI, ClickTracker report queries, Table/Error, report templates) sits behind the plugin's capability-gated admin screens (Base.php:79/168/400/755 current_user_can) or behind Wpil_Base::verify_nonce(), which binds the nonce to $user->ID . $action and is minted only in wizard/admin templates on those same gated screens. METHOD NOTE: my automated F-1 sweep initially reported 10 handlers with 'no capability AND no nonce'. That was MY error — the regex did not know about the custom verify_nonce() wrapper. Reading the bodies disproved it. Same failure shape as R51's vikbooking sweep: a guard sweep is a hypothesis, and it must be taught the plugin's own guard helpers before it means anything."
+}

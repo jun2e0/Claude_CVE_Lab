@@ -1,0 +1,65 @@
+{
+  "id": "27a9ed8aa63c640c",
+  "target": "product-addons",
+  "version": "1.6.17",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/restapi/class-request-api.php",
+  "line": 2338,
+  "code": "$uploaded = wp_handle_upload( $uploaded_file, $upload_overrides );      // Remove the custom upload directory filter after processing.",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/restapi/class-request-api.php\n+++ b/includes/restapi/class-request-api.php\n@@ -2338 +2338 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$uploaded = wp_handle_upload( $uploaded_file, $upload_overrides );      // Remove the custom upload directory filter after processing.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c68f41766682b721226ddea6be33d55156bfa14c5a4a5d2d11189796e13a988e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:25:40.679669+00:00",
+  "updated_at": "2026-07-26T04:45:00.212599+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:00.212614+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The REST route upload-file has permission_callback => '__return_true' and its nonce is public (localized onto product pages), so it IS effectively an unauthenticated upload — but it is hardened and I could not break it: a fixed safe extension allowlist enforced by wp_check_filetype_and_ext AND wp_handle_upload, a DOM-based SVG sanitizer that removes script/foreignObject/animate*/set, strips every on* handler, blocks javascript:/data: in URL attributes, confines <use> to #fragments and WRITES THE CLEANED DOM BACK to the file, plus a generated .htaccess forcing Content-Disposition: attachment and nosniff for SVGs, plus an upload rate limit. I specifically tested the namespace-prefixed <x:script> evasion against PHP's getElementsByTagName and it is caught (PHP matches on local name). set_analytics only bumps a stat counter."
+    }
+  ],
+  "manual_review": "The REST route upload-file has permission_callback => '__return_true' and its nonce is public (localized onto product pages), so it IS effectively an unauthenticated upload — but it is hardened and I could not break it: a fixed safe extension allowlist enforced by wp_check_filetype_and_ext AND wp_handle_upload, a DOM-based SVG sanitizer that removes script/foreignObject/animate*/set, strips every on* handler, blocks javascript:/data: in URL attributes, confines <use> to #fragments and WRITES THE CLEANED DOM BACK to the file, plus a generated .htaccess forcing Content-Disposition: attachment and nosniff for SVGs, plus an upload rate limit. I specifically tested the namespace-prefixed <x:script> evasion against PHP's getElementsByTagName and it is caught (PHP matches on local name). set_analytics only bumps a stat counter."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "86b01a0bafdac0dd",
+  "target": "squirrly-seo",
+  "version": "14.1.1",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "models/services/Redirects.php",
+  "line": 88,
+  "code": "header( 'Location: ' . $permalink, true, 301 );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/models/services/Redirects.php\n+++ b/models/services/Redirects.php\n@@ -88 +88 @@\n+// FIX: strip CR/LF and sanitize before header( $permalink )\n header( 'Location: ' . $permalink, true, 301 );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6e3a8df9659c16ba33bce98f40f41e50c906eb9aaa4773ed1bd250e7babdc440",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:37:31.692054+00:00",
+  "updated_at": "2026-07-26T04:45:36.189428+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:36.189449+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "controllers/Api.php:127 is not an echo sink — it is a local variable literally named $echo, JSON-encoded into a WP_REST_Response, on an endpoint gated by an HMAC signature plus a timestamp-skew check (SQ_Classes_Helpers_SiteAuth::verify). Research.php/SeoSettings.php fopen calls use LITERAL filenames under _SQ_CACHE_DIR_ (e.g. fopen(_SQ_CACHE_DIR_ . 'file.txt','w')). Redirects.php:88 sends Location: get_permalink($row->post_id) — an internal permalink from the plugin's own redirect table, not request input. RemoteController wp_remote targets are the vendor's fixed API host."
+    }
+  ],
+  "manual_review": "controllers/Api.php:127 is not an echo sink — it is a local variable literally named $echo, JSON-encoded into a WP_REST_Response, on an endpoint gated by an HMAC signature plus a timestamp-skew check (SQ_Classes_Helpers_SiteAuth::verify). Research.php/SeoSettings.php fopen calls use LITERAL filenames under _SQ_CACHE_DIR_ (e.g. fopen(_SQ_CACHE_DIR_ . 'file.txt','w')). Redirects.php:88 sends Location: get_permalink($row->post_id) — an internal permalink from the plugin's own redirect table, not request input. RemoteController wp_remote targets are the vendor's fixed API host."
+}

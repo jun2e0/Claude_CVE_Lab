@@ -1,0 +1,60 @@
+{
+  "id": "ca8ade59e04c891c",
+  "target": "checkoutwc-lite",
+  "version": "11.3.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/Managers/Helpers/EDD_SL_Plugin_Updater.php",
+  "line": 556,
+  "code": "$request    = wp_remote_post( $this->api_url, array( 'timeout' => 15, 'sslverify' => $verify_ssl, 'body' => $api_params ) );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/Managers/Helpers/EDD_SL_Plugin_Updater.php\n+++ b/includes/Managers/Helpers/EDD_SL_Plugin_Updater.php\n@@ -556 +556 @@\n+// FIX: wp_http_validate_url( $request ) + host allowlist before the request\n $request    = wp_remote_post( $this->api_url, array( 'timeout' => 15, 'sslverify' => $verify_ssl, 'body' => $api_params ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1e7b743f1f37066b98040e3f2668d36ee13753aa7b9094568191e052b4be1ab7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:31:41.406410+00:00",
+  "updated_at": "2026-07-26T04:45:55.732007+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:55.732026+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Adapters/CartItemFactory.php:26 'include/require' is the local variable $include ($include = $exists && $non_zero && $visible) — the same engine artifact class as R52's $args['include']. Admin/Pages/Advanced.php:209 is the settings-import screen (admin-gated) reading back the file it just moved. EDD_SL_Plugin_Updater.php is the vendored Easy Digital Downloads licensing SDK talking to its fixed vendor host. KlarnaPayment/PageAbstract echoes render plugin-owned strings on admin screens."
+    }
+  ],
+  "manual_review": "Adapters/CartItemFactory.php:26 'include/require' is the local variable $include ($include = $exists && $non_zero && $visible) — the same engine artifact class as R52's $args['include']. Admin/Pages/Advanced.php:209 is the settings-import screen (admin-gated) reading back the file it just moved. EDD_SL_Plugin_Updater.php is the vendored Easy Digital Downloads licensing SDK talking to its fixed vendor host. KlarnaPayment/PageAbstract echoes render plugin-owned strings on admin screens."
+}

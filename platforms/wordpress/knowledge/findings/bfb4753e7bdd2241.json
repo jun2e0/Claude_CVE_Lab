@@ -1,0 +1,66 @@
+{
+  "id": "bfb4753e7bdd2241",
+  "target": "global-payments-woocommerce",
+  "version": "1.21.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:use_gift_card -> HeartlandGiftGateway::giftCardBalance($_POST['gift_card_number'], $_POST['gift_card_pin'])",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "src/Blocks/Gateways/HeartlandGiftGatewayBlock.php",
+  "line": 201,
+  "code": "// Note: Nonce verification is not used here as the frontend JS does not send one\n// Security is maintained through WordPress AJAX authentication and input sanitization",
+  "source": "$_POST['gift_card_number'] / $_POST['gift_card_pin']",
+  "sink": "unauth-ajax:use_gift_card -> HeartlandGiftGateway::giftCardBalance($_POST['gift_card_number'], $_POST['gift_card_pin'])",
+  "guards": [],
+  "engines": [
+    "manual(engine1)"
+  ],
+  "agreement": false,
+  "rationale": "use_gift_card / remove_gift_card / get_applied_gift_cards / get_remaining_balance are all registered for wp_ajax_nopriv_ (HeartlandGiftGatewayBlock.php:57-64, and the classic-checkout twin at HeartlandGateway.php:203-210). ajax_apply_gift_card() carries an in-code comment stating that nonce verification is deliberately omitted because 'Security is maintained through WordPress AJAX authentication' — that justification is FALSE for a nopriv action: there is no authentication on wp_ajax_nopriv_. Attacker-supplied gift_card_number and gift_card_pin flow into HeartlandGiftGateway::giftCardBalance(), whose JSON replies distinguish (a) missing PIN, (b) 'The gift card number you entered is either incorrect or not yet activated.', (c) 'This gift card has a zero balance and cannot be applied.', and (d) success carrying the balance. That is an unauthenticated, un-rate-limited oracle for gift card number+PIN validity and balance. NOT self-scoped: unlike get_remaining_balance (which only reads the caller's own cart and is a genuine FP), this one performs a lookup keyed entirely by attacker input.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "unreached",
+      "engine": "dynamic",
+      "evidence": "PARTIAL confirmation only — deliberately stopped at the third-party boundary. Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, global-payments-woocommerce active with the vendor-supported config (woocommerce_globalpayments_heartland_settings enabled=yes, allow_gift_cards=yes, placeholder credentials). PROVEN LOCALLY: with NO cookie and NO nonce, POST action=use_gift_card returned the plugin's own handler output {\"error\":true,\"message\":\"PINs are required. Please enter a PIN and click apply again.\"} (control: an unregistered action returns WP's bare '0'), and action=get_applied_gift_cards returned {\"success\":true,\"cards\":[]}. So the endpoints dispatch to the gift-card handlers for a fully unauthenticated caller. Before the gateway was enabled both returned '0', confirming the config gate. NOT MEASURED and deliberately NOT attempted: the actual balance-oracle behaviour. Supplying a real card number + PIN calls $this->gift_card->balanceInquiry()->execute(), which uses the GlobalPayments PHP SDK's own cURL transport (NOT WP HTTP, so pre_http_request cannot intercept it) and would contact Heartland/Global Payments production systems. That is third-party infrastructure and out of research scope, so the oracle is INFERRED FROM CODE, not observed. Any submission must state this boundary; the vendor can confirm the oracle trivially.",
+      "payload": "action=use_gift_card&gift_card_number=<candidate>&gift_card_pin=<candidate>",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N (5.3) — unauthenticated validity/balance oracle; rate limiting on the Heartland backend is unknown to us and may reduce practicality",
+      "cwe": "CWE-306 Missing Authentication for Critical Function (+ CWE-307 no rate limiting)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "dynamic",
+    "evidence": "PARTIAL confirmation only — deliberately stopped at the third-party boundary. Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, global-payments-woocommerce active with the vendor-supported config (woocommerce_globalpayments_heartland_settings enabled=yes, allow_gift_cards=yes, placeholder credentials). PROVEN LOCALLY: with NO cookie and NO nonce, POST action=use_gift_card returned the plugin's own handler output {\"error\":true,\"message\":\"PINs are required. Please enter a PIN and click apply again.\"} (control: an unregistered action returns WP's bare '0'), and action=get_applied_gift_cards returned {\"success\":true,\"cards\":[]}. So the endpoints dispatch to the gift-card handlers for a fully unauthenticated caller. Before the gateway was enabled both returned '0', confirming the config gate. NOT MEASURED and deliberately NOT attempted: the actual balance-oracle behaviour. Supplying a real card number + PIN calls $this->gift_card->balanceInquiry()->execute(), which uses the GlobalPayments PHP SDK's own cURL transport (NOT WP HTTP, so pre_http_request cannot intercept it) and would contact Heartland/Global Payments production systems. That is third-party infrastructure and out of research scope, so the oracle is INFERRED FROM CODE, not observed. Any submission must state this boundary; the vendor can confirm the oracle trivially.",
+    "payload": "action=use_gift_card&gift_card_number=<candidate>&gift_card_pin=<candidate>",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N (5.3) — unauthenticated validity/balance oracle; rate limiting on the Heartland backend is unknown to us and may reduce practicality",
+    "cwe": "CWE-306 Missing Authentication for Critical Function (+ CWE-307 no rate limiting)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T04:39:05.294977+00:00",
+  "updated_at": "2026-07-26T04:39:05.316821+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T04:39:05.316834+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "PARTIAL confirmation only — deliberately stopped at the third-party boundary. Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, global-payments-woocommerce active with the vendor-supported config (woocommerce_globalpayments_heartland_settings enabled=yes, allow_gift_cards=yes, placeholder credentials). PROVEN LOCALLY: with NO cookie and NO nonce, POST action=use_gift_card returned the plugin's own handler output {\"error\":true,\"message\":\"PINs are required. Please enter a PIN and click apply again.\"} (control: an unregistered action returns WP's bare '0'), and action=get_applied_gift_cards returned {\"success\":true,\"cards\":[]}. So the endpoints dispatch to the gift-card handlers for a fully unauthenticated caller. Before the gateway was enabled both returned '0', confirming the config gate. NOT MEASURED and deliberately NOT attempted: the actual balance-oracle behaviour. Supplying a real card number + PIN calls $this->gift_card->balanceInquiry()->execute(), which uses the GlobalPayments PHP SDK's own cURL transport (NOT WP HTTP, so pre_http_request cannot intercept it) and would contact Heartland/Global Payments production systems. That is third-party infrastructure and out of research scope, so the oracle is INFERRED FROM CODE, not observed. Any submission must state this boundary; the vendor can confirm the oracle trivially."
+    },
+    {
+      "at": "2026-07-26",
+      "engine": "manual",
+      "verdict": "correction",
+      "evidence": "version corrected 1.16.2 -> 1.21.1 (actual scanned/installed release)"
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}

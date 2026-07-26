@@ -1,0 +1,64 @@
+{
+  "id": "40f77a6c8f488231",
+  "target": "drag-and-drop-multiple-file-upload-for-woocommerce",
+  "version": "1.1.8",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-dnd-upload-wc.php",
+  "line": 538,
+  "code": "if ( false === move_uploaded_file( $file['tmp_name'], $new_file ) ) {",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/class-dnd-upload-wc.php\n+++ b/inc/class-dnd-upload-wc.php\n@@ -538 +538 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\tif ( false === move_uploaded_file( $file['tmp_name'], $new_file ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cb620adeebf0097aa0bf6b7ce7407324b201eb814c3aa7e51112ada871284cd9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:40:08.643047+00:00",
+  "updated_at": "2026-07-26T04:45:09.218483+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:45:09.218497+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv upload (and a nopriv endpoint that hands out the nonce), so the gate is effectively open — but the upload itself is layered: sanitize_file_name, is_uploaded_file, an admin-configurable extension allowlist checked by regex AND dndmfu_wc_validate_type, then wp_check_filetype_and_ext against WordPress's default mime list (which excludes php, so even an admin who adds 'php' to the plugin's own allowlist cannot land executable code), 60-uploads/min throttling and per-token subfolders. dnd_wc_dismiss_notice is the usual notice-dismiss class."
+    }
+  ],
+  "manual_review": "nopriv upload (and a nopriv endpoint that hands out the nonce), so the gate is effectively open — but the upload itself is layered: sanitize_file_name, is_uploaded_file, an admin-configurable extension allowlist checked by regex AND dndmfu_wc_validate_type, then wp_check_filetype_and_ext against WordPress's default mime list (which excludes php, so even an admin who adds 'php' to the plugin's own allowlist cannot land executable code), 60-uploads/min throttling and per-token subfolders. dnd_wc_dismiss_notice is the usual notice-dismiss class."
+}
