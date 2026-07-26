@@ -1,0 +1,47 @@
+# Vulnerability Scan Report — `ip2location-redirection` v1.40.2
+
+- Generated: 2026-07-26 06:40:24Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `cfd5ac9c35356be491e92e79f365ebe91bbf993e6ab1ad6bcd8211ace637d317`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+| 🔵 inconclusive_authgated | 1 |
+
+## Findings (candidates / confirmed)
+
+### 🔵 LFI — `ip2location-redirection.php:141` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/ip2location-redirection.php
++++ b/ip2location-redirection.php
+@@ -141 +141 @@
++		// FIX: use an allowlist; validate_file($rows) and restrict to a known base dir
+ 		$rows = json_decode(file_get_contents($_FILES['restore_file']['tmp_name']));
+```
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          ip2location-redirection
+Version:         1.40.2
+Finding:         lfi via file_get_contents
+Status:          inconclusive_authgated
+Candidates:      1  FalsePositives(x-verified): 0
+Root Cause:      $rows = json_decode(file_get_contents($_FILES['restore_file']['tmp_name']));
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       dynamic PoC on top candidate
+======================================
+```

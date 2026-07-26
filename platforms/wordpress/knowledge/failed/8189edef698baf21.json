@@ -1,0 +1,60 @@
+{
+  "id": "8189edef698baf21",
+  "target": "rs-template-builder",
+  "version": "1.2.8",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/classes/class-rest-api.php",
+  "line": 119,
+  "code": "$this->save_post_meta( $post_id, '_rstb_include', $include );",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/classes/class-rest-api.php\n+++ b/includes/classes/class-rest-api.php\n@@ -119 +119 @@\n+// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n $this->save_post_meta( $post_id, '_rstb_include', $include );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1c8c9686147a399d74dea1507930787153bdbf79e6cf41881096df627af5b1bc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:44:22.195188+00:00",
+  "updated_at": "2026-07-26T06:52:53.409800+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:52:53.409814+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Dataflow hits inside the plugin's own admin template rendering."
+    }
+  ],
+  "manual_review": "Dataflow hits inside the plugin's own admin template rendering."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "1e1ebf32a99ba0a8",
+  "target": "woo-paypal-gateway",
+  "version": "9.2.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ppcp/includes/class-ppcp-paypal-checkout-for-woocommerce-request.php",
+  "line": 1593,
+  "code": "$response = wp_remote_post($this->paypal_order_api . $paypal_order_id . '/authorize', array(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/ppcp/includes/class-ppcp-paypal-checkout-for-woocommerce-request.php\n+++ b/ppcp/includes/class-ppcp-paypal-checkout-for-woocommerce-request.php\n@@ -1593 +1593 @@\n+            // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n             $response = wp_remote_post($this->paypal_order_api . $paypal_order_id . '/authorize', array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5f685b5a8b31a87fc39009eef8e5b474b290c2f2fc043fac6f4ce5d5fd00ea15",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:46:00.354244+00:00",
+  "updated_at": "2026-07-26T06:52:20.234529+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:52:20.234542+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The IPN handler was read closely because IPN endpoints are unauthenticated by design. check_response() calls valid_response() ONLY after validate_ipn() posts the payload back to ipnpb.paypal.com for confirmation, so IPN forgery is not possible; and the flagged call_user_func is bounded by method_exists($this,'payment_status_'.$status) with a fixed prefix, so it can only reach this class's own payment_status_* methods. Every wp_remote / SSRF hit in class-ppcp-...-request.php targets PayPal's own fixed API hosts. wpg_handle_review_action is the notice-dismiss class."
+    }
+  ],
+  "manual_review": "The IPN handler was read closely because IPN endpoints are unauthenticated by design. check_response() calls valid_response() ONLY after validate_ipn() posts the payload back to ipnpb.paypal.com for confirmation, so IPN forgery is not possible; and the flagged call_user_func is bounded by method_exists($this,'payment_status_'.$status) with a fixed prefix, so it can only reach this class's own payment_status_* methods. Every wp_remote / SSRF hit in class-ppcp-...-request.php targets PayPal's own fixed API hosts. wpg_handle_review_action is the notice-dismiss class."
+}

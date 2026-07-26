@@ -1,0 +1,56 @@
+{
+  "id": "0daef34c06a5e56f",
+  "target": "cornerstone",
+  "version": "0.8.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/class.content_utilities.php",
+  "line": 731,
+  "code": "$user_posts_count = $wpdb->get_var( $wpdb->prepare(\"SELECT COUNT(1) FROM $wpdb->posts p JOIN $wpdb->postmeta m ON m.post_id = p.id WHERE m.meta_key = '_cnr_post_type' AND m.meta_value = %s AND p.post_status != 'trash' AND p.post_author = %d\", $type->get_meta_value(), $current_user->ID) );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/class.content_utilities.php\n+++ b/includes/class.content_utilities.php\n@@ -731 +731 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $user_posts_count )   /* never interpolate raw */\n \t\t\t$user_posts_count = $wpdb->get_var( $wpdb->prepare(\"SELECT COUNT(1) FROM $wpdb->posts p JOIN $wpdb->postmeta m ON m.post_id = p.id WHERE m.meta_key = '_cnr_post_type' AND m.meta_value = %s AND p.post_status != 'trash' AND p.post_author = %d\", $type->get_meta_value(), $current_user->ID) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a0a904c7f52e5cbd306e448d0dcc84bbbcedad5ec1af490fad180d5d31b453be",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:42:20.085444+00:00",
+  "updated_at": "2026-07-26T06:42:20.085459+00:00",
+  "attempts": 1,
+  "history": []
+}

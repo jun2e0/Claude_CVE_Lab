@@ -1,0 +1,60 @@
+{
+  "id": "b667eeed636f6329",
+  "target": "cornerstone",
+  "version": "0.8.1",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/class.content_utilities.php",
+  "line": 477,
+  "code": "wp_redirect($edit_uri);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/class.content_utilities.php\n+++ b/includes/class.content_utilities.php\n@@ -477 +477 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $edit_uri, home_url() ) )\n wp_redirect($edit_uri);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a0a904c7f52e5cbd306e448d0dcc84bbbcedad5ec1af490fad180d5d31b453be",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T06:42:19.999097+00:00",
+  "updated_at": "2026-07-26T06:53:07.618533+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:53:07.618548+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "class.content_utilities.php builds an admin redirect as admin_url('edit.php').'?'.build_query($_GET) — the host is fixed by admin_url(), so it is not an open redirect — and the echoes render plugin-owned admin list-table markup on capability-gated screens."
+    }
+  ],
+  "manual_review": "class.content_utilities.php builds an admin redirect as admin_url('edit.php').'?'.build_query($_GET) — the host is fixed by admin_url(), so it is not an open redirect — and the echoes render plugin-owned admin list-table markup on capability-gated screens."
+}
