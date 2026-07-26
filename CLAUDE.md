@@ -71,6 +71,14 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - Python CLI 출력이 cp949 콘솔에서 유니코드(이모지/em-dash) 때문에 깨지거나 크래시 → `sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)` (파이프라인 CLI엔 이미 적용됨).
 - wpcli와 wp 컨테이너는 `/tmp`를 공유하지 않는다. wp-cli용 임시 PHP는 공유 볼륨(`/var/www/html`)에 두고 `wp eval-file` 후 삭제.
 - Docker CLI가 Git Bash에서 파이프를 못 찾는 경우가 있다 → docker 명령은 PowerShell로 실행.
+- **`scripts/install_target_plugin.sh`는 이 환경에서 안 돈다** (2026-07-26 R52 확인): Bash 툴이 WSL2로 들어가는데 그 배포판엔 docker integration이 꺼져 있어 `The command 'docker' could not be found in this WSL 2 distro.` 로 죽는다. **대체 절차(PowerShell)** — 마운트를 이용한 컨테이너 내부 복사:
+  ```powershell
+  docker exec rt_wordpress_wp bash -c "cp -r /var/www/html/wp-content/plugins-research/<slug> /var/www/html/wp-content/plugins/"
+  docker exec rt_wordpress_wpcli wp plugin activate <slug> --user=1 --allow-root
+  ```
+  `--user=1`을 붙이는 이유: 활성화 훅에서 `current_user_can('manage_options')`를 보는 플러그인이 있어 CLI 기본(user 0)이면 `{"success":false,...:"You do not have capabilities to manage options"}`로 활성화가 조용히 실패한다(RAEL 사례).
+- **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
+- **제3자 인프라를 건드리지 않고 아웃바운드를 검증하는 법 (R52):** 플러그인이 벤더 릴레이/PayPal/Stripe로 `wp_remote_post` 하는 흐름은 **`pre_http_request` 필터를 거는 임시 mu-plugin**으로 가로채 요청 본문만 로컬 파일에 기록하고 가짜 200을 돌려준다. 그러면 "무엇을 보내려 했는가"를 실증하면서도 타인의 운영 시스템에는 **한 번도 접속하지 않는다**. 검증 후 mu-plugin과 로그는 반드시 삭제.
 
 ## 탐지 한계와 사람 검증 (Human-in-the-loop)
 

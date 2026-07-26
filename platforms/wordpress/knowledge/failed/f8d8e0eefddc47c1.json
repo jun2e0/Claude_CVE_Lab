@@ -1,0 +1,52 @@
+{
+  "id": "f8d8e0eefddc47c1",
+  "target": "miniorange-login-with-eve-online-google-facebook",
+  "version": "7.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:test_api_security",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/mo_plugins/src/class-mo-rest-api-advertisement.php",
+  "line": 42,
+  "code": "wp_ajax_test_api_security -> test_api_security()",
+  "source": "",
+  "sink": "authed-ajax:test_api_security",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax test_api_security() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax test_api_security() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cfea6a1c2a7bd864854cf95ff5d8eb8fd115217bb94da4055e08a7d0483d8667",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T02:48:39.607776+00:00",
+  "updated_at": "2026-07-26T03:17:24.780425+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T03:17:24.780446+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "test_api_security is genuinely reachable by any logged-in user INCLUDING Subscriber: the class is instantiated unconditionally at mo_oauth_settings.php:59, and its nonce is printed by display_advertisement() on the 'dashboard' screen, which Subscribers can load. It checks only check_ajax_referer, no capability. Impact is nonetheless negligible: it probes the site's own /wp-json/wp/v2/* endpoints and stores the derived verdict in a fixed-name option; the value is not attacker-controlled and is echoed back only through esc_url_raw of home_url()-derived URLs. Result is cached in a 5-minute transient, so it is not an amplifier either. Recorded as a real but non-submittable missing-authorization defect."
+    }
+  ],
+  "manual_review": "test_api_security is genuinely reachable by any logged-in user INCLUDING Subscriber: the class is instantiated unconditionally at mo_oauth_settings.php:59, and its nonce is printed by display_advertisement() on the 'dashboard' screen, which Subscribers can load. It checks only check_ajax_referer, no capability. Impact is nonetheless negligible: it probes the site's own /wp-json/wp/v2/* endpoints and stores the derived verdict in a fixed-name option; the value is not attacker-controlled and is echoed back only through esc_url_raw of home_url()-derived URLs. Result is cached in a 5-minute transient, so it is not an amplifier either. Recorded as a real but non-submittable missing-authorization defect."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "7d7475233039282a",
+  "target": "tag-groups",
+  "version": "2.2.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "include/helpers/class.rest_api.php",
+  "line": 468,
+  "code": "$args['include'] = $group_terms;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $request)]: taint reaches include/require",
+  "diff": "--- a/include/helpers/class.rest_api.php\n+++ b/include/helpers/class.rest_api.php\n@@ -468 +468 @@\n+// FIX: use an allowlist; validate_file($args['include']) and restrict to a known base dir\n $args['include'] = $group_terms;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $request)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "481576978a8e73881704954018f316b2d6a83606a3a2cc445e4c494be9901d81",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T02:59:41.554962+00:00",
+  "updated_at": "2026-07-26T03:17:01.767602+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T03:17:01.767617+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "NOT an include: the matched text is the ARRAY KEY $args['include'] = $group_terms; inside a REST terms callback. Engine pattern artifact — worth remembering as an FP shape. FP."
+    }
+  ],
+  "manual_review": "NOT an include: the matched text is the ARRAY KEY $args['include'] = $group_terms; inside a REST terms callback. Engine pattern artifact — worth remembering as an FP shape. FP."
+}

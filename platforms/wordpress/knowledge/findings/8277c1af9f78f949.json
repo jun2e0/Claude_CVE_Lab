@@ -1,0 +1,80 @@
+{
+  "id": "8277c1af9f78f949",
+  "target": "responsive-addons-for-elementor",
+  "version": "2.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:rael_load_more -> new WP_Query($_POST['args'])",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "helper/class-helper.php",
+  "line": 799,
+  "code": "parse_str( sanitize_text_field( wp_unslash( $_POST['args'] ) ), $args ); ... $query = new \\WP_Query( $args );",
+  "source": "$_POST['args'] (parse_str) -> WP_Query args",
+  "sink": "unauth-ajax:rael_load_more -> new WP_Query($_POST['args'])",
+  "guards": [
+    "nonce(public)"
+  ],
+  "engines": [
+    "manual(engine1)",
+    "dynamic(engine3)"
+  ],
+  "agreement": true,
+  "rationale": "Helper::ajax_load_more() is registered for wp_ajax_nopriv_rael_load_more and passes a caller-supplied query string ($_POST['args'], parse_str'd) straight into new WP_Query() with no allowlist and no post_status/perm constraint. Because WP_Query only applies the author restriction when 'perm' is set, an unauthenticated caller can request post_status=private|draft|pending and read non-public products. The sole gate is wp_verify_nonce($_POST['nonce'],'rael_products_load_more'), whose value the plugin prints into PUBLIC page HTML as data-nonce on the Load More button (class-responsive-addons-for-elementor-woo-products.php:3636) — per protocol G-2 a front-end-issued nonce guarding a nopriv action is a CSRF token, not authorization.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4 / Elementor 4.2.0 / RAEL 2.2.2. Anonymous (no cookie jar) GET of a public page carrying the RAEL Products widget with Load More enabled returned <button ... data-nonce=\"716baa2ec6\" data-page-id=\"110\" data-widget-id=\"rael0001\">. Re-using that scraped token, an anonymous POST to admin-ajax.php action=rael_load_more with args=post_type=product&post_status=private&posts_per_page=50 returned rendered markup for product 108 'SECRET-UNRELEASED-PRODUCT-R52'. post_status=draft returned 'DRAFT-SECRET-R52'; post_status=pending returned 'PENDING-SECRET-R52'. Scope bound honestly: the only reachable template (skins/woo-products/default.php) calls wc_get_product(), so non-product types render nothing (post_type=post&post_status=private -> empty); post_status=trash -> empty. Disclosure is therefore limited to non-public WooCommerce products (title, permalink, image, price HTML).",
+      "payload": "action=rael_load_more&nonce=<public>&page_id=<pid>&widget_id=<wid>&template[name]=woo-products&template[file_name]=default.php&args=post_type%3Dproduct%26post_status%3Dprivate%26posts_per_page%3D50",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N (5.3)",
+      "cwe": "CWE-862 / CWE-200"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4 / Elementor 4.2.0 / RAEL 2.2.2. Anonymous (no cookie jar) GET of a public page carrying the RAEL Products widget with Load More enabled returned <button ... data-nonce=\"716baa2ec6\" data-page-id=\"110\" data-widget-id=\"rael0001\">. Re-using that scraped token, an anonymous POST to admin-ajax.php action=rael_load_more with args=post_type=product&post_status=private&posts_per_page=50 returned rendered markup for product 108 'SECRET-UNRELEASED-PRODUCT-R52'. post_status=draft returned 'DRAFT-SECRET-R52'; post_status=pending returned 'PENDING-SECRET-R52'. Scope bound honestly: the only reachable template (skins/woo-products/default.php) calls wc_get_product(), so non-product types render nothing (post_type=post&post_status=private -> empty); post_status=trash -> empty. Disclosure is therefore limited to non-public WooCommerce products (title, permalink, image, price HTML).",
+    "payload": "action=rael_load_more&nonce=<public>&page_id=<pid>&widget_id=<wid>&template[name]=woo-products&template[file_name]=default.php&args=post_type%3Dproduct%26post_status%3Dprivate%26posts_per_page%3D50",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N (5.3)",
+    "cwe": "CWE-862 / CWE-200"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T03:05:56.714107+00:00",
+  "updated_at": "2026-07-26T03:08:43.036498+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T03:05:56.739431+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce 10.9.4 / Elementor 4.2.0 / RAEL 2.2.2. Anonymous (no cookie jar) GET of a public page carrying the RAEL Products widget with Load More enabled returned <button ... data-nonce=\"716baa2ec6\" data-page-id=\"110\" data-widget-id=\"rael0001\">. Re-using that scraped token, an anonymous POST to admin-ajax.php action=rael_load_more with args=post_type=product&post_status=private&posts_per_page=50 returned rendered markup for product 108 'SECRET-UNRELEASED-PRODUCT-R52'. post_status=draft returned 'DRAFT-SECRET-R52'; post_status=pending returned 'PENDING-SECRET-R52'. Scope bound honestly: the only reachable template (skins/woo-products/default.php) calls wc_get_product(), so non-product types render nothing (post_type=post&post_status=private -> empty); post_status=trash -> empty. Disclosure is therefore limited to non-public WooCommerce products (title, permalink, image, price HTML)."
+    },
+    {
+      "at": "2026-07-26T03:08:43.036501+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Downloaded RAEL 2.0.8 (the version CVE-2025-69363 lists as vulnerable) and read it directly. Helper::ajax_load_more() is IDENTICAL in 2.0.8 and 2.2.2: same parse_str($_POST['args']) -> new WP_Query($args), same nonce-only gate on 'rael_products_load_more', and wp_ajax_nopriv_rael_load_more is registered in both. So the vendor's post-2.0.8 fix did not touch this handler. What that fix DID add (diffing current_user_can across 2.0.8 -> 2.2.2, 13 -> 22 sites) is capability checks in ext/class-rael-duplicator.php (edit_post/edit_posts/edit_others_posts) and admin/class-responsive-addons-for-elementor-admin-settings.php (manage_options), plus removal of wp_ajax_nopriv_rael_save_duplicator_settings - which matches CVE-2025-69363's authenticated PR:L / C:H profile, not our unauthenticated PR:N / C:L read. The only other two CVEs NVD knows for this slug (CVE-2025-54050 stored XSS, CVE-2024-52358 DOM XSS) are a different class. Distinct defect, not an incomplete fix of 69363."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T03:08:43.036483+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Downloaded RAEL 2.0.8 (the version CVE-2025-69363 lists as vulnerable) and read it directly. Helper::ajax_load_more() is IDENTICAL in 2.0.8 and 2.2.2: same parse_str($_POST['args']) -> new WP_Query($args), same nonce-only gate on 'rael_products_load_more', and wp_ajax_nopriv_rael_load_more is registered in both. So the vendor's post-2.0.8 fix did not touch this handler. What that fix DID add (diffing current_user_can across 2.0.8 -> 2.2.2, 13 -> 22 sites) is capability checks in ext/class-rael-duplicator.php (edit_post/edit_posts/edit_others_posts) and admin/class-responsive-addons-for-elementor-admin-settings.php (manage_options), plus removal of wp_ajax_nopriv_rael_save_duplicator_settings - which matches CVE-2025-69363's authenticated PR:L / C:H profile, not our unauthenticated PR:N / C:L read. The only other two CVEs NVD knows for this slug (CVE-2025-54050 stored XSS, CVE-2024-52358 DOM XSS) are a different class. Distinct defect, not an incomplete fix of 69363.",
+    "candidates": []
+  }
+}
