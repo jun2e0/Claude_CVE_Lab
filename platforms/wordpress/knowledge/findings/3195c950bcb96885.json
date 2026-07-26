@@ -1,0 +1,58 @@
+{
+  "id": "3195c950bcb96885",
+  "target": "name-directory",
+  "version": "1.33.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "admin.php",
+  "line": 545,
+  "code": "$name = $wpdb->get_var(sprintf(\"SELECT `name` FROM %s WHERE id=%d\", $name_directory_table_directory_name, $_GET['delete_name']));",
+  "source": "$_GET",
+  "sink": "wpdb->get_var",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 3 engines agree input reaches wpdb->get_var, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin.php\n+++ b/admin.php\n@@ -545 +545 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $name )   /* never interpolate raw */\n         $name = $wpdb->get_var(sprintf(\"SELECT `name` FROM %s WHERE id=%d\", $name_directory_table_directory_name, $_GET['delete_name']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "45de85adb4b086e979b389cc8753cf95c157d9b0383495c8c24f507ad162db2b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T13:32:27.699169+00:00",
+  "updated_at": "2026-07-26T13:32:27.699181+00:00",
+  "attempts": 1,
+  "history": []
+}
