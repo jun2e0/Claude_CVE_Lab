@@ -1,0 +1,60 @@
+{
+  "id": "9305ce2daa5e0005",
+  "target": "wp-ecommerce-paypal",
+  "version": "2.0.5",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/ppcp.php",
+  "line": 64,
+  "code": "$response = wp_remote_post(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/ppcp.php\n+++ b/includes/ppcp.php\n@@ -64 +64 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3c69d083948123d03a17e5ecd916e1196da82ee6a54a4a6c80ce73a1c1c95e13",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T02:52:19.443485+00:00",
+  "updated_at": "2026-07-26T03:17:09.662242+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T03:17:09.662256+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_remote_post target is the constant WPECPP_FREE_PPCP_API / a fixed Stripe endpoint — the host is not attacker-controlled, so this is not SSRF. The genuine defect in these same handlers is the SEPARATE confirmed record for ppcp_frontend.php:19 (client-controlled price)."
+    }
+  ],
+  "manual_review": "wp_remote_post target is the constant WPECPP_FREE_PPCP_API / a fixed Stripe endpoint — the host is not attacker-controlled, so this is not SSRF. The genuine defect in these same handlers is the SEPARATE confirmed record for ppcp_frontend.php:19 (client-controlled price)."
+}

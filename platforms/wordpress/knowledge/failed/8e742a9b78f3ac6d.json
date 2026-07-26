@@ -1,0 +1,65 @@
+{
+  "id": "8e742a9b78f3ac6d",
+  "target": "wp-responsive-thumbnail-slider",
+  "version": "1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-responsive-images-thumbnail-slider.php",
+  "line": 1275,
+  "code": "<input type=\"hidden\" name=\"imageid\" id=\"imageid\" value=\"<?php echo $_GET['id'];?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/wp-responsive-images-thumbnail-slider.php\n+++ b/wp-responsive-images-thumbnail-slider.php\n@@ -1275 +1275 @@\n+                               // FIX: esc_html( $_GET['id'] )   /* or esc_attr / wp_kses_post depending on context */\n                                <input type=\"hidden\" name=\"imageid\" id=\"imageid\" value=\"<?php echo $_GET['id'];?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9bf3db14a668308de5897620e0e7f3853a3bee1bedf22d9abb2424da1068fa70",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T02:50:31.890050+00:00",
+  "updated_at": "2026-07-26T03:17:07.415416+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T03:17:07.415430+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Real unparameterised SQL / unescaped echo (e.g. \"WHERE id=$id\" from $_GET['id']), but EVERY entry point is an admin menu page registered with capability 'administrator' (wp-responsive-images-thumbnail-slider.php:91-94). There is no AJAX, admin-post, REST or shortcode path to this code — the front-end shortcode runs a fixed SELECT with no user input. Admin-only SQLi against one's own DB is not submittable."
+    }
+  ],
+  "manual_review": "Real unparameterised SQL / unescaped echo (e.g. \"WHERE id=$id\" from $_GET['id']), but EVERY entry point is an admin menu page registered with capability 'administrator' (wp-responsive-images-thumbnail-slider.php:91-94). There is no AJAX, admin-post, REST or shortcode path to this code — the front-end shortcode runs a fixed SELECT with no user input. Admin-only SQLi against one's own DB is not submittable."
+}

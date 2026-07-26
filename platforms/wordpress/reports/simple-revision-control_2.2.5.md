@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simple-revision-control` v2.2.5
 
-- Generated: 2026-07-26 03:29:57Z
+- Generated: 2026-07-26 03:00:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b7cd78df7831f378d40dc5968af80125517e29c0aa84cb1cc27403dc6216d4d0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `logo-carousel-free` v3.6.13
 
-- Generated: 2026-07-26 03:20:55Z
+- Generated: 2026-07-26 03:03:58Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a9ff2773e48265a71cf6cb2cb77357e54a1f875e0775a7eb5bfe4d6e8ef26f20`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

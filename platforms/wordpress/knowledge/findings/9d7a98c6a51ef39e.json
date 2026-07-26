@@ -1,0 +1,86 @@
+{
+  "id": "9d7a98c6a51ef39e",
+  "target": "wp-ecommerce-paypal",
+  "version": "2.0.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpecpp-ppcp-order-create -> wp_remote_post(items[price]=$_POST['price'])",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/ppcp_frontend.php",
+  "line": 19,
+  "code": "$item = [ 'name' => sanitize_text_field($_POST['name']), 'price' => floatval($_POST['price']) ];",
+  "source": "$_POST['price'] / parse_str($_POST['data'])['amount']",
+  "sink": "unauth-ajax:wpecpp-ppcp-order-create -> wp_remote_post(items[price]=$_POST['price'])",
+  "guards": [
+    "nonce(public)"
+  ],
+  "engines": [
+    "manual(engine1)",
+    "dynamic(engine3, locally intercepted)"
+  ],
+  "agreement": true,
+  "rationale": "The authoritative price of a payment button lives in post meta 'wpplugin_paypal_button_price' on the wpecpp CPT (shortcode_manager.php:268), but neither checkout handler ever reads it. wpecpp_ppcp_order_create_ajax() (nopriv) builds the PayPal order from floatval($_POST['price']), and wpecpp_stripe_checkout_session() (nopriv) does the same with parse_str($_POST['data'])['amount'] (stripe_connect.php:256-269). There is no IPN handler, webhook, or post-payment amount comparison anywhere in the plugin, so the charged amount is whatever the client sends. The only gate is wp_verify_nonce($_POST['nonce'],'wpecpp-frontend-request'), localized onto EVERY front-end page via wp_enqueue_scripts (wp-ecommerce-paypal.php:266) — protocol G-2: a front-end-issued nonce guarding a nopriv action is not authorization.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32, wp-ecommerce-paypal 2.0.5. Configured a button CPT (post 121) with authoritative price meta wpplugin_paypal_button_price = 99.00. Scraped the frontend nonce '924ef34d22' from public page HTML with NO cookies (wp_localize_script puts it on every front-end page). Anonymous POST action=wpecpp-ppcp-order-create with price=0.01 returned {\"success\":true}. THIRD-PARTY SCOPE RULE: the vendor relay wpplugin.org and PayPal/Stripe were never contacted — a local mu-plugin short-circuited pre_http_request and recorded the outbound body, which was: {\"env\":\"live\",\"seller_id\":null,\"items\":[{\"name\":\"Premium Course\",\"price\":0.01,\"quantity\":1}],\"currency\":\"USD\",\"intent\":\"capture\"}. So the amount the buyer chose (0.01) is what the site asks PayPal to charge for a 99.00 item, and the stored price is never consulted. NOT MEASURED: whether the vendor relay validates the amount. It cannot meaningfully do so — it receives only seller_id and the item array and has no knowledge of the site's configured price — but that is an inference, not an observation, and must be stated as such in any submission.",
+      "payload": "action=wpecpp-ppcp-order-create&nonce=<public>&name=X&price=0.01&quantity=1",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5) — a reviewer could argue I:L (5.3); impact is on merchant payment integrity only, no other-user impact",
+      "cwe": "CWE-472 (External Control of Assumed-Immutable Web Parameter) / CWE-862"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32, wp-ecommerce-paypal 2.0.5. Configured a button CPT (post 121) with authoritative price meta wpplugin_paypal_button_price = 99.00. Scraped the frontend nonce '924ef34d22' from public page HTML with NO cookies (wp_localize_script puts it on every front-end page). Anonymous POST action=wpecpp-ppcp-order-create with price=0.01 returned {\"success\":true}. THIRD-PARTY SCOPE RULE: the vendor relay wpplugin.org and PayPal/Stripe were never contacted — a local mu-plugin short-circuited pre_http_request and recorded the outbound body, which was: {\"env\":\"live\",\"seller_id\":null,\"items\":[{\"name\":\"Premium Course\",\"price\":0.01,\"quantity\":1}],\"currency\":\"USD\",\"intent\":\"capture\"}. So the amount the buyer chose (0.01) is what the site asks PayPal to charge for a 99.00 item, and the stored price is never consulted. NOT MEASURED: whether the vendor relay validates the amount. It cannot meaningfully do so — it receives only seller_id and the item array and has no knowledge of the site's configured price — but that is an inference, not an observation, and must be stated as such in any submission. || EVIDENCE ASYMMETRY: only the PayPal handler (wpecpp-ppcp-order-create) was dynamically reproduced. wpecpp_stripe_checkout_session() bails at the wpecpp_stripe_account_data() empty check BEFORE the amount is used, so with no connected Stripe account it cannot be driven to the sink; it returned {\"success\":false,\"data\":{\"message\":\"Stripe connection error...\"}}. The Stripe half of this finding is STATIC ANALYSIS ONLY (stripe_connect.php:256-269, identical shape). Do not describe it as reproduced.",
+    "payload": "action=wpecpp-ppcp-order-create&nonce=<public>&name=X&price=0.01&quantity=1",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5) — a reviewer could argue I:L (5.3); impact is on merchant payment integrity only, no other-user impact",
+    "cwe": "CWE-472 (External Control of Assumed-Immutable Web Parameter) / CWE-862"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T03:13:07.236293+00:00",
+  "updated_at": "2026-07-26T03:13:22.338175+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T03:13:07.266456+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32, wp-ecommerce-paypal 2.0.5. Configured a button CPT (post 121) with authoritative price meta wpplugin_paypal_button_price = 99.00. Scraped the frontend nonce '924ef34d22' from public page HTML with NO cookies (wp_localize_script puts it on every front-end page). Anonymous POST action=wpecpp-ppcp-order-create with price=0.01 returned {\"success\":true}. THIRD-PARTY SCOPE RULE: the vendor relay wpplugin.org and PayPal/Stripe were never contacted — a local mu-plugin short-circuited pre_http_request and recorded the outbound body, which was: {\"env\":\"live\",\"seller_id\":null,\"items\":[{\"name\":\"Premium Course\",\"price\":0.01,\"quantity\":1}],\"currency\":\"USD\",\"intent\":\"capture\"}. So the amount the buyer chose (0.01) is what the site asks PayPal to charge for a 99.00 item, and the stored price is never consulted. NOT MEASURED: whether the vendor relay validates the amount. It cannot meaningfully do so — it receives only seller_id and the item array and has no knowledge of the site's configured price — but that is an inference, not an observation, and must be stated as such in any submission."
+    },
+    {
+      "at": "2026-07-26T03:13:22.338179+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'wp-ecommerce-paypal' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-26",
+      "engine": "manual",
+      "verdict": "scope_note",
+      "evidence": "EVIDENCE ASYMMETRY: only the PayPal handler (wpecpp-ppcp-order-create) was dynamically reproduced. wpecpp_stripe_checkout_session() bails at the wpecpp_stripe_account_data() empty check BEFORE the amount is used, so with no connected Stripe account it cannot be driven to the sink; it returned {\"success\":false,\"data\":{\"message\":\"Stripe connection error...\"}}. The Stripe half of this finding is STATIC ANALYSIS ONLY (stripe_connect.php:256-269, identical shape). Do not describe it as reproduced."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T03:13:22.338162+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'wp-ecommerce-paypal' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

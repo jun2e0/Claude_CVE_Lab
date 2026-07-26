@@ -1,0 +1,52 @@
+{
+  "id": "ae82aa2f89edced6",
+  "target": "simple-revision-control",
+  "version": "2.2.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:simple_revision_control_delete_revisions",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/iworks/simple-revision-control/class-simple-revision-control.php",
+  "line": 63,
+  "code": "wp_ajax_simple_revision_control_delete_revisions -> action_ajax_delete_revisions()",
+  "source": "",
+  "sink": "authed-ajax:simple_revision_control_delete_revisions",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax action_ajax_delete_revisions() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax action_ajax_delete_revisions() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b7cd78df7831f378d40dc5968af80125517e29c0aa84cb1cc27403dc6216d4d0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T03:00:32.158877+00:00",
+  "updated_at": "2026-07-26T03:17:12.794221+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T03:17:12.794241+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "action_ajax_delete_revisions() has NO capability check — only wp_verify_nonce($_POST['_wpnonce'], $post_type) where the post type is caller-supplied, and it then mass-deletes revisions site-wide for that post type. Genuinely destructive IF reachable. It is not: the nonce is minted only at class-simple-revision-control.php:316/351, inside filter_get_utilization(), which renders the plugin's settings screen through the iworks/options framework — that screen is capability-gated (options.php:459 current_user_can($option['capability'])). No lower-privileged user can obtain a nonce for the post-type action string. Kept as a FP but flagged: if that screen's capability is ever loosened, this becomes an immediate mass-deletion bug."
+    }
+  ],
+  "manual_review": "action_ajax_delete_revisions() has NO capability check — only wp_verify_nonce($_POST['_wpnonce'], $post_type) where the post type is caller-supplied, and it then mass-deletes revisions site-wide for that post type. Genuinely destructive IF reachable. It is not: the nonce is minted only at class-simple-revision-control.php:316/351, inside filter_get_utilization(), which renders the plugin's settings screen through the iworks/options framework — that screen is capability-gated (options.php:459 current_user_can($option['capability'])). No lower-privileged user can obtain a nonce for the post-type action string. Kept as a FP but flagged: if that screen's capability is ever loosened, this becomes an immediate mass-deletion bug."
+}

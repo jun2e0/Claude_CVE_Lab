@@ -160,6 +160,33 @@ nonce action 문자열을 `grep` → `wp_create_nonce` 발급 지점이 프론�
 같은 파일의 `enable_disable_*` 는 관리자 화면에서만 발급되는 `wapo_action` nonce 를 써서 도달 불가 — **같은
 플러그인 안에서도 nonce 출처에 따라 결론이 갈린다.**)
 
+**⚠ G-2a. `data-*` 속성으로 찍힌 nonce도 같은 부류다 — 오히려 더 나쁘다 (2026-07-26 R52, 확정 2건).** G-2 는
+`wp_localize_script` 를 예로 들지만, R52 의 확정 2건은 **둘 다** 같은 구조였다: `wp_ajax_nopriv_` 핸들러 +
+`wp_verify_nonce()` 단독 가드 + **그 nonce 를 플러그인이 스스로 공개 HTML 에 출력**. 로그아웃 사용자의 nonce 는
+user ID 0 + 빈 세션 토큰에만 묶이므로 **한 방문자가 긁은 토큰이 다른 모든 익명 호출자에게 유효하다.**
+- `responsive-addons-for-elementor 2.2.2` — Load More 버튼에 `data-nonce` 를 `data-page-id`·`data-widget-id`·
+  `data-template`·`data-args` 와 **함께** 출력한다. 요청 전체가 조립된 채 공개돼 있어 `data-args` 만 바꾸면 된다.
+- `wp-ecommerce-paypal 2.0.5` — `wp_enqueue_scripts` 에서 **모든 프론트 페이지**에 localize.
+**판정 절차 보강: nonce action 을 grep 할 때 `wp_create_nonce` 뿐 아니라 `data-nonce`·`add_render_attribute`·
+`wp_json_encode(... nonce ...)` 도 같이 본다.** 위젯/버튼 렌더러에 박힌 nonce 는 프론트 nonce 와 동급이다.
+
+**⚠ G-2b. 클라이언트가 준 쿼리/금액을 그대로 신뢰하는 부류는 taint 엔진이 절대 못 잡는다 (2026-07-26 R52).**
+sink 이 "위험 함수"가 아니라 **`new WP_Query($args)` / 결제 금액 필드**라서 sink 목록에 없다. R52 확정 2건 모두
+engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으로만 나왔다. 정독 시 체크:
+- `parse_str($_POST[...], $args)` → `new WP_Query($args)` : 키 화이트리스트/`post_status` 고정이 없으면
+  **미인증 비공개글(private·draft·pending) 노출**. `WP_Query` 는 `perm` 인자가 있을 때만 작성자 제한을 건다.
+- 결제/주문 핸들러가 **금액·수량·상품ID 를 요청에서 읽는가** → 저장된 권위 값(post meta/옵션)과 대조하는가.
+  대조 코드도 IPN/웹훅도 없으면 결제 금액 조작이다.
+
+**⚠ G-3. 엔진 패턴 아티팩트 — sink 처럼 보이는 "글자" (2026-07-26 R52).** 정독 중 아래는 즉시 FP 로 닫는다.
+- **배열 키가 `include`** : `$args['include'] = $terms;` 가 include/require sink 으로 잡힘
+  (`tag-groups/include/helpers/class.rest_api.php:468`).
+- **문자열 리터럴 `'print'`** : `if ('print' !== $_GET['sc_et_action'])` 가 print 출력 sink 으로 잡힘
+  (`sugar-calendar-lite .../front-end/print.php:23`).
+- **`call_user_func($cb, $tainted)`** : 오염된 건 **인자**이고 콜백은 내부 설정이면 FP. 콜백 자체가 요청에서
+  오는지만 본다(대개 `is_callable()`/화이트리스트가 붙어 있다).
+- **`file_get_contents('php://input')`** / `$_FILES[...]['tmp_name']` : 리터럴·PHP 관리 경로다.
+
 ---
 
 ## precision.py — 3단계 자동 정밀 후처리 (§3)

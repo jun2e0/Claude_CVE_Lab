@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `spectra-blocks` v1.0.2
 
-- Generated: 2026-07-26 03:28:33Z
+- Generated: 2026-07-26 03:02:20Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9211361276bf7d111dfa4099bdf54025646c24215b2263d79c8c1c794a51231d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
