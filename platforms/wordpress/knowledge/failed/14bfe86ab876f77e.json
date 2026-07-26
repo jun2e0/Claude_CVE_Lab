@@ -1,0 +1,61 @@
+{
+  "id": "14bfe86ab876f77e",
+  "target": "robokassa",
+  "version": "1.8.8",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp_robokassa.php",
+  "line": 914,
+  "code": "header('Location:' . robokassa_payment_get_success_fail_url(get_option('robokassa_payment_FailURL'), $_REQUEST['InvId']));",
+  "source": "$_REQUEST",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/wp_robokassa.php\n+++ b/wp_robokassa.php\n@@ -914 +914 @@\n+\t\t\t// FIX: strip CR/LF and sanitize before header( $_REQUEST['InvId'] )\n \t\t\theader('Location:' . robokassa_payment_get_success_fail_url(get_option('robokassa_payment_FailURL'), $_REQUEST['InvId']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "37fc87d042cec597289003144f6e13fb20519db2b468fd20e88c6669034dd99d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T12:49:46.581268+00:00",
+  "updated_at": "2026-07-26T13:03:23.082613+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:03:23.082630+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "같은 플러그인의 다른 레코드. 확정 결함은 wp_robokassa.php:896 (BAD SIGN 분기가 서명 불일치에도 update_status('failed') 를 실행) 로 별도 보존했다. 여기 걸린 header/echo/print_r 히트는 그 핸들러의 출력부다: header('Location:'...) 두 곳은 robokassa_payment_get_success_fail_url() 로 관리자가 설정한 SuccessURL/FailURL 옵션을 베이스로 쓰므로 호스트가 공격자 통제가 아니고(open redirect 아님), echo \\$returner 는 'OK<id>'/'BAD SIGN' 리터럴, print_r(\\$_REQUEST) 는 error_log 행이다 — 이 로그 기록 자체는 확정 레코드의 rationale 에 부수 약점으로 적어뒀다."
+    }
+  ],
+  "manual_review": "같은 플러그인의 다른 레코드. 확정 결함은 wp_robokassa.php:896 (BAD SIGN 분기가 서명 불일치에도 update_status('failed') 를 실행) 로 별도 보존했다. 여기 걸린 header/echo/print_r 히트는 그 핸들러의 출력부다: header('Location:'...) 두 곳은 robokassa_payment_get_success_fail_url() 로 관리자가 설정한 SuccessURL/FailURL 옵션을 베이스로 쓰므로 호스트가 공격자 통제가 아니고(open redirect 아님), echo \\$returner 는 'OK<id>'/'BAD SIGN' 리터럴, print_r(\\$_REQUEST) 는 error_log 행이다 — 이 로그 기록 자체는 확정 레코드의 rationale 에 부수 약점으로 적어뒀다."
+}

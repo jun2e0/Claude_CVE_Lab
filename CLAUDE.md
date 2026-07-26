@@ -65,6 +65,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   **기본은 빠른 모드다 (사용자 지시 2026-07-25, 프로토콜 F-3-Q).** `--quick <id>` / `--quick-all` 은 **검색만** 한다: 같은 CWE 충돌이 걸리면 `중복 의심`으로 **사람에게 올리고**(자동 기록 안 함), 안 걸리면 `probably_new`(`depth:"search"`)로 기록해 게이트를 통과시킨다. **`new`(단정)는 빠른 모드로 못 낸다** — `record()`가 `depth="source"`를 강제하므로, 신규 확정은 **옛 버전 소스를 실제로 읽었을 때만** 쓴다. `probably_new`는 "신규 증명"이 아니라 "이 검색으로는 충돌이 안 걸렸다"는 뜻이며(무히트는 약한 부정), 제출 직전엔 사람이 확인한다. 전체 F-3(`--fetch` + 패치 diff)는 **중복 의심이 뜨거나 실제 제출을 진행할 때** 내려간다.
 - 결과(성공/실패 모두)는 **레코드-단위 파일**로 저장된다 — `platforms/<platform>/knowledge/{findings,failed,sinks,sources}/<key>.json`(생태계별)과 `core/knowledge/{patches,payloads}/` + `techniques.json`(교차지식). fingerprint(=파일명) 기반 누적·갱신되어 다음 스캔에서 자동 참조되고, **파일-per-레코드라 협업자가 동시에 기록해도 git 충돌이 없다**(같은 finding을 둘 다 고칠 때만 충돌). Claude 수동 판정은 `kb.mark_manual_fp()`(오탐) / `apply_dynamic()`(확정)으로 기록.
 - 리포트는 `platforms/<platform>/reports/<slug>_<version>.md`에 **diff 형식 패치 제안 + 근거**로 생성된다.
+- **⛔ 라운드에 번호를 매기지 않는다 (2026-07-26 사용자 지시).** 손으로 쓰는 서술형 라운드 리포트도
+  `bulk_scan.py` 가 이미 자동 생성하는 이름과 같은 규칙, 즉 **`_bulk_summary_<YYYYMMDD_HHMMSS>.md`** 로 쓴다.
+  이유: 번호는 세션 간에 기억해야 하는 상태이고, 협업자는 원래 타임스탬프를 써서 **실제로 충돌했다**
+  (2026-07-26: 협업자가 커밋 메시지에 "R57" 을 먼저 사용). 타임스탬프는 스스로 생성되고 정렬되며 충돌이 없다.
+  - **기존 `_bulk_summary_roundNN_*.md` 는 그대로 둔다.** 문서·KB 레코드에 남은 `R46`/`R50`/`R52` 같은 참조
+    39건이 그 파일들을 가리키므로, 이름을 바꾸면 오히려 깨진다. 과거 라벨로 동결하고 새로 만들지만 않는다.
 
 ---
 

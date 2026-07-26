@@ -1,0 +1,61 @@
+{
+  "id": "b3d597133d261897",
+  "target": "name-directory",
+  "version": "1.33.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "shortcode.php",
+  "line": 471,
+  "code": "echo sprintf(__('There is currently %d %s in this directory beginning with the letter %s.', 'name-directory'), $num_names, $directory['name_term_singular'], $name_filter['character']);",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/shortcode.php\n+++ b/shortcode.php\n@@ -471 +471 @@\n+// FIX: esc_html( $num_names )   /* or esc_attr / wp_kses_post depending on context */\n echo sprintf(__('There is currently %d %s in this directory beginning with the letter %s.', 'name-directory'), $num_names, $directory['name_term_singular'], $name_filter['character']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "45de85adb4b086e979b389cc8753cf95c157d9b0383495c8c24f507ad162db2b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T13:32:27.620181+00:00",
+  "updated_at": "2026-07-26T13:42:36.504331+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:42:36.504348+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "소스 정독. shortcode.php 의 echo 5건은 공개 프론트 숏코드라 미인증 반사형 XSS 로 보였지만, $search_value 가 shortcode.php:312 에서 이미 trim(htmlspecialchars($_GET['name-directory-search-value'])) 로 정제된다 — 출력부의 stripslashes() 는 htmlspecialchars 를 되돌리지 못하므로 XSS 가 아니다(엔진이 몇 줄 위 다른 분기의 정제를 못 본 케이스). admin.php 의 wp_ajax_name_directory_ajax_names 등은 name_directory_is_control_allowed() 권한 래퍼로 막혀 있고 미달 시 wp_die 한다."
+    }
+  ],
+  "manual_review": "소스 정독. shortcode.php 의 echo 5건은 공개 프론트 숏코드라 미인증 반사형 XSS 로 보였지만, $search_value 가 shortcode.php:312 에서 이미 trim(htmlspecialchars($_GET['name-directory-search-value'])) 로 정제된다 — 출력부의 stripslashes() 는 htmlspecialchars 를 되돌리지 못하므로 XSS 가 아니다(엔진이 몇 줄 위 다른 분기의 정제를 못 본 케이스). admin.php 의 wp_ajax_name_directory_ajax_names 등은 name_directory_is_control_allowed() 권한 래퍼로 막혀 있고 미달 시 wp_die 한다."
+}

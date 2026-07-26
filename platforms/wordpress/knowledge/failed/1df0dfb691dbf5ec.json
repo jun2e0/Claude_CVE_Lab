@@ -1,0 +1,60 @@
+{
+  "id": "1df0dfb691dbf5ec",
+  "target": "checkout-upsell-and-order-bumps",
+  "version": "2.2.8",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "app/Helpers/Input.php",
+  "line": 120,
+  "code": "return call_user_func(self::$sanitize_callbacks[$type], $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $value)]: taint reaches call_user_func",
+  "diff": "--- a/app/Helpers/Input.php\n+++ b/app/Helpers/Input.php\n@@ -120 +120 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $sanitize_callbacks[$type] ) + allowlist\n return call_user_func(self::$sanitize_callbacks[$type], $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $value)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "12f58f596aaa0c13c86c383f542bb1a5b3b126316a1837bb198343045a904bd0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T13:35:34.742295+00:00",
+  "updated_at": "2026-07-26T13:42:08.536798+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T13:42:08.536818+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "소스 정독. 미인증 디스패처는 cuw_frontend_ajax 하나뿐이다 — cuw_ajax 의 nopriv 등록은 app/Route.php:62 에서 **주석 처리**돼 있다(내 최초 grep 이 주석을 잡았던 것). handleFrontendRequests() 는 verifyNonce 후 $handlers[$method] **허용목록**만 호출하며 (isset + is_callable), 목록은 전부 호출자 자신의 장바구니 조작이다. addOfferToCart() 는 offer_id/quantity/variation 만 받고 **가격·할인 파라미터가 없어** 서버가 오퍼 설정에서 금액을 결정한다 — R52 의 클라이언트 가격 통제 부류가 아니다."
+    }
+  ],
+  "manual_review": "소스 정독. 미인증 디스패처는 cuw_frontend_ajax 하나뿐이다 — cuw_ajax 의 nopriv 등록은 app/Route.php:62 에서 **주석 처리**돼 있다(내 최초 grep 이 주석을 잡았던 것). handleFrontendRequests() 는 verifyNonce 후 $handlers[$method] **허용목록**만 호출하며 (isset + is_callable), 목록은 전부 호출자 자신의 장바구니 조작이다. addOfferToCart() 는 offer_id/quantity/variation 만 받고 **가격·할인 파라미터가 없어** 서버가 오퍼 설정에서 금액을 결정한다 — R52 의 클라이언트 가격 통제 부류가 아니다."
+}
