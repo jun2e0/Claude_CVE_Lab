@@ -1,0 +1,84 @@
+{
+  "id": "b80d09faadf14159",
+  "target": "animation-addons-for-elementor",
+  "version": "2.7.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote_request",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "widgets/mailchimp/mailchimp-api.php",
+  "line": 45,
+  "code": "$parts = explode('-', (string) $api_key); return $parts[1] ?? null;  // dc_from_key(): unvalidated datacenter -> host injection",
+  "source": "$_POST['key'] (base64) -> api_key -> dc_from_key",
+  "sink": "wp_remote_request",
+  "guards": [
+    "public_frontend_nonce(wcf-addons-frontend)"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Unauthenticated SSRF. nopriv AJAX action 'wcf_mailchimp_ajax' (Ajax_Handler::mailchimp_prepare_ajax, inc/ajax-handler.php:190/24) -> Mailchimp_Api::insert_subscriber_to_mailchimp() reads the Mailchimp API key from $_POST['key'] (base64), derives the datacenter as dc_from_key()=explode('-',$key)[1] with NO validation, and interpolates it into wp_remote_request(\"https://{$dc}.api.mailchimp.com/3.0/lists/...\"). sanitize_text_field preserves '/', '.', ':', '#', so the key x-169.254.169.254/latest# yields request host 169.254.169.254 (rest fragmented by #). The only gate is the wcf-addons-frontend nonce, which is localized to EVERY frontend page for all visitors via wp_enqueue_scripts (class-plugin.php:158/1583) -> logged-out attacker reads WCF_ADDONS_JS._wpnonce from the homepage. Same unvalidated dc also in get_mailchimp_lists/get_form_fields (editor-nonce gated) which additionally update_option('aae_mailchimp_api',$api).",
+  "diff": "--- a/widgets/mailchimp/mailchimp-api.php\n+++ b/widgets/mailchimp/mailchimp-api.php\n@@ dc_from_key() @@\n-    $parts = explode('-', (string) $api_key);\n-    return $parts[1] ?? null;\n+    $parts = explode('-', (string) $api_key);\n+    $dc = $parts[1] ?? null;\n+    // Mailchimp datacenters look like us1..us21 / a strict [a-z]{2}[0-9]{1,3}. Reject anything else.\n+    return (is_string($dc) && preg_match('/^[a-z]{2}\\\\d{1,3}$/', $dc)) ? $dc : null;\n",
+  "verification": [
+    {
+      "method": "engine0_1b_2_4",
+      "result": "miss",
+      "detail": "sink is wp_remote_request with a literal-looking '.api.mailchimp.com' suffix; precision suppressed as hardcoded SSRF; taint engines never modeled the dc split. Found by manual review."
+    },
+    {
+      "verdict": "confirmed",
+      "class": "ssrf",
+      "method": "engine3_manual_dynamic_intercept",
+      "evidence": "Anonymous PoC (no cookies) via public wcf-addons-frontend nonce; pre_http_request intercept logged GET/PUT to https://169.254.169.254/latest#.api.mailchimp.com/... host=169.254.169.254 attacker-controlled. animation-addons 2.7.1 + Elementor 4.2.0, WP 7.0.1.",
+      "cvss": "AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N ~8.5",
+      "at": "2026-07-26"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "ssrf",
+    "method": "engine3_manual_dynamic_intercept",
+    "evidence": "Anonymous PoC (no cookies) via public wcf-addons-frontend nonce; pre_http_request intercept logged GET/PUT to https://169.254.169.254/latest#.api.mailchimp.com/... host=169.254.169.254 attacker-controlled. animation-addons 2.7.1 + Elementor 4.2.0, WP 7.0.1.",
+    "cvss": "AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N ~8.5",
+    "at": "2026-07-26"
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "manual.ssrf-mailchimp-dc",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T04:33:51.341889+00:00",
+  "updated_at": "2026-07-26T04:34:31.870096+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T04:34:10.747403+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Anonymous PoC (no cookies) via public wcf-addons-frontend nonce; pre_http_request intercept logged GET/PUT to https://169.254.169.254/latest#.api.mailchimp.com/... host=169.254.169.254 attacker-controlled. animation-addons 2.7.1 + Elementor 4.2.0, WP 7.0.1."
+    },
+    {
+      "at": "2026-07-26T04:34:31.870096+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'animation-addons-for-elementor' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T04:34:31.870096+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'animation-addons-for-elementor' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

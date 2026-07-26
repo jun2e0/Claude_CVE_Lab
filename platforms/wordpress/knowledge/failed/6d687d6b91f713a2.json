@@ -1,0 +1,61 @@
+{
+  "id": "6d687d6b91f713a2",
+  "target": "pw-woocommerce-gift-cards",
+  "version": "2.46",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/pwgc-functions.php",
+  "line": 82,
+  "code": "echo ( $selected ) ? $output : '';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/pwgc-functions.php\n+++ b/includes/pwgc-functions.php\n@@ -82 +82 @@\n+        // FIX: esc_html( $selected )   /* or esc_attr / wp_kses_post depending on context */\n         echo ( $selected ) ? $output : '';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f10ba7242e1c516219a25fff3b26ae6706fbfc02df64e4330ae9e5307d5bc757",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T04:19:28.385851+00:00",
+  "updated_at": "2026-07-26T04:37:39.590749+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T04:37:39.590749+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo $output where $output is a caller-passed string literal (balances/designer/create/import/settings/\"display: block;\") — $_REQUEST[section] only drives the boolean branch, never the echoed content. Admin UI files. Taint FP."
+    }
+  ],
+  "manual_review": "echo $output where $output is a caller-passed string literal (balances/designer/create/import/settings/\"display: block;\") — $_REQUEST[section] only drives the boolean branch, never the echoed content. Admin UI files. Taint FP."
+}

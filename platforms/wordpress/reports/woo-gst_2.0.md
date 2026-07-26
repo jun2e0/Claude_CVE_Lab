@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `woo-gst` v2.0
 
-- Generated: 2026-07-25 02:40:40Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-07-26 04:23:23Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e5529f239a71c072a431d5b9aba124560e513b0849c67ae79b864477b0633fc6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

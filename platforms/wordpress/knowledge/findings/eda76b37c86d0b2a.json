@@ -1,0 +1,52 @@
+{
+  "id": "eda76b37c86d0b2a",
+  "target": "wp-travel-engine",
+  "version": "6.8.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "low",
+  "file": "includes/bookings/class-wte-process-booking-core.php",
+  "line": 425,
+  "code": "wp_redirect( self::get_thankyou_url( $booking->ID, $payment->ID, 'payu_enable' ) );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect",
+  "diff": "--- a/includes/bookings/class-wte-process-booking-core.php\n+++ b/includes/bookings/class-wte-process-booking-core.php\n@@ -425 +425 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $booking, home_url() ) )\n wp_redirect( self::get_thankyou_url( $booking->ID, $payment->ID, 'payu_enable' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8bf7c70065ef80791337d8c599bb950c9b6d8a8b30bffc9bd14e10ff0ffd71ba",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T04:13:14.278389+00:00",
+  "updated_at": "2026-07-26T04:13:14.278389+00:00",
+  "attempts": 1,
+  "history": []
+}

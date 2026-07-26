@@ -1,0 +1,59 @@
+{
+  "id": "6a7b4cd498f0b2e2",
+  "target": "xagio-seo",
+  "version": "7.1.0.42",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "modules/backups/models/xagio_backups.php",
+  "line": 1579,
+  "code": "$uploaded_file = wp_handle_upload($_FILES['file'], $upload_overrides);",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches wp_handle_upload, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modules/backups/models/xagio_backups.php\n+++ b/modules/backups/models/xagio_backups.php\n@@ -1579 +1579 @@\n+                // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n                 $uploaded_file = wp_handle_upload($_FILES['file'], $upload_overrides);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3284bb6e273d3ded240ac7af05d921356acc252d5abb43ac3334bcce1217abbb",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T04:14:01.763086+00:00",
+  "updated_at": "2026-07-26T04:14:01.763086+00:00",
+  "attempts": 1,
+  "history": []
+}

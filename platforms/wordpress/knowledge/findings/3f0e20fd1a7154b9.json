@@ -1,0 +1,42 @@
+{
+  "id": "3f0e20fd1a7154b9",
+  "target": "yookassa",
+  "version": null,
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via echo (order-pay URL w/ order key)",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/YooKassaPayment.php",
+  "line": 557,
+  "code": "$order_id = sanitize_key($_GET['order-id']); $order = wc_get_order($order_id); ... echo json(status, redirectUrl=$order->get_checkout_payment_url());",
+  "source": "$_GET['order-id']",
+  "sink": "echo (order-pay URL w/ order key)",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": false,
+  "rationale": "Unauthenticated IDOR / order-key disclosure. nopriv AJAX action 'yookassa_check_payment' (wp_ajax_nopriv_yookassa_check_payment -> YooKassaPayment::checkPaymentStatus) reads $_GET['order-id'] with NO nonce and NO capability/ownership check, loads wc_get_order($order_id) and echoes JSON containing the payment status and redirectUrl = $order->get_checkout_payment_url(), which embeds the secret WooCommerce order key (?key=wc_order_...). A logged-out attacker enumerating sequential order IDs can harvest order-pay URLs (=> order-received pages exposing customer name/address/email/items) for any YooKassa order. CONDITIONAL: the echo is inside the getApiClient()->getPaymentInfo() try-block, so it only fires when the YooKassa gateway is configured and the order has a valid transaction id; not dynamically confirmed in the lab (no live YooKassa API creds). Also: wc_get_order(invalid) -> false->get_transaction_id() fatal (500) on non-existent ids.",
+  "diff": "--- a/includes/YooKassaPayment.php\n+++ b/includes/YooKassaPayment.php\n@@ checkPaymentStatus() @@\n+        // Require the order key so only the order owner / payer can query status.\n+        $order = wc_get_order( sanitize_key($_GET['order-id']) );\n+        if ( ! $order || ! hash_equals( $order->get_order_key(), sanitize_text_field($_GET['key'] ?? '') ) ) { wp_die(); }\n+        // and DO NOT echo get_checkout_payment_url() (leaks the order key) to callers.\n",
+  "verification": [
+    {
+      "method": "manual_review",
+      "result": "candidate",
+      "detail": "no nonce, no cap; conditional on configured gateway; not dyn-confirmed"
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual.bac-idor-orderkey",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T04:41:30.844897+00:00",
+  "updated_at": "2026-07-26T04:41:30.844897+00:00",
+  "attempts": 1,
+  "history": []
+}

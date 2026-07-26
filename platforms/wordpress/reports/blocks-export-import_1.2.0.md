@@ -1,9 +1,9 @@
 # Vulnerability Scan Report — `blocks-export-import` v1.2.0
 
-- Generated: 2026-07-17 05:10:18Z
+- Generated: 2026-07-26 04:19:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `c91f8fa2efaa5d729003159a49ac8cc71053dd039d9c6203709e7fe2365d8c4d`
-- Engines: engine1=custom-taint (main), engine2=semgrep (cross-check)
+- Plugin SHA256: `3235899ed700b83cd37f46587faf853028b95cce05de6e1df575ae98da52a070`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
 
@@ -22,7 +22,7 @@ Finding:         none
 Status:          clean
 Candidates:      0  FalsePositives(x-verified): 0
 Root Cause:      -
-Knowledge:       findings/failed.json updated
+Knowledge:       findings/ + failed/ shards updated
 Next Step:       no candidates; move on
 ======================================
 ```

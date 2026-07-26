@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `blocks-css` v3.2.1
 
-- Generated: 2026-07-24 05:41:18Z
+- Generated: 2026-07-26 04:15:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8149fe806f7cace6613c44a03088b0f9079483813aa1ac32c39230dfd38f2f1b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
