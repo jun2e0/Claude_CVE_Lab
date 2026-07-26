@@ -1,0 +1,79 @@
+{
+  "id": "95b6fa518f4d1550",
+  "target": "profit-products-tables-for-woocommerce",
+  "version": "2.1.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:woot_update_attachment -> wp_update_post(['ID'=>$_REQUEST['post_id'],'post_title'=>...])",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ext/woot-attachments/index.php",
+  "line": 647,
+  "code": "case 'title': wp_update_post([ 'ID' => intval($_REQUEST['post_id']), 'post_title' => strip_tags($_REQUEST['value']) ]); break;",
+  "source": "$_REQUEST['post_id'] / $_REQUEST['value'] / $_REQUEST['field']",
+  "sink": "authed-ajax:woot_update_attachment -> wp_update_post(['ID'=>$_REQUEST['post_id'],'post_title'=>...])",
+  "guards": [],
+  "engines": [
+    "manual(engine1)",
+    "authz(engine4)",
+    "dynamic(engine3)"
+  ],
+  "agreement": true,
+  "rationale": "WOOT_Attachments::init() registers six wp_ajax_ actions unconditionally - woot_update_attachment, woot_update_association, woot_get_attachments_icons_associations, woot_get_table_attachments, woot_add_table_attachments, woot_delete_table_attachments. The file ext/woot-attachments/index.php contains ZERO occurrences of current_user_can, check_ajax_referer or wp_verify_nonce. The only capability gate in init(), WOOT_HELPER::can_manage_data(), guards add_table_profile() (the admin UI) and NOT the AJAX registrations. update()'s 'title' branch passes a caller-supplied post_id straight to wp_update_post with a caller-supplied post_title, so any authenticated user - Subscriber included - can rename ANY post, page or product on the site, and because there is no nonce the same call is CSRF-able against a logged-in administrator. Sibling unguarded writes in the same class: update_association() does update_option('woot_mime_types_association', ...) with an attacker-controlled array KEY, and delete() mutates the plugin's per-post attachment meta for an arbitrary post_id.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, plugin active. Created page 122 'ADMIN OWNED PAGE R55' with post_author=1 (administrator) and a Subscriber account (rtsub2, no other capabilities). Logged in as that Subscriber and sent, with NO nonce of any kind: POST /wp-admin/admin-ajax.php action=woot_update_attachment&field=title&post_id=122&value=PWNED-BY-SUBSCRIBER-R55 -> response {\"value\":0}. wp post get 122 --field=post_title BEFORE: 'ADMIN OWNED PAGE R55'; AFTER: 'PWNED-BY-SUBSCRIBER-R55'. The write landed on a post the Subscriber has no rights to. Judged by persisted state, not by the HTTP body (protocol E-2).",
+      "payload": "action=woot_update_attachment&field=title&post_id=<any>&value=<arbitrary>",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N (6.5) - Subscriber can retitle every post, page and product on the site; no confidentiality or availability impact",
+      "cwe": "CWE-862 Missing Authorization (+ CWE-352 CSRF: no nonce)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, plugin active. Created page 122 'ADMIN OWNED PAGE R55' with post_author=1 (administrator) and a Subscriber account (rtsub2, no other capabilities). Logged in as that Subscriber and sent, with NO nonce of any kind: POST /wp-admin/admin-ajax.php action=woot_update_attachment&field=title&post_id=122&value=PWNED-BY-SUBSCRIBER-R55 -> response {\"value\":0}. wp post get 122 --field=post_title BEFORE: 'ADMIN OWNED PAGE R55'; AFTER: 'PWNED-BY-SUBSCRIBER-R55'. The write landed on a post the Subscriber has no rights to. Judged by persisted state, not by the HTTP body (protocol E-2).",
+    "payload": "action=woot_update_attachment&field=title&post_id=<any>&value=<arbitrary>",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N (6.5) - Subscriber can retitle every post, page and product on the site; no confidentiality or availability impact",
+    "cwe": "CWE-862 Missing Authorization (+ CWE-352 CSRF: no nonce)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T06:49:33.465551+00:00",
+  "updated_at": "2026-07-26T06:50:06.168977+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T06:49:33.505189+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1 / PHP 8.3.32 / WooCommerce, plugin active. Created page 122 'ADMIN OWNED PAGE R55' with post_author=1 (administrator) and a Subscriber account (rtsub2, no other capabilities). Logged in as that Subscriber and sent, with NO nonce of any kind: POST /wp-admin/admin-ajax.php action=woot_update_attachment&field=title&post_id=122&value=PWNED-BY-SUBSCRIBER-R55 -> response {\"value\":0}. wp post get 122 --field=post_title BEFORE: 'ADMIN OWNED PAGE R55'; AFTER: 'PWNED-BY-SUBSCRIBER-R55'. The write landed on a post the Subscriber has no rights to. Judged by persisted state, not by the HTTP body (protocol E-2)."
+    },
+    {
+      "at": "2026-07-26T06:50:06.168982+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 5 CVE(s) for 'profit-products-tables-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-26T06:50:06.168962+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 5 CVE(s) for 'profit-products-tables-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
