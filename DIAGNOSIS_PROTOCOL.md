@@ -190,6 +190,20 @@ engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으
   include/require 로(`checkoutwc-lite/includes/Adapters/CartItemFactory.php:26`), `$echo` 라는 지역변수가
   echo XSS 로(`squirrly-seo/controllers/Api.php:127`) 잡힌다. R52 의 `$args['include']` 와 같은 부류다.
 
+**⚠ G-5. `admin_enqueue_scripts` 에서 `$_GET['page']` 만 보고 nonce 를 뿌리는 코드는 nonce 유출 벡터가 아니다 (2026-07-26 R54, 동적 반증).**
+자주 나오는 가설 형태다: "이 콜백은 `admin_enqueue_scripts` 에 걸려 있고 권한검사 없이 `$_GET['page']` 만 보니까,
+저권한 사용자가 `wp-admin/index.php?page=<슬러그>` 로 들어가면 admin 전용 nonce 가 대시보드에 찍히겠다."
+**실제로는 안 된다.** `wp-admin/admin.php`(index.php·profile.php 등이 전부 이걸 include)가 `$_GET['page']` 를
+`$plugin_page` 로 잡고 `$_registered_pages` 에 없으면 **`admin_enqueue_scripts` 가 돌기 전에 403 wp_die** 시킨다.
+`add_submenu_page()` 는 권한 미달이면 등록 자체를 안 하므로, 그 페이지 권한(예: `manage_options`)이 곧 게이트다.
+R54 `mlsimport` 로 실측: 구독자로 `index.php` / `profile.php` / `admin.php` 에 `?page=mlsimport-onboarding` 을
+붙여도 셋 다 `len=2567` 짜리 "Sorry, you are not allowed to access this page." 로 막히고 nonce 는 안 나온다.
+**판정 절차: 이 형태를 보면 곧장 `add_submenu_page`/`add_menu_page` 의 capability 인자를 확인하라.** 그게
+`manage_options` 면 끝(도달 불가). `read` 같은 저권한이면 그때가 진짜 후보다. 메모리의 "admin nonce 가 모든
+admin 페이지에 찍히면 역전된다" 규칙은 **screen 검사 없이 진짜로 전 페이지에 localize/echo 하는 경우**(예: R52
+`wp-ecommerce-paypal` 의 `wp_enqueue_scripts`, miniorange 의 `admin_notices`)에만 해당한다 — `$_GET['page']`
+분기는 그 경우가 아니다.
+
 **⚠ G-4. 가드 스윕(F-1 자동화)은 그 플러그인의 "커스텀 가드 래퍼"를 먼저 찾고 나서 돌려라 (2026-07-26 R53).**
 R51(vikbooking)에 이어 **두 번째로 같은 실수**를 했다. `link-whisper` 의 79개 AJAX 핸들러를 정규식으로 훑어
 "capability 도 nonce 도 없는 핸들러 10건"(그 중 `wpil_wizard_save_oai_key` — OpenAI API 키 저장)을 뽑았는데,
