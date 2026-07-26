@@ -1,0 +1,52 @@
+{
+  "id": "b83480587488aad8",
+  "target": "hippoo",
+  "version": "1.10.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:hippoo_dismiss_review",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/app.php",
+  "line": 155,
+  "code": "hippoo_dismiss_review -> hippoo_dismiss_review_banner()",
+  "source": "",
+  "sink": "unauth-ajax:hippoo_dismiss_review",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler hippoo_dismiss_review_banner() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['hippoo_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler hippoo_dismiss_review_banner() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['hippoo_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d99505b229f1ca68749ae40b6281fc2527ee52126bbb01d0eeefab1a7617949a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T05:55:46.073956+00:00",
+  "updated_at": "2026-07-26T06:05:45.250481+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:05:45.250494+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Public REST surface traced end to end. The wc/token/get -> save_callback/{id} -> show/{id} provisioning flow is all permission_callback '__return_true', and save_callback will store attacker-supplied consumer_key/consumer_secret — but the transient hippoo_token_* is read ONLY by show_token and consumed nowhere else in the plugin, so a planted token round-trips to the attacker with no server-side effect, and a legitimate token's id is md5(microtime().wp_rand()). The legacy file fallback lives in uploads/hippoo/tmp/ with no .htaccess, but filenames are 32-hex so they are not enumerable without directory listing. config/shop-config return version, language, currency and PWA settings only; bi/track is the analytics collector; the remaining file_get_contents calls read $_FILES tmp_name and an admin-configured logo path."
+    }
+  ],
+  "manual_review": "Public REST surface traced end to end. The wc/token/get -> save_callback/{id} -> show/{id} provisioning flow is all permission_callback '__return_true', and save_callback will store attacker-supplied consumer_key/consumer_secret — but the transient hippoo_token_* is read ONLY by show_token and consumed nowhere else in the plugin, so a planted token round-trips to the attacker with no server-side effect, and a legitimate token's id is md5(microtime().wp_rand()). The legacy file fallback lives in uploads/hippoo/tmp/ with no .htaccess, but filenames are 32-hex so they are not enumerable without directory listing. config/shop-config return version, language, currency and PWA settings only; bi/track is the analytics collector; the remaining file_get_contents calls read $_FILES tmp_name and an admin-configured logo path."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "92ac38528572a844",
+  "target": "mlsimport",
+  "version": "7.0.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:mlsimport_dismiss_protected_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "mlsimport.php",
+  "line": 154,
+  "code": "wp_ajax_mlsimport_dismiss_protected_notice -> mlsimport_handle_dismiss_protected_notice()",
+  "source": "",
+  "sink": "authed-ajax:mlsimport_dismiss_protected_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax mlsimport_handle_dismiss_protected_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax mlsimport_handle_dismiss_protected_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e137a942d83f357eefde1510d1d675f4e6b1a680edccedc3846ab26895546d27",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T05:47:50.819971+00:00",
+  "updated_at": "2026-07-26T06:05:32.349932+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:05:32.349946+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Round's most promising lead, DISPROVED DYNAMICALLY. mlsimport_save_account / _save_mls_data / _test_account_connection / _test_mls_connection / _run_test_import all check only a nonce and no capability — the code comments even say 'performs no capability' — and the nonce is localized by an admin_enqueue_scripts callback that gates on $_GET['page'] alone, with no screen or capability test. I expected a Subscriber to be able to harvest the admin nonce via wp-admin/index.php?page=mlsimport-onboarding. Tested with a real Subscriber account against index.php, profile.php and admin.php: all three return the 2567-byte 'Sorry, you are not allowed to access this page.' page and no nonce, because wp-admin/admin.php resolves $_GET['page'] to $plugin_page and 403s on $_registered_pages BEFORE admin_enqueue_scripts runs; the wizard is registered with 'manage_options'. Recorded as protocol G-5. The missing capability checks remain a real defence-in-depth gap but are not reachable. The standalone render include and admin XSS are on the same admin-gated screens."
+    }
+  ],
+  "manual_review": "Round's most promising lead, DISPROVED DYNAMICALLY. mlsimport_save_account / _save_mls_data / _test_account_connection / _test_mls_connection / _run_test_import all check only a nonce and no capability — the code comments even say 'performs no capability' — and the nonce is localized by an admin_enqueue_scripts callback that gates on $_GET['page'] alone, with no screen or capability test. I expected a Subscriber to be able to harvest the admin nonce via wp-admin/index.php?page=mlsimport-onboarding. Tested with a real Subscriber account against index.php, profile.php and admin.php: all three return the 2567-byte 'Sorry, you are not allowed to access this page.' page and no nonce, because wp-admin/admin.php resolves $_GET['page'] to $plugin_page and 403s on $_registered_pages BEFORE admin_enqueue_scripts runs; the wizard is registered with 'manage_options'. Recorded as protocol G-5. The missing capability checks remain a real defence-in-depth gap but are not reachable. The standalone render include and admin XSS are on the same admin-gated screens."
+}

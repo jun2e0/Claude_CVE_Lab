@@ -1,0 +1,60 @@
+{
+  "id": "b8c162231ff905d6",
+  "target": "slider-hero",
+  "version": "9.1.7",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "option-tree/includes/ot-functions-admin.php",
+  "line": 3756,
+  "code": "fwrite( $f, \"{$insertion}\\n\" ); // phpcs:ignore",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $insertion)]: taint reaches fwrite",
+  "diff": "--- a/option-tree/includes/ot-functions-admin.php\n+++ b/option-tree/includes/ot-functions-admin.php\n@@ -3756 +3756 @@\n+// FIX: sanitize_file_name( basename( $f ) ) + base-dir containment check\n fwrite( $f, \"{$insertion}\\n\" ); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $insertion)]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "681da2b9dc0515dc97a700739b8c7df3365880aec0d53d2aff5a6fca251ba684",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T05:51:09.392509+00:00",
+  "updated_at": "2026-07-26T06:05:46.060520+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:05:46.060535+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "qcld_sliderhero_actions is nopriv, and F-1 enumeration of all five branches (qchero_save_all / save_images / save_image / remove_image / on_image) shows each checks a per-slider nonce and none checks a capability — but every one of those nonces is minted in qcld_sliderhero_admin_style_scripts() INSIDE the `$hook == main_page` block, and that menu is registered with 'manage_options'. Not reachable below admin. The option-tree hits are the bundled OptionTree framework's admin import/export."
+    }
+  ],
+  "manual_review": "qcld_sliderhero_actions is nopriv, and F-1 enumeration of all five branches (qchero_save_all / save_images / save_image / remove_image / on_image) shows each checks a per-slider nonce and none checks a capability — but every one of those nonces is minted in qcld_sliderhero_admin_style_scripts() INSIDE the `$hook == main_page` block, and that menu is registered with 'manage_options'. Not reachable below admin. The option-tree hits are the bundled OptionTree framework's admin import/export."
+}

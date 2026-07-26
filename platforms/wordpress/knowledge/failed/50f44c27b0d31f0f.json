@@ -1,0 +1,60 @@
+{
+  "id": "50f44c27b0d31f0f",
+  "target": "hippoo",
+  "version": "1.10.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "invoice/helper.php",
+  "line": 34,
+  "code": "? base64_encode(file_get_contents($settings['shop_logo']))",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [second-order stored->read]: taint reaches file_get_contents",
+  "diff": "--- a/invoice/helper.php\n+++ b/invoice/helper.php\n@@ -34 +34 @@\n+// FIX: use an allowlist; validate_file($settings['shop_logo']) and restrict to a known base dir\n ? base64_encode(file_get_contents($settings['shop_logo']))\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [second-order stored->read]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d99505b229f1ca68749ae40b6281fc2527ee52126bbb01d0eeefab1a7617949a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T05:55:46.011430+00:00",
+  "updated_at": "2026-07-26T06:05:14.429168+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T06:05:14.429185+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Public REST surface traced end to end. The wc/token/get -> save_callback/{id} -> show/{id} provisioning flow is all permission_callback '__return_true', and save_callback will store attacker-supplied consumer_key/consumer_secret — but the transient hippoo_token_* is read ONLY by show_token and consumed nowhere else in the plugin, so a planted token round-trips to the attacker with no server-side effect, and a legitimate token's id is md5(microtime().wp_rand()). The legacy file fallback lives in uploads/hippoo/tmp/ with no .htaccess, but filenames are 32-hex so they are not enumerable without directory listing. config/shop-config return version, language, currency and PWA settings only; bi/track is the analytics collector; the remaining file_get_contents calls read $_FILES tmp_name and an admin-configured logo path."
+    }
+  ],
+  "manual_review": "Public REST surface traced end to end. The wc/token/get -> save_callback/{id} -> show/{id} provisioning flow is all permission_callback '__return_true', and save_callback will store attacker-supplied consumer_key/consumer_secret — but the transient hippoo_token_* is read ONLY by show_token and consumed nowhere else in the plugin, so a planted token round-trips to the attacker with no server-side effect, and a legitimate token's id is md5(microtime().wp_rand()). The legacy file fallback lives in uploads/hippoo/tmp/ with no .htaccess, but filenames are 32-hex so they are not enumerable without directory listing. config/shop-config return version, language, currency and PWA settings only; bi/track is the analytics collector; the remaining file_get_contents calls read $_FILES tmp_name and an admin-configured logo path."
+}
