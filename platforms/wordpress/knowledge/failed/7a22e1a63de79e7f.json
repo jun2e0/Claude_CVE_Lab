@@ -1,0 +1,60 @@
+{
+  "id": "7a22e1a63de79e7f",
+  "target": "wpforo",
+  "version": "3.1.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/functions.php",
+  "line": 3981,
+  "code": "$dirty = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/functions.php\n+++ b/includes/functions.php\n@@ -3981 +3981 @@\n+// FIX: use an allowlist; validate_file($dirty) and restrict to a known base dir\n $dirty = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c401ca6b5ec6d7c77b269a0e4b2b47b10144af89403a4f297cc6554d1f2b3c57",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T09:41:00.712621+00:00",
+  "updated_at": "2026-07-26T10:19:15.239435+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T10:19:15.239467+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T1, 이 라운드 최대 표면(129.0). 미인증 등록 9건을 전수로 훑고 revisions 모듈은 소스까지 읽었다. 구독/북마크/리액션 계열은 모두 호출자 자신에게 스코프된 self-scoped nopriv(반복 FP 클래스)이고, AIClient 의 wpforo_save_ai_preferences 는 로그인 사용자 자신의 선호값만 쓴다. wpforo_parse_args() 는 직렬화 입력에 대해 unserialize(..., ['allowed_classes'=>false]) 를 쓰도록 이미 고쳐져 있어(includes/functions.php:788-793) POI 도 아니다. 다만 revisions 모듈은 FP 로 닫지 않고 **별도 Candidate 로 보존**했다 — modules/revisions/classes/Actions.php:27 레코드 참조."
+    }
+  ],
+  "manual_review": "T1, 이 라운드 최대 표면(129.0). 미인증 등록 9건을 전수로 훑고 revisions 모듈은 소스까지 읽었다. 구독/북마크/리액션 계열은 모두 호출자 자신에게 스코프된 self-scoped nopriv(반복 FP 클래스)이고, AIClient 의 wpforo_save_ai_preferences 는 로그인 사용자 자신의 선호값만 쓴다. wpforo_parse_args() 는 직렬화 입력에 대해 unserialize(..., ['allowed_classes'=>false]) 를 쓰도록 이미 고쳐져 있어(includes/functions.php:788-793) POI 도 아니다. 다만 revisions 모듈은 FP 로 닫지 않고 **별도 Candidate 로 보존**했다 — modules/revisions/classes/Actions.php:27 레코드 참조."
+}

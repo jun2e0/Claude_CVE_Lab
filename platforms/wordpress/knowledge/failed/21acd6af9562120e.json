@@ -1,0 +1,52 @@
+{
+  "id": "21acd6af9562120e",
+  "target": "wholesalex",
+  "version": "2.4.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wholesalex_process_registration",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/menu/class-wholesalex-registration.php",
+  "line": 61,
+  "code": "wholesalex_process_registration -> process_registration()",
+  "source": "",
+  "sink": "unauth-ajax:wholesalex_process_registration",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. unauth-ajax handler process_registration() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wholesalex-registration'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler process_registration() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wholesalex-registration'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2e5fafa2c9f2507495703c338ce8b8f102218304482d318343453996ba5e7a57",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T08:25:13.777234+00:00",
+  "updated_at": "2026-07-26T10:16:35.038955+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T10:16:35.038981+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T1, 도매 역할/티어 플러그인이라 미인증 등록 경로를 소스로 읽었다. 겉보기엔 허용역할 목록이 $_POST['wholesalex_registration_allowed_roles'] 에서 오므로 '역할과 그 화이트리스트를 같이 보내면 우회' 같지만, 그 값에 **키가 묶인 nonce**(wp_verify_nonce($nonce,'wholesalex-registration-role|'.$allowed_roles_value))로 봉인돼 있어 임의 목록을 위조할 수 없다. 게다가 is_registration_role_allowed() 가 독립적으로 wholesalex()->get_roles('ids') 존재 여부를 확인하고 wholesalex_guest 를 거부한다. 의도적으로 하드닝된 설계(값-바인딩 nonce 는 패치 후 시그니처)."
+    }
+  ],
+  "manual_review": "T1, 도매 역할/티어 플러그인이라 미인증 등록 경로를 소스로 읽었다. 겉보기엔 허용역할 목록이 $_POST['wholesalex_registration_allowed_roles'] 에서 오므로 '역할과 그 화이트리스트를 같이 보내면 우회' 같지만, 그 값에 **키가 묶인 nonce**(wp_verify_nonce($nonce,'wholesalex-registration-role|'.$allowed_roles_value))로 봉인돼 있어 임의 목록을 위조할 수 없다. 게다가 is_registration_role_allowed() 가 독립적으로 wholesalex()->get_roles('ids') 존재 여부를 확인하고 wholesalex_guest 를 거부한다. 의도적으로 하드닝된 설계(값-바인딩 nonce 는 패치 후 시그니처)."
+}

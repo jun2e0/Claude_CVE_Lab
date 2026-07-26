@@ -1,0 +1,63 @@
+{
+  "id": "b519821db56a985d",
+  "target": "wpforo",
+  "version": "3.1.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpforo_get_revision / wpforo_delete_revision -> Revisions::get_revision()/delete()",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "low",
+  "file": "modules/revisions/classes/Actions.php",
+  "line": 27,
+  "code": "add_action('wp_ajax_nopriv_wpforo_get_revision', [$this,'ajax_get_revision']); add_action('wp_ajax_nopriv_wpforo_delete_revision', [$this,'ajax_delete_revision']);",
+  "source": "$_POST['revisionid'] + degraded self-scoping for guests",
+  "sink": "unauth-ajax:wpforo_get_revision / wpforo_delete_revision -> Revisions::get_revision()/delete()",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "manual(engine1)",
+    "authz(engine4)"
+  ],
+  "agreement": true,
+  "rationale": "The revisions module registers get/save/delete revision AJAX for BOTH wp_ajax_ and wp_ajax_nopriv_ (modules/revisions/classes/Actions.php:24-32). The handlers look correctly self-scoped - they pass userids_include => WPF()->current_userid and emails_include => WPF()->current_user_email - but that scoping degrades for a logged-out caller: (1) current_userid is 0, and wpforo_parse_args(0) hits the '|^[\\d,\\s]+$|' branch in includes/functions.php:783, so it returns ['0'] rather than [], meaning the filter survives but as `userid` IN(0); (2) current_user_email is empty for a guest, and build_string_in_clause() (modules/revisions/Revisions.php:144-154) returns null for empty input, so the email restriction is DROPPED entirely. Net effect: an unauthenticated caller is scoped to userid=0 with no email restriction, i.e. to ALL guest-authored revisions rather than only their own. With revisionid enumerable via wpforo_bigintval, that is unauthenticated read AND delete of other guests' in-progress forum drafts. Requires guest posting enabled (normal forum configuration) and the nonce 'wpforo_get_revision' / 'wpforo_delete_revision', whose provenance was NOT traced - if it is minted on public forum pages then protocol G-2 applies and there is no gate at all.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "unreached",
+      "engine": "manual",
+      "evidence": "STATIC ONLY - deliberately not dynamically verified this round. The impact ceiling is low (anonymous visitors' unsubmitted forum drafts, read and delete) and confirming it needs a configured wpForo forum with guest posting plus seeded guest revisions. Two things must be checked before this is worth filing: (a) where the wpforo_get_revision / wpforo_delete_revision nonces are minted - if they appear on public forum pages the gate is cosmetic (G-2); (b) whether WPF()->current_user_email is genuinely empty for a guest, or whether wpForo populates it from a cookie, which would restore the scoping. Do NOT report this as confirmed on the strength of the code read alone.",
+      "payload": "action=wpforo_get_revision&revisionid=<n>&_wpnonce=<public?>",
+      "cvss": "not scored - static only; if confirmed, roughly CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N (~5.4) for read+delete of guest drafts",
+      "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key"
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "manual",
+    "evidence": "STATIC ONLY - deliberately not dynamically verified this round. The impact ceiling is low (anonymous visitors' unsubmitted forum drafts, read and delete) and confirming it needs a configured wpForo forum with guest posting plus seeded guest revisions. Two things must be checked before this is worth filing: (a) where the wpforo_get_revision / wpforo_delete_revision nonces are minted - if they appear on public forum pages the gate is cosmetic (G-2); (b) whether WPF()->current_user_email is genuinely empty for a guest, or whether wpForo populates it from a cookie, which would restore the scoping. Do NOT report this as confirmed on the strength of the code read alone.",
+    "payload": "action=wpforo_get_revision&revisionid=<n>&_wpnonce=<public?>",
+    "cvss": "not scored - static only; if confirmed, roughly CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N (~5.4) for read+delete of guest drafts",
+    "cwe": "CWE-862 Missing Authorization / CWE-639 Authorization Bypass Through User-Controlled Key"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-26T10:13:12.427109+00:00",
+  "updated_at": "2026-07-26T10:13:12.468553+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T10:13:12.468570+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "STATIC ONLY - deliberately not dynamically verified this round. The impact ceiling is low (anonymous visitors' unsubmitted forum drafts, read and delete) and confirming it needs a configured wpForo forum with guest posting plus seeded guest revisions. Two things must be checked before this is worth filing: (a) where the wpforo_get_revision / wpforo_delete_revision nonces are minted - if they appear on public forum pages the gate is cosmetic (G-2); (b) whether WPF()->current_user_email is genuinely empty for a guest, or whether wpForo populates it from a cookie, which would restore the scoping. Do NOT report this as confirmed on the strength of the code read alone."
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}

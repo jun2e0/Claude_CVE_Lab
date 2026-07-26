@@ -1,0 +1,65 @@
+{
+  "id": "308fd80230ce23c0",
+  "target": "addonify-quick-view",
+  "version": "2.0.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-addonify-quick-view-rest-api.php",
+  "line": 311,
+  "code": "$file_contents = file_get_contents( $_FILES['addonify-quick-view-settings-backup']['tmp_name'] ); //phpcs:ignore",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-addonify-quick-view-rest-api.php\n+++ b/includes/class-addonify-quick-view-rest-api.php\n@@ -311 +311 @@\n+\t\t\t// FIX: use an allowlist; validate_file($file_contents) and restrict to a known base dir\n \t\t\t$file_contents = file_get_contents( $_FILES['addonify-quick-view-settings-backup']['tmp_name'] ); //phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc77767caf95490248d76bb11e9305a6eec6532fe99e842ed4ead53db1acb8c9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-26T10:08:39.384841+00:00",
+  "updated_at": "2026-07-26T10:17:04.739787+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-26T10:17:04.739815+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않았다 — 엔트리포인트 목록과 sink 종류로 판정했다. get_quick_view_contents 는 미인증이지만 공개 상품 퀵뷰가 기능 자체다. R52 클래스이므로 **post_status 통제 여부 미확인** — 재선정 시 확인."
+    }
+  ],
+  "manual_review": "T3 (정찰 + 스팟체크). 소스 전체 정독은 하지 않았다 — 엔트리포인트 목록과 sink 종류로 판정했다. get_quick_view_contents 는 미인증이지만 공개 상품 퀵뷰가 기능 자체다. R52 클래스이므로 **post_status 통제 여부 미확인** — 재선정 시 확인."
+}
