@@ -87,6 +87,21 @@ poc/
   복원은 **리셋 버튼만**(`seed($force=true)`) 하도록 한다.
   (blockonomics 건에서 실제로 이 버그를 냈고, **헬퍼를 실제로 클릭해 보고서야** 드러났다 —
   아래 §5 "모든 흐름을 실제로 돌린다"가 형식적 절차가 아닌 이유다.)
+- **⚠ WooCommerce 주문을 다루는 헬퍼는 `init` 이 아니라 `wp_loaded` 에 건다 (2026-07-27 실측, 버튼을 실제로 눌러서 발견).**
+  WooCommerce 10.x 의 **HPOS** 주문 데이터스토어는 `init` 이 끝난 뒤에야 준비된다. `add_action('init', ..., 5)`
+  안에서 `wc_get_order($id)` 를 부르면 **주문이 실제로 존재하는데도 `false`** 가 돌아와, 공격이 성공했는데도
+  상태표가 **언제나 🟢** 로 보인다(= §3-2 위의 "시드 매번 실행" 버그와 증상이 똑같다). 같은 이유로 시드에서
+  `wc_create_order()` 는 되는데 다음 로드의 조회만 실패해 더 헷갈린다. **`wp_loaded`(priority 5)로 옮기면 해결된다.**
+- **⚠ `pre_http_request` 아웃바운드 차단기는 loopback 을 반드시 통과시킨다 (같은 날, 같은 방식으로 발견).**
+  제3자 API 를 건드리지 않으려고 헬퍼에 차단 필터를 걸 때 **조건 없이 전부 막으면**, 인증 취약점 헬퍼가
+  §3-2 규격대로 서버측에서 `wp_remote_post` 로 로그인/공격을 수행하는 트래픽까지 막혀 **공격 자체가 안 돈다**
+  ("쿠키 없음 — 실패"). `wp_parse_url($url, PHP_URL_HOST)` 가 `host.docker.internal`/`localhost`/`127.0.0.1`
+  이면 `return $preempt;` 로 통과시키고, **랩 밖으로 나가는 것만** 막는다.
+- **⚠ HPOS 에서는 `wp wc order get` 도 `wp post meta get` 도 못 쓴다 (2026-07-27 실측).** 이 랩의 wp-cli 에는
+  `wc order` 서브커맨드 자체가 없고(`wp wc` 목록에 `order_note` 는 있어도 `order` 는 없다), 주문 메타는
+  post meta 가 아니라 조용히 빈 값이 나온다. VERIFY/submit 에 검증 명령을 적을 땐 **CRUD 계층**을 쓴다:
+  `wp eval '$o=wc_get_order(<id>); echo $o->get_status()." / ".$o->get_meta("<key>");'`
+  **적기 전에 그 명령을 실제로 실행해 볼 것** — 리뷰어가 첫 줄에서 막히면 리포트 신뢰도가 통째로 깎인다.
 - **테스트는 "눈에 보이게" 만든다 (2026-07-23 피드백).** XSS PoC 페이로드는 조용한 표식(`<script>MARKER</script>`)이 아니라 **`<script>alert(document.domain)</script>` 처럼 로드 시 팝업이 뜨는 것**을 쓴다 — 확인하는 사람이 성공을 즉시 시각적으로 안다. (helper 뿐 아니라 poc.py 도 같은 페이로드로 통일; poc.py 는 그 문자열이 응답에 미이스케이프로 있는지로 판정.) 저장형 XSS 는 "① 심기 버튼을 다시 누르면 페이로드가 덮어써짐"을 헬퍼 안내문에 명시. XSS 외 취약점도 상태표(🟢/🔴)로 결과를 한눈에 보이게.
 
 ### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan 제출양식, 영문 값 + 한글 병기)
