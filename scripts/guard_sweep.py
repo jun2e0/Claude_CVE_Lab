@@ -46,13 +46,30 @@ except Exception:
 # SECOND element — matching the first one silently mis-resolves every static
 # registration to a class name (seen as HANDLER-NOT-FOUND on
 # ['Moove_Activity_Controller','...'] and ['CFGP_Library','...']).
-_RECEIVER = r"(?:\$this|\$\w+|self|static|__CLASS__|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")"
+# The receiver may be a PROPERTY CHAIN, e.g.
+#   array( $this->integrations->elementor_form_integration, 'ajax_selector' )
+# (siteground-email-marketing, 2026-07-27). Without `(?:->\w+)*` the regex matched
+# "$this" and then demanded a comma, so every chained registration was silently
+# dropped -- the sweep printed "0 entry points scanned" for a plugin with 10 AJAX
+# handlers, which reads as "nothing here" instead of "I could not see it".
+_RECEIVER = (r"(?:\$this(?:->\w+)*|\$\w+(?:->\w+)*|self|static|__CLASS__"
+             r"|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")")
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|['\"](\w+)['\"])"
 )
+# REST routes were invisible to this sweep until 2026-07-27, even though the
+# woo-rede confirmed finding of that same day WAS a REST route
+# (permission_callback => '__return_true'). Parse the registration and the
+# following lines, since the args array is almost always multi-line.
+REST = re.compile(r"register_rest_route\s*\(", re.I)
+REST_CB = re.compile(r"['\"]callback['\"]\s*=>\s*(?:array\s*\(|\[)?\s*"
+                     r"(?:" + _RECEIVER + r"\s*,\s*)?['\"](\w+)['\"]")
+REST_PERM = re.compile(r"['\"]permission_callback['\"]\s*=>\s*(.+?)[,\n]", re.S)
+REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
+
 FUNC = re.compile(r"function\s+(\w+)\s*\(")
 # calls we should follow: $this->foo(, self::foo(, Some_Class::foo(, plain foo(
 CALL = re.compile(r"(?:\$this->|self::|static::|[A-Za-z_][\w\\]*::)?([a-zA-Z_]\w*)\s*\(")
@@ -208,6 +225,41 @@ def main() -> int:
             text = php.read_text(encoding="utf-8", errors="replace")
         except Exception:
             continue
+
+        # --- REST routes (added 2026-07-27; the woo-rede finding was one) ------
+        for rm in REST.finditer(text):
+            chunk = text[rm.start():rm.start() + 900]     # args array is multi-line
+            cb = REST_CB.search(chunk)
+            perm = REST_PERM.search(chunk)
+            if not cb:
+                continue
+            fn = cb.group(1)
+            ns = REST_NS.search(chunk)
+            route = (ns.group(1).strip() + " " + ns.group(2).strip()) if ns else "?"
+            route = re.sub(r"['\"]", "", route)[:46]
+            perm_txt = (perm.group(1).strip().rstrip(")").strip() if perm else "(none)")
+            is_open = ("__return_true" in perm_txt) or perm_txt == "(none)"
+            hook = f"REST {route}"
+            if (hook, fn) in seen_hooks:
+                continue
+            seen_hooks.add((hook, fn))
+            if a.unauth_only and not is_open:
+                continue
+            if fn not in funcs:
+                open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
+                continue
+            # For REST, permission_callback IS the guard; __return_true means none.
+            hit = None if is_open else f"permission_callback={perm_txt[:40]}"
+            if a.sensitive:
+                s = reaches_sensitive(fn, funcs, a.depth, set())
+                if s:
+                    sensitive_hits.append((hook, fn, s, bool(hit)))
+            if hit:
+                guarded.append((hook, fn, hit))
+            else:
+                f, ln, _b = funcs[fn][0]
+                open_.append((hook, fn, str(f.relative_to(root)), ln))
+
         if "add_action" not in text:
             continue
         for m in REG.finditer(text):
