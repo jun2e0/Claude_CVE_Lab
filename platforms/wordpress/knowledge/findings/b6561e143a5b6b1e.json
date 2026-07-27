@@ -1,0 +1,52 @@
+{
+  "id": "b6561e143a5b6b1e",
+  "target": "icegram-rainmaker",
+  "version": "1.3.21",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "lite/classes/class-icegram-rainmaker.php",
+  "line": 860,
+  "code": "$rm_raw_data = maybe_unserialize( get_post_meta( $post->ID, 'rm_raw_data', true ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize",
+  "diff": "--- a/lite/classes/class-icegram-rainmaker.php\n+++ b/lite/classes/class-icegram-rainmaker.php\n@@ -860 +860 @@\n+// FIX: json_decode($rm_raw_data) OR unserialize($rm_raw_data, ['allowed_classes' => false])\n $rm_raw_data = maybe_unserialize( get_post_meta( $post->ID, 'rm_raw_data', true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "af8b29568b7c1b5efed2ff85bed1c5279dcd806245327f627a40ba8835e67ce4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T04:49:37.305959+00:00",
+  "updated_at": "2026-07-27T04:49:37.305971+00:00",
+  "attempts": 1,
+  "history": []
+}
