@@ -1,0 +1,61 @@
+{
+  "id": "d1c51922c7b388b7",
+  "target": "cart-for-woocommerce",
+  "version": "1.9.1.2",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/front.php",
+  "line": 1141,
+  "code": "setcookie( $cookie_name, '', time() - 3600, $_SERVER['REQUEST_URI'] );",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/includes/front.php\n+++ b/includes/front.php\n@@ -1141 +1141 @@\n+\t\t\t\t\t// FIX: strip CR/LF and sanitize before header( $cookie_name )\n \t\t\t\t\tsetcookie( $cookie_name, '', time() - 3600, $_SERVER['REQUEST_URI'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f12dd58d7054932d3a59dde04168cc94bf75039f6267571b2a88fa1dfc1470ae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T07:10:12.153249+00:00",
+  "updated_at": "2026-07-27T07:37:01.894911+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:37:01.894924+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "setcookie() with a LITERAL cookie name from a fixed array ('fkcart_cart_total'/'fkcart_cart_qty') and an empty value; only the path/domain args come from $_SERVER. PHP's setcookie() rejects control characters in every argument (returns false + warning), so CRLF header injection is not achievable."
+    }
+  ],
+  "manual_review": "setcookie() with a LITERAL cookie name from a fixed array ('fkcart_cart_total'/'fkcart_cart_qty') and an empty value; only the path/domain args come from $_SERVER. PHP's setcookie() rejects control characters in every argument (returns false + warning), so CRLF header injection is not achievable."
+}

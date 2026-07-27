@@ -1,0 +1,66 @@
+{
+  "id": "01eb47407366e5c9",
+  "target": "wp-responsive-video-gallery-with-lightbox",
+  "version": "1.0.25",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-responsive-video-gallery-with-lightbox.php",
+  "line": 306,
+  "code": "$response = wp_remote_get(sanitize_text_field($_POST['url']));",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 3 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/wp-responsive-video-gallery-with-lightbox.php\n+++ b/wp-responsive-video-gallery-with-lightbox.php\n@@ -306 +306 @@\n+                 // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n                  $response = wp_remote_get(sanitize_text_field($_POST['url']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b5fe05c7d32e7c7cc4199285dab7f73638cb7fe4116dac2977d1ec1a5310ede1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T07:10:31.203985+00:00",
+  "updated_at": "2026-07-27T07:36:22.549698+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:36:22.549710+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Real wp_remote_get($_POST['url']) (unsafe variant, so internal hosts are reachable), but check_file_exist_callback is registered on wp_ajax_ only and its sole gate is wp_verify_nonce($_POST['vNonce'],'vNonce'). The 'vNonce' action is minted exactly once (line 1347) inside the Manage-Videos admin screen, which requires the administrator-only custom cap. A subscriber cannot obtain a valid nonce for their own user, so this is an administrator-only SSRF -> VDP-ineligible per protocol F. Recorded as reviewed, not a submittable finding."
+    }
+  ],
+  "manual_review": "Real wp_remote_get($_POST['url']) (unsafe variant, so internal hosts are reachable), but check_file_exist_callback is registered on wp_ajax_ only and its sole gate is wp_verify_nonce($_POST['vNonce'],'vNonce'). The 'vNonce' action is minted exactly once (line 1347) inside the Manage-Videos admin screen, which requires the administrator-only custom cap. A subscriber cannot obtain a valid nonce for their own user, so this is an administrator-only SSRF -> VDP-ineligible per protocol F. Recorded as reviewed, not a submittable finding."
+}
