@@ -1,0 +1,102 @@
+{
+  "id": "2831fa2e6c303e7e",
+  "target": "sign-up-sheets",
+  "version": "2.3.4",
+  "vuln_class": "csrf",
+  "finding": "Nonce check is gated on the attacker-controlled 'action' parameter: omitting action=clear skips wp_verify_nonce entirely, so a cross-site GET deletes arbitrary sign-up records in the victim admin's session (CSRF).",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controller/admin/manage-signups.php",
+  "line": 131,
+  "code": "if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'clear') { /* wp_verify_nonce(...) */ }  // <- guard only runs when action==clear\n$sheet = new SheetModel($sheetId);\n$result = $sheet->deleteSignups($idsToClear);  // runs regardless",
+  "source": "$_GET['clear'] + $_GET['sheet_id'] on the 'init' hook (priority 9), reachable in any is_admin() context incl. /wp-admin/admin-ajax.php",
+  "sink": "init:maybeProcessClear -> SheetModel::deleteSignups",
+  "guards": [
+    "capability(delete_dlssus_signups) in model layer"
+  ],
+  "engines": [
+    "guard_sweep",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "ManageSignups::maybeProcessClear is hooked to 'init' (priority 9) and runs in every is_admin() context, including the fully public /wp-admin/admin-ajax.php and any /wp-admin/*.php top-level navigation. The CSRF nonce verification (wp_verify_nonce with 'clear-signup_<id>' / 'clear-multiple-signups') is nested inside `if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'clear')`. Dropping the 'action' parameter skips the whole block, and execution falls through to SheetModel::deleteSignups($idsToClear). deleteSignups() checks the capability (delete_dlssus_signups) but NOT the nonce, so the missing-nonce path is a pure CSRF: an admin / signup_sheet_manager who follows an attacker link hard-deletes the referenced sign-up. This is DIAGNOSIS_PROTOCOL G-6 (a guard that is *called* but conditionally skipped): engine0/1b/2/4 all reported 0 candidates for this plugin and guard_sweep saw only the unrelated ajaxImageData handler. Sibling handlers in the same plugin (maybeProcessSheetCopy, maybeProcessEditSignup, maybeProcessAddSignup, maybeProcessSignupForm) require their action first and therefore always evaluate the nonce - F-1 sweep of all 11 nonce checks shows maybeProcessClear is the only one with the inverted structure.",
+  "cwe": "CWE-352 (Cross-Site Request Forgery) via CWE-863 conditional nonce check",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N = 6.5 (Medium)",
+  "diff": "--- a/controller/admin/manage-signups.php\n+++ b/controller/admin/manage-signups.php\n@@\n-        if (isset($_REQUEST['action']) && $_REQUEST['action'] === 'clear') {\n-            if ((is_array($idsToClear) && (!isset($_POST['manage_signup_nonce']) || !wp_verify_nonce(...)))\n-                || (!is_array($idsToClear) && (!isset($_GET['manage_signup_nonce']) || !wp_verify_nonce(...)))\n-            ) { Notice::add(...); return; }\n-        }\n+        // The nonce must be verified unconditionally - it is the only CSRF control on this path.\n+        if ((is_array($idsToClear) && (!isset($_POST['manage_signup_nonce']) || !wp_verify_nonce($_POST['manage_signup_nonce'], 'clear-multiple-signups')))\n+            || (!is_array($idsToClear) && (!isset($_GET['manage_signup_nonce']) || !wp_verify_nonce($_GET['manage_signup_nonce'], 'clear-signup_' . $idsToClear)))\n+        ) { Notice::add('error', ...); return; }\n+        // and bail out early on non-admin screens\n+        if (!is_admin()) { return; }\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "manage-signups.php:112-157. Nonce block nested under action==='clear'; no current_user_can in the controller; deleteSignups (model/sheet-base.php:223) checks the capability only."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 + sign-up-sheets 2.3.4. Seeded sheet=141 task=142 signup=143. CONTROL: GET /wp-admin/admin-ajax.php?clear=143&sheet_id=141&action=clear with a valid admin session and NO nonce -> signup 143 still post_status=publish (nonce check fired). ATTACK: GET /wp-admin/admin-ajax.php?clear=143&sheet_id=141 (identical session, 'action' omitted) -> `wp post get 143` = 'Could not find the post with ID 143' i.e. hard-deleted. HTTP 400 from admin-ajax is irrelevant: the delete happens on 'init', before admin-ajax dispatch (protocol E-2)."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "action=clear (no nonce) -> record survives; action omitted -> record hard-deleted",
+    "at": "2026-07-27T07:23:42.811564+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) manual read + F-1 sweep of all 11 nonce checks + engine3 dynamic control/attack pair",
+  "created_at": "2026-07-27T07:23:42.811564+00:00",
+  "updated_at": "2026-07-27T07:24:03.118519+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T07:24:03.118508+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 9 CVE(s) for 'sign-up-sheets' and none matches this defect's CWE; 7 weaker candidate(s): CVE-2025-49393, CVE-2025-49391, CVE-2025-26996, CVE-2024-39654. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-49393",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-49391",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-26996",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-39654",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-6020",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "at": "2026-07-27T07:24:03.118522+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 9 CVE(s) for 'sign-up-sheets' and none matches this defect's CWE; 7 weaker candidate(s): CVE-2025-49393, CVE-2025-49391, CVE-2025-26996, CVE-2024-39654. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}

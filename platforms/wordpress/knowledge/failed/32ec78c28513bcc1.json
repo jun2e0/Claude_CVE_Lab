@@ -1,0 +1,53 @@
+{
+  "id": "32ec78c28513bcc1",
+  "target": "paytium",
+  "version": "5.0.3",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/webhook-url-functions.php",
+  "line": 162,
+  "code": "$subscription_payments = unserialize(get_post_meta((int)$pt_subscription_id, '_payments', true));",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize",
+  "diff": "--- a/includes/webhook-url-functions.php\n+++ b/includes/webhook-url-functions.php\n@@ -162 +162 @@\n+// FIX: json_decode($subscription_payments) OR unserialize($subscription_payments, ['allowed_classes' => false])\n $subscription_payments = unserialize(get_post_meta((int)$pt_subscription_id, '_payments', true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5d41e67142eb4794d846848ff4f42442415ef8dd1e115dd056c41516192109c0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T07:16:54.844400+00:00",
+  "updated_at": "2026-07-27T07:16:54.844411+00:00",
+  "attempts": 1,
+  "history": []
+}

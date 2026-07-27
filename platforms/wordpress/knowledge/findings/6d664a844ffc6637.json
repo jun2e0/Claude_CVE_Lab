@@ -1,0 +1,101 @@
+{
+  "id": "6d664a844ffc6637",
+  "target": "patreon-connect",
+  "version": "1.9.17",
+  "vuln_class": "broken_access_control",
+  "finding": "Two admin post-sync helper endpoints are registered as wp_ajax_nopriv_ with no capability and no nonce: any unauthenticated visitor can enumerate the taxonomies of any post type and the terms of any taxonomy, including non-public ones.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "classes/patreon_wordpress.php",
+  "line": 2808,
+  "code": "add_action('wp_ajax_nopriv_patreon_wordpress_get_terms_for_taxonomy', [$this, 'make_term_select']);\n...\npublic function make_term_select(...) { if (isset($_REQUEST['patreon_sync_post_category'])) { $selected_taxonomy = $_REQUEST['patreon_sync_post_category']; $return = false; }\n  $terms = get_terms($selected_taxonomy, ['hide_empty' => false, ...]);\n  ... $select .= '<option value=\"'.$terms[$key]->term_id.'\" >'.$terms[$key]->name.'</option>';\n  echo $select; exit; }   // no current_user_can, no check_ajax_referer",
+  "source": "$_REQUEST['patreon_sync_post_category'] / $_REQUEST['patreon_wordpress_post_type'] on unauthenticated admin-ajax",
+  "sink": "wp_ajax_nopriv_patreon_wordpress_get_terms_for_taxonomy -> echo get_terms()",
+  "guards": [],
+  "engines": [
+    "guard_sweep",
+    "authz",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "patreon_wordpress.php registers 12 post-sync/admin handlers on BOTH wp_ajax_ and wp_ajax_nopriv_. Ten of them open with `if (!(is_admin() && current_user_can('manage_options'))) { ... exit; }` plus a nonce, so the nopriv registration is harmless there. make_taxonomy_select (line 2774) and make_term_select (line 2808) have NO guard of any kind - they were written as internal render helpers and later wired to AJAX. get_terms() is called with an arbitrary attacker-supplied taxonomy and no `public` restriction, so terms of private/internal taxonomies (membership tiers, product_visibility, custom private taxonomies) are disclosed to anonymous callers. Impact is information disclosure only - the handlers perform no writes. Reported as one defect (same enabler, same one-line fix in both functions) per protocol F-2.",
+  "cwe": "CWE-862 (Missing Authorization) -> CWE-200 (Information Exposure)",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3 (Medium)",
+  "diff": "--- a/classes/patreon_wordpress.php\n+++ b/classes/patreon_wordpress.php\n@@ make_taxonomy_select() / make_term_select()\n+        // These are admin post-sync helpers - they must not answer anonymous AJAX.\n+        if (wp_doing_ajax()) {\n+            if (!current_user_can('manage_options')) { wp_die('', '', ['response' => 403]); }\n+            check_ajax_referer('patreon_wordpress_nonce_save_post_sync_options', 'patreon_wordpress_nonce_save_post_sync_options');\n+        }\n@@ and drop the nopriv registrations\n-        add_action('wp_ajax_nopriv_patreon_wordpress_get_taxonomies_for_post_type', [$this, 'make_taxonomy_select']);\n-        add_action('wp_ajax_nopriv_patreon_wordpress_get_terms_for_taxonomy', [$this, 'make_term_select']);\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "Registrations at patreon_wordpress.php:114-117; handlers at :2774 and :2808 contain no current_user_can / check_ajax_referer / wp_verify_nonce."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1, logged OUT. action=patreon_wordpress_get_terms_for_taxonomy&patreon_sync_post_category=category -> 200, body '<option value=\"1\"  >Uncategorized</option>'. action=patreon_wordpress_get_taxonomies_for_post_type&patreon_wordpress_post_type=post -> 200, body lists Category/Tag/Format. Baseline for a non-existent action -> 400 '0'. Handlers execute for anonymous callers."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "logged-out admin-ajax returns real taxonomy/term markup (200) vs baseline 0/400",
+    "at": "2026-07-27T07:28:07.177814+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) manual read of all 12 nopriv registrations + engine3 dynamic",
+  "created_at": "2026-07-27T07:28:07.177814+00:00",
+  "updated_at": "2026-07-27T07:28:26.139226+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T07:28:26.139204+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2024-37430, CVE-2025-24588, CVE-2023-41129, CVE-2021-24231. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2024-37430",
+        "why": [
+          "IDENTICAL CVSS vector"
+        ]
+      },
+      {
+        "cve": "CVE-2025-24588",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2023-41129",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2021-24231",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2021-24230",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "at": "2026-07-27T07:28:26.139230+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2024-37430, CVE-2025-24588, CVE-2023-41129, CVE-2021-24231. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}

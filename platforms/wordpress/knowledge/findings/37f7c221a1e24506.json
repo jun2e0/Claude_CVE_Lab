@@ -1,0 +1,100 @@
+{
+  "id": "37f7c221a1e24506",
+  "target": "patreon-connect",
+  "version": "1.9.17",
+  "vuln_class": "open_redirect",
+  "finding": "Unauthenticated open redirect: the OAuth `state` parameter is base64/JSON decoded and its final_redirect_uri is passed straight to wp_redirect() with no host validation.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/patreon_routing.php",
+  "line": 550,
+  "code": "$state = json_decode(base64_decode(urldecode($wp->query_vars['state'])), true);\nif (isset($state['final_redirect_uri']) and '' != $state['final_redirect_uri']) { $redirect = $state['final_redirect_uri']; }\n...\n$redirect = add_query_arg('patreon_message', '...', $redirect);\nwp_redirect($redirect); exit;   // no wp_safe_redirect / wp_validate_redirect",
+  "source": "$wp->query_vars['state'] (public query var, unauthenticated GET on /patreon-authorization/)",
+  "sink": "parse_request:/patreon-authorization/ -> wp_redirect(state.final_redirect_uri)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine1b-dataflow",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Patreon_Routing::parse_request is hooked to 'parse_request' and fires for any front-end URL containing '/patreon-authorization/'. handle_authorization_flow() decodes the attacker-supplied `state` query var (base64 -> JSON) and takes final_redirect_uri verbatim as $redirect. Every terminal branch calls the unvalidated wp_redirect($redirect) rather than wp_safe_redirect()/wp_validate_redirect(), so an off-site destination is honoured. No authentication, no nonce, no capability. Both the unconfigured branch (missing client-id/secret, line ~547) and the configured branch (token exchange returns an error / no user, lines ~558-584) reach the same sink, so the bug is present on a live connected site too. Sibling redirects in the same file (patreon-flow catch-all) use wp_login_url() and are not affected.",
+  "cwe": "CWE-601 (URL Redirection to Untrusted Site)",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N = 4.3 (Medium)",
+  "diff": "--- a/classes/patreon_routing.php\n+++ b/classes/patreon_routing.php\n@@\n-            if (isset($state['final_redirect_uri']) and '' != $state['final_redirect_uri']) {\n-                $redirect = $state['final_redirect_uri'];\n-            }\n+            if (isset($state['final_redirect_uri']) and '' != $state['final_redirect_uri']) {\n+                // Only ever redirect back to this site.\n+                $redirect = wp_validate_redirect($state['final_redirect_uri'], home_url());\n+            }\n@@ (and every terminal branch)\n-            wp_redirect($redirect);\n+            wp_safe_redirect($redirect);\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "classes/patreon_routing.php:406-602. state -> $redirect -> wp_redirect at lines 550, 568, 582, 595. No wp_validate_redirect anywhere in the plugin."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 + patreon-connect 1.9.17, logged OUT. GET /index.php/patreon-authorization/?code=1&state=eyJmaW5hbF9yZWRpcmVjdF91cmkiOiJodHRwczovL2V4YW1wbGUub3JnL2F0dGFja2VyIn0= (= {\"final_redirect_uri\":\"https://example.org/attacker\"}). UNCONFIGURED install -> 302 Location: https://example.org/attacker?patreon_message=patreon_api_credentials_missing. CONFIGURED install (client-id/secret set; outbound calls to patreon.com intercepted locally with a temporary pre_http_request mu-plugin so no third-party system was contacted) -> 302 Location: https://example.org/attacker?patreon_message=patreon_couldnt_acquire_user_details. Both states redirect off-site."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "302 Location: https://example.org/attacker (unauthenticated, both configured and unconfigured)",
+    "at": "2026-07-27T07:28:07.177814+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) manual read + engine3 dynamic (configured & unconfigured branches)",
+  "created_at": "2026-07-27T07:28:07.177814+00:00",
+  "updated_at": "2026-07-27T07:28:25.823064+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T07:28:25.823053+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2023-41129, CVE-2025-24588, CVE-2024-37430, CVE-2021-24231. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2023-41129",
+        "why": [
+          "IDENTICAL CVSS vector"
+        ]
+      },
+      {
+        "cve": "CVE-2025-24588",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-37430",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2021-24231",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2021-24230",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "at": "2026-07-27T07:28:25.823067+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2023-41129, CVE-2025-24588, CVE-2024-37430, CVE-2021-24231. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}

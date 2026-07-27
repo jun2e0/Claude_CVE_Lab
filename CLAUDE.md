@@ -55,7 +55,10 @@ BAC/IDOR 는 계속 보되(자동화가 가장 못 보는 영역) **그것만 �
 - **조건이 붙은 타입은 그 조건까지 확인해야 자격이 생긴다** — 업로드/LFI 는 **경로+확장자 완전제어**,
   BAC 는 **API키·시크릿·비번해시·백업 도달**, 권한상승은 **Contributor 이상**, XSS 는 **사이트 전역
   stored 또는 JS 실행 reflected**(nonce 끼면 탈락).
-- **SSRF 는 수용 목록에 없다** — 계속 사냥하되 나오면 WPScan 행이다. 자격 미달이어도 **확정건은 그대로
+- **SSRF 는 수용 목록에 없다** — 계속 사냥하되 기본은 WPScan 행이다. **예외는 read-SSRF 하나**:
+  가져온 응답 본문이 호출자에게 돌아와 내부 전용 데이터를 실제로 읽어내면 concrete impact 로 수용된다
+  (실측 A/B: `lastudio-element-kit` 수용 vs `animation-addons-for-elementor` 범위 밖 — 권한이 아니라
+  본문 반환 여부가 갈랐다. [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) **§H-7b**). 자격 미달이어도 **확정건은 그대로
   보고·기록한다**(자격은 venue 판단이지 취약점 판정이 아니다). 부풀려 끼워맞추지 말 것.
 
   **⛔ 이건 필터가 아니라 가중치다 (사용자 정정 2026-07-27).** "아예 찾지 말라는 게 아니라, 진단할 때
