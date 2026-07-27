@@ -1,0 +1,84 @@
+{
+  "id": "046bf7879ff4ef57",
+  "target": "idx-broker-platinum",
+  "version": "3.2.8",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauthenticated-of-capability leads PII disclosure: wp_ajax_get_idx_leads_data has no cap and no nonce; any Subscriber+ dumps all IDX Broker leads (name/email/phone).",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "idx/views/lead-management.php",
+  "line": 603,
+  "code": "public function get_idx_leads_data(){ $leads_array=$this->idx_api->get_leads(); ... echo wp_json_encode(['data'=>$leads]); wp_die(); }  // registered: add_action('wp_ajax_get_idx_leads_data',...) at line ~106; NO check_ajax_referer, NO current_user_can",
+  "source": "$_SESSION(authenticated any-role) -> wp_ajax_get_idx_leads_data",
+  "sink": "authed-ajax:get_idx_leads_data -> idx_api->get_leads() -> echo wp_json_encode",
+  "guards": [],
+  "engines": [
+    "authz",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "get_idx_leads_data is hooked to wp_ajax_ (auth, any role) with NEITHER check_ajax_referer NOR current_user_can (contrast: sibling write handlers idx_lead_add/edit/delete DO call check_ajax_referer, and the render methods check current_user_can('manage_options')). Handler calls idx_api->get_leads() and echoes every lead's firstName/lastName/email/phone/activity as JSON. Any authenticated user (Subscriber+) can dump the entire leads database. CWE-862 -> CWE-200.",
+  "cwe": "CWE-862 -> CWE-200",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N = 6.5 (Medium)",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "No cap/nonce in get_idx_leads_data; constructor hooks idx_ajax_actions on 'init' unconditionally; Lead_Management instantiated in initiate-plugin.php:112."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 + idx-broker-platinum 3.2.8: logged-out GET action=get_idx_leads_data -> '0' HTTP400 (needs auth); Subscriber (rt_sub_r69, lowest role) GET -> '{\"data\":[]}' HTTP200 = handler EXECUTED with no cap/nonce block. Empty array only because lab has no IDX API key; on a configured site get_leads() returns the full leads dataset (PII) which the handler echoes. Authorization boundary flaw confirmed."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "Subscriber reached handler ({\"data\":[]} HTTP200) vs logged-out (0 HTTP400)",
+    "at": "2026-07-27T06:28:13.749594+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "Dynamically confirmed missing-authorization boundary. Engine4 flagged the write handlers (idx_lead_*, lines 96-104) which are actually nonce-gated (check_ajax_referer) = FP; it MISSED get_idx_leads_data (the bulk READ) which has neither nonce nor cap. This is the gap the CVE-2020-9514 fix (nonces on write actions) left open.",
+  "patch": "Add current_user_can('manage_options') (or the appropriate cap) + check_ajax_referer at the top of get_idx_leads_data(), matching the sibling write handlers.",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "first_seen": "2026-07-27T06:28:13.749594+00:00",
+  "updated_at": "2026-07-27T06:28:13.771283+00:00",
+  "history": [
+    {
+      "at": "2026-07-27T06:28:13.749594+00:00",
+      "engine": "engine3-dynamic",
+      "verdict": "confirmed",
+      "evidence": "subscriber reached handler; logged-out blocked"
+    },
+    {
+      "at": "2026-07-27T06:28:13.771283+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD quick + WPScan + Patchstack + Wordfence checked. idx-broker-platinum known CVEs: CVE-2020-11512 (<=2.6.1 stored XSS), CVE-2020-9514 (<=2.6.1 authed access control -> post create/modify/delete), CVE-2024-44047 (<=3.2.2 XSS), CVE-2025-31556 (<=3.2.3 Contributor+ stored XSS). NONE covers leads PII disclosure via get_idx_leads_data. Patchstack list for this plugin has NO sensitive-data-exposure / information-disclosure entry. The 2020 access-control fix added check_ajax_referer to the WRITE handlers (idx_lead_add/edit/delete) but left the bulk READ get_idx_leads_data ungated -> plausibly new. probably_new (search depth); confirm patch history before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T06:28:13.771283+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "NVD quick + WPScan + Patchstack + Wordfence checked. idx-broker-platinum known CVEs: CVE-2020-11512 (<=2.6.1 stored XSS), CVE-2020-9514 (<=2.6.1 authed access control -> post create/modify/delete), CVE-2024-44047 (<=3.2.2 XSS), CVE-2025-31556 (<=3.2.3 Contributor+ stored XSS). NONE covers leads PII disclosure via get_idx_leads_data. Patchstack list for this plugin has NO sensitive-data-exposure / information-disclosure entry. The 2020 access-control fix added check_ajax_referer to the WRITE handlers (idx_lead_add/edit/delete) but left the bulk READ get_idx_leads_data ungated -> plausibly new. probably_new (search depth); confirm patch history before submission.",
+    "candidates": [
+      {
+        "cve": "CVE-2020-9514",
+        "why": "same plugin AJAX access-control family (writes); this finding is the READ sibling left ungated",
+        "cvss": "n/a"
+      }
+    ]
+  }
+}

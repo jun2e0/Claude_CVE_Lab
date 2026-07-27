@@ -1,0 +1,60 @@
+{
+  "id": "d87483239b2a0d75",
+  "target": "cf7-database",
+  "version": "3.0.9",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "admin/Ajax.php",
+  "line": 213,
+  "code": "$data  = $wpdb->get_results( $query );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/Ajax.php\n+++ b/admin/Ajax.php\n@@ -213 +213 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $data )   /* never interpolate raw */\n $data  = $wpdb->get_results( $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b5d3c11a4778a5a8675e98d170f2c17fe193aa7eed26d05e5ad1992da639bfd",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:14:59.584439+00:00",
+  "updated_at": "2026-07-27T06:29:48.676657+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:29:48.676657+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin/Ajax.php handlers are wp_ajax_ (auth) + cf7d_checkNonce() (cf7d-nonce); that nonce is localized ONLY on the cf7-data admin page which is add_submenu_page(...,'manage_options',...) gated (init.php:213) -> subscribers cannot obtain the nonce. SQLi candidates (144/150/213/219/273) are all (int)-cast $fid/$offset/$per_page. FP."
+    }
+  ],
+  "manual_review": "admin/Ajax.php handlers are wp_ajax_ (auth) + cf7d_checkNonce() (cf7d-nonce); that nonce is localized ONLY on the cf7-data admin page which is add_submenu_page(...,'manage_options',...) gated (init.php:213) -> subscribers cannot obtain the nonce. SQLi candidates (144/150/213/219/273) are all (int)-cast $fid/$offset/$per_page. FP."
+}

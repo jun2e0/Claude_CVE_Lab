@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `paste-as-plain-text-by-default` v1.1.1
 
-- Generated: 2026-07-27 04:39:19Z
+- Generated: 2026-07-27 06:11:57Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0b3b7dba2fb530383f8a164de5d5bb496db354899ce1029c3908e07fc2f87b12`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-logo-showcase` v1.5.3
 
-- Generated: 2026-07-27 02:06:15Z
+- Generated: 2026-07-27 06:11:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f49bfd239051b13d219e308efdd19d3af20faaaa1c85550b49cc68ec79069b81`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
