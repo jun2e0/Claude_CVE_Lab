@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `elements-hive-for-breakdance` v1.7.1
 
-- Generated: 2026-07-27 02:43:19Z
+- Generated: 2026-07-27 06:59:35Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `802197bc9188f5bedccc0892ff81d68b0b63449309514503b45442d037ffa225`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

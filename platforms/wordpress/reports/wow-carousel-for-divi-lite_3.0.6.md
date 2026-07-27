@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wow-carousel-for-divi-lite` v3.0.6
 
-- Generated: 2026-07-27 02:49:08Z
+- Generated: 2026-07-27 06:54:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d2d309d76e8106041baba4a64697d57abab4205b64f2a189c543fb3596dc711e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

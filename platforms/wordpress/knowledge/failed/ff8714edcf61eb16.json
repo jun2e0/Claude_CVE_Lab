@@ -1,0 +1,62 @@
+{
+  "id": "ff8714edcf61eb16",
+  "target": "cartasi-x-pay",
+  "version": "8.3.3",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/classes/Nexi/WC_Gateway_Apple_Pay.php",
+  "line": 157,
+  "code": "$response = wp_remote_request($validationUrl, $parsedArgs);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/src/classes/Nexi/WC_Gateway_Apple_Pay.php\n+++ b/src/classes/Nexi/WC_Gateway_Apple_Pay.php\n@@ -157 +157 @@\n+            // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n             $response = wp_remote_request($validationUrl, $parsedArgs);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9ac8934b3a383e7b48a9d86d897f6da4380deda9284f7ccc1f97fb8d137d53a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:56:16.383840+00:00",
+  "updated_at": "2026-07-27T07:30:54.083791+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:30:54.083791+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "apple_pay_validate_merchant validates $_POST['validation_url']: wp_parse_url + scheme must be https + isAllowedAppleValidationHost() correct suffix allowlist ($host===suffix OR ends with '.'.suffix for apple.com etc; rejects evilapple.com and apple.com.evil.com) + wp_send_json_error(=wp_die) on failure. SSRF properly mitigated. Payment completion elsewhere is keyed-MAC (sha1(params.$secret) + hash_equals, secret appended => no length-extension). FP."
+    }
+  ],
+  "manual_review": "apple_pay_validate_merchant validates $_POST['validation_url']: wp_parse_url + scheme must be https + isAllowedAppleValidationHost() correct suffix allowlist ($host===suffix OR ends with '.'.suffix for apple.com etc; rejects evilapple.com and apple.com.evil.com) + wp_send_json_error(=wp_die) on failure. SSRF properly mitigated. Payment completion elsewhere is keyed-MAC (sha1(params.$secret) + hash_equals, secret appended => no length-extension). FP."
+}

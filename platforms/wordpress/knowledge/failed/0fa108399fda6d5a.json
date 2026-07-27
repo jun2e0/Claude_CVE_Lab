@@ -1,0 +1,61 @@
+{
+  "id": "0fa108399fda6d5a",
+  "target": "code-profiler",
+  "version": "1.9.5",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/menu.php",
+  "line": 37,
+  "code": "call_user_func( $cprofiler_menu );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/lib/menu.php\n+++ b/lib/menu.php\n@@ -37 +37 @@\n+\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $cprofiler_menu ) + allowlist\n \tcall_user_func( $cprofiler_menu );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c100943f0e508259f1cd209bb16df3061eddc768fe181fbd3a5655d850f7543",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:54:29.910380+00:00",
+  "updated_at": "2026-07-27T07:30:40.463671+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:30:40.463671+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All entry points are super-admin (is_super_admin + manage_options) admin pages or wp_ajax_ handlers gated by wp_verify_nonce('start_profiler_nonce'), whose nonce is only emitted on the super-admin page; the mu-plugin profiler path requires a 128-bit bin2hex(random_bytes(16)) single-use key (20s TTL). menu.php:37 call_user_func is a whitelist ($_GET['cptab'] in_array of 6 code_profiler_menu_* funcs, defaults to 'profiler'). NinTechNet plugin, hardened."
+    }
+  ],
+  "manual_review": "All entry points are super-admin (is_super_admin + manage_options) admin pages or wp_ajax_ handlers gated by wp_verify_nonce('start_profiler_nonce'), whose nonce is only emitted on the super-admin page; the mu-plugin profiler path requires a 128-bit bin2hex(random_bytes(16)) single-use key (20s TTL). menu.php:37 call_user_func is a whitelist ($_GET['cptab'] in_array of 6 code_profiler_menu_* funcs, defaults to 'profiler'). NinTechNet plugin, hardened."
+}

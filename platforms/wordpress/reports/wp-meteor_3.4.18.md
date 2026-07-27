@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-meteor` v3.4.18
 
-- Generated: 2026-07-24 07:23:14Z
+- Generated: 2026-07-27 06:58:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fc971a9023a106405592ac24d3b3a8b1c684013555e119f721207e2ee863ddfe`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

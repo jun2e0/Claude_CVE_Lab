@@ -1,0 +1,60 @@
+{
+  "id": "e2cbc2dc119bf570",
+  "target": "flowpaper-lite-pdf-flipbook",
+  "version": "2.0.8",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "flowpaper.php",
+  "line": 139,
+  "code": "$file=fopen($filename,\"rb\");",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $filename)]: taint reaches fopen",
+  "diff": "--- a/flowpaper.php\n+++ b/flowpaper.php\n@@ -139 +139 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n $file=fopen($filename,\"rb\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $filename)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "471b134fc26b2a8a6006b2706fc439825b6d2d79561f6d25f0626be30353fa31",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:55:47.639561+00:00",
+  "updated_at": "2026-07-27T07:30:47.635778+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:30:47.635778+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "flowpaper_plugin_parse_request (parse_request, unauth) serves only real .pdf MEDIA ATTACHMENTS: path comes from get_attachment_id_by_url_flowpaper($_GET['pdf']) -> get_attached_file() (DB lookup, host must match home_url), then validPDFParams() enforces realpath basename match + .pdf + no ../. filesize is int; header() blocks CRLF (PHP>=5.1.2); echo is PDF binary / numeric Range parts. No arbitrary LFI/header-injection/XSS. Dataflow FP (DB-attachment indirection + validation)."
+    }
+  ],
+  "manual_review": "flowpaper_plugin_parse_request (parse_request, unauth) serves only real .pdf MEDIA ATTACHMENTS: path comes from get_attachment_id_by_url_flowpaper($_GET['pdf']) -> get_attached_file() (DB lookup, host must match home_url), then validPDFParams() enforces realpath basename match + .pdf + no ../. filesize is int; header() blocks CRLF (PHP>=5.1.2); echo is PDF binary / numeric Range parts. No arbitrary LFI/header-injection/XSS. Dataflow FP (DB-attachment indirection + validation)."
+}

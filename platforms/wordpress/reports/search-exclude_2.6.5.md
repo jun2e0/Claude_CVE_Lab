@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `search-exclude` v2.6.5
 
-- Generated: 2026-07-23 03:24:30Z
+- Generated: 2026-07-27 06:56:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b99a6d17e264343288fc5a197429576df3fd08df90515eaec8e9f8ae061d4ada`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

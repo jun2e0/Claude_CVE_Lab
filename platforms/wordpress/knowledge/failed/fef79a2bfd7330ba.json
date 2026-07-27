@@ -1,0 +1,60 @@
+{
+  "id": "fef79a2bfd7330ba",
+  "target": "code-profiler",
+  "version": "1.9.5",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "lib/menu_profiler.php",
+  "line": 331,
+  "code": "<p class=\"description\" id=\"ct-1\"<?php echo code_profiler_showhide( $cp_options['mem']['content_type'], 1 ) ?>>",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/lib/menu_profiler.php\n+++ b/lib/menu_profiler.php\n@@ -331 +331 @@\n+// FIX: esc_html( $cp_options['mem'] )   /* or esc_attr / wp_kses_post depending on context */\n <p class=\"description\" id=\"ct-1\"<?php echo code_profiler_showhide( $cp_options['mem']['content_type'], 1 ) ?>>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c100943f0e508259f1cd209bb16df3061eddc768fe181fbd3a5655d850f7543",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:54:30.016960+00:00",
+  "updated_at": "2026-07-27T07:30:44.097701+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:30:44.097701+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All entry points are super-admin (is_super_admin + manage_options) admin pages or wp_ajax_ handlers gated by wp_verify_nonce('start_profiler_nonce'), whose nonce is only emitted on the super-admin page; the mu-plugin profiler path requires a 128-bit bin2hex(random_bytes(16)) single-use key (20s TTL). menu.php:37 call_user_func is a whitelist ($_GET['cptab'] in_array of 6 code_profiler_menu_* funcs, defaults to 'profiler'). NinTechNet plugin, hardened."
+    }
+  ],
+  "manual_review": "All entry points are super-admin (is_super_admin + manage_options) admin pages or wp_ajax_ handlers gated by wp_verify_nonce('start_profiler_nonce'), whose nonce is only emitted on the super-admin page; the mu-plugin profiler path requires a 128-bit bin2hex(random_bytes(16)) single-use key (20s TTL). menu.php:37 call_user_func is a whitelist ($_GET['cptab'] in_array of 6 code_profiler_menu_* funcs, defaults to 'profiler'). NinTechNet plugin, hardened."
+}

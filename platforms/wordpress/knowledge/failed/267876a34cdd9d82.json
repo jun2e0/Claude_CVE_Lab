@@ -1,0 +1,62 @@
+{
+  "id": "267876a34cdd9d82",
+  "target": "userswp-social-login",
+  "version": "1.5.7",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/social.php",
+  "line": 600,
+  "code": "uwp_error_log('Invalid username or incorrect password. Data:'. print_r($_REQUEST));",
+  "source": "$_REQUEST",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [interprocedural (param $redirect_to)]: taint reaches print_r",
+  "diff": "--- a/includes/social.php\n+++ b/includes/social.php\n@@ -600 +600 @@\n+\t\t\t// FIX: esc_html( $_REQUEST )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\tuwp_error_log('Invalid username or incorrect password. Data:'. print_r($_REQUEST));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $redirect_to)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "911e23cadac641940f25db32473b0e46be0ff6e9fea3cbe31510bbda0d21cd2f",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T06:55:11.510351+00:00",
+  "updated_at": "2026-07-27T07:30:52.335940+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T07:30:52.335940+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Social-login error/notice output: render_error_page.php uses esc_html($message); render_notice_page.php uses nl2br() but all message args are static i18n or sanitize_text_field'd provider (tag-stripped) + only enabled providers reach it. social.php:129/150/174 echo pre-built template strings, not raw input. social.php:600 print_r($_REQUEST) is a bool-return bug that self-reflects only during an active account-linking session (marginal). Profile data comes from OAuth adapter and is sanitize_*/esc_*'d. Email-based account matching w/o ownership verification is a provider-dependent design weakness (devs aware; not lab-confirmable, third-party SaaS off-limits). No confirmable reportable XSS."
+    }
+  ],
+  "manual_review": "Social-login error/notice output: render_error_page.php uses esc_html($message); render_notice_page.php uses nl2br() but all message args are static i18n or sanitize_text_field'd provider (tag-stripped) + only enabled providers reach it. social.php:129/150/174 echo pre-built template strings, not raw input. social.php:600 print_r($_REQUEST) is a bool-return bug that self-reflects only during an active account-linking session (marginal). Profile data comes from OAuth adapter and is sanitize_*/esc_*'d. Email-based account matching w/o ownership verification is a provider-dependent design weakness (devs aware; not lab-confirmable, third-party SaaS off-limits). No confirmable reportable XSS."
+}

@@ -1,0 +1,82 @@
+{
+  "id": "0715742c1d6b2484",
+  "target": "wc-messaging",
+  "version": "1.4.11",
+  "vuln_class": "broken_access_control",
+  "finding": "Contributor+ broken access control: multiple wc-messaging (Notiqoo) AJAX actions are gated by a woom-ajax-post nonce but NO capability check. The nonce is localized on EVERY wp-admin page (unguarded admin_enqueue_scripts), so any user who can load wp-admin (Contributor+, since WooCommerce blocks subscriber/customer admin access) obtains it and can invoke admin-only actions: write an arbitrary option name (woom_autosave_manual_trigger_actions -> update_option), delete options/coupons, send WhatsApp messages for arbitrary orders. send_trigger_sample_to_url has no nonce at all (fully nopriv).",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-wc-messaging-admin.php",
+  "line": 1672,
+  "code": "function woom_save_custom_template_options(){ ... if(wp_verify_nonce($_POST['data']['woom_nonce'],'woom-ajax-post')){ $key=sanitize_key($_POST['data']['key']); $actions_key=sanitize_text_field($_POST['data']['actions_key']); $key_arr=get_option($actions_key,array('action_1')); array_push($key_arr,$key); update_option($actions_key,$key_arr); } }  // NO current_user_can anywhere; registered wp_ajax_ + wp_ajax_nopriv_ woom_autosave_manual_trigger_actions (class-wc-messaging.php:188-189)",
+  "source": "$_POST['data']['actions_key'] (authenticated Contributor+, obtains woom-ajax-post nonce from any wp-admin page)",
+  "sink": "authed-ajax:woom_autosave_manual_trigger_actions -> update_option($actions_key)",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The bulk-recon engines gave wc-messaging surface=0 because every AJAX action is registered indirectly via $this->loader->add_action(...) (a loader class), which the entrypoint enumerator does not resolve. Manual review found ~7 admin AJAX actions registered as BOTH wp_ajax_ and wp_ajax_nopriv_ that check only wp_verify_nonce('woom-ajax-post') with NO current_user_can. The nonce is emitted by enqueue_scripts() (hooked to admin_enqueue_scripts with no $hook/screen and no capability gate, class-wc-messaging-admin.php:88-103), i.e. on every admin page, so any role that can reach wp-admin (Contributor+) gets it. Dynamically a Contributor wrote an arbitrary option. update_option($actions_key,...) with attacker-controlled option NAME (value constrained to array of sanitize_key strings) = arbitrary option create/append (integrity). Sibling handlers with the identical flaw: woom_clear_option (delete option data), delete_abandoned_coupons (delete coupons), woom_manual_trigger_action (send WhatsApp msg for any order_id). send_trigger_sample_to_url/abandoned_trigger_sample has no nonce at all -> fully unauthenticated outbound webhook trigger (impact bounded by admin-configured URL). CWE-862 Missing Authorization.",
+  "cwe": "CWE-862",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L = 5.4 (Medium)",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "7 AJAX actions (woom_autosave_manual_trigger_actions, woom_clear_option, woom_manual_trigger_action, woom_regenerate_wa_templates, woom_ajax_popup, send_trigger_sample_to_url, delete_abandoned_coupons) registered wp_ajax_+wp_ajax_nopriv_ (class-wc-messaging.php:188-257). Each checks only wp_verify_nonce('woom-ajax-post'); NONE calls current_user_can. Nonce localized on every admin page via unguarded admin_enqueue_scripts (line 88-103)."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 + WooCommerce + wc-messaging 1.4.11. Contributor rt_sub_r70 loaded /wp-admin/profile.php -> woom_ajax/woom_post_nonce/wc-messaging-admin markers all present, nonce scraped (2ca50297e0). Contributor POST admin-ajax.php action=woom_autosave_manual_trigger_actions data[woom_nonce]=<nonce> data[key]=rtpwned data[actions_key]=rt_bac_canary_r70 -> HTTP200 {'status':'success','message':'New row added successfully'}; get_option('rt_bac_canary_r70') became ['action_1','rtpwned'] = arbitrary option written by a Contributor with no capability check. Baseline logged-out+bad-nonce -> option NOT written (correctly rejected). Note: Subscriber/Customer cannot reach wp-admin (WooCommerce woocommerce_prevent_admin_access), so the nonce -> Contributor+ is the practical minimum role."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "Contributor wrote arbitrary option rt_bac_canary_r70=['action_1','rtpwned'] via woom_autosave_manual_trigger_actions; logged-out baseline rejected",
+    "at": "2026-07-27T07:29:02.836466+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "Bulk recon missed this entirely (surface=0) due to loader-class indirect add_action registration. Manual review of the AJAX map found the missing-capability pattern; dynamically confirmed at Contributor level. Precondition is Contributor+ because WooCommerce (always present for this plugin) blocks subscriber/customer wp-admin access and the woom-ajax-post nonce is only emitted on admin pages.",
+  "patch": "Add current_user_can('manage_woocommerce') (or 'manage_options') to every woom_* AJAX handler in addition to the nonce; add a $hook/screen guard to enqueue_scripts so the nonce is only localized on the plugin's own settings page; and require nonce+cap in send_trigger_sample_to_url/abandoned_trigger_sample (currently nopriv, no nonce). Do not register admin-only actions with wp_ajax_nopriv_.",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "first_seen": "2026-07-27T07:29:02.836466+00:00",
+  "updated_at": "2026-07-27T07:29:02.836466+00:00",
+  "history": [
+    {
+      "at": "2026-07-27T07:29:02.836466+00:00",
+      "engine": "engine3-dynamic",
+      "verdict": "confirmed",
+      "evidence": "Contributor wrote arbitrary option; logged-out blocked"
+    },
+    {
+      "at": "2026-07-27T07:29:02.836466+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD + Patchstack + WPScan + Wordfence searched for wc-messaging / Notiqoo: NO known vulnerability of any class. Plugin was rebranded WC Messaging -> Notiqoo; wordpress.org slug wc-messaging exists. No prior missing-authorization / BAC advisory. probably_new (search depth); confirm patch history / vendor advisory before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T07:29:02.836466+00:00",
+    "sources": [
+      "nvd",
+      "patchstack",
+      "wpscan",
+      "wordfence"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Searched NVD/Patchstack/WPScan/Wordfence for 'wc-messaging' and 'Notiqoo': no vulnerability records of any class returned. Plugin (WhatsApp messaging for WooCommerce, rebranded WC Messaging -> Notiqoo, ~1000 installs) has no published CVE. No missing-authorization/BAC advisory found. probably_new (search depth). Not a paid-bounty slam dunk: BAC value=option write (constrained) + Contributor+ priv-esc; venue likely WPScan (Broken Access Control) or Patchstack Privilege Escalation (Contributor+). Confirm before submission.",
+    "candidates": []
+  }
+}
