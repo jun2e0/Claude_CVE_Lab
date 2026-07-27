@@ -1,88 +1,94 @@
 {
-  "id": "4fcbee5f7ebbc141",
-  "target": "btcpay-greenfield-for-woocommerce",
-  "version": "2.8.0",
-  "vuln_class": "broken_access_control",
-  "finding": "BROKEN_ACCESS_CONTROL via nopriv-ajax:btcpaygf_modal_blocks_checkout -> WC_Payment_Gateway::process_payment(arbitrary orderId)",
-  "status": "Confirmed",
-  "verdict": "confirmed",
-  "confidence": "high",
-  "severity_hint": "high",
-  "file": "btcpay-greenfield-for-woocommerce.php",
-  "line": 292,
-  "code": "$orderId = sanitize_text_field($_POST['orderId']); $order = wc_get_order($orderId); ... $order->set_payment_method($selectedPaymentGateway); $order->save(); $payment_gateway->process_payment($order->get_id());",
-  "source": "$_POST['orderId'] / $_POST['paymentGateway']",
-  "sink": "nopriv-ajax:btcpaygf_modal_blocks_checkout -> WC_Payment_Gateway::process_payment(arbitrary orderId)",
-  "guards": [
-    "public frontend nonce 'btcpay-nonce' (wp_create_nonce in AbstractGateway::addPublicScripts, localized on every front-end page => not an authorization boundary)"
-  ],
-  "engines": [
-    "manual_engine1",
-    "engine3_dynamic",
-    "authz"
-  ],
-  "agreement": true,
-  "rationale": "processAjaxModalBlocksCheckout() is registered on wp_ajax_nopriv_ and gated ONLY by wp_verify_nonce($_POST['apiNonce'],'btcpay-nonce'). That nonce is minted by AbstractGateway::addPublicScripts() via wp_localize_script on wp_enqueue_scripts, i.e. it is printed for every anonymous visitor on every front-end page (measured: scraped from '/'), so it is a public token, not an authorization check (protocol G-2/G-2a). The handler then takes $_POST['orderId'] with NO ownership check and NO status check, rewrites the order's payment method to any attacker-chosen $_POST['paymentGateway'] -- including gateways the merchant has DISABLED, because WC_Payment_Gateways::payment_gateways() returns all registered gateways rather than get_available_payment_gateways() -- and then calls that gateway's process_payment() on the victim's order. With paymentGateway=cod this drives ANY order (pending/on-hold/completed/cancelled/refunded, all measured) to status=processing with is_paid()=true and _stock_reduced set: an unauthenticated payment bypass and a store-wide order-integrity break. The JSON response also returns the order-received URL for that order, which embeds the secret order key. Precondition: the plugin's documented 'Modal checkout' option (btcpay_gf_modal_checkout) must be 'yes' -- it is NOT the default ('no'), and with the default the handler refuses (400) and the nonce is never printed.",
-  "diff": "--- a/btcpay-greenfield-for-woocommerce.php\n+++ b/btcpay-greenfield-for-woocommerce.php\n@@ processAjaxModalBlocksCheckout()\n-\t\t$orderId = sanitize_text_field($_POST['orderId']);\n-\t\t$order = wc_get_order($orderId);\n+\t\t$orderId = absint($_POST['orderId']);\n+\t\t$order = wc_get_order($orderId);\n+\t\t// Only the session that created the order may drive its payment.\n+\t\tif ( ! $order || (int) $orderId !== (int) WC()->session->get('order_awaiting_payment') ) {\n+\t\t\twp_send_json_error('Order not found, stopped processing.');\n+\t\t}\n+\t\tif ( ! $order->has_status( array( 'pending', 'failed' ) ) ) {\n+\t\t\twp_send_json_error('Order is not payable.');\n+\t\t}\n@@ gateway selection\n-\t\t\tif ($payment_gateway = $payment_gateways->payment_gateways()[$selectedPaymentGateway]) {\n+\t\t\t$available = $payment_gateways->get_available_payment_gateways();\n+\t\t\tif ( isset($available[$selectedPaymentGateway])\n+\t\t\t     && strpos($selectedPaymentGateway, 'btcpaygf_') === 0\n+\t\t\t     && ($payment_gateway = $available[$selectedPaymentGateway]) ) {\n",
-  "verification": [
-    {
-      "method": "manual_code_review",
-      "result": "hit",
-      "detail": "nopriv registration :50 -> handler :277; nonce-only gate :282-284; no ownership/status check on $_POST['orderId'] :292; unrestricted gateway id :294/:308."
-    },
-    {
-      "method": "engine3_dynamic_unauth_probe",
-      "result": "confirmed",
-      "detail": "Three actors against http://localhost:8080/wp-admin/admin-ajax.php. (A) baseline nonexistent action -> HTTP 400 '0'. (B) real action, no nonce -> HTTP 401 'Unauthorized!'. (C) logged out, no cookie, nonce scraped from the site homepage as an anonymous visitor -> HTTP 200 {\"success\":true,...\"redirect\":\".../checkout/order-received/177/?key=wc_order_fWgQRfNCVoPwR\"}. State (not status code): order 177 went pending -> processing, payment_method btcpaygf_default -> cod, is_paid() false -> true, _stock_reduced set. COD was loaded but enabled=no and absent from get_available_payment_gateways(), proving disabled gateways are reachable."
-    },
-    {
-      "method": "engine3_status_matrix",
-      "result": "confirmed",
-      "detail": "orders 183..187 seeded as pending/on-hold/completed/cancelled/refunded; all five returned success and all five ended at status=processing, is_paid()=yes."
-    }
-  ],
-  "dynamic": {
-    "verdict": "confirmed",
-    "class": "broken_access_control",
-    "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=btcpaygf_modal_blocks_checkout",
-    "evidence": "unauthenticated POST forced order 177 pending->processing (is_paid=yes) and disclosed its order key; 5/5 order statuses forced to processing",
-    "baseline": "nonexistent action -> 400 '0'; same action without nonce -> 401 'Unauthorized!'",
-    "preconditions": "btcpay_gf_modal_checkout=yes (non-default) and btcpay_gf_url + btcpay_gf_api_key set",
-    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N = 8.2 with modal checkout enabled; not reachable at all with the shipped default (modal checkout off)"
+ "id": "4fcbee5f7ebbc141",
+ "target": "btcpay-greenfield-for-woocommerce",
+ "version": "2.8.0",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via nopriv-ajax:btcpaygf_modal_blocks_checkout -> WC_Payment_Gateway::process_payment(arbitrary orderId)",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "high",
+ "file": "btcpay-greenfield-for-woocommerce.php",
+ "line": 292,
+ "code": "$orderId = sanitize_text_field($_POST['orderId']); $order = wc_get_order($orderId); ... $order->set_payment_method($selectedPaymentGateway); $order->save(); $payment_gateway->process_payment($order->get_id());",
+ "source": "$_POST['orderId'] / $_POST['paymentGateway']",
+ "sink": "nopriv-ajax:btcpaygf_modal_blocks_checkout -> WC_Payment_Gateway::process_payment(arbitrary orderId)",
+ "guards": [
+  "public frontend nonce 'btcpay-nonce' (wp_create_nonce in AbstractGateway::addPublicScripts, localized on every front-end page => not an authorization boundary)"
+ ],
+ "engines": [
+  "manual_engine1",
+  "engine3_dynamic",
+  "authz"
+ ],
+ "agreement": true,
+ "rationale": "processAjaxModalBlocksCheckout() is registered on wp_ajax_nopriv_ and gated ONLY by wp_verify_nonce($_POST['apiNonce'],'btcpay-nonce'). That nonce is minted by AbstractGateway::addPublicScripts() via wp_localize_script on wp_enqueue_scripts, i.e. it is printed for every anonymous visitor on every front-end page (measured: scraped from '/'), so it is a public token, not an authorization check (protocol G-2/G-2a). The handler then takes $_POST['orderId'] with NO ownership check and NO status check, rewrites the order's payment method to any attacker-chosen $_POST['paymentGateway'] -- including gateways the merchant has DISABLED, because WC_Payment_Gateways::payment_gateways() returns all registered gateways rather than get_available_payment_gateways() -- and then calls that gateway's process_payment() on the victim's order. With paymentGateway=cod this drives ANY order (pending/on-hold/completed/cancelled/refunded, all measured) to status=processing with is_paid()=true and _stock_reduced set: an unauthenticated payment bypass and a store-wide order-integrity break. The JSON response also returns the order-received URL for that order, which embeds the secret order key. Precondition: the plugin's documented 'Modal checkout' option (btcpay_gf_modal_checkout) must be 'yes' -- it is NOT the default ('no'), and with the default the handler refuses (400) and the nonce is never printed.",
+ "diff": "--- a/btcpay-greenfield-for-woocommerce.php\n+++ b/btcpay-greenfield-for-woocommerce.php\n@@ processAjaxModalBlocksCheckout()\n-\t\t$orderId = sanitize_text_field($_POST['orderId']);\n-\t\t$order = wc_get_order($orderId);\n+\t\t$orderId = absint($_POST['orderId']);\n+\t\t$order = wc_get_order($orderId);\n+\t\t// Only the session that created the order may drive its payment.\n+\t\tif ( ! $order || (int) $orderId !== (int) WC()->session->get('order_awaiting_payment') ) {\n+\t\t\twp_send_json_error('Order not found, stopped processing.');\n+\t\t}\n+\t\tif ( ! $order->has_status( array( 'pending', 'failed' ) ) ) {\n+\t\t\twp_send_json_error('Order is not payable.');\n+\t\t}\n@@ gateway selection\n-\t\t\tif ($payment_gateway = $payment_gateways->payment_gateways()[$selectedPaymentGateway]) {\n+\t\t\t$available = $payment_gateways->get_available_payment_gateways();\n+\t\t\tif ( isset($available[$selectedPaymentGateway])\n+\t\t\t     && strpos($selectedPaymentGateway, 'btcpaygf_') === 0\n+\t\t\t     && ($payment_gateway = $available[$selectedPaymentGateway]) ) {\n",
+ "verification": [
+  {
+   "method": "manual_code_review",
+   "result": "hit",
+   "detail": "nopriv registration :50 -> handler :277; nonce-only gate :282-284; no ownership/status check on $_POST['orderId'] :292; unrestricted gateway id :294/:308."
   },
-  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
-  "rule_id": "manual-engine1-2026-07-27",
-  "wordpress": "",
-  "php": "",
-  "docker_image": "",
-  "plugin_sha256": "",
-  "os": "",
-  "first_seen": "2026-07-27T13:38:30.597372+00:00",
-  "updated_at": "2026-07-27T13:40:43.943604+00:00",
-  "attempts": 1,
-  "history": [
-    {
-      "at": "2026-07-27T13:38:50.432082+00:00",
-      "engine": "engine6-cve",
-      "verdict": "probably_new",
-      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'btcpay-greenfield-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
-    },
-    {
-      "at": "2026-07-27T13:40:43.943607+00:00",
-      "engine": "engine6-cve",
-      "verdict": "new",
-      "evidence": "NVD knows 0 CVEs for btcpay-greenfield-for-woocommerce (searched by slug and display name), so there is no prior advisory this could be an incomplete fix of. Source-depth novelty check: downloaded 2.2.0, 2.4.0, 2.5.0, 2.6.0, 2.7.5 from wordpress.org. processAjaxModalBlocksCheckout() does not exist in 2.2.0 or 2.4.0; it appears first in 2.5.0 and is byte-for-byte the same logic in 2.5.0, 2.6.0, 2.7.5 and 2.8.0 (nonce-only gate, no ownership check on $_POST['orderId'], gateway looked up in payment_gateways() rather than get_available_payment_gateways()). So it has never been patched and is not a re-introduction. Affected range: 2.5.0 - 2.8.0 (current)."
-    }
-  ],
-  "cve_due_diligence": {
-    "checked_at": "2026-07-27T13:40:43.943585+00:00",
-    "sources": [
-      "nvd"
-    ],
-    "verdict": "new",
-    "depth": "source",
-    "cve": "",
-    "evidence": "NVD knows 0 CVEs for btcpay-greenfield-for-woocommerce (searched by slug and display name), so there is no prior advisory this could be an incomplete fix of. Source-depth novelty check: downloaded 2.2.0, 2.4.0, 2.5.0, 2.6.0, 2.7.5 from wordpress.org. processAjaxModalBlocksCheckout() does not exist in 2.2.0 or 2.4.0; it appears first in 2.5.0 and is byte-for-byte the same logic in 2.5.0, 2.6.0, 2.7.5 and 2.8.0 (nonce-only gate, no ownership check on $_POST['orderId'], gateway looked up in payment_gateways() rather than get_available_payment_gateways()). So it has never been patched and is not a re-introduction. Affected range: 2.5.0 - 2.8.0 (current).",
-    "candidates": []
+  {
+   "method": "engine3_dynamic_unauth_probe",
+   "result": "confirmed",
+   "detail": "Three actors against http://localhost:8080/wp-admin/admin-ajax.php. (A) baseline nonexistent action -> HTTP 400 '0'. (B) real action, no nonce -> HTTP 401 'Unauthorized!'. (C) logged out, no cookie, nonce scraped from the site homepage as an anonymous visitor -> HTTP 200 {\"success\":true,...\"redirect\":\".../checkout/order-received/177/?key=wc_order_fWgQRfNCVoPwR\"}. State (not status code): order 177 went pending -> processing, payment_method btcpaygf_default -> cod, is_paid() false -> true, _stock_reduced set. COD was loaded but enabled=no and absent from get_available_payment_gateways(), proving disabled gateways are reachable."
+  },
+  {
+   "method": "engine3_status_matrix",
+   "result": "confirmed",
+   "detail": "orders 183..187 seeded as pending/on-hold/completed/cancelled/refunded; all five returned success and all five ended at status=processing, is_paid()=yes."
+  },
+  {
+   "method": "engine3_impact_bounding",
+   "result": "partial",
+   "detail": "Bounded the value of the disclosed order key rather than assuming it. Fetched the returned URL http://localhost:8080/checkout/order-received/189/?key=wc_order_2LSur0u2Xt0KM twice: anonymously and as administrator. Anonymous -> none of the customer name / e-mail / street / line item appear; administrator -> all of them do. Cause: WooCommerce's woocommerce_order_received_verify_known_shoppers filter is true by default, so a guest must confirm the order e-mail before details render. So the CONFIRMED confidentiality impact is the disclosure of the order key itself (the guest-access token), not the order contents; the contents follow only where that verification is disabled or on older WooCommerce. Reported as such - not inflated."
   }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "class": "broken_access_control",
+  "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=btcpaygf_modal_blocks_checkout",
+  "evidence": "unauthenticated POST forced order 177 pending->processing (is_paid=yes) and disclosed its order key; 5/5 order statuses forced to processing",
+  "baseline": "nonexistent action -> 400 '0'; same action without nonce -> 401 'Unauthorized!'",
+  "preconditions": "btcpay_gf_modal_checkout=yes (non-default) and btcpay_gf_url + btcpay_gf_api_key set",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N = 8.2 (claimed); floor CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N = 7.5 if a scorer declines to count the order-key disclosure; and not reachable at all with the shipped default btcpay_gf_modal_checkout=no",
+  "order_key_note": "order key disclosed for arbitrary orders; order-received page still gated by WooCommerce known-shopper e-mail verification (measured anon vs admin)"
+ },
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "manual-engine1-2026-07-27",
+ "wordpress": "",
+ "php": "",
+ "docker_image": "",
+ "plugin_sha256": "",
+ "os": "",
+ "first_seen": "2026-07-27T13:38:30.597372+00:00",
+ "updated_at": "2026-07-27T14:12:28.417385+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-27T13:38:50.432082+00:00",
+   "engine": "engine6-cve",
+   "verdict": "probably_new",
+   "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'btcpay-greenfield-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+  },
+  {
+   "at": "2026-07-27T13:40:43.943607+00:00",
+   "engine": "engine6-cve",
+   "verdict": "new",
+   "evidence": "NVD knows 0 CVEs for btcpay-greenfield-for-woocommerce (searched by slug and display name), so there is no prior advisory this could be an incomplete fix of. Source-depth novelty check: downloaded 2.2.0, 2.4.0, 2.5.0, 2.6.0, 2.7.5 from wordpress.org. processAjaxModalBlocksCheckout() does not exist in 2.2.0 or 2.4.0; it appears first in 2.5.0 and is byte-for-byte the same logic in 2.5.0, 2.6.0, 2.7.5 and 2.8.0 (nonce-only gate, no ownership check on $_POST['orderId'], gateway looked up in payment_gateways() rather than get_available_payment_gateways()). So it has never been patched and is not a re-introduction. Affected range: 2.5.0 - 2.8.0 (current)."
+  }
+ ],
+ "cve_due_diligence": {
+  "checked_at": "2026-07-27T13:40:43.943585+00:00",
+  "sources": [
+   "nvd"
+  ],
+  "verdict": "new",
+  "depth": "source",
+  "cve": "",
+  "evidence": "NVD knows 0 CVEs for btcpay-greenfield-for-woocommerce (searched by slug and display name), so there is no prior advisory this could be an incomplete fix of. Source-depth novelty check: downloaded 2.2.0, 2.4.0, 2.5.0, 2.6.0, 2.7.5 from wordpress.org. processAjaxModalBlocksCheckout() does not exist in 2.2.0 or 2.4.0; it appears first in 2.5.0 and is byte-for-byte the same logic in 2.5.0, 2.6.0, 2.7.5 and 2.8.0 (nonce-only gate, no ownership check on $_POST['orderId'], gateway looked up in payment_gateways() rather than get_available_payment_gateways()). So it has never been patched and is not a re-introduction. Affected range: 2.5.0 - 2.8.0 (current).",
+  "candidates": []
+ }
 }
