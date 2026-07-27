@@ -1,0 +1,61 @@
+{
+  "id": "7d9ecb542755d696",
+  "target": "packeta",
+  "version": "2.3.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "deps/tracy/tracy/src/Tracy/Session/FileSession.php",
+  "line": 41,
+  "code": "$file = @\\fopen($path = $this->dir . '/' . self::FilePrefix . $id, 'c+');",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/deps/tracy/tracy/src/Tracy/Session/FileSession.php\n+++ b/deps/tracy/tracy/src/Tracy/Session/FileSession.php\n@@ -41 +41 @@\n+            // FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n             $file = @\\fopen($path = $this->dir . '/' . self::FilePrefix . $id, 'c+');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e255e4e4b50cd4ecdfeb435f7f9cf9ac5af3d1b6018792a90e04acb1c559423c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T10:02:46.953881+00:00",
+  "updated_at": "2026-07-27T10:18:50.357049+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:18:50.357063+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Vendored Tracy debugger under deps/ (precision class A1 vendor path). These are the BlueScreen/session internals of a third-party debug library that only render when Tracy's debug screen is enabled; they are not part of the plugin's request handling. Verified the path is a bundled dependency tree, and the plugin's own code does not call Debugger::enable()."
+    }
+  ],
+  "manual_review": "Vendored Tracy debugger under deps/ (precision class A1 vendor path). These are the BlueScreen/session internals of a third-party debug library that only render when Tracy's debug screen is enabled; they are not part of the plugin's request handling. Verified the path is a bundled dependency tree, and the plugin's own code does not call Debugger::enable()."
+}

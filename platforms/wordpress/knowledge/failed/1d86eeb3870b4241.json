@@ -1,0 +1,60 @@
+{
+  "id": "1d86eeb3870b4241",
+  "target": "king-addons",
+  "version": "51.1.76",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/helpers/Grid/Filter_WooCommerce_Products_Ajax.php",
+  "line": 744,
+  "code": "echo Core::getIcon($settings['element_sharing_trigger_icon'], '');",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/helpers/Grid/Filter_WooCommerce_Products_Ajax.php\n+++ b/includes/helpers/Grid/Filter_WooCommerce_Products_Ajax.php\n@@ -744 +744 @@\n+            // FIX: esc_html( $settings['element_sharing_trigger_icon'] )   /* or esc_attr / wp_kses_post depending on context */\n             echo Core::getIcon($settings['element_sharing_trigger_icon'], '');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "923c07254ccb07ed81981121cc3174b002f528cf0c9895565e7d923b42da1aaf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T09:53:40.715457+00:00",
+  "updated_at": "2026-07-27T10:18:19.197531+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:18:19.197544+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Grid/pagination renderers. Representative read: Filter_WooCommerce_Products_Ajax.php:1507 - the flagged echoes are Core::getIcon($settings['pagination_on_icon']) emitting markup from a fixed icon set, with the neighbouring output escaped via esc_url()/esc_html(). $settings are Elementor widget settings authored in the editor, not request data."
+    }
+  ],
+  "manual_review": "Grid/pagination renderers. Representative read: Filter_WooCommerce_Products_Ajax.php:1507 - the flagged echoes are Core::getIcon($settings['pagination_on_icon']) emitting markup from a fixed icon set, with the neighbouring output escaped via esc_url()/esc_html(). $settings are Elementor widget settings authored in the editor, not request data."
+}
