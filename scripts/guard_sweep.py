@@ -131,6 +131,29 @@ SENSITIVE_RE = [(re.compile(p, re.I), label) for p, label in SENSITIVE_PATTERNS]
 SKIP_DIRS = {"vendor", "node_modules", "tests", "test", "build", "dist"}
 
 
+
+# scanner.py has skipped commented-out lines since day one; this tool did not, so
+# it happily indexed a function that is entirely commented out and reported the
+# dead registration above it as a live unauthenticated entry point:
+#   chatbot/functions.php:1617-1636
+#     // add_action('wp_ajax_nopriv_qcld_wb_chatbot_checkout_user_login', ...);
+#     // function qcld_wb_chatbot_checkout_user_login(){ ... wp_signon(...) ... }
+# which the sweep surfaced as "nopriv login handler reaching password/auth
+# material". That is the same mistake I made by hand earlier with a commented-out
+# wp_ajax_nopriv_cuw_ajax - now the tool makes it too, at scale.
+_LINE_COMMENT = re.compile(r"^\s*(?://|#)")
+
+
+def strip_comments(text: str) -> str:
+    """Blank out // and # line comments and /* */ blocks, preserving line numbers."""
+    out = []
+    for line in text.splitlines():
+        out.append("" if _LINE_COMMENT.match(line) else line)
+    text = "\n".join(out)
+    # block comments: replace with the same number of newlines so lines still line up
+    return re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+
+
 def php_files(root: Path):
     for p in root.rglob("*.php"):
         if {x.lower() for x in p.parts} & SKIP_DIRS:
@@ -147,7 +170,7 @@ def index_functions(root: Path) -> dict[str, list[tuple[Path, int, str]]]:
     out: dict[str, list[tuple[Path, int, str]]] = {}
     for php in php_files(root):
         try:
-            lines = php.read_text(encoding="utf-8", errors="replace").splitlines()
+            lines = strip_comments(php.read_text(encoding="utf-8", errors="replace")).splitlines()
         except Exception:
             continue
         for i, ln in enumerate(lines):
@@ -264,7 +287,7 @@ def main() -> int:
 
     for php in php_files(root):
         try:
-            text = php.read_text(encoding="utf-8", errors="replace")
+            text = strip_comments(php.read_text(encoding="utf-8", errors="replace"))
         except Exception:
             continue
 
