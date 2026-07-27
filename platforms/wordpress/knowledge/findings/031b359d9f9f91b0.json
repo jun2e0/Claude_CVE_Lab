@@ -1,0 +1,90 @@
+{
+  "id": "031b359d9f9f91b0",
+  "target": "woo-rede",
+  "version": "5.4.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via order->update_status",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "Includes/LknIntegrationRedeForWoocommerceWcEndpoint.php",
+  "line": 1004,
+  "code": "if($tid === '') { return true; }   // fail-open gate reached from handle3dsFailure",
+  "source": "",
+  "sink": "order->update_status",
+  "guards": [],
+  "engines": [
+    "manual_engine1"
+  ],
+  "agreement": true,
+  "rationale": "entry=rest-open; validate_webhook_security() returns true when tid is empty. handle3dsSuccess requires a non-empty tid first so the fail-open is unreachable there, but handle3dsFailure only requires 'reference' -> omitting tid bypasses verification and reaches $order->update_status('failed') on ANY order. Found by manual F-1 sweep of every caller of the shared gate; engine4 reported authz=0 because it saw the guard being called.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual_code_review_F1",
+      "result": "hit"
+    },
+    {
+      "result": "confirmed",
+      "method": "unauthenticated cookie-less POST /?rest_route=/woorede/f",
+      "evidence": "order 138 processing -> failed with reference=138-attack and NO tid (HTTP 302). Control: same request WITH tid=123456789 -> HTTP 403 security_validation_failed, order unchanged. Judged by persisted state per protocol E-2.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5)"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "unauthenticated cookie-less POST /?rest_route=/woorede/f",
+      "evidence": "order 138 processing -> failed with reference=138-attack and NO tid (HTTP 302). Control: same request WITH tid=123456789 -> HTTP 403 security_validation_failed, order unchanged. Judged by persisted state per protocol E-2.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "unauthenticated cookie-less POST /?rest_route=/woorede/f",
+    "evidence": "order 138 processing -> failed with reference=138-attack and NO tid (HTTP 302). Control: same request WITH tid=123456789 -> HTTP 403 security_validation_failed, order unchanged. Judged by persisted state per protocol E-2.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N (7.5)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-27T01:10:02.976023+00:00",
+  "updated_at": "2026-07-27T01:10:38.136938+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-07-27T01:10:02.997104+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "order 138 processing -> failed with reference=138-attack and NO tid (HTTP 302). Control: same request WITH tid=123456789 -> HTTP 403 security_validation_failed, order unchanged. Judged by persisted state per protocol E-2."
+    },
+    {
+      "at": "2026-07-27T01:10:26.983123+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "order 138 processing -> failed with reference=138-attack and NO tid (HTTP 302). Control: same request WITH tid=123456789 -> HTTP 403 security_validation_failed, order unchanged. Judged by persisted state per protocol E-2."
+    },
+    {
+      "at": "2026-07-27T01:10:38.136942+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "F-3 full: downloaded woo-rede 5.1.2 (the CVE-2026-0939 affected line, <=5.1.2) and read handle3dsFailure directly. In 5.1.2 the function EXISTS but its state change is commented out -- '// $order->update_status('failed');' -- so it only added an order note, and validate_webhook_security() did not exist at all. CVE-2026-0939 therefore covers the PIX listener / 3DS-success status writes (5.1.2 lines 154/330/452), not this handler. In 5.4.4 the vendor added validate_webhook_security() AND uncommented update_status('failed'), and the new gate returns true when tid is empty, so handle3dsFailure became newly exploitable in the patch release. New defect, but CITE CVE-2026-0939 on submission (same plugin, same CWE-345 class, same impact) or a triager will close it as duplicate. CVE-2026-0942 (clearOrderLogs missing capability, <=5.1.5) is already fixed in 5.4.4 via check_clear_logs_permissions."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T01:10:38.136920+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "CVE-2026-0939",
+    "evidence": "F-3 full: downloaded woo-rede 5.1.2 (the CVE-2026-0939 affected line, <=5.1.2) and read handle3dsFailure directly. In 5.1.2 the function EXISTS but its state change is commented out -- '// $order->update_status('failed');' -- so it only added an order note, and validate_webhook_security() did not exist at all. CVE-2026-0939 therefore covers the PIX listener / 3DS-success status writes (5.1.2 lines 154/330/452), not this handler. In 5.4.4 the vendor added validate_webhook_security() AND uncommented update_status('failed'), and the new gate returns true when tid is empty, so handle3dsFailure became newly exploitable in the patch release. New defect, but CITE CVE-2026-0939 on submission (same plugin, same CWE-345 class, same impact) or a triager will close it as duplicate. CVE-2026-0942 (clearOrderLogs missing capability, <=5.1.5) is already fixed in 5.4.4 via check_clear_logs_permissions.",
+    "candidates": []
+  },
+  "cve_relationship": "new CVE-2026-0939"
+}
