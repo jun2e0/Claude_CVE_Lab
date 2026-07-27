@@ -1,0 +1,60 @@
+{
+  "id": "1744fc0021e30888",
+  "target": "mollie-forms",
+  "version": "2.9.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "classes/Form.php",
+  "line": 982,
+  "code": "return wp_redirect($successRedirect);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect",
+  "diff": "--- a/classes/Form.php\n+++ b/classes/Form.php\n@@ -982 +982 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $successRedirect, home_url() ) )\n return wp_redirect($successRedirect);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [second-order stored->read]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dcf744aab0073cf9081f3e387c6ac03c161683af319eb3bd4f227c0a3ae3db61",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:45:28.505087+00:00",
+  "updated_at": "2026-07-27T05:51:17.586162+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:51:17.586162+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Payment form flows; no unauth entrypoint (guard_sweep 0); Mollie webhook uses server-side payment re-fetch. FP."
+    }
+  ],
+  "manual_review": "Payment form flows; no unauth entrypoint (guard_sweep 0); Mollie webhook uses server-side payment re-fetch. FP."
+}

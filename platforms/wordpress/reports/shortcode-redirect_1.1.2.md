@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `shortcode-redirect` v1.1.2
 
-- Generated: 2026-07-23 10:41:02Z
+- Generated: 2026-07-27 05:39:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9fee77f518168d9d2e0714c95b7a1808ca71d7dc47246dfa2c73c75675c59d3d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

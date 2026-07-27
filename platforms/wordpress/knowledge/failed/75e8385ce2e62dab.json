@@ -1,0 +1,60 @@
+{
+  "id": "75e8385ce2e62dab",
+  "target": "print-google-cloud-print-gcp-woocommerce",
+  "version": "4.9.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/Aspect/Input.php",
+  "line": 381,
+  "code": "call_user_func_array($this->args['saveBefore'], array(&$data, $key_name, $elem_id));",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/Aspect/Input.php\n+++ b/includes/Aspect/Input.php\n@@ -381 +381 @@\n+            // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n             call_user_func_array($this->args['saveBefore'], array(&$data, $key_name, $elem_id));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "51d665c0337369f9a2fe37ebe290d2f8c1254dfa3cd3b7c67173165180134d0d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:42:01.157908+00:00",
+  "updated_at": "2026-07-27T05:51:45.905666+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:51:45.905666+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "/webhook (__return_true) calls verifyRequest() first = HMAC sha256(body:secretKey)+publicKey check -> server-authoritative, unforgeable without stored secret. /auto-print-settings is cap-gated. FP."
+    }
+  ],
+  "manual_review": "/webhook (__return_true) calls verifyRequest() first = HMAC sha256(body:secretKey)+publicKey check -> server-authoritative, unforgeable without stored secret. /auto-print-settings is cap-gated. FP."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-sync-for-notion` v1.7.1
 
-- Generated: 2026-07-27 04:39:07Z
+- Generated: 2026-07-27 05:39:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7b5ff73d80f06e474513541cfb48950cca5a24a321021b6408683aabff5f6f7d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,53 @@
+{
+  "id": "e37a4c395b7cd502",
+  "target": "mb-sitemap-generator",
+  "version": "1.8.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via curl_setopt_url",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "trunk/sitemapgenerator.php",
+  "line": 155,
+  "code": "curl_setopt($ch, CURLOPT_URL, $requestURL);",
+  "source": "",
+  "sink": "curl_setopt_url",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom-df, semgrep) agree tainted input reaches curl_setopt_url with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches curl_setopt_url",
+  "diff": "--- a/trunk/sitemapgenerator.php\n+++ b/trunk/sitemapgenerator.php\n@@ -155 +155 @@\n+// FIX: wp_http_validate_url( $ch ) + host allowlist before the request\n curl_setopt($ch, CURLOPT_URL, $requestURL);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches curl_setopt_url"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2aebfade85e19f6c11942cc4e98353935fc9b1a5124aeb5d9b45c637b7c6499b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:39:55.838572+00:00",
+  "updated_at": "2026-07-27T05:39:55.838572+00:00",
+  "attempts": 1,
+  "history": []
+}

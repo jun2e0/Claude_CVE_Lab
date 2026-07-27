@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `livechat-woocommerce` v5.0.12
 
-- Generated: 2026-07-25 02:39:58Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-07-27 05:40:21Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e2cde9cacdefdd61351984e08196cc5794b40d57de118caa96b32135b079802a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

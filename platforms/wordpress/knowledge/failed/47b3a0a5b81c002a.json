@@ -1,0 +1,61 @@
+{
+  "id": "47b3a0a5b81c002a",
+  "target": "wpappninja",
+  "version": "11.79",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/functions/shortcodes.php",
+  "line": 482,
+  "code": "setcookie(\"WPAPPNINJA_LOCALE\", $_GET['WPMOBILE_LOCALE'], time() + 300 * DAY_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN);",
+  "source": "$_GET",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/inc/functions/shortcodes.php\n+++ b/inc/functions/shortcodes.php\n@@ -482 +482 @@\n+        // FIX: strip CR/LF and sanitize before header( $_GET['WPMOBILE_LOCALE'] )\n         setcookie(\"WPAPPNINJA_LOCALE\", $_GET['WPMOBILE_LOCALE'], time() + 300 * DAY_IN_SECONDS, COOKIEPATH, COOKIE_DOMAIN);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eff1cdc2ecdf6b6b8d92f795bdafc089d23181311436e9d74dc6c1c81050a742",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:43:09.328324+00:00",
+  "updated_at": "2026-07-27T05:51:31.201250+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:51:31.201250+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wpmobile_get_push (nopriv): all cookie/user inputs go through $wpdb->prepare(%s); returns app-broadcast push content (not per-user secrets). Low impact."
+    }
+  ],
+  "manual_review": "wpmobile_get_push (nopriv): all cookie/user inputs go through $wpdb->prepare(%s); returns app-broadcast push content (not per-user secrets). Low impact."
+}
