@@ -1,0 +1,61 @@
+{
+  "id": "0162c46f2c505593",
+  "target": "page-and-post-restriction",
+  "version": "1.4.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "page-restriction-utility.php",
+  "line": 665,
+  "code": "return call_user_func($callable, $post_value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/page-restriction-utility.php\n+++ b/page-restriction-utility.php\n@@ -665 +665 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $callable ) + allowlist\n \t\t\t\treturn call_user_func($callable, $post_value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "61b9b5d943add110fbb91a5c8e5b376bcc70ac03407e5931308186768708a203",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:20:22.590672+00:00",
+  "updated_at": "2026-07-27T13:53:43.892661+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:43.892696+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] papr_get_sanitized_post_option($callable,$option): the callback is the FIRST parameter and every call site passes a literal sanitizer ('sanitize_text_field'); only $post_value comes from $_POST - protocol G-3 argument-only taint. Every caller in page-restriction-save.php is additionally behind check_admin_referer() for its own action, and those nonces are minted on menus registered with capability 'administrator'."
+    }
+  ],
+  "manual_review": "[read] papr_get_sanitized_post_option($callable,$option): the callback is the FIRST parameter and every call site passes a literal sanitizer ('sanitize_text_field'); only $post_value comes from $_POST - protocol G-3 argument-only taint. Every caller in page-restriction-save.php is additionally behind check_admin_referer() for its own action, and those nonces are minted on menus registered with capability 'administrator'."
+}

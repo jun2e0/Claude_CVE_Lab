@@ -1,0 +1,52 @@
+{
+  "id": "5400efe0573e0f10",
+  "target": "gallery-slider-for-woocommerce",
+  "version": "3.1.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:sp-woogs-never-show-review-notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/class-wgs-admin-notices.php",
+  "line": 30,
+  "code": "wp_ajax_sp-woogs-never-show-review-notice -> dismiss_review_notice()",
+  "source": "",
+  "sink": "authed-ajax:sp-woogs-never-show-review-notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_review_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_review_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0bddf3eb608419ad7eeec0313b8f3888ba2f686640f1f1ddeeaa529fc52de936",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:21:46.416654+00:00",
+  "updated_at": "2026-07-27T13:53:36.193247+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:36.193260+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] dismiss_review_notice() (:133) verifies wp_verify_nonce($nonce,'sp_woogs_review_notice') and returns otherwise; it has no capability check, but the only write is the option sp_woo_gallery_slider_review_notice_dismiss (the plugin's own review-nag state). The sibling dismiss_smart_swatches_notice() (:172) does check current_user_can('install_plugins'). Notice-dismissal only - no security impact."
+    }
+  ],
+  "manual_review": "[read] dismiss_review_notice() (:133) verifies wp_verify_nonce($nonce,'sp_woogs_review_notice') and returns otherwise; it has no capability check, but the only write is the option sp_woo_gallery_slider_review_notice_dismiss (the plugin's own review-nag state). The sibling dismiss_smart_swatches_notice() (:172) does check current_user_can('install_plugins'). Notice-dismissal only - no security impact."
+}

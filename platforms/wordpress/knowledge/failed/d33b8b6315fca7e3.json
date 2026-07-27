@@ -1,0 +1,52 @@
+{
+  "id": "d33b8b6315fca7e3",
+  "target": "mybooktable",
+  "version": "3.6.3",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/extras/goodreads.php",
+  "line": 96,
+  "code": "$raw_response = wp_remote_get($query, array('timeout' => 3, 'user-agent' => 'WordPress/'.$wp_version.'; '.get_bloginfo('url')));",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote",
+  "diff": "--- a/includes/extras/goodreads.php\n+++ b/includes/extras/goodreads.php\n@@ -96 +96 @@\n+// FIX: wp_http_validate_url( $raw_response ) + host allowlist before the request\n $raw_response = wp_remote_get($query, array('timeout' => 3, 'user-agent' => 'WordPress/'.$wp_version.'; '.get_bloginfo('url')));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "866c3389300021d4ef77e0fc907722e4d6c2928b6140b4d6e19d7eccb5fb4a93",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:24:19.864053+00:00",
+  "updated_at": "2026-07-27T13:24:19.864064+00:00",
+  "attempts": 1,
+  "history": []
+}

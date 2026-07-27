@@ -1,0 +1,60 @@
+{
+  "id": "d923fbe6817cc58b",
+  "target": "urvanov-syntax-highlighter",
+  "version": "2.9.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "util/theme-editor/class-urvanov-syntax-highlighter-theme-editor.php",
+  "line": 803,
+  "code": "$save_args->css = file_get_contents($oldPath);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/util/theme-editor/class-urvanov-syntax-highlighter-theme-editor.php\n+++ b/util/theme-editor/class-urvanov-syntax-highlighter-theme-editor.php\n@@ -803 +803 @@\n+// FIX: use an allowlist; validate_file($save_args) and restrict to a known base dir\n $save_args->css = file_get_contents($oldPath);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "497b2628f6e32d8db332c506424d3b1685018218a6b34bd2e14b28f3fce5dd7b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:20:52.178811+00:00",
+  "updated_at": "2026-07-27T13:53:44.773456+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:44.773548+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] file_get_contents(themes()->path(sanitize_text_field($_POST['id']))). Reachable only through the wp_ajax_urvanov-syntax-highlighter-theme-editor-* actions, and class-urvanov-syntax-highlighter-plugin.php:1086 registers that entire block inside if (current_user_can('manage_options')), so the theme editor is administrator-only. The two nopriv actions (-highlight, -tag-editor) do not reach this file."
+    }
+  ],
+  "manual_review": "[read] file_get_contents(themes()->path(sanitize_text_field($_POST['id']))). Reachable only through the wp_ajax_urvanov-syntax-highlighter-theme-editor-* actions, and class-urvanov-syntax-highlighter-plugin.php:1086 registers that entire block inside if (current_user_can('manage_options')), so the theme editor is administrator-only. The two nopriv actions (-highlight, -tag-editor) do not reach this file."
+}

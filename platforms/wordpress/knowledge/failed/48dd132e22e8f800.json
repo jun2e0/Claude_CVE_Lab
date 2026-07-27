@@ -1,0 +1,60 @@
+{
+  "id": "48dd132e22e8f800",
+  "target": "tamara-checkout",
+  "version": "1.9.9.20",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Services/WCTamaraGateway.php",
+  "line": 513,
+  "code": "TamaraCheckout::getInstance()->logMessage(sprintf(\"Tamara Checkout Session Response Data: %s\", print_r($checkoutResponse, true)));",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/src/Services/WCTamaraGateway.php\n+++ b/src/Services/WCTamaraGateway.php\n@@ -513 +513 @@\n+// FIX: esc_html( $checkoutResponse )   /* or esc_attr / wp_kses_post depending on context */\n TamaraCheckout::getInstance()->logMessage(sprintf(\"Tamara Checkout Session Response Data: %s\", print_r($checkoutResponse, true)));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0bdbf07d3a3b335ac28595de046419b7a7a5dad36195b59a2bf0743d86c693ea",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:22:46.113749+00:00",
+  "updated_at": "2026-07-27T13:53:45.740671+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:45.740687+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] TamaraCheckout::logMessage(sprintf('Tamara Checkout Session Response Data: %s', print_r($checkoutResponse, true))) - the sink is the plugin's debug log writer, not an HTTP response; nothing is echoed to a browser."
+    }
+  ],
+  "manual_review": "[read] TamaraCheckout::logMessage(sprintf('Tamara Checkout Session Response Data: %s', print_r($checkoutResponse, true))) - the sink is the plugin's debug log writer, not an HTTP response; nothing is echoed to a browser."
+}

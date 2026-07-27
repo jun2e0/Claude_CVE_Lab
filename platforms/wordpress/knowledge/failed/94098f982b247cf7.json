@@ -1,0 +1,60 @@
+{
+  "id": "94098f982b247cf7",
+  "target": "gallery-slider-for-woocommerce",
+  "version": "3.1.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "admin/partials/shapedplugin-framework/classes/metabox-options.class.php",
+  "line": 534,
+  "code": "$has_validated = call_user_func( $field['validate'], $field_value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/admin/partials/shapedplugin-framework/classes/metabox-options.class.php\n+++ b/admin/partials/shapedplugin-framework/classes/metabox-options.class.php\n@@ -534 +534 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $has_validated ) + allowlist\n $has_validated = call_user_func( $field['validate'], $field_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0bddf3eb608419ad7eeec0313b8f3888ba2f686640f1f1ddeeaa529fc52de936",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:21:46.397315+00:00",
+  "updated_at": "2026-07-27T13:53:35.363844+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:35.363866+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] metabox-options.class.php:486-534. call_user_func($field['sanitize'|'validate'], $field_value): the CALLBACK comes from the plugin's own field definition array (and is is_callable()-checked), only the ARGUMENT is request data - protocol G-3 lists this exact shape as a false positive. Reaching the code at all requires the post-save path of a manage_options metabox."
+    }
+  ],
+  "manual_review": "[read] metabox-options.class.php:486-534. call_user_func($field['sanitize'|'validate'], $field_value): the CALLBACK comes from the plugin's own field definition array (and is is_callable()-checked), only the ARGUMENT is request data - protocol G-3 lists this exact shape as a false positive. Reaching the code at all requires the post-save path of a manage_options metabox."
+}

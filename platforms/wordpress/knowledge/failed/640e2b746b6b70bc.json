@@ -1,0 +1,65 @@
+{
+  "id": "640e2b746b6b70bc",
+  "target": "mybooktable",
+  "version": "3.6.3",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/buybuttons.php",
+  "line": 741,
+  "code": "if(empty($_REQUEST['data'])) { die(); }",
+  "source": "$_REQUEST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/buybuttons.php\n+++ b/includes/buybuttons.php\n@@ -741 +741 @@\n+\t\t// FIX: esc_html( $_REQUEST['data'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif(empty($_REQUEST['data'])) { die(); }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "866c3389300021d4ef77e0fc907722e4d6c2928b6140b4d6e19d7eccb5fb4a93",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:24:19.933051+00:00",
+  "updated_at": "2026-07-27T13:53:49.723698+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:49.723715+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] every mbt_*_buybutton_preview()/mbt_buybuttons_metabox_ajax() opens with wp_verify_nonce(sanitize_key($_REQUEST['mbt_nonce']), 'mbt-ajax-nonce[-<store>]') and dies otherwise; the reflected values are wrapped in wp_kses_post() around translated literals, or sanitize_text_field()'d and matched against mbt_get_stores() keys. Those nonces are minted on the book edit screen (edit_posts+). No unescaped attacker-controlled output."
+    }
+  ],
+  "manual_review": "[read] every mbt_*_buybutton_preview()/mbt_buybuttons_metabox_ajax() opens with wp_verify_nonce(sanitize_key($_REQUEST['mbt_nonce']), 'mbt-ajax-nonce[-<store>]') and dies otherwise; the reflected values are wrapped in wp_kses_post() around translated literals, or sanitize_text_field()'d and matched against mbt_get_stores() keys. Those nonces are minted on the book edit screen (edit_posts+). No unescaped attacker-controlled output."
+}

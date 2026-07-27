@@ -1,0 +1,52 @@
+{
+  "id": "456035b8a33b458a",
+  "target": "gsheetconnector-ninja-forms",
+  "version": "2.0.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:close_upgrade_notification_interval",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-njforms-integration.php",
+  "line": 24,
+  "code": "wp_ajax_close_upgrade_notification_interval -> close_upgrade_notification_interval()",
+  "source": "",
+  "sink": "authed-ajax:close_upgrade_notification_interval",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax close_upgrade_notification_interval() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax close_upgrade_notification_interval() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "16f8815ca3ce62e02b44241535a773f0ac3aac343ccd0e20f195f64d8513010f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:18:49.609592+00:00",
+  "updated_at": "2026-07-27T13:53:32.073592+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:32.073607+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] njform_gs_set/close_auth_expired_adds_interval (class-njform-adds.php:51,59) and set/close_upgrade_notification_interval (class-njforms-integration.php:506,514) do check the nonce but not capability, and their nonces ARE minted in admin_notices, i.e. on every admin screen a subscriber can reach. Real but trivial: the only writes are the notice-interval options njform_gs_auth_expired_display_add_interval / _close_add_interval / njforms_gs_upgrade_notice_interval / njforms_gs_close_upgrade_notice, which merely suppress the plugin's own upsell notice. No security boundary; notice-dismissal access control is out of scope for both venues."
+    }
+  ],
+  "manual_review": "[read] njform_gs_set/close_auth_expired_adds_interval (class-njform-adds.php:51,59) and set/close_upgrade_notification_interval (class-njforms-integration.php:506,514) do check the nonce but not capability, and their nonces ARE minted in admin_notices, i.e. on every admin screen a subscriber can reach. Real but trivial: the only writes are the notice-interval options njform_gs_auth_expired_display_add_interval / _close_add_interval / njforms_gs_upgrade_notice_interval / njforms_gs_close_upgrade_notice, which merely suppress the plugin's own upsell notice. No security boundary; notice-dismissal access control is out of scope for both venues."
+}

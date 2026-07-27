@@ -1,0 +1,62 @@
+{
+  "id": "eefc5b0fc46176b2",
+  "target": "football-pool",
+  "version": "2.13.5",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-football-pool-admin-games.php",
+  "line": 112,
+  "code": "if ( move_uploaded_file( $_FILES['csv_file']['tmp_name'], $new_file ) === false ) {",
+  "source": "$_FILES",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file",
+  "diff": "--- a/admin/class-football-pool-admin-games.php\n+++ b/admin/class-football-pool-admin-games.php\n@@ -112 +112 @@\n+\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\tif ( move_uploaded_file( $_FILES['csv_file']['tmp_name'], $new_file ) === false ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "033d965b67b26d18a36e4ad09632453ad0076b24b63c9ee0a7d327b41493d9fb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:15:23.356123+00:00",
+  "updated_at": "2026-07-27T13:53:41.307469+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:41.307484+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] upload_csv(): $_FILES['csv_file']['name'] is concatenated onto FOOTBALLPOOL_CSV_UPLOAD_DIR with only an extension whitelist (csv/txt), so a traversal filename would place a .csv/.txt outside the intended directory - but the only caller is class-football-pool-admin-games.php:67, preceded by check_admin_referer(FOOTBALLPOOL_NONCE_ADMIN) at :68 inside an admin page registered with FOOTBALLPOOL_ADMIN_BASE_CAPABILITY. Administrator-only and no executable extension - no privilege boundary crossed. Also checked the plugin-wide stripslashes() lead: Football_Pool_Utils::safe_stripslashes() undoes WP magic quotes on every *_string() getter, but the front-end consumers (ranking/groups/stadiums/statistics pages, shortcodes) pass those values into functions with int type declarations (get_pool_ranking(int), get_users(int), league_filter(int)) or into $wpdb->prepare(), so no quote-context injection survives."
+    }
+  ],
+  "manual_review": "[read] upload_csv(): $_FILES['csv_file']['name'] is concatenated onto FOOTBALLPOOL_CSV_UPLOAD_DIR with only an extension whitelist (csv/txt), so a traversal filename would place a .csv/.txt outside the intended directory - but the only caller is class-football-pool-admin-games.php:67, preceded by check_admin_referer(FOOTBALLPOOL_NONCE_ADMIN) at :68 inside an admin page registered with FOOTBALLPOOL_ADMIN_BASE_CAPABILITY. Administrator-only and no executable extension - no privilege boundary crossed. Also checked the plugin-wide stripslashes() lead: Football_Pool_Utils::safe_stripslashes() undoes WP magic quotes on every *_string() getter, but the front-end consumers (ranking/groups/stadiums/statistics pages, shortcodes) pass those values into functions with int type declarations (get_pool_ranking(int), get_users(int), league_filter(int)) or into $wpdb->prepare(), so no quote-context injection survives."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "be76b2c4e57ca44d",
+  "target": "flying-scripts",
+  "version": "1.2.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "settings/scripts.php",
+  "line": 32,
+  "code": "<select name=\"flying_scripts_timeout\" value=\"<?php echo $timeout; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/settings/scripts.php\n+++ b/settings/scripts.php\n@@ -32 +32 @@\n+// FIX: esc_html( $timeout )   /* or esc_attr / wp_kses_post depending on context */\n <select name=\"flying_scripts_timeout\" value=\"<?php echo $timeout; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1216440f843bf8b1524c7e2fc173867de01b007a7c0a4ae2443678cccee27b8c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:19:36.531335+00:00",
+  "updated_at": "2026-07-27T13:53:21.685381+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:21.685396+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] settings/scripts.php is DEAD CODE. flying-scripts.php includes settings/index.php, whose flying_scripts_view_view() includes only view.php, and view.php includes settings.php/faq.php/optimize-more.php - never scripts.php. Its function flying_scripts_settings_scripts() has no callers, and including it would fatal anyway because flying_scripts_format_list() is already declared in settings.php. The live equivalent (settings.php) esc_attr/esc_textarea's every value, is reachable only via add_options_page(..., 'manage_options', ...) and is nonce-checked in index.php:12."
+    }
+  ],
+  "manual_review": "[read] settings/scripts.php is DEAD CODE. flying-scripts.php includes settings/index.php, whose flying_scripts_view_view() includes only view.php, and view.php includes settings.php/faq.php/optimize-more.php - never scripts.php. Its function flying_scripts_settings_scripts() has no callers, and including it would fatal anyway because flying_scripts_format_list() is already declared in settings.php. The live equivalent (settings.php) esc_attr/esc_textarea's every value, is reachable only via add_options_page(..., 'manage_options', ...) and is nonce-checked in index.php:12."
+}

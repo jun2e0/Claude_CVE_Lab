@@ -1,0 +1,52 @@
+{
+  "id": "8b7ebb001cf97a2b",
+  "target": "mstore-api",
+  "version": "4.20.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:mstore_update_new_order_title",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "mstore-api.php",
+  "line": 237,
+  "code": "wp_ajax_mstore_update_new_order_title -> mstore_update_new_order_title()",
+  "source": "",
+  "sink": "authed-ajax:mstore_update_new_order_title",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Authenticated ajax mstore_update_new_order_title() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax mstore_update_new_order_title() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "36dca413c02ebb5b18325278b3f3c46d513bb8a4a2eddc62a402a645231cf71b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:17:51.156185+00:00",
+  "updated_at": "2026-07-27T13:53:16.680628+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T13:53:16.680640+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] mstore-api.php:330-385. All five wp_ajax_mstore_update_* handlers begin with if (checkIsAdmin(get_current_user_id()) && wp_verify_nonce($nonce, '<per-action>')) and wp_send_json_error('No Permission',401) otherwise. Capability AND nonce present; engine4 only saw the registration line."
+    }
+  ],
+  "manual_review": "[read] mstore-api.php:330-385. All five wp_ajax_mstore_update_* handlers begin with if (checkIsAdmin(get_current_user_id()) && wp_verify_nonce($nonce, '<per-action>')) and wp_send_json_error('No Permission',401) otherwise. Capability AND nonce present; engine4 only saw the registration line."
+}
