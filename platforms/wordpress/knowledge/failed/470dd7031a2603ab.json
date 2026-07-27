@@ -1,0 +1,52 @@
+{
+  "id": "470dd7031a2603ab",
+  "target": "wp-paginate",
+  "version": "2.2.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpp_set_review_later",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-paginate.php",
+  "line": 127,
+  "code": "wp_ajax_wpp_set_review_later -> wpp_set_review_later()",
+  "source": "",
+  "sink": "authed-ajax:wpp_set_review_later",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpp_set_review_later() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpp_set_review_later() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d69959591b1947db0a537af7d2f113b09944649b957cc2c4e2c3b67f1ca55513",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T02:45:06.223733+00:00",
+  "updated_at": "2026-07-27T03:17:53.123546+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:17:53.123561+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Self-scoped nopriv write. wpp_dismiss_notice / wpp_set_review_later are registered for nopriv, but each verifies wp_verify_nonce($_POST['nonce'], WP_PAGINATE_NONCE) and then writes only update_user_meta(get_current_user_id(), ...) - for an anonymous caller that is user 0, so it cannot touch another user. Recurring-FP class 'self-scoped nopriv'; Patchstack also explicitly rejects admin-notice-dismiss access control."
+    }
+  ],
+  "manual_review": "Self-scoped nopriv write. wpp_dismiss_notice / wpp_set_review_later are registered for nopriv, but each verifies wp_verify_nonce($_POST['nonce'], WP_PAGINATE_NONCE) and then writes only update_user_meta(get_current_user_id(), ...) - for an anonymous caller that is user 0, so it cannot touch another user. Recurring-FP class 'self-scoped nopriv'; Patchstack also explicitly rejects admin-notice-dismiss access control."
+}

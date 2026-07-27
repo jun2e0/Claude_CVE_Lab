@@ -1,0 +1,61 @@
+{
+  "id": "f642fadfc3622bf2",
+  "target": "serbian-transliteration",
+  "version": "2.5.5",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/init.php",
+  "line": 160,
+  "code": "Transliteration_Utilities::setcookie((string) $request);",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/classes/init.php\n+++ b/classes/init.php\n@@ -160 +160 @@\n+            // FIX: strip CR/LF and sanitize before header( $request )\n             Transliteration_Utilities::setcookie((string) $request);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a7f18116d9e3e1529902bb995ac2c565c204e2683a9314fea90839b7c6a9e47",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T02:44:51.086890+00:00",
+  "updated_at": "2026-07-27T03:17:52.179611+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:17:52.179634+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "This IS the whitelist (in_array($request, apply_filters('rstr/allowed_script', ['cyr','lat']), true)) that constrains the cookie value, not a sink."
+    }
+  ],
+  "manual_review": "This IS the whitelist (in_array($request, apply_filters('rstr/allowed_script', ['cyr','lat']), true)) that constrains the cookie value, not a sink."
+}

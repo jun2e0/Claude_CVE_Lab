@@ -17,7 +17,26 @@
 3. **스스로 "고위험"이라 지목한 대상은 recon 신호 유무와 무관하게 반드시 리뷰한다.** (실패 사례: onelogin-saml-sso를 "SAML 인증우회 고위험"이라 지목해놓고 nopriv grep에 안 떴다는 이유로 건너뜀 → 표면상 T1급인데 미리뷰.)
 4. **이름 기반 우선순위 금지.** 헤더/구조를 먼저 확인하라(사례: `mailster`를 "뉴스레터 SQLi"로 지목했으나 실제는 admin 전용 "Compatibility Tester"였음).
 5. **절차를 바꾸면 리포트에 명시한다.** 조용한 방법 전환은 커버리지 저하를 숨긴다.
+0. **⛔ 라운드를 닫기 전에 `coverage_reconcile.py` 를 반드시 돌린다. 이건 선택이 아니다 (2026-07-27 실패로 0번 규칙 승격).**
+   ```bash
+   python scripts/coverage_reconcile.py --slugs-file scripts/_slugs_<round>.txt
+   ```
+   **리포트는 이 게이트의 출력으로 쓴다. 기억으로 쓰지 않는다.** 2026-07-27 라운드에서 이 게이트를
+   건너뛰고 기억으로 리포트를 썼더니 **"22개 후보 전부 정독"** 이라 적혔는데 실제 게이트는
+   **`FAIL (UNREAD=40)`** 이었다(실제로 읽은 건 8건). 사용자가 "정말 다 본 거냐"고 묻고 나서야 드러났다.
+   - **기억으로 쓴 커버리지는 자기에게 유리하게 써진다.** 이건 성실성 문제가 아니라 구조 문제이므로
+     기계 출력으로 대체한다.
+   - 이 라운드의 다른 두 이탈(§H-7 을 선택기로 오용, 새 도구의 침묵을 커버리지로 착각)도
+     **게이트만 돌렸으면 전부 그 자리에서 걸렸다.**
+   - `UNREAD>0` 이면 라운드는 **안 끝난 것**이다. 각 건을 읽고 `kb.mark_manual_fp(target,file,line,reason)`
+     로 사유와 함께 닫아야 PASS 가 된다.
 6. **flagged sink의 enclosing 함수/핸들러는 "정의부터" 읽어라(싱크 줄부터 X).** 인증 게이트(`check_ajax_referer`/`current_user_can`/`wp_verify_nonce`)는 보통 함수 **최상단**에 있다. 스캐너가 준 줄번호부터만 읽으면 그 위의 게이트를 놓쳐 **과대판정(FP를 실제로 오인)**한다. (실패 사례 2026-07-23 라운드18: related-posts-for-wp 반영 XSS를 `content()` 본문 `:110`부터 읽어 "edit_posts 반영 XSS"로 과대판정 → 동적검증에서 함수 `:51`의 `wp_verify_nonce(NONCE_INSTALL)` 게이트 발견, 실제로는 nonce로 막혀 exploit 불가. 반대 실패도 있음: 게이트가 "있는 줄 알았는데" 실제로 없었던 wp-linkedin `update_dont_share`는 확정.) **애매하면 동적검증으로 결론낸다** — code review 과대/과소판정을 잡는 최종 심판은 engine3.
+   **⚠ 이 규칙은 `grep -A N` 에도 그대로 적용된다 (2026-07-27 실측).** 가드 확인용으로
+   `grep "function X" -A 10` 을 돌리면 **창 밖의 가드를 못 봐서 "가드 없음"이라는 거짓 결과**가 나온다.
+   `serbian-transliteration` 의 `permalink_transliteration`(사이트 전체 퍼머링크 재작성)을 그렇게 훑어
+   "무가드"로 판단했는데, `wp_verify_nonce` 가 함수 시작 **+11줄**에 있었다 — 하마터면 없는 취약점을
+   보고할 뻔했다. **가드 판정은 창을 자르지 말고 함수 끝까지 읽거나 `guard_sweep.py`(중괄호 균형으로
+   본문 전체를 잡는다)를 쓴다.**
 
 ---
 

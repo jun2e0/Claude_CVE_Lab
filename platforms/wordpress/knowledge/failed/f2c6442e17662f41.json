@@ -1,0 +1,52 @@
+{
+  "id": "f2c6442e17662f41",
+  "target": "serbian-transliteration",
+  "version": "2.5.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:rstr_run_permalink_transliteration",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/tools.php",
+  "line": 16,
+  "code": "wp_ajax_rstr_run_permalink_transliteration -> permalink_transliteration()",
+  "source": "",
+  "sink": "authed-ajax:rstr_run_permalink_transliteration",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax permalink_transliteration() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax permalink_transliteration() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a7f18116d9e3e1529902bb995ac2c565c204e2683a9314fea90839b7c6a9e47",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T02:44:51.162571+00:00",
+  "updated_at": "2026-07-27T03:17:51.208594+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:17:51.208611+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Registration line, not a handler. Read both handlers: transliteration_letters and permalink_transliteration BOTH verify wp_verify_nonce(..., 'rstr-run-permalink-transliteration'). NOTE: my first guard grep used -A 10 and reported 'NONE' for permalink_transliteration because the nonce check sits at +11 lines - coverage rule 6 (read the function from its definition, not from an arbitrary offset). The nonce is minted only in classes/settings/page-permalinks.php, an admin settings screen, so a low-privilege user cannot obtain it (G-5). The FIND_IN_SET($post_type) interpolation in that handler sits in a QUOTED context with no wp_unslash, so WP magic quotes blocks it (protocol H-2)."
+    }
+  ],
+  "manual_review": "Registration line, not a handler. Read both handlers: transliteration_letters and permalink_transliteration BOTH verify wp_verify_nonce(..., 'rstr-run-permalink-transliteration'). NOTE: my first guard grep used -A 10 and reported 'NONE' for permalink_transliteration because the nonce check sits at +11 lines - coverage rule 6 (read the function from its definition, not from an arbitrary offset). The nonce is minted only in classes/settings/page-permalinks.php, an admin settings screen, so a low-privilege user cannot obtain it (G-5). The FIND_IN_SET($post_type) interpolation in that handler sits in a QUOTED context with no wp_unslash, so WP magic quotes blocks it (protocol H-2)."
+}
