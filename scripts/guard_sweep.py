@@ -26,6 +26,8 @@ Usage:
   python scripts/guard_sweep.py platforms/wordpress/plugins/<slug>
   python scripts/guard_sweep.py <path> --guards can_update_options,verified_request
   python scripts/guard_sweep.py <path> --unauth-only     # nopriv/open entry points
+  python scripts/guard_sweep.py <path> --unauth-only --sensitive   # + does it reach a
+                                                        # credential/hash/backup? (§H-7)
 """
 from __future__ import annotations
 
@@ -67,6 +69,31 @@ GUARD_TOKENS = [
     "check_ajax_referer", "check_admin_referer", "wp_verify_nonce",
     "is_user_logged_in", "auth_redirect",
 ]
+
+# --- §H-7: does the handler reach a SENSITIVE OBJECT? -----------------------
+# Patchstack accepts Broken Access Control only when it reaches "significant or
+# sensitive objects - e.g. API keys or secrets (with demonstrated impact),
+# password hashes, or backup / SQL files". An unauthenticated write is not enough.
+# These patterns are a SIGHT, not a verdict: they say "this handler touches
+# something that could qualify, go read it", and the qualifier (demonstrated
+# impact) is always a manual call.
+SENSITIVE_PATTERNS = [
+    # credential-ish option/meta reads: get_option('..._api_key'), get_option("secret_token")...
+    (r"get_(?:site_)?option\s*\(\s*['\"][^'\"]*(?:api[_-]?key|secret|token|password|passwd"
+     r"|_pwd|license[_-]?key|credential|private[_-]?key|access[_-]?key|client[_-]?secret"
+     r"|smtp[_-]?pass|auth[_-]?key)", "credential option"),
+    (r"get_(?:user|post)_meta\s*\([^;]*['\"][^'\"]*(?:api[_-]?key|secret|token|password"
+     r"|private[_-]?key|access[_-]?key)", "credential meta"),
+    # password hashes / auth material
+    (r"\buser_pass\b|\bwp_hash_password\s*\(|\bget_password_reset_key\s*\("
+     r"|\bwp_set_auth_cookie\s*\(", "password/auth material"),
+    # backup / SQL / config files
+    (r"['\"][^'\"]*\.(?:sql|sql\.gz)['\"]|\bwp-config\.php\b"
+     r"|['\"][^'\"]*backup[^'\"]*['\"]", "backup/SQL/config file"),
+    # whole-option dumps: an unauth handler echoing all options leaks whatever is in them
+    (r"\bwp_load_alloptions\s*\(", "all-options dump"),
+]
+SENSITIVE_RE = [(re.compile(p, re.I), label) for p, label in SENSITIVE_PATTERNS]
 
 SKIP_DIRS = {"vendor", "node_modules", "tests", "test", "build", "dist"}
 
@@ -126,6 +153,27 @@ def reaches_guard(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
     return None
 
 
+def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
+    """Return a label for the sensitive object reached from `fn`, else None.
+
+    Same transitive walk as reaches_guard() -- the credential read is usually one
+    or two hops away from the handler (handler -> get_settings() -> get_option)."""
+    if depth < 0 or fn in seen:
+        return None
+    seen.add(fn)
+    for _f, _ln, body in funcs.get(fn, []):
+        for rx, label in SENSITIVE_RE:
+            if rx.search(body):
+                return label
+        for callee in set(CALL.findall(body)):
+            if callee == fn or callee not in funcs:
+                continue
+            hit = reaches_sensitive(callee, funcs, depth - 1, seen)
+            if hit:
+                return f"{callee}() -> {hit}"
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", help="plugin directory")
@@ -134,6 +182,10 @@ def main() -> int:
     ap.add_argument("--depth", type=int, default=3, help="call hops to follow (default 3)")
     ap.add_argument("--unauth-only", action="store_true",
                     help="only report nopriv entry points (unauthenticated reach)")
+    ap.add_argument("--sensitive", action="store_true",
+                    help="also report which entry points reach a sensitive object "
+                         "(API key/secret, password hash, backup/SQL) -- the §H-7 "
+                         "criterion that decides whether a BAC is VDP-eligible")
     a = ap.parse_args()
 
     for g in (x.strip() for x in a.guards.split(",")):
@@ -148,6 +200,7 @@ def main() -> int:
     funcs = index_functions(root)
     guarded: list[tuple[str, str, str]] = []
     open_: list[tuple[str, str, str, int]] = []
+    sensitive_hits: list[tuple[str, str, str, bool]] = []
     seen_hooks = set()
 
     for php in php_files(root):
@@ -169,6 +222,9 @@ def main() -> int:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
             hit = reaches_guard(fn, funcs, a.depth, set())
+            sens = reaches_sensitive(fn, funcs, a.depth, set()) if a.sensitive else None
+            if sens:
+                sensitive_hits.append((hook, fn, sens, bool(hit)))
             if hit:
                 guarded.append((hook, fn, hit))
             else:
@@ -182,6 +238,19 @@ def main() -> int:
         print(f"  [OPEN] {hook:<48} {fn:<30} {where}:{ln}")
     if not open_:
         print("  (none)")
+
+    if a.sensitive:
+        unguarded_sens = [s for s in sensitive_hits if not s[3]]
+        print(f"\n# sensitive-object reach (§H-7): {len(sensitive_hits)} entry point(s), "
+              f"{len(unguarded_sens)} of them with NO guard")
+        for hook, fn, label, was_guarded in sorted(sensitive_hits):
+            tag = "guarded" if was_guarded else "*** NO GUARD ***"
+            print(f"  [{tag}] {hook:<44} {fn:<28} reaches: {label}")
+        if not sensitive_hits:
+            print("  (none)")
+        print("# An unguarded entry point reaching a credential/hash/backup is the "
+              "shape Patchstack accepts as BAC.\n# The qualifier 'with demonstrated "
+              "impact' is still a MANUAL call - read it and prove the leak.")
     print("\n# NOTE (G-4): these are hypotheses. Read each body and probe it "
           "dynamically before reporting.")
     return 0
