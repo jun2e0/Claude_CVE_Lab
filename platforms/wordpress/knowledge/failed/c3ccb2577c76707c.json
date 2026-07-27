@@ -1,0 +1,52 @@
+{
+  "id": "c3ccb2577c76707c",
+  "target": "yith-woocommerce-popup",
+  "version": "1.57.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ypop_change_status",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-yith-popup-admin.php",
+  "line": 101,
+  "code": "ypop_change_status -> change_status()",
+  "source": "",
+  "sink": "unauth-ajax:ypop_change_status",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler change_status() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['popup-toggle-enabled'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler change_status() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['popup-toggle-enabled'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4382e337604f61db076fe0f6494cc76f80b07c70c6deb740e987d5c1c382bac8",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T01:41:56.439403+00:00",
+  "updated_at": "2026-07-27T02:09:15.880522+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T02:09:15.880522+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "yith-woocommerce-popup: most candidates are the shared YITH plugin-fw framework (sysinfo LFI = manage_options-gated panel with fixed base dir; gutenberg render_block/do_shortcode XSS = admin block editor + capability/nonce; metabox call_user_func = developer-defined 'yith-sanitize-callback' from $tabs config, argument-only taint -> not RCE). The plugin-specific ypop_change_status is registered nopriv but check_ajax_referer('popup-toggle-enabled') requires a nonce only emitted on the admin popup screen (not obtainable by anon/subscriber); impact is toggling _enable_popup meta; echo is update_post_meta's int result. Admin/nonce-gated."
+    }
+  ],
+  "manual_review": "yith-woocommerce-popup: most candidates are the shared YITH plugin-fw framework (sysinfo LFI = manage_options-gated panel with fixed base dir; gutenberg render_block/do_shortcode XSS = admin block editor + capability/nonce; metabox call_user_func = developer-defined 'yith-sanitize-callback' from $tabs config, argument-only taint -> not RCE). The plugin-specific ypop_change_status is registered nopriv but check_ajax_referer('popup-toggle-enabled') requires a nonce only emitted on the admin popup screen (not obtainable by anon/subscriber); impact is toggling _enable_popup meta; echo is update_post_meta's int result. Admin/nonce-gated."
+}

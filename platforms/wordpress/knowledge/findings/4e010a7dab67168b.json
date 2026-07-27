@@ -54,7 +54,7 @@
   "plugin_sha256": "d5b5a5044622eda5d4597e2b65e8b573eb082a1189be790a434407a58eb4ac1c",
   "os": "Windows 11",
   "first_seen": "2026-07-24T18:29:22.295378+00:00",
-  "updated_at": "2026-07-24T18:48:55.443724+00:00",
+  "updated_at": "2026-07-27T02:02:59.829184+00:00",
   "attempts": 2,
   "history": [
     {
@@ -74,6 +74,12 @@
       "engine": "dynamic",
       "verdict": "confirmed",
       "evidence": "engine3 dynamic (local Docker, blocks-for-shopengine 2.4.3): Contributor 'rtcontrib' (id 19, edit_posts=yes, CANNOT edit victim page id 97 author=1) generated a valid editor_nonce and called the REAL store_css via do_action('wp_ajax_gutenova_store_css'): response {\"stored\":true}, gutenova_font_link on the admin-owned victim post = '\";alert(document.domain);//' (arbitrary post_id IDOR + no cap check). Differential control: same request with a wrong nonce stored NOTHING (nonce is the sole gate; Contributor legitimately holds it). Output side confirmed with the REAL BlockManager::enqueue_editor_assets(): emitted inline script line = window.gutenova.font_link = \"\";alert(document.domain);//\"; -> JS string broken out -> alert(document.domain) executes when an Editor/Admin opens that post in the block editor. Contributor stored XSS in wp-admin confirmed."
+    },
+    {
+      "at": "2026-07-27T02:02:59.829184+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'blocks-for-shopengine' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
     }
   ],
   "manual_review": "R38 MANUAL REVIEW -> LIKELY TRUE POSITIVE (Contributor stored XSS in wp-admin block editor + arbitrary post-meta IDOR). gutenova/BlockManager.php registers store_css on wp_ajax_nopriv_gutenova_store_css AND wp_ajax_gutenova_store_css (:21-22). store_css (:249) gates on wp_verify_nonce($_POST['wp_nonce'],'editor_nonce'); that nonce is minted at :229 inside enqueue_editor_assets() hooked ONLY on enqueue_block_editor_assets -> obtainable by any Contributor+ (edit_posts) opening the block editor (Subscriber cannot). store_css then update_post_meta($post_id,'gutenova_font_link',$font_link) with $post_id ARBITRARY (IDOR) and $font_link=sanitize_text_field($_POST['font_link']) which strips <> but KEEPS double-quotes. At :224 enqueue_editor_assets outputs window.gutenova.font_link=\"<meta>\"; RAW into a JS string (no esc_js/json). Payload font_link=\";alert(document.cookie);//\" breaks out and executes when any user opens that post in the block editor (Contributor submits for review -> Editor/Admin opens -> attacker JS runs in wp-admin -> account takeover). Secondary: gutenova_css output raw inside <style> on frontend via the_content = Contributor CSS-injection (CSS-only). Severity HIGH. CVSS ~7.x. NOT dynamically confirmed yet.",
@@ -82,5 +88,16 @@
   "reachability": "Contributor+ (block-editor editor_nonce); victim Editor/Admin opening the targeted post",
   "manual_verdict": "likely_true_positive",
   "dynamic_verdict": "confirmed",
-  "verdict": "confirmed"
+  "verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T02:02:59.829184+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'blocks-for-shopengine' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
 }

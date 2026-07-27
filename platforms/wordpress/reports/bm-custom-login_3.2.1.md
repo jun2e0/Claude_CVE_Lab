@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `bm-custom-login` v3.2.1
 
-- Generated: 2026-07-22 10:21:19Z
+- Generated: 2026-07-27 01:44:47Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ee319bbb8ac17726316804d00c44bbb787fec8f8b3dda620efb9ced20133bc11`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

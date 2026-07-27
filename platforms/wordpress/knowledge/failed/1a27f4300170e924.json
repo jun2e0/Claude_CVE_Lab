@@ -1,0 +1,60 @@
+{
+  "id": "1a27f4300170e924",
+  "target": "ylabs-connector-for-wpwriter",
+  "version": "1.12.0",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ylabs-connector-for-wpwriter.php",
+  "line": 411,
+  "code": "$out->header($key, $value);",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/ylabs-connector-for-wpwriter.php\n+++ b/ylabs-connector-for-wpwriter.php\n@@ -411 +411 @@\n+// FIX: strip CR/LF and sanitize before header( $out )\n $out->header($key, $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2e0a89bbc9315b1f739f0895f975ab81b87114c0b011174cc72baeea21b02e58",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T01:45:10.837826+00:00",
+  "updated_at": "2026-07-27T02:09:22.133552+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T02:09:22.133552+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ylabs-connector: HEADER_INJECTION candidates forward the PROXIED wp/v2 response headers ($response->get_headers()) back to the caller -- WP-generated response headers, not attacker input. And the proxy route calls wpm_connector_authenticate_request() FIRST (x-wp-manager-token -> sha256 -> hash_equals) and bails on error; /pair requires an admin-generated pairing code (hash_equals). Token-gated remote-management connector (MainWP pattern)."
+    }
+  ],
+  "manual_review": "ylabs-connector: HEADER_INJECTION candidates forward the PROXIED wp/v2 response headers ($response->get_headers()) back to the caller -- WP-generated response headers, not attacker input. And the proxy route calls wpm_connector_authenticate_request() FIRST (x-wp-manager-token -> sha256 -> hash_equals) and bails on error; /pair requires an admin-generated pairing code (hash_equals). Token-gated remote-management connector (MainWP pattern)."
+}

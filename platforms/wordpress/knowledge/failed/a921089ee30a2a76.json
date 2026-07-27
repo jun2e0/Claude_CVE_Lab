@@ -1,0 +1,60 @@
+{
+  "id": "a921089ee30a2a76",
+  "target": "wp-expand-tabs-free",
+  "version": "3.1.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Lib/CSFramework/Classes/metabox.class.php",
+  "line": 465,
+  "code": "$has_validated = call_user_func( $field['validate'], $field_value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/src/Lib/CSFramework/Classes/metabox.class.php\n+++ b/src/Lib/CSFramework/Classes/metabox.class.php\n@@ -465 +465 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $has_validated ) + allowlist\n $has_validated = call_user_func( $field['validate'], $field_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dd9c97be544f651b5515fe2382b4fb28fc2bdec3b7b2e5c9e27f00809bd8ca52",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T01:38:32.772823+00:00",
+  "updated_at": "2026-07-27T02:09:10.143011+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T02:09:10.143011+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-expand-tabs-free: 'RCE' candidates are call_user_func($field['sanitize'|'validate'], $field_value) in the CSFramework metabox class -- the callback comes from the developer-defined field config (is_callable-guarded), argument is the field value; not attacker-controlled callback -> not RCE (same pattern as YITH metabox). The ShapedPlugin_Offer_Banner BAC is an admin-notice dismiss (trivial). Admin/config-gated."
+    }
+  ],
+  "manual_review": "wp-expand-tabs-free: 'RCE' candidates are call_user_func($field['sanitize'|'validate'], $field_value) in the CSFramework metabox class -- the callback comes from the developer-defined field config (is_callable-guarded), argument is the field value; not attacker-controlled callback -> not RCE (same pattern as YITH metabox). The ShapedPlugin_Offer_Banner BAC is an admin-notice dismiss (trivial). Admin/config-gated."
+}
