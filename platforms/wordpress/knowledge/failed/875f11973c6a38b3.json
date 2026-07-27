@@ -1,0 +1,56 @@
+{
+  "id": "875f11973c6a38b3",
+  "target": "essential-real-estate",
+  "version": "5.3.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "public/partials/property/class-ere-property.php",
+  "line": 1167,
+  "code": "$my_review = $wpdb->get_row($wpdb->prepare(\"SELECT * FROM $wpdb->comments as comment INNER JOIN $wpdb->commentmeta AS meta WHERE comment.comment_post_ID = %d AND comment.user_id = %d  AND meta.meta_key = 'property_rating' AND meta.comment_id = comment.comment_ID ORDER BY comment.comment_ID DESC\",$property_id,$user_id));",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/public/partials/property/class-ere-property.php\n+++ b/public/partials/property/class-ere-property.php\n@@ -1167 +1167 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $my_review )   /* never interpolate raw */\n             $my_review = $wpdb->get_row($wpdb->prepare(\"SELECT * FROM $wpdb->comments as comment INNER JOIN $wpdb->commentmeta AS meta WHERE comment.comment_post_ID = %d AND comment.user_id = %d  AND meta.meta_key = 'property_rating' AND meta.comment_id = comment.comment_ID ORDER BY comment.comment_ID DESC\",$property_id,$user_id));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "85836f0615de208b89b83eff050073cbb921055682aa20dc5616fa66140ed799",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T09:59:24.639768+00:00",
+  "updated_at": "2026-07-27T09:59:24.639778+00:00",
+  "attempts": 1,
+  "history": []
+}

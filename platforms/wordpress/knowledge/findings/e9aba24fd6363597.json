@@ -1,0 +1,70 @@
+{
+  "id": "e9aba24fd6363597",
+  "target": "wplingua",
+  "version": "2.14.3",
+  "vuln_class": "broken_access_control",
+  "finding": "Two AJAX endpoints are registered on wp_ajax_ with no nonce and no capability check, so any authenticated user down to Subscriber can spend the site owner's paid wpLingua translation quota on arbitrary text.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/admin/translation-meta.php",
+  "line": 476,
+  "code": "add_action('wp_ajax_wplng_ajax_translation', 'wplng_ajax_generate_translation');   // wplingua.php:236\nadd_action('wp_ajax_wplng_ajax_slug',        'wplng_ajax_generate_slug');          // wplingua.php:292\n\nfunction wplng_ajax_generate_translation() {\n    if (empty($_POST['language_source']) || ... ) { wp_send_json_error('Invalid parameters'); }\n    // no check_ajax_referer / wp_verify_nonce / current_user_can anywhere\n    $response = wplng_api_call_translate(array($text), $language_source, $language_target);\n    wp_send_json_success($response[0]);\n}",
+  "source": "$_POST['text'] / ['language_source'] / ['language_target'] from any logged-in user",
+  "sink": "authed-ajax:wplng_ajax_translation / wplng_ajax_slug -> wplng_api_call_translate() (owner's paid API key)",
+  "guards": [],
+  "engines": [
+    "guard_sweep",
+    "authz",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "wplingua.php registers seven wp_ajax_ handlers. An F-1 sweep of all of them shows the guards are present everywhere except two: wplng_ajax_save_modal uses current_user_can('edit_post', $post_id), wplng_ajax_edit_modal and wplng_ajax_load_in_progress carry guard tokens - but wplng_ajax_generate_translation (translation-meta.php:476) and wplng_ajax_generate_slug (slug-meta.php:479) contain no check_ajax_referer, no wp_verify_nonce and no current_user_can at all. Both accept arbitrary text plus a language pair and hand it to wplng_api_call_translate(), which authenticates with the site owner's stored key (wplng_get_api_key() -> option wplng_api_key) and returns the translated string to the caller. Any Subscriber therefore gets an unlimited free translation proxy funded by the site owner. H-7a note: the key itself is NOT disclosed - it is used for the outbound call and never reaches the response - so this does NOT meet Patchstack's 'BAC to a sensitive object' bar. Reported honestly as quota/resource abuse, WPScan venue. Reported as ONE defect covering both endpoints per F-2: same enabler, same one-line fix. Also reviewed and NOT reported: wplng_ajax_heartbeat is wp_ajax_nopriv_ with no guard and permanently deletes wplng_translation posts, but only ones failing internal consistency checks (missing meta, or original language != site language) that the attacker cannot influence, and it is rate-limited to once per 10 minutes.",
+  "cwe": "CWE-862 (Missing Authorization)",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:L = 4.3 (Medium) - the owner's paid quota is consumed; no site data is disclosed and nothing is written, so C:N/I:N is the honest reading",
+  "diff": "--- a/inc/admin/translation-meta.php\n+++ b/inc/admin/translation-meta.php\n@@ function wplng_ajax_generate_translation()\n+\tcheck_ajax_referer( 'wplng_ajax_translation', 'nonce' );\n+\tif ( ! current_user_can( 'edit_posts' ) ) {\n+\t\twp_send_json_error( __( 'Insufficient permissions', 'wplingua' ) );\n+\t}\n@@ and the same two lines at the top of wplng_ajax_generate_slug() in inc/admin/slug-meta.php,\n@@ with the nonce minted in the editor assets that call these endpoints.\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "F-1 sweep of all 7 wp_ajax_ registrations in wplingua.php; only :236 and :292 reach handlers with zero guard tokens. guard_sweep --sensitive also flagged both as reaching a credential option."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 / PHP 8.3, wplingua 2.14.3 on a normally-configured site (valid-format API key + cached api data + pretty permalinks + .htaccess - the plugin bails out of wplng_start() entirely without them, wplingua.php:138). Same POST, three actors: baseline non-existent action -> HTTP 400 '0'; logged out -> HTTP 400 '0' (only wp_ajax_ is registered); SUBSCRIBER (rt_sub_r6, lowest role) -> HTTP 200 {\"success\":false,\"data\":\"Invalid API response\"} for both wplng_ajax_translation and wplng_ajax_slug - i.e. the request passed every check in the handler and reached wplng_api_call_translate(); it only failed because the lab's key is synthetic. On a real install that call returns the translation. Authorization boundary confirmed."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "subscriber reached the API call (200 JSON) vs logged-out and baseline both 400 '0'",
+    "at": "2026-07-27T10:12:20.474090+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) F-1 sweep of all 7 ajax handlers + engine3 dynamic three-actor probe",
+  "created_at": "2026-07-27T10:12:20.474090+00:00",
+  "updated_at": "2026-07-27T10:12:29.497777+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T10:12:29.497765+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wplingua' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  },
+  "history": [
+    {
+      "at": "2026-07-27T10:12:29.497780+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wplingua' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}
