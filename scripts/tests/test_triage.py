@@ -47,11 +47,13 @@ def main():
 
     # 1. per-class weights
     check("authz_review -> 3.0", approx(triage.surface([vf("authz_review", "broken_access_control")])[0], 3.0))
-    check("dataflow-solo -> 2.5", approx(triage.surface([vf("likely_true_positive_dataflow", "sqli")])[0], 2.5))
-    check("high-risk sink -> 3.0", approx(triage.surface([vf("likely_true_positive", "sqli")])[0], 3.0))
+    # base weights are probed with `ssrf`: high-risk but NOT one of the three
+    # unconditionally VDP-eligible classes, so the _B_VDP nudge stays out of the way.
+    check("dataflow-solo -> 2.5", approx(triage.surface([vf("likely_true_positive_dataflow", "ssrf")])[0], 2.5))
+    check("high-risk sink -> 3.0", approx(triage.surface([vf("likely_true_positive", "ssrf")])[0], 3.0))
     check("xss -> 0.75", approx(triage.surface([vf("needs_review", "xss")])[0], 0.75))
     check("other -> 0.5", approx(triage.surface([vf("needs_review", "open_redirect")])[0], 0.5))
-    check("confirmed -> 8.0", approx(triage.surface([vf("confirmed", "sqli")])[0], 8.0))
+    check("confirmed -> 8.0", approx(triage.surface([vf("confirmed", "ssrf")])[0], 8.0))
     check("false-positive ignored -> 0", approx(triage.surface([vf("likely_false_positive", "sqli")])[0], 0.0))
 
     # 2. a lone BAC (3.0) outscores 3 XSS (2.25) -> not buried
@@ -64,13 +66,26 @@ def main():
     authed_sqli = triage.surface([vf("likely_true_positive", "sqli")])[0]
     unauth_xss = triage.surface([vf("needs_review", "xss", unauth=True)])[0]
     unauth_redir = triage.surface([vf("needs_review", "open_redirect", unauth=True)])[0]
-    check("unauth SQLi -> 7.0 (3.0 + 2.5 + 1.5)", approx(unauth_sqli, 7.0))
+    check("unauth SQLi -> 8.0 (3.0 high + 2.5 unauth + 1.5 critical + 1.0 vdp)",
+          approx(unauth_sqli, 8.0))
     check("unauth SQLi outranks a lone authed BAC", unauth_sqli > lone_bac)
     check("unauth XSS outranks a lone authed BAC", unauth_xss > lone_bac)
     check("critical bonus only for the five classes",
           approx(unauth_redir, 0.5 + 2.5) and unauth_sqli - authed_sqli > unauth_redir - 0.5)
-    check("confirmed still outranks any single candidate",
+    check("confirmed still outranks the same-class candidate",
           triage.surface([vf("confirmed", "sqli")])[0] > unauth_sqli)
+
+    # 2c. 2026-07-27 clarification: the VDP nudge is a TIE-BREAKER, not a filter.
+    # Only the three unconditionally-eligible classes get it; every other accepted
+    # type carries a qualifier automation cannot evaluate.
+    authed_poi = triage.surface([vf("likely_true_positive", "deserialize")])[0]
+    authed_upload = triage.surface([vf("likely_true_positive", "file_upload")])[0]
+    check("SQLi/RCE/POI get the VDP nudge", approx(authed_sqli, 3.0 + 1.0)
+          and approx(authed_poi, 3.0 + 1.0))
+    check("qualifier-bearing classes do NOT get it", approx(authed_upload, 3.0))
+    # order/attachment BAC work must keep its weight - it still goes to WPScan.
+    unauth_bac = triage.surface([vf("authz_review", "bac", unauth=True)])[0]
+    check("VDP nudge cannot outrank a real unauth BAC", authed_sqli < unauth_bac)
 
     # 3 + 4. tier bucketing with floor (k1=2, k2=3)
     surfaces = [

@@ -45,6 +45,20 @@ _CRITICAL = {
     "file_upload", "upload", "arbitrary_file",
 }
 
+# Patchstack accepts these three with NO extra qualifier (POC_FORMAT.md §3-3).
+# Every other accepted type carries a condition automation cannot evaluate —
+# "full control over path AND extension", "sensitive objects such as API keys",
+# "contributor access or higher", "site-wide stored XSS" — so weighting those
+# classes here would only add noise. These three are the ones where the class
+# alone already decides eligibility, so they get a small nudge.
+# Deliberately small: the user's instruction is "이왕이면 … 어느 정도 중요시",
+# i.e. a tie-breaker, NOT a filter. Order/attachment/payment bugs stay in scope
+# and keep going to WPScan — see DIAGNOSIS_PROTOCOL.md §H-7.
+_VDP_UNCONDITIONAL = {
+    "sqli", "sql_injection", "rce", "command_injection",
+    "deserialize", "deserialization", "object_injection", "php_object_injection",
+}
+
 # per-candidate weights (higher = pull the plugin up into a deeper tier)
 _W_CONFIRMED = 8.0   # already dynamically confirmed — always outranks a candidate
 _W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy
@@ -62,6 +76,10 @@ _B_UNAUTH = 2.5
 # classes above — i.e. exactly the "unauthenticated SSRF/XSS/SQLi/RCE/upload"
 # profile this project is now prioritising.
 _B_UNAUTH_CRITICAL = 1.5
+# Small nudge for the three unconditionally VDP-eligible classes (2026-07-27).
+# 1.0 keeps it a tie-breaker: it cannot promote a lone SQLi candidate over a
+# genuine unauth BAC (3.0 + 2.5), which is what we actually keep confirming.
+_B_VDP = 1.0
 
 DEFAULT_K1 = 5       # top-K1 (surface>0) -> Tier 1 (full read)
 DEFAULT_K2 = 10      # next-K2 (surface>0) -> Tier 2 (flow-slice read)
@@ -88,7 +106,7 @@ def surface(vfs: list) -> tuple[float, dict]:
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
     sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0,
            "xss": 0, "other": 0, "unauth": 0, "unauth_critical": 0,
-           "total": len(pos)}
+           "vdp": 0, "total": len(pos)}
     for v in pos:
         cls = (getattr(v, "vuln_class", "") or "").lower()
         verdict = getattr(v, "verdict", "")
@@ -104,6 +122,8 @@ def surface(vfs: list) -> tuple[float, dict]:
             sig["xss"] += 1
         else:
             sig["other"] += 1
+        if cls in _VDP_UNCONDITIONAL:
+            sig["vdp"] += 1
         if is_unauth(v):
             sig["unauth"] += 1
             if cls in _CRITICAL:
@@ -115,7 +135,8 @@ def surface(vfs: list) -> tuple[float, dict]:
              + sig["xss"] * _W_XSS
              + sig["other"] * _W_OTHER
              + sig["unauth"] * _B_UNAUTH
-             + sig["unauth_critical"] * _B_UNAUTH_CRITICAL)
+             + sig["unauth_critical"] * _B_UNAUTH_CRITICAL
+             + sig["vdp"] * _B_VDP)
     return round(score, 2), sig
 
 
@@ -149,7 +170,7 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
 def _sig_str(sig: dict) -> str:
     parts = [f"{k}={sig[k]}" for k in
              ("confirmed", "authz", "dataflow", "high_risk", "xss",
-              "unauth", "unauth_critical", "other") if sig.get(k)]
+              "unauth", "unauth_critical", "vdp", "other") if sig.get(k)]
     return ", ".join(parts) or "none"
 
 
