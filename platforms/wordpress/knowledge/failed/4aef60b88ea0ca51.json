@@ -1,0 +1,60 @@
+{
+  "id": "4aef60b88ea0ca51",
+  "target": "backup-backup",
+  "version": "2.1.6",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/uploader/chunks.php",
+  "line": 94,
+  "code": "if (!move_uploaded_file($file['tmp_name'], $newfile)) {",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/uploader/chunks.php\n+++ b/includes/uploader/chunks.php\n@@ -94 +94 @@\n+    // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n     if (!move_uploaded_file($file['tmp_name'], $newfile)) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "afc53d60a43aca61fa3caf956055bb3839c24667901807d042c3bdfa58453ba0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T04:46:55.860891+00:00",
+  "updated_at": "2026-07-27T05:42:50.540450+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:42:50.540466+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All of backup-backup's admin surface - including the wp_ajax_backup_migration registration and the chunked uploader - sits behind includes/initializer.php:134: if (!current_user_can('do_backups') && !in_array('administrator', $user->roles)) return;  VERIFIED DYNAMICALLY: a subscriber (uid 40, manage_options=no, read=YES) gets HTTP 403 on /wp-admin/admin.php?page=backup-migration and the handler is never registered for them. My static hypothesis - add_menu_page uses 'read', so a subscriber could scrape the nonce and reach download-backup / restore-backup - was WRONG, and the dynamic check caught it before it became a report. chunks.php additionally defines helpers only after an ABSPATH guard."
+    }
+  ],
+  "manual_review": "All of backup-backup's admin surface - including the wp_ajax_backup_migration registration and the chunked uploader - sits behind includes/initializer.php:134: if (!current_user_can('do_backups') && !in_array('administrator', $user->roles)) return;  VERIFIED DYNAMICALLY: a subscriber (uid 40, manage_options=no, read=YES) gets HTTP 403 on /wp-admin/admin.php?page=backup-migration and the handler is never registered for them. My static hypothesis - add_menu_page uses 'read', so a subscriber could scrape the nonce and reach download-backup / restore-backup - was WRONG, and the dynamic check caught it before it became a report. chunks.php additionally defines helpers only after an ABSPATH guard."
+}
