@@ -1,0 +1,52 @@
+{
+  "id": "979202a10ee839b7",
+  "target": "cf7-redirect-thank-you-page",
+  "version": "1.2.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:cf7rl_get_form_thank",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/redirect_methods.php",
+  "line": 67,
+  "code": "cf7rl_get_form_thank -> cf7rl_get_form_thank_callback()",
+  "source": "",
+  "sink": "unauth-ajax:cf7rl_get_form_thank",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler cf7rl_get_form_thank_callback() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cf7rl_thank_you_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler cf7rl_get_form_thank_callback() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cf7rl_thank_you_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "58ff3c967278d75094add1fb95c3a0f5b7700701834f8a1c96906b89e4e4740b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T11:14:27.572641+00:00",
+  "updated_at": "2026-07-27T11:31:24.486070+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T11:31:24.486070+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BAC FP: cf7rl_get_form_thank_callback verifies wp_verify_nonce('cf7rl_thank_you_nonce') (line 76), absint(formid) + CF7 post-type check, and returns wp_kses_post(thank-you meta). Properly guarded."
+    }
+  ],
+  "manual_review": "BAC FP: cf7rl_get_form_thank_callback verifies wp_verify_nonce('cf7rl_thank_you_nonce') (line 76), absint(formid) + CF7 post-type check, and returns wp_kses_post(thank-you meta). Properly guarded."
+}

@@ -1,0 +1,83 @@
+{
+  "id": "abf4c926f39482f0",
+  "target": "wp-yandex-metrika",
+  "version": "1.2.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:yam_get_purchase",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class.ya-metrika-woocommerce.php",
+  "line": 25,
+  "code": "yam_get_purchase -> ajaxGetPurchase()",
+  "source": "",
+  "sink": "unauth-ajax:yam_get_purchase",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajaxGetPurchase() reads/renders post content or meta, writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajaxGetPurchase() reads/renders post content or meta, writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "Unauthenticated (no cookies) POST to /wp-admin/admin-ajax.php?action=yam_get_purchase with attacker-chosen order_id returns WooCommerce order data with NO nonce / capability / ownership check. Live PoC on local Docker (WC 11.0 + wp-yandex-metrika 1.2.4): order_id=90 returned {\"actionField\":{\"id\":\"90\",\"revenue\":\"401.10\"},\"products\":[{\"id\":\"SECRET-SKU-001\",\"name\":\"Secret Widget PoC\",\"price\":\"133.70\",\"category\":\"Uncategorized\",\"quantity\":3}]}. Discloses order total/revenue, coupon codes, and per-line product SKU/name/price/category/quantity for any order whose ym_ec_sent meta is unset (admin-created / API / JS-blocked orders = permanently readable). Side effect: the handler also update_post_meta(order_id, ym_ec_sent, true) on any attacker-supplied post id (confirmed on post id 1), an unauth data-integrity write that also lets an attacker suppress legitimate tracking.",
+      "impact": "unauthenticated broken access control -> WooCommerce order data disclosure (order-interaction IDOR; mVDP scope for Patchstack, WPScan-submittable) + unauth ym_ec_sent post-meta write",
+      "root_cause": "ajaxGetPurchase() (includes/class.ya-metrika-woocommerce.php:634) registered on wp_ajax_nopriv_yam_get_purchase with no check_ajax_referer, no current_user_can, and no order-ownership check; order_id taken directly from $_REQUEST",
+      "version": "1.2.4 (latest as of 2026-06-03)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "evidence": "Unauthenticated (no cookies) POST to /wp-admin/admin-ajax.php?action=yam_get_purchase with attacker-chosen order_id returns WooCommerce order data with NO nonce / capability / ownership check. Live PoC on local Docker (WC 11.0 + wp-yandex-metrika 1.2.4): order_id=90 returned {\"actionField\":{\"id\":\"90\",\"revenue\":\"401.10\"},\"products\":[{\"id\":\"SECRET-SKU-001\",\"name\":\"Secret Widget PoC\",\"price\":\"133.70\",\"category\":\"Uncategorized\",\"quantity\":3}]}. Discloses order total/revenue, coupon codes, and per-line product SKU/name/price/category/quantity for any order whose ym_ec_sent meta is unset (admin-created / API / JS-blocked orders = permanently readable). Side effect: the handler also update_post_meta(order_id, ym_ec_sent, true) on any attacker-supplied post id (confirmed on post id 1), an unauth data-integrity write that also lets an attacker suppress legitimate tracking.",
+    "impact": "unauthenticated broken access control -> WooCommerce order data disclosure (order-interaction IDOR; mVDP scope for Patchstack, WPScan-submittable) + unauth ym_ec_sent post-meta write",
+    "root_cause": "ajaxGetPurchase() (includes/class.ya-metrika-woocommerce.php:634) registered on wp_ajax_nopriv_yam_get_purchase with no check_ajax_referer, no current_user_can, and no order-ownership check; order_id taken directly from $_REQUEST",
+    "version": "1.2.4 (latest as of 2026-06-03)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "076f6a3dd7159ee7486df4dbf8042b454f24e183ee0e141c9ad14b59a7d18f40",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T11:10:51.577392+00:00",
+  "updated_at": "2026-07-27T11:23:56.865189+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-27T11:22:16.372173+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated (no cookies) POST to /wp-admin/admin-ajax.php?action=yam_get_purchase with attacker-chosen order_id returns WooCommerce order data with NO nonce / capability / ownership check. Live PoC on local Docker (WC 11.0 + wp-yandex-metrika 1.2.4): order_id=90 returned {\"actionField\":{\"id\":\"90\",\"revenue\":\"401.10\"},\"products\":[{\"id\":\"SECRET-SKU-001\",\"name\":\"Secret Widget PoC\",\"price\":\"133.70\",\"category\":\"Uncategorized\",\"quantity\":3}]}. Discloses order total/revenue, coupon codes, and per-line product SKU/name/price/category/quantity for any order whose ym_ec_sent meta is unset (admin-created / API / JS-blocked orders = permanently readable). Side effect: the handler also update_post_meta(order_id, ym_ec_sent, true) on any attacker-supplied post id (confirmed on post id 1), an unauth data-integrity write that also lets an attacker suppress legitimate tracking."
+    },
+    {
+      "at": "2026-07-27T11:23:56.865189+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "CVE-2025-63063 = Missing Authorization (CWE-862) in wp-yandex-metrika through <=1.2.2, unauthenticated, CVSS 5.3 C:L, Patchstack CNA, NO PATCH available as of 2025-12. My confirmed finding (unauth ajaxGetPurchase / yam_get_purchase order-data disclosure) is the same missing-authorization confidentiality-disclosure class; since no fix was ever shipped it persists in the latest 1.2.4 (dynamically confirmed on local Docker). Same plugin + same CWE + same unauth + same C:L disclosure character => treated as DUPLICATE of CVE-2025-63063, not a new issue. Value added: public advisory does not name the endpoint; the vulnerable function is ajaxGetPurchase() at includes/class.ya-metrika-woocommerce.php:634 (also yam_get_cart_items is nopriv), and the affected range extends to at least 1.2.4. Not submitting as new."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T11:23:56.865189+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-63063",
+    "evidence": "CVE-2025-63063 = Missing Authorization (CWE-862) in wp-yandex-metrika through <=1.2.2, unauthenticated, CVSS 5.3 C:L, Patchstack CNA, NO PATCH available as of 2025-12. My confirmed finding (unauth ajaxGetPurchase / yam_get_purchase order-data disclosure) is the same missing-authorization confidentiality-disclosure class; since no fix was ever shipped it persists in the latest 1.2.4 (dynamically confirmed on local Docker). Same plugin + same CWE + same unauth + same C:L disclosure character => treated as DUPLICATE of CVE-2025-63063, not a new issue. Value added: public advisory does not name the endpoint; the vulnerable function is ajaxGetPurchase() at includes/class.ya-metrika-woocommerce.php:634 (also yam_get_cart_items is nopriv), and the affected range extends to at least 1.2.4. Not submitting as new.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-63063"
+}

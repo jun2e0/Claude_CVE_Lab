@@ -1,0 +1,61 @@
+{
+  "id": "66163e57d3289bee",
+  "target": "wp-yandex-metrika",
+  "version": "1.2.4",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class.ya-metrika-frontend.php",
+  "line": 27,
+  "code": "setcookie('_ym_uid', $_COOKIE['_ym_uid'], $expires, $path, $domain, $secure);",
+  "source": "$_COOKIE",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/includes/class.ya-metrika-frontend.php\n+++ b/includes/class.ya-metrika-frontend.php\n@@ -27 +27 @@\n+\t\t\t\t// FIX: strip CR/LF and sanitize before header( $_COOKIE['_ym_uid'] )\n \t\t\t\tsetcookie('_ym_uid', $_COOKIE['_ym_uid'], $expires, $path, $domain, $secure);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "076f6a3dd7159ee7486df4dbf8042b454f24e183ee0e141c9ad14b59a7d18f40",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T11:10:51.558986+00:00",
+  "updated_at": "2026-07-27T11:31:15.123205+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T11:31:15.123205+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Header-injection FP: setcookie('_ym_uid', \\$_COOKIE['_ym_uid'], ...) reflects the CALLER'S OWN cookie; PHP setcookie() URL-encodes the value (rejects CR/LF) and the value is self-controlled -> no header injection."
+    }
+  ],
+  "manual_review": "Header-injection FP: setcookie('_ym_uid', \\$_COOKIE['_ym_uid'], ...) reflects the CALLER'S OWN cookie; PHP setcookie() URL-encodes the value (rejects CR/LF) and the value is self-controlled -> no header injection."
+}

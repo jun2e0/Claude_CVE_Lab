@@ -1,0 +1,60 @@
+{
+  "id": "33c0514378055015",
+  "target": "wp-paypal",
+  "version": "1.2.3.44",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-paypal.php",
+  "line": 756,
+  "code": "<input name=\"sale_notification_email_append_purchase_email\" type=\"checkbox\" id=\"sale_notification_email_append_purchase_email\" <?php if (isset($paypal_options['sale_notification_email_append_purchase_email']) && $paypal_options['sale_notification_email_append_purchase_email'] == '1') echo ' checked=\"checked\"'; ?> value=\"1\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/wp-paypal.php\n+++ b/wp-paypal.php\n@@ -756 +756 @@\n+// FIX: esc_html( $paypal_options['sale_notification_email_append_purchase_email'] )   /* or esc_attr / wp_kses_post depending on context */\n <input name=\"sale_notification_email_append_purchase_email\" type=\"checkbox\" id=\"sale_notification_email_append_purchase_email\" <?php if (isset($paypal_options['sale_notification_email_append_purchase_email']) && $paypal_options['sale_notification_email_append_purchase_email'] == '1') echo ' checked=\"checked\"'; ?> value=\"1\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "003ed71ada4399f5fedc9a511de44b2ce0dc38892056b547d70a3ba1303b88e7",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T11:10:12.660510+00:00",
+  "updated_at": "2026-07-27T11:31:11.542341+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T11:31:11.542341+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XSS FP: admin settings echo of literal ' checked=\"checked\"' from == comparison."
+    }
+  ],
+  "manual_review": "XSS FP: admin settings echo of literal ' checked=\"checked\"' from == comparison."
+}
