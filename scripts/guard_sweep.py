@@ -52,7 +52,10 @@ except Exception:
 # "$this" and then demanded a comma, so every chained registration was silently
 # dropped -- the sweep printed "0 entry points scanned" for a plugin with 10 AJAX
 # handlers, which reads as "nothing here" instead of "I could not see it".
-_RECEIVER = (r"(?:\$this(?:->\w+)*|\$\w+(?:->\w+)*|self|static|__CLASS__"
+# The leading `&` matters: `add_action('wp_ajax_x', [&$this, 'handler'])` is common
+# (backup-backup registers all 16 of its handlers that way) and without `&?` the
+# whole plugin came back as "0 entry points scanned" - another silent zero.
+_RECEIVER = (r"(?:&?\$this(?:->\w+)*|&?\$\w+(?:->\w+)*|self|static|__CLASS__"
              r"|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")")
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
@@ -69,6 +72,12 @@ REST_CB = re.compile(r"['\"]callback['\"]\s*=>\s*(?:array\s*\(|\[)?\s*"
                      r"(?:" + _RECEIVER + r"\s*,\s*)?['\"](\w+)['\"]")
 REST_PERM = re.compile(r"['\"]permission_callback['\"]\s*=>\s*(.+?)[,\n]", re.S)
 REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
+
+# Closure callbacks cannot be resolved by name. Count them and SAY SO rather than
+# dropping them, so the total never implies coverage the sweep does not have.
+REG_CLOSURE = re.compile(
+    r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
+    r"(?:static\s+)?function\s*\(")
 
 FUNC = re.compile(r"function\s+(\w+)\s*\(")
 # calls we should follow: $this->foo(, self::foo(, Some_Class::foo(, plain foo(
@@ -250,6 +259,7 @@ def main() -> int:
     guarded: list[tuple[str, str, str]] = []
     open_: list[tuple[str, str, str, int]] = []
     sensitive_hits: list[tuple[str, str, str, bool]] = []
+    closures: list[tuple[str, str, int]] = []
     seen_hooks = set()
 
     for php in php_files(root):
@@ -294,6 +304,15 @@ def main() -> int:
 
         if "add_action" not in text:
             continue
+        for cm in REG_CLOSURE.finditer(text):
+            hook = cm.group(1) + cm.group(2)
+            if (hook, "<closure>") in seen_hooks:
+                continue
+            seen_hooks.add((hook, "<closure>"))
+            if a.unauth_only and "nopriv" not in cm.group(1):
+                continue
+            closures.append((hook, str(php.relative_to(root)),
+                             text[:cm.start()].count("\n") + 1))
         for m in REG.finditer(text):
             hook = m.group(1) + m.group(2)
             fn = m.group(3) or m.group(4) or m.group(5)
