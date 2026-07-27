@@ -455,6 +455,35 @@ dataflow 문제라 안 본다. 정독에서 아래 둘을 먼저 배제하라 �
    결제 우회·주문 조작·첨부 유출은 **WPScan 으로 계속 제출한다**(§3-3). **부풀려서 끼워맞추지 말 것**(F 정직성).
 4. **라운드 요약에 "자격 있는 모양이 있었는지"를 한 줄 남긴다** — 0건이면 그것도 정보다.
 
+**⛔ H-7c. "자격 있는 모양 0건" 은 스윕으로 세지 않으면 쓰지 못한다 (2026-07-27, 사용자 질문으로 드러남).**
+그 라운드에서 나는 H-7 을 **정독 렌즈로만** 썼다 — T1/T2 를 읽으며 자격 있는 모양을 물었고, 요약에
+"자격 0건" 이라 적었다. 결론 자체는 나중에 스윕으로 확인해 보니 맞았지만, **그때의 근거는 "엔진이
+조용했다" 였다.** 그건 규칙 0-b 가 말하는 **조용한 0** 그 자체다. 특히 **`guard_sweep --sensitive` 는
+H-7 의 BAC 자격 기준을 그대로 구현한 플래그인데 안 붙였다** — 도구가 이미 있는데 안 쓴 것이다.
+**⇒ 라운드를 닫기 전, 아래를 전수(30개)로 돌리고 그 출력 수치를 요약에 적는다. 양성 대조군 필수.**
+```bash
+# 1) BAC 자격(민감객체 도달) — H-7 전용 플래그
+for s in $(tr -d '\r' < scripts/_slugs_<round>.txt); do
+  python scripts/guard_sweep.py platforms/wordpress/plugins/$s --sensitive; done
+# 2) 무조건 수용 3종 + 조건부 2종 (반드시 Bash grep -r; Grep 툴은 .gitignore 존중 → 조용한 0)
+cd platforms/wordpress/plugins
+grep -rIn --include=*.php "function " $DIRS | wc -l                       # 양성 대조군
+grep -rIn --include=*.php "unserialize *(" $DIRS | grep -v maybe_unserialize   # POI
+grep -rIn --include=*.php "extract *( *\$\|call_user_func[_a-z]* *( *\$_" $DIRS # RCE
+grep -rIn --include=*.php '\$wpdb->\(query\|get_\)' $DIRS | grep '\$' | grep -v prepare   # SQLi
+grep -rIn --include=*.php -i 'order by *\$\|limit *\$' $DIRS              # SQLi: quote-free 문맥
+grep -rIn --include=*.php "update_option *( *['\"]\(users_can_register\|default_role\|admin_email\|siteurl\|home\|blogname\)['\"]" $DIRS  # settings change
+grep -rIn --include=*.php "\->add_cap *(\|\->set_role *(\|wp_update_user" $DIRS  # privesc
+```
+- **읽는 법:** 히트 수가 아니라 **"공격자가 그 값을 정하는가"** 로 판정한다. 실제로 이 스윕의 히트는
+  대부분 리터럴이었다 — `ORDER BY $sort` 는 바로 윗줄이 `$sort = 'end_date DESC, s.id DESC';`,
+  `prepare(... ORDER BY {$order_by} ...)` 의 `$order_by` 는 switch 안의 리터럴,
+  `update_option('siteurl')` 은 **core wp-login.php 를 포크한 코드의 `RELOCATE` 블록**(wp-config 상수 필요),
+  `extract()` 는 전부 `shortcode_atts` 고정키라 변수덮어쓰기가 안 된다.
+- **2차 POI 는 writer 를 봐야 판정된다.** `unserialize(get_option(X))` 를 미인증 핸들러에서 봤다면
+  거기서 멈추지 말고 **X 를 쓰는 코드**를 찾아라. (`paytium` 이 그 형태였는데 writer 가 키를
+  `sanitize_key()`, 값을 `(int)` 로 넣어 gadget 주입이 불가능했다 → FP.)
+
 ---
 
 ## precision.py — 3단계 자동 정밀 후처리 (§3)
