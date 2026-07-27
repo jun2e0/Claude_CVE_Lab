@@ -1,0 +1,60 @@
+{
+  "id": "1845f83584da1a8f",
+  "target": "testimonial-widgets",
+  "version": "1.4.13",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "tabs/create-widget-header.php",
+  "line": 104,
+  "code": "$widget_value = unserialize($w->value);",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/tabs/create-widget-header.php\n+++ b/tabs/create-widget-header.php\n@@ -104 +104 @@\n+// FIX: json_decode($widget_value) OR unserialize($widget_value, ['allowed_classes' => false])\n $widget_value = unserialize($w->value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c94b97f137ea0cba7f41dabc1d199bd9c31cf9a8c365b4e61a85ce0097d9a60f",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T00:56:26.354908+00:00",
+  "updated_at": "2026-07-27T01:13:34.324883+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T01:13:34.324883+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "testimonial-widgets: unserialize($w->value) reads widget config from the DB, saved via the widget builder admin page which is add_menu_page/add_submenu_page gated by 'manage_options'. Low-priv users cannot write $w->value, so no attacker-controlled object injection. Admin-gated config deserialize."
+    }
+  ],
+  "manual_review": "testimonial-widgets: unserialize($w->value) reads widget config from the DB, saved via the widget builder admin page which is add_menu_page/add_submenu_page gated by 'manage_options'. Low-priv users cannot write $w->value, so no attacker-controlled object injection. Admin-gated config deserialize."
+}

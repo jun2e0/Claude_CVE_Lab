@@ -1,0 +1,60 @@
+{
+  "id": "3af1515735597a72",
+  "target": "debug-bar-console",
+  "version": "0.3.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "class-debug-bar-console.php",
+  "line": 94,
+  "code": "$this->print_mysql_table( $wpdb->get_results( $query, ARRAY_A ), $query );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/class-debug-bar-console.php\n+++ b/class-debug-bar-console.php\n@@ -94 +94 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $this )   /* never interpolate raw */\n $this->print_mysql_table( $wpdb->get_results( $query, ARRAY_A ), $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ae2192206c99f1491c0cb2f0d2dcfa17989faa9dfd5c0326a4118959416a5000",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T00:56:55.126600+00:00",
+  "updated_at": "2026-07-27T01:13:43.057438+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T01:13:43.057438+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "debug-bar-console: this is a developer REPL that intentionally evaluates PHP/SQL entered by an admin in the Debug Bar panel. It is only rendered/executable for admins with Debug Bar access (WP_DEBUG dev tool). By-design admin code execution, not an exploitable sink for lower privileges."
+    }
+  ],
+  "manual_review": "debug-bar-console: this is a developer REPL that intentionally evaluates PHP/SQL entered by an admin in the Debug Bar panel. It is only rendered/executable for admins with Debug Bar access (WP_DEBUG dev tool). By-design admin code execution, not an exploitable sink for lower privileges."
+}

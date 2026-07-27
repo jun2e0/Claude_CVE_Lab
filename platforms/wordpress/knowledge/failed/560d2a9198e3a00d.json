@@ -1,0 +1,60 @@
+{
+  "id": "560d2a9198e3a00d",
+  "target": "offload-media-cloud-storage",
+  "version": "1.8.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-acoofmf-api.php",
+  "line": 77,
+  "code": "$settings = unserialize(ACOOFM_SETTINGS);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/class-acoofmf-api.php\n+++ b/includes/class-acoofmf-api.php\n@@ -77 +77 @@\n+                // FIX: json_decode($settings) OR unserialize($settings, ['allowed_classes' => false])\n                 $settings = unserialize(ACOOFM_SETTINGS);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "efae0bccea35065ff24f836618fc240dc448df391f17e69508f1ed98fd30b26c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T00:57:50.814044+00:00",
+  "updated_at": "2026-07-27T01:13:44.766784+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T01:13:44.766784+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "offload-media-cloud-storage: wp_handle_upload uses $upload_overrides with test_type=true and mimes=array('json'=>'application/json') -> only .json config files accepted (no executable upload). Reached via REST route with permission_callback getPermission + current_user_can('administrator'). Deserialize is admin config. Admin-gated, JSON-restricted."
+    }
+  ],
+  "manual_review": "offload-media-cloud-storage: wp_handle_upload uses $upload_overrides with test_type=true and mimes=array('json'=>'application/json') -> only .json config files accepted (no executable upload). Reached via REST route with permission_callback getPermission + current_user_can('administrator'). Deserialize is admin config. Admin-gated, JSON-restricted."
+}

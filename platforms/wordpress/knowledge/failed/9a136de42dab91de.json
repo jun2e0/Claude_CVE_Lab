@@ -1,0 +1,61 @@
+{
+  "id": "9a136de42dab91de",
+  "target": "h5p",
+  "version": "1.17.8",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "h5p-php-library/h5p-default-storage.class.php",
+  "line": 323,
+  "code": "copy($_FILES['file']['tmp_name'], $path);",
+  "source": "$_FILES",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches copy with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy",
+  "diff": "--- a/h5p-php-library/h5p-default-storage.class.php\n+++ b/h5p-php-library/h5p-default-storage.class.php\n@@ -323 +323 @@\n+    // FIX: sanitize_file_name( basename( $_FILES['file'] ) ) + base-dir containment check\n     copy($_FILES['file']['tmp_name'], $path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "128396dd8471400d5dfb89f48a9ff14b07278ac7f20560d5c90b98ed3df471ec",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T00:52:49.633257+00:00",
+  "updated_at": "2026-07-27T01:13:28.459051+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T01:13:28.459051+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "h5p: BAC candidates (h5p_contents_user_data / h5p_setFinished) are authed content-interaction ajax for logged-in learners recording their own H5P results (by design, nonce-checked). Path-traversal candidates are in the .h5p package upload/storage reached only with H5P content-author capability (edit_h5p_contents); disableFileCheck is an intentional admin option. getUploadedH5pPath() is a fixed temp path. Mature educational plugin; author/admin-gated."
+    }
+  ],
+  "manual_review": "h5p: BAC candidates (h5p_contents_user_data / h5p_setFinished) are authed content-interaction ajax for logged-in learners recording their own H5P results (by design, nonce-checked). Path-traversal candidates are in the .h5p package upload/storage reached only with H5P content-author capability (edit_h5p_contents); disableFileCheck is an intentional admin option. getUploadedH5pPath() is a fixed temp path. Mature educational plugin; author/admin-gated."
+}
