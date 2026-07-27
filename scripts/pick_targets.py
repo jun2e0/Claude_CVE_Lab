@@ -26,8 +26,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -93,9 +95,40 @@ def collect_categories(skip: set, mn: int, mx: int) -> dict:
     return seen
 
 
-def collect_all(skip: set, mn: int, mx: int, browse: str, pages: int) -> dict:
-    """Whole-directory intake via `browse` pagination (--all)."""
-    seen: dict[str, dict] = {}
+def _cache_path(browse: str, pages: int) -> Path:
+    return config.WORKSPACE / ".cache" / "directory" / f"{browse}_{pages}.json"
+
+
+def fetch_directory(browse: str, pages: int, ttl_hours: float,
+                    refresh: bool) -> tuple[list[dict], str]:
+    """Raw wordpress.org directory listing for `browse`, with a TTL cache.
+
+    Measured 2026-07-27: ~2.0s per page, so the default --pages 200 costs ~6.7
+    minutes of purely repeated work when several rounds run the same day. The
+    listing (slug / installs / last_updated) barely moves hour to hour, so it is
+    cached here.
+
+    ONLY the raw listing is cached. The already-scanned exclusion is always read
+    live from the KB by the caller, so a stale cache can never hand back a plugin
+    that has since been scanned.
+
+    Returns (plugins, source) where source describes what actually happened - the
+    caller prints it, because a tool that silently serves stale data is the same
+    failure mode as protocol rule 0-b.
+    """
+    cp = _cache_path(browse, pages)
+    if not refresh and cp.exists():
+        try:
+            blob = json.loads(cp.read_text(encoding="utf-8"))
+            age_h = (time.time() - blob["fetched_at"]) / 3600.0
+            if age_h < ttl_hours:
+                return blob["plugins"], (f"cache {cp.name}, age {age_h:.1f}h "
+                                         f"(< ttl {ttl_hours}h), {len(blob['plugins'])} plugins")
+        except Exception as e:  # noqa: BLE001
+            print(f"# warn: cache unreadable ({e}); refetching", file=sys.stderr)
+
+    plugins: list[dict] = []
+    t0 = time.time()
     for page in range(1, pages + 1):
         try:
             batch = wporg.query_plugins(browse=browse, per_page=100, page=page)
@@ -104,9 +137,25 @@ def collect_all(skip: set, mn: int, mx: int, browse: str, pages: int) -> dict:
             break
         if not batch:
             break  # ran off the end of the directory
-        for p in batch:
-            _consider(p, f"browse:{browse}", seen, skip, mn, mx)
-    return seen
+        plugins.extend(batch)
+
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    slim = [{"slug": p.get("slug", ""), "active_installs": p.get("active_installs", 0),
+             "name": p.get("name", "")[:60], "last_updated": p.get("last_updated", "")}
+            for p in plugins]
+    cp.write_text(json.dumps({"fetched_at": time.time(), "browse": browse,
+                              "pages": pages, "plugins": slim}), encoding="utf-8")
+    return slim, f"fetched {len(slim)} plugins in {time.time()-t0:.0f}s -> cached {cp.name}"
+
+
+def collect_all(skip: set, mn: int, mx: int, browse: str, pages: int,
+                ttl_hours: float = 6.0, refresh: bool = False) -> tuple[dict, str]:
+    """Whole-directory intake via `browse` pagination (--all)."""
+    plugins, source = fetch_directory(browse, pages, ttl_hours, refresh)
+    seen: dict[str, dict] = {}
+    for p in plugins:
+        _consider(p, f"browse:{browse}", seen, skip, mn, mx)
+    return seen, source
 
 
 def main() -> int:
@@ -126,13 +175,21 @@ def main() -> int:
                     help="pick uniformly at random within the band instead of lowest-installs-first")
     ap.add_argument("--seed", type=int, default=None, help="RNG seed for --random (reproducible)")
     ap.add_argument("--include-scanned", action="store_true")
+    ap.add_argument("--cache-ttl", type=float, default=6.0, metavar="HOURS",
+                    help="--all: reuse the cached directory listing if younger than this "
+                         "(default 6). The listing costs ~2s/page, so --pages 200 is ~6.7min "
+                         "of repeated work when several rounds run the same day.")
+    ap.add_argument("--refresh", action="store_true",
+                    help="--all: ignore the cached listing and refetch from wordpress.org")
     args = ap.parse_args()
 
     skip = set() if args.include_scanned else already_have()
 
     if args.all:
-        seen = collect_all(skip, args.min, args.max, args.browse, args.pages)
+        seen, src = collect_all(skip, args.min, args.max, args.browse, args.pages,
+                                args.cache_ttl, args.refresh)
         intake = f"all/browse={args.browse}"
+        print(f"# directory: {src}")
     else:
         seen = collect_categories(skip, args.min, args.max)
         intake = "high-risk categories"
