@@ -152,6 +152,11 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   ⇒ **다운로드한 플러그인/테마를 훑을 땐 반드시 `Bash` 의 `grep -r`(또는 `rg --no-ignore`)를 쓴다.**
   KB·스크립트·리포트처럼 추적되는 파일에만 `Grep` 툴을 쓴다. 2,253개 트리 전체 스윕은 `grep -r` 로도
   2분을 넘기니 백그라운드로 돌릴 것.
+- **⚠ `Bash` 툴의 작업 디렉터리는 호출 사이에 유지된다 → 상대경로가 조용히 어긋난다 (2026-07-27 실측).**
+  저장소 루트에서 백그라운드로 돌린 스윕이 `scripts/_sweep_*.txt` 를 만들어 놨는데, 그 뒤
+  `cd platforms/wordpress/plugins` 를 한 상태에서 같은 상대경로를 읽으니 `No such file or directory` 가 났다.
+  **결과가 0/없음으로 보이면 먼저 `pwd` 를 의심할 것**(규칙 0-b 의 조용한 0 변종). 배치·백그라운드 명령은
+  `cd /c/Users/.../Claude_CVE_Lab && ...` 처럼 **매번 절대경로로 시작**한다.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
 - **제3자 인프라를 건드리지 않고 아웃바운드를 검증하는 법 (R52):** 플러그인이 벤더 릴레이/PayPal/Stripe로 `wp_remote_post` 하는 흐름은 **`pre_http_request` 필터를 거는 임시 mu-plugin**으로 가로채 요청 본문만 로컬 파일에 기록하고 가짜 200을 돌려준다. 그러면 "무엇을 보내려 했는가"를 실증하면서도 타인의 운영 시스템에는 **한 번도 접속하지 않는다**. 검증 후 mu-plugin과 로그는 반드시 삭제.
 

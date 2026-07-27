@@ -281,6 +281,14 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
 - **`wp_die` 는 가드 토큰이 아니다.** WP AJAX 핸들러의 표준 종료 함수라 가드로 세면 거의 모든 핸들러가
   "가드 있음"이 되어 **조용한 미탐**이 난다 — 스윕에서 미탐은 오탐보다 나쁘다.
 - 출력은 여전히 **가설**이다. G-4 원칙(본문 정독 + 동적 프로브) 은 그대로 적용된다.
+- **⚠ 축소된(minified) 한 줄짜리 PHP 는 파싱하지 못한다 (2026-07-27 실측).** `sina-extension-for-elementor`
+  의 `admin/sina-ext-theme-builder.php` 는 파일 전체가 1행이라 AJAX 핸들러 3개가 전부
+  `HANDLER-NOT-FOUND (dead registration?)` 로 나왔다. 손으로 중괄호 매칭해 꺼내보니 셋 다
+  `verify_ajax_request()`(nonce + `manage_options`||`edit_others_posts`)로 **정상 가드**돼 있었다.
+  ⇒ **축소 파일의 `HANDLER-NOT-FOUND` 는 파서 미스이지 발견이 아니다.** 그 자체를 리포트에 쓰지 말 것.
+- **⚠ 진입점 열거 범위는 ajax/REST/admin-post 뿐이다.** `page-and-post-restriction` 에 대해
+  `0 entry point(s) scanned` 를 냈지만 실제로는 `init` 훅과 숏코드가 있었다. 이 0 은 "공격표면 없음"이
+  아니라 **"내가 세는 종류의 진입점이 없음"** 이다(규칙 0-b). 프론트 훅·숏코드는 손으로 교차확인한다.
 - 실적(2026-07-26): 이 도구가 `wp-migration-duplicator` 의 확정건(22개 중 4개가 자체 게이트를 건너뜀)을
   찾았고, 같은 도구를 **옛 버전(1.4.1)에 돌려** 9→4 로 줄어든 것을 보여 **CVE-2023-45636 의 불완전 패치**
   임을 증명했다. 즉 F-1 스윕과 F-3 신규성 증명을 같은 도구로 한다.
