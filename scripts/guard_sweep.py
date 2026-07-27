@@ -26,6 +26,8 @@ Usage:
   python scripts/guard_sweep.py platforms/wordpress/plugins/<slug>
   python scripts/guard_sweep.py <path> --guards can_update_options,verified_request
   python scripts/guard_sweep.py <path> --unauth-only     # nopriv/open entry points
+  python scripts/guard_sweep.py <path> --unauth-only --sensitive   # + does it reach a
+                                                        # credential/hash/backup? (§H-7)
 """
 from __future__ import annotations
 
@@ -44,13 +46,30 @@ except Exception:
 # SECOND element — matching the first one silently mis-resolves every static
 # registration to a class name (seen as HANDLER-NOT-FOUND on
 # ['Moove_Activity_Controller','...'] and ['CFGP_Library','...']).
-_RECEIVER = r"(?:\$this|\$\w+|self|static|__CLASS__|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")"
+# The receiver may be a PROPERTY CHAIN, e.g.
+#   array( $this->integrations->elementor_form_integration, 'ajax_selector' )
+# (siteground-email-marketing, 2026-07-27). Without `(?:->\w+)*` the regex matched
+# "$this" and then demanded a comma, so every chained registration was silently
+# dropped -- the sweep printed "0 entry points scanned" for a plugin with 10 AJAX
+# handlers, which reads as "nothing here" instead of "I could not see it".
+_RECEIVER = (r"(?:\$this(?:->\w+)*|\$\w+(?:->\w+)*|self|static|__CLASS__"
+             r"|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")")
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|['\"](\w+)['\"])"
 )
+# REST routes were invisible to this sweep until 2026-07-27, even though the
+# woo-rede confirmed finding of that same day WAS a REST route
+# (permission_callback => '__return_true'). Parse the registration and the
+# following lines, since the args array is almost always multi-line.
+REST = re.compile(r"register_rest_route\s*\(", re.I)
+REST_CB = re.compile(r"['\"]callback['\"]\s*=>\s*(?:array\s*\(|\[)?\s*"
+                     r"(?:" + _RECEIVER + r"\s*,\s*)?['\"](\w+)['\"]")
+REST_PERM = re.compile(r"['\"]permission_callback['\"]\s*=>\s*(.+?)[,\n]", re.S)
+REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
+
 FUNC = re.compile(r"function\s+(\w+)\s*\(")
 # calls we should follow: $this->foo(, self::foo(, Some_Class::foo(, plain foo(
 CALL = re.compile(r"(?:\$this->|self::|static::|[A-Za-z_][\w\\]*::)?([a-zA-Z_]\w*)\s*\(")
@@ -67,6 +86,31 @@ GUARD_TOKENS = [
     "check_ajax_referer", "check_admin_referer", "wp_verify_nonce",
     "is_user_logged_in", "auth_redirect",
 ]
+
+# --- §H-7: does the handler reach a SENSITIVE OBJECT? -----------------------
+# Patchstack accepts Broken Access Control only when it reaches "significant or
+# sensitive objects - e.g. API keys or secrets (with demonstrated impact),
+# password hashes, or backup / SQL files". An unauthenticated write is not enough.
+# These patterns are a SIGHT, not a verdict: they say "this handler touches
+# something that could qualify, go read it", and the qualifier (demonstrated
+# impact) is always a manual call.
+SENSITIVE_PATTERNS = [
+    # credential-ish option/meta reads: get_option('..._api_key'), get_option("secret_token")...
+    (r"get_(?:site_)?option\s*\(\s*['\"][^'\"]*(?:api[_-]?key|secret|token|password|passwd"
+     r"|_pwd|license[_-]?key|credential|private[_-]?key|access[_-]?key|client[_-]?secret"
+     r"|smtp[_-]?pass|auth[_-]?key)", "credential option"),
+    (r"get_(?:user|post)_meta\s*\([^;]*['\"][^'\"]*(?:api[_-]?key|secret|token|password"
+     r"|private[_-]?key|access[_-]?key)", "credential meta"),
+    # password hashes / auth material
+    (r"\buser_pass\b|\bwp_hash_password\s*\(|\bget_password_reset_key\s*\("
+     r"|\bwp_set_auth_cookie\s*\(", "password/auth material"),
+    # backup / SQL / config files
+    (r"['\"][^'\"]*\.(?:sql|sql\.gz)['\"]|\bwp-config\.php\b"
+     r"|['\"][^'\"]*backup[^'\"]*['\"]", "backup/SQL/config file"),
+    # whole-option dumps: an unauth handler echoing all options leaks whatever is in them
+    (r"\bwp_load_alloptions\s*\(", "all-options dump"),
+]
+SENSITIVE_RE = [(re.compile(p, re.I), label) for p, label in SENSITIVE_PATTERNS]
 
 SKIP_DIRS = {"vendor", "node_modules", "tests", "test", "build", "dist"}
 
@@ -126,6 +170,27 @@ def reaches_guard(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
     return None
 
 
+def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
+    """Return a label for the sensitive object reached from `fn`, else None.
+
+    Same transitive walk as reaches_guard() -- the credential read is usually one
+    or two hops away from the handler (handler -> get_settings() -> get_option)."""
+    if depth < 0 or fn in seen:
+        return None
+    seen.add(fn)
+    for _f, _ln, body in funcs.get(fn, []):
+        for rx, label in SENSITIVE_RE:
+            if rx.search(body):
+                return label
+        for callee in set(CALL.findall(body)):
+            if callee == fn or callee not in funcs:
+                continue
+            hit = reaches_sensitive(callee, funcs, depth - 1, seen)
+            if hit:
+                return f"{callee}() -> {hit}"
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", help="plugin directory")
@@ -134,6 +199,10 @@ def main() -> int:
     ap.add_argument("--depth", type=int, default=3, help="call hops to follow (default 3)")
     ap.add_argument("--unauth-only", action="store_true",
                     help="only report nopriv entry points (unauthenticated reach)")
+    ap.add_argument("--sensitive", action="store_true",
+                    help="also report which entry points reach a sensitive object "
+                         "(API key/secret, password hash, backup/SQL) -- the §H-7 "
+                         "criterion that decides whether a BAC is VDP-eligible")
     a = ap.parse_args()
 
     for g in (x.strip() for x in a.guards.split(",")):
@@ -148,6 +217,7 @@ def main() -> int:
     funcs = index_functions(root)
     guarded: list[tuple[str, str, str]] = []
     open_: list[tuple[str, str, str, int]] = []
+    sensitive_hits: list[tuple[str, str, str, bool]] = []
     seen_hooks = set()
 
     for php in php_files(root):
@@ -155,6 +225,41 @@ def main() -> int:
             text = php.read_text(encoding="utf-8", errors="replace")
         except Exception:
             continue
+
+        # --- REST routes (added 2026-07-27; the woo-rede finding was one) ------
+        for rm in REST.finditer(text):
+            chunk = text[rm.start():rm.start() + 900]     # args array is multi-line
+            cb = REST_CB.search(chunk)
+            perm = REST_PERM.search(chunk)
+            if not cb:
+                continue
+            fn = cb.group(1)
+            ns = REST_NS.search(chunk)
+            route = (ns.group(1).strip() + " " + ns.group(2).strip()) if ns else "?"
+            route = re.sub(r"['\"]", "", route)[:46]
+            perm_txt = (perm.group(1).strip().rstrip(")").strip() if perm else "(none)")
+            is_open = ("__return_true" in perm_txt) or perm_txt == "(none)"
+            hook = f"REST {route}"
+            if (hook, fn) in seen_hooks:
+                continue
+            seen_hooks.add((hook, fn))
+            if a.unauth_only and not is_open:
+                continue
+            if fn not in funcs:
+                open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
+                continue
+            # For REST, permission_callback IS the guard; __return_true means none.
+            hit = None if is_open else f"permission_callback={perm_txt[:40]}"
+            if a.sensitive:
+                s = reaches_sensitive(fn, funcs, a.depth, set())
+                if s:
+                    sensitive_hits.append((hook, fn, s, bool(hit)))
+            if hit:
+                guarded.append((hook, fn, hit))
+            else:
+                f, ln, _b = funcs[fn][0]
+                open_.append((hook, fn, str(f.relative_to(root)), ln))
+
         if "add_action" not in text:
             continue
         for m in REG.finditer(text):
@@ -169,6 +274,9 @@ def main() -> int:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
             hit = reaches_guard(fn, funcs, a.depth, set())
+            sens = reaches_sensitive(fn, funcs, a.depth, set()) if a.sensitive else None
+            if sens:
+                sensitive_hits.append((hook, fn, sens, bool(hit)))
             if hit:
                 guarded.append((hook, fn, hit))
             else:
@@ -182,6 +290,19 @@ def main() -> int:
         print(f"  [OPEN] {hook:<48} {fn:<30} {where}:{ln}")
     if not open_:
         print("  (none)")
+
+    if a.sensitive:
+        unguarded_sens = [s for s in sensitive_hits if not s[3]]
+        print(f"\n# sensitive-object reach (§H-7): {len(sensitive_hits)} entry point(s), "
+              f"{len(unguarded_sens)} of them with NO guard")
+        for hook, fn, label, was_guarded in sorted(sensitive_hits):
+            tag = "guarded" if was_guarded else "*** NO GUARD ***"
+            print(f"  [{tag}] {hook:<44} {fn:<28} reaches: {label}")
+        if not sensitive_hits:
+            print("  (none)")
+        print("# An unguarded entry point reaching a credential/hash/backup is the "
+              "shape Patchstack accepts as BAC.\n# The qualifier 'with demonstrated "
+              "impact' is still a MANUAL call - read it and prove the leak.")
     print("\n# NOTE (G-4): these are hypotheses. Read each body and probe it "
           "dynamically before reporting.")
     return 0
