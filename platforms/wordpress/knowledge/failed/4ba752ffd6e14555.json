@@ -1,0 +1,52 @@
+{
+  "id": "4ba752ffd6e14555",
+  "target": "topic",
+  "version": "1.0.42",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "index.php",
+  "line": 133,
+  "code": "$myposts = $wpdb->get_results($wpdb->prepare(\"SELECT * FROM $wpdb->posts WHERE post_type = 'post' AND post_status = 'publish' AND post_title LIKE '%s'\", '%' . $wpdb->esc_like($s) . '%'));",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -133 +133 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $myposts )   /* never interpolate raw */\n \t\t\t$myposts = $wpdb->get_results($wpdb->prepare(\"SELECT * FROM $wpdb->posts WHERE post_type = 'post' AND post_status = 'publish' AND post_title LIKE '%s'\", '%' . $wpdb->esc_like($s) . '%'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "12622d46c959bf518af9bc2bfd812c090fff053a50189e3b17686a2c1d951a21",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:17:22.584527+00:00",
+  "updated_at": "2026-07-27T13:17:22.584542+00:00",
+  "attempts": 1,
+  "history": []
+}

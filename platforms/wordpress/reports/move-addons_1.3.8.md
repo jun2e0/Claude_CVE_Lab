@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `move-addons` v1.3.8
+
+- Generated: 2026-07-27 13:16:14Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `00baabe890b44c1358897c0da8dd98aed9238f08e641039bc3292227f29a9433`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          move-addons
+Version:         1.3.8
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```
