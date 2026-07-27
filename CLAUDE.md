@@ -102,6 +102,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   docker exec rt_wordpress_wpcli wp plugin activate <slug> --user=1 --allow-root
   ```
   `--user=1`을 붙이는 이유: 활성화 훅에서 `current_user_can('manage_options')`를 보는 플러그인이 있어 CLI 기본(user 0)이면 `{"success":false,...:"You do not have capabilities to manage options"}`로 활성화가 조용히 실패한다(RAEL 사례).
+- **⚠ Claude 의 `Grep` 툴은 `.gitignore` 를 존중한다 → 다운로드한 대상에 대해 "0 matches" 라는 거짓 안심을 준다 (2026-07-27 실측).**
+  `platforms/*/plugins/`·`themes/` 는 gitignore 되어 있으므로 **`Grep` 툴로는 진단 대상 소스가 통째로 안 보인다.**
+  `curl_setopt` 처럼 수백 건 있는 패턴조차 `Found 0 total occurrences across 0 files` 로 돌아온다.
+  ⇒ **다운로드한 플러그인/테마를 훑을 땐 반드시 `Bash` 의 `grep -r`(또는 `rg --no-ignore`)를 쓴다.**
+  KB·스크립트·리포트처럼 추적되는 파일에만 `Grep` 툴을 쓴다. 2,253개 트리 전체 스윕은 `grep -r` 로도
+  2분을 넘기니 백그라운드로 돌릴 것.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
 - **제3자 인프라를 건드리지 않고 아웃바운드를 검증하는 법 (R52):** 플러그인이 벤더 릴레이/PayPal/Stripe로 `wp_remote_post` 하는 흐름은 **`pre_http_request` 필터를 거는 임시 mu-plugin**으로 가로채 요청 본문만 로컬 파일에 기록하고 가짜 200을 돌려준다. 그러면 "무엇을 보내려 했는가"를 실증하면서도 타인의 운영 시스템에는 **한 번도 접속하지 않는다**. 검증 후 mu-plugin과 로그는 반드시 삭제.
 
