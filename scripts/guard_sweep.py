@@ -177,6 +177,31 @@ def reaches_guard(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
     return None
 
 
+# Custom auth helpers that do NOT use a WordPress primitive are invisible to
+# GUARD_TOKENS by construction: coschedule's valid_token() compares $this->token
+# === $token, wp-malware-removal's verify_wpmr_nonce() checks its own handshake
+# array. Both were reported "NO GUARD" and both are fine. G-4 says to find the
+# wrapper first and pass --guards; in practice (three misses in one round) that
+# step gets skipped, so surface the candidates automatically instead.
+GUARDISH = re.compile(r"(?:valid|verify|check|auth|permission|allow|can_|nonce|token)", re.I)
+
+
+def guardish_calls(fn: str, funcs: dict, depth: int, seen: set) -> list[str]:
+    """Names called from `fn` that LOOK like the plugin's own auth helper."""
+    if depth < 0 or fn in seen:
+        return []
+    seen.add(fn)
+    out = []
+    for _f, _ln, body in funcs.get(fn, []):
+        for callee in set(CALL.findall(body)):
+            if callee == fn or callee in GUARD_TOKENS or callee not in funcs:
+                continue
+            if GUARDISH.search(callee):
+                out.append(callee)
+            out.extend(guardish_calls(callee, funcs, depth - 1, seen))
+    return out
+
+
 def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
     """Return a label for the sensitive object reached from `fn`, else None.
 
@@ -297,6 +322,19 @@ def main() -> int:
         print(f"  [OPEN] {hook:<48} {fn:<30} {where}:{ln}")
     if not open_:
         print("  (none)")
+
+    # G-4 assist: name the plugin's own auth helpers instead of waiting to be asked.
+    suspects: dict[str, set] = {}
+    for hook, fn, _w, _l in open_:
+        for c in set(guardish_calls(fn, funcs, a.depth, set())):
+            suspects.setdefault(c, set()).add(fn)
+    if suspects:
+        print("\n# ⚠ G-4: these OPEN handlers call functions that look like the plugin's OWN")
+        print("#   auth helper. A custom check that uses no WordPress primitive is invisible")
+        print("#   to GUARD_TOKENS, so 'NO GUARD' above may be wrong. Read them, then re-run")
+        print(f"#   with --guards {','.join(sorted(suspects))}")
+        for c, fns in sorted(suspects.items()):
+            print(f"     {c:<32} called by: {', '.join(sorted(fns))[:70]}")
 
     if a.sensitive:
         unguarded_sens = [s for s in sensitive_hits if not s[3]]
