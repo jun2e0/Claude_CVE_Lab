@@ -65,10 +65,52 @@ CATEGORIES = [
 
 
 def already_have() -> set[str]:
-    """Slugs already downloaded or recorded, to avoid re-scanning."""
+    """Slugs already downloaded or recorded, to avoid re-scanning.
+
+    Measured 2026-07-27: this cost 104s, of which kb.load_failed() alone was 103s
+    for 13,580 shard files - and all we want from those records is one field,
+    `target`. That full parse happened on EVERY round.
+
+    So the slug set is cached and keyed on the KB's shape: the record COUNT plus
+    the newest mtime in each shard directory. Adding, touching or removing any
+    record changes the key and the cache is rebuilt, so a stale entry can never
+    cause an already-scanned plugin to be picked again - which is the only thing
+    that would actually matter here.
+    """
     have = {p.name for p in config.PLUGINS_DIR.iterdir() if p.is_dir()}
-    have |= {e.get("target") for e in kb.load_findings() + kb.load_failed()}
-    return have
+
+    dirs = [config.KNOWLEDGE_DIR / "findings", config.KNOWLEDGE_DIR / "failed"]
+    key_parts, files = [], []
+    for d in dirs:
+        fs = list(d.glob("*.json")) if d.is_dir() else []
+        files.append(fs)
+        newest = max((f.stat().st_mtime for f in fs), default=0.0)
+        key_parts.append(f"{d.name}:{len(fs)}:{newest:.0f}")
+    key = "|".join(key_parts)
+
+    cp = config.WORKSPACE / ".cache" / "directory" / "scanned_slugs.json"
+    if cp.exists():
+        try:
+            blob = json.loads(cp.read_text(encoding="utf-8"))
+            if blob.get("key") == key:
+                return have | set(blob["slugs"])
+        except Exception as e:  # noqa: BLE001
+            print(f"# warn: slug cache unreadable ({e}); rebuilding", file=sys.stderr)
+
+    t0 = time.time()
+    slugs = set()
+    for fs in files:
+        for f in fs:
+            try:
+                slugs.add(json.loads(f.read_text(encoding="utf-8")).get("target"))
+            except Exception:  # noqa: BLE001, S112
+                continue
+    slugs.discard(None)
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    cp.write_text(json.dumps({"key": key, "slugs": sorted(slugs)}), encoding="utf-8")
+    print(f"# scanned-slug set rebuilt from {sum(len(f) for f in files)} KB records "
+          f"in {time.time()-t0:.0f}s -> cached", file=sys.stderr)
+    return have | slugs
 
 
 def _consider(p: dict, cat: str, seen: dict, skip: set, mn: int, mx: int) -> None:
