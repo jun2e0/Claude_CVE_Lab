@@ -40,5 +40,12 @@ print(f"\nDONE dirs scanned, php files={files}")
 print(f"files containing CURLOPT_URL      : {any_url}")
 print(f"  of those, 'CURLOPT_URL, $var'   : {varform}")
 print(f"  of those, also a request source : {both}")
+# Write EVERY hit to a file - printing only the first 40 (as this did) means the
+# operator silently loses the rest, which is the same class of problem as the
+# timeout that produced the false "0 hits" this script was written to replace.
+out = Path(".cache") / "backlog_curl_hits.txt"
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_text("\n".join(hits), encoding="utf-8")
+print(f"all {len(hits)} hit paths written to {out}")
 for h in hits[:40]:
     print("   ", h)
