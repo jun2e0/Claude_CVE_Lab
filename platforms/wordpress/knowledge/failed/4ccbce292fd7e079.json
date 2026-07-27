@@ -1,0 +1,53 @@
+{
+  "id": "4ccbce292fd7e079",
+  "target": "epayco-gateway",
+  "version": "8.4.6",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "classes/class-wc-gateway-epayco.php",
+  "line": 830,
+  "code": "$responseDataDetail = wp_remote_get('https://cms.epayco.co/transaction/'. $jsonNewData['ePaycoID']);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/classes/class-wc-gateway-epayco.php\n+++ b/classes/class-wc-gateway-epayco.php\n@@ -830 +830 @@\n+// FIX: wp_http_validate_url( $responseDataDetail ) + host allowlist before the request\n $responseDataDetail = wp_remote_get('https://cms.epayco.co/transaction/'. $jsonNewData['ePaycoID']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f75176cab7805e5701f68bb666570d26f99c2eb49b439bf7f514207fc8b43cbf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:47:22.088414+00:00",
+  "updated_at": "2026-07-27T06:47:22.088425+00:00",
+  "attempts": 1,
+  "history": []
+}

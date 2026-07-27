@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `streamcast` v2.4.4
 
-- Generated: 2026-07-26 06:27:39Z
+- Generated: 2026-07-27 06:48:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `c53e66e436ce531589135014e51006fd4a89ae385c3095c946867a3d38657687`
+- Plugin SHA256: `dfd08c3e8d0106e17c09bfab3b94767a46faed53fb149aa6f44cda61e37fcd43`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
