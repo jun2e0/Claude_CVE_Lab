@@ -1,0 +1,60 @@
+{
+  "id": "e0715b28d0cd6c77",
+  "target": "buddypress",
+  "version": "14.5.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bp-members/classes/class-bp-signup.php",
+  "line": 392,
+  "code": "$paged_signup_ids = $wpdb->get_col( $paged_signups_sql );",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $args)]: taint reaches wpdb->get_col",
+  "diff": "--- a/bp-members/classes/class-bp-signup.php\n+++ b/bp-members/classes/class-bp-signup.php\n@@ -392 +392 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $paged_signup_ids )   /* never interpolate raw */\n $paged_signup_ids = $wpdb->get_col( $paged_signups_sql );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $args)]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5c8c7f3981078130f46d2664ac80768327ff0886611455efbb4120f9fe58c408",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T02:50:11.164719+00:00",
+  "updated_at": "2026-07-27T03:10:26.413593+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:10:26.413593+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BuddyPress mature code (v14.5.0); mutating flow gated by bp_current_user_can/permission callback + WP nonce."
+    }
+  ],
+  "manual_review": "BuddyPress mature code (v14.5.0); mutating flow gated by bp_current_user_can/permission callback + WP nonce."
+}

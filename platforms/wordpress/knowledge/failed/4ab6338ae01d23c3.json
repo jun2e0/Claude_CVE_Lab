@@ -1,0 +1,60 @@
+{
+  "id": "4ab6338ae01d23c3",
+  "target": "buddypress",
+  "version": "14.5.0",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "bp-groups/bp-groups-functions.php",
+  "line": 198,
+  "code": "extract( $args, EXTR_SKIP );",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $args)]: taint reaches extract",
+  "diff": "--- a/bp-groups/bp-groups-functions.php\n+++ b/bp-groups/bp-groups-functions.php\n@@ -198 +198 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $args ) + allowlist\n extract( $args, EXTR_SKIP );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $args)]: taint reaches extract"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5c8c7f3981078130f46d2664ac80768327ff0886611455efbb4120f9fe58c408",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T02:50:11.131458+00:00",
+  "updated_at": "2026-07-27T03:09:54.408831+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:09:54.408831+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BuddyPress mature code (v14.5.0); mutating flow gated by bp_current_user_can/permission callback + WP nonce."
+    }
+  ],
+  "manual_review": "BuddyPress mature code (v14.5.0); mutating flow gated by bp_current_user_can/permission callback + WP nonce."
+}

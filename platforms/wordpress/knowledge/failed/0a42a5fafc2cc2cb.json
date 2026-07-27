@@ -1,0 +1,61 @@
+{
+  "id": "0a42a5fafc2cc2cb",
+  "target": "buddypress",
+  "version": "14.5.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bp-blogs/classes/class-bp-rest-blogs-endpoint.php",
+  "line": 95,
+  "code": "'include_blog_ids' => $request->get_param( 'include' ),",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/bp-blogs/classes/class-bp-rest-blogs-endpoint.php\n+++ b/bp-blogs/classes/class-bp-rest-blogs-endpoint.php\n@@ -95 +95 @@\n+\t\t\t// FIX: use an allowlist; validate_file($request) and restrict to a known base dir\n \t\t\t'include_blog_ids' => $request->get_param( 'include' ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5c8c7f3981078130f46d2664ac80768327ff0886611455efbb4120f9fe58c408",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T02:50:10.698434+00:00",
+  "updated_at": "2026-07-27T03:09:38.961758+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T03:09:38.961758+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BuddyPress REST endpoint — 'include' parameter is array-of-ids passed to WP_Query, not PHP include/require statement (engine sink mis-classification)."
+    }
+  ],
+  "manual_review": "BuddyPress REST endpoint — 'include' parameter is array-of-ids passed to WP_Query, not PHP include/require statement (engine sink mis-classification)."
+}

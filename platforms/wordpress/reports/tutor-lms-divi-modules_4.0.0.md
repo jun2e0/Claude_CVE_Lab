@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `tutor-lms-divi-modules` v4.0.0
 
-- Generated: 2026-07-25 02:18:04Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-07-27 02:52:51Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `be2904fe85ca6ac75cd0c45d3564b5e8f4881bdcfb17f62327d39262bb1fa427`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
