@@ -1,0 +1,62 @@
+{
+  "id": "9bf79b823f2d2553",
+  "target": "hfd-epost-integration",
+  "version": "2.21",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:sync_order -> Hfd\\Woocommerce\\Helper\\Hfd::sendOrders(arbitrary order_id) -> HFD shipping API",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class/Admin.php",
+  "line": 504,
+  "code": "public function syncOrderToHfd() { $orderId = isset($_GET['order_id']) ? sanitize_text_field($_GET['order_id']) : null; ... $hfdHelper->sendOrders(array($orderId)); ... }",
+  "source": "$_GET['order_id']",
+  "sink": "authed-ajax:sync_order -> Hfd\\Woocommerce\\Helper\\Hfd::sendOrders(arbitrary order_id) -> HFD shipping API",
+  "guards": [],
+  "engines": [
+    "manual_engine1",
+    "guard_sweep",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Admin.php:37 registers add_action('wp_ajax_sync_order', [$this,'syncOrderToHfd']) and Admin::init() is wired unconditionally from App::registerHook() on plugins_loaded, so the action exists for EVERY logged-in user. syncOrderToHfd() (:504) has no check_ajax_referer, no wp_verify_nonce and no current_user_can; it takes $_GET['order_id'] with no ownership check and hands it to Hfd::sendOrders(), which pushes that order to the merchant's HFD (Israeli courier) account over the stored bearer token and then writes hfd_sync_flag / hfd_ship_number / hfd_rand_number meta plus an order note back onto the order. A Subscriber can therefore (a) make the store transmit ANY customer's shipping name, street, city, phone and e-mail to a third party, (b) create shipments at the merchant's expense, and (c) pollute arbitrary orders' meta and notes. The sibling handler wp_ajax_hfd_epost_cancel_shipment (:55) has the same missing capability check but is nonce-gated, and the nonce (localized in registerStyle() on admin_enqueue_scripts) was measurably NOT delivered to a Subscriber on any admin screen they can load, so only sync_order is exploitable from a low privilege level.",
+  "diff": "--- a/class/Admin.php\n+++ b/class/Admin.php\n@@ syncOrderToHfd()\n public function syncOrderToHfd()\n {\n+\tif ( ! current_user_can( 'edit_shop_orders' ) ) {\n+\t\twp_die( -1, 403 );\n+\t}\n+\tcheck_admin_referer( 'hfd_sync_order' );\n-\t$orderId = isset( $_GET['order_id'] ) ? sanitize_text_field( $_GET['order_id'] ) : null;\n+\t$orderId = isset( $_GET['order_id'] ) ? absint( $_GET['order_id'] ) : 0;\n@@ registerHfdActions() (link builder)\n+\t// and emit the link with wp_nonce_url( ..., 'hfd_sync_order' )\n",
+  "verification": [
+    {
+      "method": "manual_code_review",
+      "result": "hit",
+      "detail": "registration Admin.php:37 (wp_ajax_ only, no nopriv); handler :504 has zero guards; Admin::init() reached from App::registerHook() -> add_action('plugins_loaded','initAdmin') with no capability condition. guard_sweep.py also listed it as [OPEN]."
+    },
+    {
+      "method": "engine3_dynamic_lowpriv_probe",
+      "result": "confirmed",
+      "detail": "Three actors against /wp-admin/admin-ajax.php. (A) baseline nonexistent action with the subscriber cookie -> HTTP 400 '0'. (B) logged out, action=sync_order -> HTTP 400 '0' (no nopriv registration). (C) Subscriber 'rtsub_hfd' (no nonce sent) -> HTTP 302 to edit.php?post_type=shop_order&sync_to_hfd=1, i.e. the handler ran to its final wp_redirect. State proof for a non-HFD order: wp-content/uploads/sessions/sync_to_hfd_<subscriber session token> was created containing the serialized sendOrders() result."
+    },
+    {
+      "method": "engine3_third_party_safe_interception",
+      "result": "confirmed",
+      "detail": "Seeded order 189 with a flat_rate shipping item and betanet_epost_hfd_shipping_method = [flat_rate, epost] so validateShippingMethod() passes. A temporary mu-plugin hooked pre_http_request to block ALL outbound traffic and log it, so api.hfd.co.il was never contacted. The Subscriber's request produced: POST https://api.hfd.co.il/rest/v2/shipments/create with Authorization: Bearer <merchant token> and body containing nameTo=Victim2 Shopper, streetName=77 Private Road, cityName=Busan, telFirst=010-9999-8888, email=victim2@example.test, referenceNum1=189. Order 189 then gained hfd_sync_flag='2' and the order note 'Sync HFD fail, ship_create_error: ...'. Stated honestly: the success branch (hfd_ship_number/hfd_rand_number) was NOT reached because the stub did not mimic HFD's real success payload - the measured impact is the outbound PII transmission plus the meta/note write, not a completed shipment."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "broken_access_control",
+    "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=sync_order&order_id=<any>",
+    "evidence": "Subscriber (no nonce, no capability) forced transmission of another customer's name/address/phone/email to the HFD courier API and wrote hfd_sync_flag + an order note on order 189",
+    "baseline": "nonexistent action -> 400 '0'; logged out -> 400 '0'",
+    "preconditions": "plugin configured with betanet_epost_hfd_auth_token and the order using one of the configured HFD shipping methods; no precondition at all for the handler executing",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N = 5.4; floor 4.3 (CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N) if a scorer declines to count disclosure-to-a-third-party as C:L"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-engine1-2026-07-27",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-27T14:04:52.851586+00:00",
+  "updated_at": "2026-07-27T14:04:52.851604+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,52 @@
+{
+  "id": "e3826aa37176df1c",
+  "target": "hfd-epost-integration",
+  "version": "2.21",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:hfd_epost_cancel_shipment",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class/Admin.php",
+  "line": 55,
+  "code": "wp_ajax_hfd_epost_cancel_shipment -> epostCancelEpostShipment()",
+  "source": "",
+  "sink": "authed-ajax:hfd_epost_cancel_shipment",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax epostCancelEpostShipment() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax epostCancelEpostShipment() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "161a9253805880f9a91a5b0859b3db3039085d36e67424ef1dbfd5502bbad939",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T13:19:22.878965+00:00",
+  "updated_at": "2026-07-27T14:05:24.441471+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T14:05:24.441504+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read+probed] epostCancelEpostShipment() (:59) has NO current_user_can, and its is_admin() check is a no-op on admin-ajax.php, but it does require wp_verify_nonce($_POST['_ajax_nonce'],'cancel_shipment'). That nonce is minted in registerStyle() (:281) and localized as hfd_admin_obj. Measured with a real Subscriber session: hfd_admin_obj is ABSENT from both /wp-admin/index.php and /wp-admin/profile.php (the only admin screens a Subscriber can load), while it IS present for the administrator on profile.php - so a low-privilege user cannot obtain the token here. Not reproducible as a privilege boundary crossing. NOTE: the sibling wp_ajax_sync_order in the same file has no nonce at all and IS confirmed exploitable - recorded separately as KB 9bf79b823f2d2553."
+    }
+  ],
+  "manual_review": "[read+probed] epostCancelEpostShipment() (:59) has NO current_user_can, and its is_admin() check is a no-op on admin-ajax.php, but it does require wp_verify_nonce($_POST['_ajax_nonce'],'cancel_shipment'). That nonce is minted in registerStyle() (:281) and localized as hfd_admin_obj. Measured with a real Subscriber session: hfd_admin_obj is ABSENT from both /wp-admin/index.php and /wp-admin/profile.php (the only admin screens a Subscriber can load), while it IS present for the administrator on profile.php - so a low-privilege user cannot obtain the token here. Not reproducible as a privilege boundary crossing. NOTE: the sibling wp_ajax_sync_order in the same file has no nonce at all and IS confirmed exploitable - recorded separately as KB 9bf79b823f2d2553."
+}
