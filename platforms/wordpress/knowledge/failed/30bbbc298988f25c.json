@@ -1,0 +1,60 @@
+{
+  "id": "30bbbc298988f25c",
+  "target": "epayco-gateway",
+  "version": "8.4.6",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/class-wc-gateway-epayco.php",
+  "line": 1201,
+  "code": "setcookie($publicKey, $cookie_value, time() + (60 * 14), \"/\");",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/classes/class-wc-gateway-epayco.php\n+++ b/classes/class-wc-gateway-epayco.php\n@@ -1201 +1201 @@\n+// FIX: strip CR/LF and sanitize before header( $publicKey )\n setcookie($publicKey, $cookie_value, time() + (60 * 14), \"/\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f75176cab7805e5701f68bb666570d26f99c2eb49b439bf7f514207fc8b43cbf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:47:22.099084+00:00",
+  "updated_at": "2026-07-27T06:59:16.451836+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:59:16.451850+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "setcookie($publicKey, $cookie_value, ...) - PHP url-encodes cookie values, so CR/LF cannot inject a header. $publicKey is the merchant's configured gateway key, not request input."
+    }
+  ],
+  "manual_review": "setcookie($publicKey, $cookie_value, ...) - PHP url-encodes cookie values, so CR/LF cannot inject a header. $publicKey is the merchant's configured gateway key, not request input."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "2c3f39d4bd9e37cf",
+  "target": "jc-importer",
+  "version": "2.14.22",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class/Common/Rest/RestManager.php",
+  "line": 1592,
+  "code": "header('Content-disposition: attachment; filename=\"ImportWP-exporter-' . $exporter_id . '-' . date('Y-m-d') . '.json\"');",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/class/Common/Rest/RestManager.php\n+++ b/class/Common/Rest/RestManager.php\n@@ -1592 +1592 @@\n+        // FIX: strip CR/LF and sanitize before header( $exporter_id )\n         header('Content-disposition: attachment; filename=\"ImportWP-exporter-' . $exporter_id . '-' . date('Y-m-d') . '.json\"');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4107667dd9f83611449888ac0160f043267d81d34fb9d95c36c3838b8a4031d8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:46:33.734727+00:00",
+  "updated_at": "2026-07-27T06:59:14.603057+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:59:14.603070+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST importer/exporter. The 'include' hit is an array VALUE in a whitelist check (in_array($update['type'], ['include',...])) - G-3. file_get_contents/unlink operate on $upload['dest'], a path the plugin itself produced from wp_handle_upload. The SQL line interpolates the IWP_PO... constant, not request input, and header() carries an internally built Content-Disposition. guard_sweep: 31/31 entry points guarded."
+    }
+  ],
+  "manual_review": "REST importer/exporter. The 'include' hit is an array VALUE in a whitelist check (in_array($update['type'], ['include',...])) - G-3. file_get_contents/unlink operate on $upload['dest'], a path the plugin itself produced from wp_handle_upload. The SQL line interpolates the IWP_PO... constant, not request input, and header() carries an internally built Content-Disposition. guard_sweep: 31/31 entry points guarded."
+}

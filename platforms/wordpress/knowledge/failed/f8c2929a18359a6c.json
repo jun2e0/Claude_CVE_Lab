@@ -1,0 +1,52 @@
+{
+  "id": "f8c2929a18359a6c",
+  "target": "goftino",
+  "version": "1.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-admin-post:wp_save_goftino",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "goftino.php",
+  "line": 37,
+  "code": "wp_save_goftino -> wp_save_goftino()",
+  "source": "",
+  "sink": "unauth-admin-post:wp_save_goftino",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-admin-post handler wp_save_goftino() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['goftino_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-admin-post handler wp_save_goftino() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['goftino_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a323674d503f0641d0d218854dc6c5c1a6e127e01d0c81136dca61f4b9244851",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:44:01.519796+00:00",
+  "updated_at": "2026-07-27T06:59:53.606169+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:59:53.606195+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin_post_nopriv_wp_save_goftino is registered, but the handler requires wp_verify_nonce($_POST['_wpnonce'], 'goftino_nonce' . get_current_user_id()). An unauthenticated caller is user 0, so it needs a nonce for action 'goftino_nonce0' - and the only place a nonce is minted is setting.php:58, on a manage_options screen, where it is bound to the ADMIN's id ('goftino_nonce<adminID>'). No 'goftino_nonce0' is ever emitted, so the nopriv registration is pointless rather than exploitable (G-2 procedure: grep the nonce action to its mint site)."
+    }
+  ],
+  "manual_review": "admin_post_nopriv_wp_save_goftino is registered, but the handler requires wp_verify_nonce($_POST['_wpnonce'], 'goftino_nonce' . get_current_user_id()). An unauthenticated caller is user 0, so it needs a nonce for action 'goftino_nonce0' - and the only place a nonce is minted is setting.php:58, on a manage_options screen, where it is bound to the ADMIN's id ('goftino_nonce<adminID>'). No 'goftino_nonce0' is ever emitted, so the nopriv registration is pointless rather than exploitable (G-2 procedure: grep the nonce action to its mint site)."
+}

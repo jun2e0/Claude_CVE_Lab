@@ -1,0 +1,60 @@
+{
+  "id": "9a10ceab90de7d2c",
+  "target": "responsive-filterable-portfolio",
+  "version": "1.0.28",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "wp-best-portfolio.php",
+  "line": 2005,
+  "code": "$wpdb->query($query);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-best-portfolio.php\n+++ b/wp-best-portfolio.php\n@@ -2005 +2005 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n $wpdb->query($query);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "62a56ffad2a8284d7a97a1df31cfb019c6120368deacdf983720439ade7d8075",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:39:36.279832+00:00",
+  "updated_at": "2026-07-27T06:59:36.599605+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:59:36.599620+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All six traced to source and all safe. The unquoted contexts that H-2 says matter are each neutralised: 'order by $order_by $order_pos' is preceded by sanitize_sql_orderby() at :1335-1336 (WordPress's own validator, returns false on anything but a column+direction); 'limit $offset, $rows_per_page' uses $rows_per_page = 15 (literal) and $current = (int)... at :1429, so $offset is arithmetic on ints; every 'WHERE id=$x' uses intval() or (int) (:2133, :3294, :3372). The one quoted context ('like %$search_term%') applies esc_sql() at :1325. The admin screens are also gated on custom caps rfp_filterablel_portfolio_settings / _view_media (:783-785)."
+    }
+  ],
+  "manual_review": "All six traced to source and all safe. The unquoted contexts that H-2 says matter are each neutralised: 'order by $order_by $order_pos' is preceded by sanitize_sql_orderby() at :1335-1336 (WordPress's own validator, returns false on anything but a column+direction); 'limit $offset, $rows_per_page' uses $rows_per_page = 15 (literal) and $current = (int)... at :1429, so $offset is arithmetic on ints; every 'WHERE id=$x' uses intval() or (int) (:2133, :3294, :3372). The one quoted context ('like %$search_term%') applies esc_sql() at :1325. The admin screens are also gated on custom caps rfp_filterablel_portfolio_settings / _view_media (:783-785)."
+}

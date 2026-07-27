@@ -1,0 +1,65 @@
+{
+  "id": "f5d9d7a4aa8c52ea",
+  "target": "pos-entegrator",
+  "version": "3.8.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "hooks/class-gpos-ajax.php",
+  "line": 189,
+  "code": "$response = call_user_func( $action, $request );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/hooks/class-gpos-ajax.php\n+++ b/hooks/class-gpos-ajax.php\n@@ -189 +189 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $response ) + allowlist\n \t\t\t\t$response = call_user_func( $action, $request );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "45802cddb9056ba04a0bfb69ec95868c599039dd2bb463fdd653c132cfc64998",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T06:43:25.603944+00:00",
+  "updated_at": "2026-07-27T06:59:52.712519+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T06:59:52.712533+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-3: call_user_func($action, $request) where $action = $all_endpoints[$next_action] ?? null - the callback is looked up in a server-side endpoint map (endpoints + nopriv_endpoints + saved_card_endpoints), so only registered handlers are reachable; $next_action is only an array key. The other call_user_func resolves a payment-gateway class method from plugin config."
+    }
+  ],
+  "manual_review": "G-3: call_user_func($action, $request) where $action = $all_endpoints[$next_action] ?? null - the callback is looked up in a server-side endpoint map (endpoints + nopriv_endpoints + saved_card_endpoints), so only registered handlers are reachable; $next_action is only an array key. The other call_user_func resolves a payment-gateway class method from plugin config."
+}
