@@ -110,6 +110,33 @@ poc/
     - **컴포넌트를 mVDP 등록 플러그인으로 바꿔도 활성화되지 않는다**(`aryo-activity-log` 로 검증). 즉 이 공개 폼은 **바운티 전용**이다.
     - ⚠ **"Custom role" 로 우회하지 말 것** — Patchstack 은 "custom roles whose capabilities exceed those of a Subscriber or Customer" 를 명시 리젝하며, Contributor 는 `edit_posts` 를 가져 Subscriber 를 초과한다.
   - **⇒ Contributor 이상 건은 이 폼으로 Patchstack 에 제출 자체가 불가능하다 → WPScan 행.** 스코프 문서에는 "The contributor role remains in scope for **mVDP** submissions" 예외가 있지만, 그 경로는 이 공개 폼이 아니다(벤더 자체 VDP 페이지나 로그인 후 app.patchstack.com 으로 추정 — **미확인**). mVDP 등록 여부는 `patchstack.com/database/vdp` 검색으로 확인(1,180개). 실제 판정 예: `wpematico` Contributor SSRF(라운드22) → 폼에서 Contributor 선택 불가 + 디렉터리 미등록 → **WPScan**.
+  - **📌 원문 (사용자가 제공한 캐노니컬 목록, 2026-07-27). 아래 한글 요약은 이 원문에서 파생된 것이니
+    충돌하면 원문이 우선이다. 의역 표류를 막으려고 그대로 보존한다:**
+    ```
+    Accepted vulnerability types
+
+    * SQL injection
+    * Arbitrary file upload, deletion, or download — Must provide full control over the path and extension.
+    * Remote / Arbitrary Code Execution
+    * PHP Object Injection
+    * Arbitrary settings change — Must involve WordPress options or settings with significant impact on the site.
+    * Privilege escalation — Must lead to contributor access or higher.
+    * Local file inclusion or remote file inclusion — Must provide full control over the path and extension.
+    * Broken access control — Must result in access to significant or sensitive objects — e.g. API keys or
+      secrets (with demonstrated impact), password hashes, or backup / SQL files.
+    * IDOR — Must lead to significant security impact. PII leakage alone, or interactions with attachments,
+      tickets, events, orders, or appointments, are only processed for software in the mVDP scope.
+    * CSRF — Must result in one of the accepted write-related actions listed above.
+    * Cross-Site Scripting (XSS) — Accepted only as site-wide stored XSS or reflected XSS with JavaScript
+      execution. Contributor-level stored XSS, HTML-only injection, and reflected XSS that involves nonces
+      are out of scope.
+    * Denial of Service (DoS) — Must crash or deface the entire site, be demonstrable on any environment,
+      and not depend on excessive user input volume or expected functionality.
+    ```
+    - ⚠ **SSRF 는 이 목록에 아예 없다.** (별도로 "blind SSRF" 는 명시적 리젝 항목에 있다.) 즉 SSRF 는
+      Patchstack **바운티 대상이 아니며** 나오면 WPScan 행이다. 계속 사냥하되(§H) venue 를 헷갈리지 말 것.
+    - ⚠ 기존 한글 요약이 **DoS 조건 두 개를 빠뜨리고 있었다** → 원문대로: "**어떤 환경에서도 재현 가능**"
+      하고 "**과도한 입력량이나 정상 기능에 의존하지 않을 것**".
   - **받는 타입 + 조건(하나라도 충족):** SQLi · 임의 파일 업로드/삭제/다운로드(**경로+확장자 완전제어**) · RCE · PHP Object Injection · 설정변경(**사이트에 유의미한 영향**) · 권한상승(**최소 Contributor 획득**) · LFI/RFI(**경로+확장자 완전제어**) · **BAC(민감객체 접근 — API키/시크릿/비번해시/백업·SQL, 임팩트 입증)** · **IDOR(유의미한 보안영향;** ⚠ **명시적 제외: 단순 PII 단독 · 첨부/티켓/이벤트/주문(order)/예약과의 상호작용 → 바운티 불가, mVDP 만.** 2026-07-26 R50 에서 내가 이 줄을 안 보고 wp-helper-lite 미인증 주문취소/결제확인위조 건의 submit.md 에 'Patchstack 시도 가능'이라 잘못 적었다가 사용자 지적으로 정정 — **venue 를 쓰기 전에 반드시 이 줄을 다시 읽을 것.** 그리고 **막혔다고 다른 타입으로 갈아끼우지 말 것**: BAC 는 *민감객체*(API키/시크릿/비번해시/백업) 요구, Settings Change 는 *WP 옵션/설정* 요구, DoS 는 *사이트 전체 크래시/디페이스* 요구 — 주문 상태 조작은 어디에도 정직하게 안 맞고 리뷰어가 IDOR-on-orders 로 재분류해 리젝한다. → **WPScan 행**) · **CSRF(위 accepted write 액션 중 하나로 이어져야)** · **XSS(사이트 전역 stored 또는 JS실행 reflected만; contributor-level·HTML-only·nonce끼는 reflected 리젝)** · DoS(전체 사이트 크래시/디페이스).
   - **명시적 리젝(중요):** contributor-level stored XSS / **비민감 객체 BAC** / accepted write 로 안 이어지는 CSRF / **admin-notice dismiss 만 하는 CSRF·access-control** / multi-step CSRF / Contributor 미만 권한상승 / 유의미영향 없는 설정변경 / open redirect(원천 제외) / blind SSRF / race condition(<7.1) / AC:H 필요건.
   - **설치수:** **1,000 미만이면 CVSS 8.5+ 아니면 mVDP만.**

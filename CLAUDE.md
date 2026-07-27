@@ -38,6 +38,17 @@ BAC/IDOR 는 계속 보되(자동화가 가장 못 보는 영역) **그것만 �
 **미디어 사이드로드 업로드 경로**(`wp_handle_sideload`/`media_handle_*`/`wp_upload_bits`/`download_url`)를 추가했다.
 라운드 요약엔 다섯 클래스 커버리지를 한 줄씩 남긴다("후보 0" 과 "안 봄" 은 다른 말이다).
 
+**⭐ VDP 수용 타입 목록을 사냥 조준선으로 쓴다 (사용자 지시 2026-07-27).** 사용자가 Patchstack 수용
+타입 캐노니컬 목록을 주며 "이 취약점들에 대해 더 정밀하게 진단해 달라"고 했다. 원문은
+[POC_FORMAT.md](POC_FORMAT.md) §3-3 에 그대로 보존, **정독 중 무엇을 확인해야 자격을 얻는지**는
+[DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) **§H-7**. 요점 셋:
+- **조건 없는 타입 = 최고 조준선: SQLi · RCE · PHP Object Injection.**
+- **조건이 붙은 타입은 그 조건까지 확인해야 자격이 생긴다** — 업로드/LFI 는 **경로+확장자 완전제어**,
+  BAC 는 **API키·시크릿·비번해시·백업 도달**, 권한상승은 **Contributor 이상**, XSS 는 **사이트 전역
+  stored 또는 JS 실행 reflected**(nonce 끼면 탈락).
+- **SSRF 는 수용 목록에 없다** — 계속 사냥하되 나오면 WPScan 행이다. 자격 미달이어도 **확정건은 그대로
+  보고·기록한다**(자격은 venue 판단이지 취약점 판정이 아니다). 부풀려 끼워맞추지 말 것.
+
 ```bash
 # 로컬 Docker WordPress 대상 기동 (최초 1회)
 docker compose -f platforms/wordpress/target/docker-compose.yml up -d
