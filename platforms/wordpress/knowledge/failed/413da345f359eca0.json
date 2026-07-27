@@ -1,0 +1,52 @@
+{
+  "id": "413da345f359eca0",
+  "target": "wp-easycart",
+  "version": "5.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/inc/wp_easycart_admin_products.php",
+  "line": 3710,
+  "code": "$possible_match = $wpdb->get_row( $wpdb->prepare( 'SELECT ec_product.model_number FROM ec_product WHERE ec_product.model_number = %s AND ec_product.product_id != %d', sanitize_text_field( wp_unslash( $_POST['model_number'] ) ), (int) $_POST['product_id'] ) );",
+  "source": "$_POST",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/inc/wp_easycart_admin_products.php\n+++ b/admin/inc/wp_easycart_admin_products.php\n@@ -3710 +3710 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $possible_match )   /* never interpolate raw */\n \t\t$possible_match = $wpdb->get_row( $wpdb->prepare( 'SELECT ec_product.model_number FROM ec_product WHERE ec_product.model_number = %s AND ec_product.product_id != %d', sanitize_text_field( wp_unslash( $_POST['model_number'] ) ), (int) $_POST['product_id'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2318f50ee4ed1c6284fd3854d73b3fd07a1f84aeec01b2b6d49ca79a6871d898",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:55:09.761809+00:00",
+  "updated_at": "2026-07-27T11:55:09.761825+00:00",
+  "attempts": 1,
+  "history": []
+}

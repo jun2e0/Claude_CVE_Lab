@@ -1,0 +1,71 @@
+{
+  "id": "518df648ac6dd1b2",
+  "target": "appmysite",
+  "version": "3.15.3",
+  "vuln_class": "broken_access_control",
+  "finding": "wp_ajax_save_ams_license_key has no nonce and no capability check, so any authenticated user down to Subscriber can write the AMS_LICENSE_KEY / AMS_LICENSE_STATUS constants into wp-config.php. The stored value is later echoed unescaped into an admin-page input attribute, turning the write into stored XSS that executes in an administrator's session.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-ams-admin-functions.php",
+  "line": 63,
+  "code": "add_action('wp_ajax_save_ams_license_key', array( &$this, 'save_ams_license_key' ) );   // :34\n\nfunction save_ams_license_key() {                                                      // :63\n    if (isset($_POST['ams_license_key'])) {\n        $ams_license_key = sanitize_text_field($_POST['ams_license_key']);\n        if (strlen($ams_license_key) > 28 && strlen($ams_license_key) <= 34) {\n            // no check_ajax_referer / wp_verify_nonce / current_user_can anywhere\n            $config_transformer = new WPConfigTransformer($this->get_config_path());   // ABSPATH.'wp-config.php'\n            $config_transformer->update('constant','AMS_LICENSE_KEY',   $ams_license_key, $config_param);\n            $config_transformer->update('constant','AMS_LICENSE_STATUS','Verified',      $config_param);\n\n// includes/views/ams-home.php:125  (admin page, manage_options)\n<input type=\"text\" value=\"<?php if(defined('AMS_LICENSE_KEY')) {echo(AMS_LICENSE_KEY);} ?>\" name=\"ams_license_key\" id=\"ams_license_key\" ... />\n// :222 the same value again in a hidden input",
+  "source": "$_POST['ams_license_key'] from any logged-in user (Subscriber is enough)",
+  "sink": "authed-ajax:save_ams_license_key -> WPConfigTransformer->update() writes define() into wp-config.php -> echoed unescaped on the admin page",
+  "guards": [],
+  "engines": [
+    "guard_sweep",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "guard_sweep --sensitive flagged save_ams_license_key as the only one of appmysite's 32 entry points with no guard that reaches a config/backup file (31 of 32 are guarded). Manual F-1 read confirms it: the registration at :34 is wp_ajax_ (no nopriv), and the function body at :63 goes straight to isset($_POST[...]) with no check_ajax_referer, no wp_verify_nonce and no current_user_can. The nonce check that appears at :114 of the same file is inside a COMMENTED-OUT function (ams_license_key_form_submit), so it guards nothing - the sibling that is live, ams_safe_mode_form_submit at :233, does call check_ajax_referer('ajax-nonce','nonce'), which is what makes this an omission rather than a design choice.\n\nTwo-stage impact. Stage 1: the handler writes two define() lines into wp-config.php via wp-cli/wp-config-transformer. Values are written with var_export(), so there is NO PHP code injection - checked the vendored WPConfigTransformer::format_value(), which quotes and escapes properly. Stage 2 is where the real impact is: includes/views/ams-home.php:125 and :222 echo AMS_LICENSE_KEY into an HTML attribute with NO escaping. sanitize_text_field strips tags but not double quotes, so a value that starts with a quote breaks out of value=\"...\" and injects attributes. The payload budget is the handler's own length check (29-34 chars after WordPress's magic quotes add a backslash to each quote).\n\nEscalation pass (protocol I) - this one moved: the naive reading is 'subscriber can change a plugin license constant', 4.3-ish. Following the value to its READ sites turned it into subscriber-planted stored XSS in the administrator's dashboard, 6.3. Escalation attempts and their results:\n  (a) PHP code injection into wp-config.php - NO. var_export() escapes; verified in the vendored source and by writing a quote-laden value and reading the resulting file.\n  (b) attribute-injection XSS - YES, confirmed in a real browser (details in verification).\n  (c) unbounded JS despite the 34-char cap - YES with a caveat. eval(name) FAILS, because in an inline handler the scope chain resolves 'name' to the input element's own name attribute, not window.name - measured, not assumed. eval(top.name) works: with \" onfocus=eval(top.name)//aaa (30 chars slashed) the attacker's page sets top.name before sending the admin to the plugin page, and arbitrary-length JS then runs in the admin session (verified: window global set and document.title changed to RT-PWNED). That variant costs the autofocus, so it needs the admin to focus the field - reported as the escalation path, not as the headline vector.\n  (d) other unguarded entry points in the plugin - none; 31/32 are guarded.",
+  "cwe": "CWE-862 (Missing Authorization) leading to CWE-79 (Stored XSS); the write target is wp-config.php",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N = 6.3 (Medium) with the autofocus payload, which needs no interaction. Floor named per protocol I: if a reviewer discounts autofocus and requires the admin to click the license field, UI:R gives 5.4. The stage-1-only reading (unauthorized wp-config.php constant write, no XSS) would be 4.3.",
+  "diff": "--- a/includes/class-ams-admin-functions.php\n+++ b/includes/class-ams-admin-functions.php\n@@ function save_ams_license_key() {\n+\tcheck_ajax_referer( 'ajax-nonce', 'nonce' );\n+\tif ( ! current_user_can( 'manage_options' ) ) {\n+\t\twp_send_json_error( array( 'is_valid' => 'no', 'msg' => 'Insufficient permissions' ) );\n+\t}\n@@ (the same two lines the live sibling ams_safe_mode_form_submit already uses at :235)\n\n--- a/includes/views/ams-home.php\n+++ b/includes/views/ams-home.php\n@@ -125\n-<input type=\"text\" value=\"<?php if(defined('AMS_LICENSE_KEY')) {echo(AMS_LICENSE_KEY);} ?>\" ...\n+<input type=\"text\" value=\"<?php if(defined('AMS_LICENSE_KEY')) {echo esc_attr(AMS_LICENSE_KEY);} ?>\" ...\n@@ -222 the same fix for the hidden input, and :223 for AMS_LICENSE_STATUS\n\nBoth halves are needed: the capability check alone leaves an admin-only self-XSS, and esc_attr() alone\nleaves the unauthorized wp-config.php write.",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "F-1 sweep of appmysite's ajax/REST entry points: 31 of 32 guarded; save_ams_license_key is the only open one. The :114 nonce check is inside a commented-out function and guards nothing."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP / PHP 8.3, appmysite 3.15.3. Three actors, same POST to admin-ajax.php:\n  baseline (non-existent action, no session) -> HTTP 400 '0'\n  logged out, real action                    -> HTTP 400 '0'   (wp_ajax_ only, no nopriv)\n  SUBSCRIBER (rtsub_ams; manage_options absent) -> HTTP 200 {\"success\":true,\"data\":{\"is_valid\":\"yes\",\"msg\":\"License key saved successfully.\"}}\nState, not status code (protocol E-2): wp-config.php gained\n  define( 'AMS_LICENSE_KEY', 'AAAAA-BBBBB-CCCCC-DDDDD-EEEE1' );\n  define( 'AMS_LICENSE_STATUS', 'Verified' );\nStage 2 in a real browser (Chromium, logged in as administrator, /wp-admin/admin.php?page=ams-home) after planting \" autofocus onfocus=alert(1)// :\n  rendered: <input type=\"text\" value=\"\\\" autofocus onfocus=alert(1)//\" name=\"ams_license_key\" ...>\n  el.getAttribute('value') === '\\\\'      -> the value attribute was broken out of\n  el.hasAttribute('autofocus') === true    -> injected as a REAL attribute\n  typeof el.onfocus === 'function', source 'function onfocus(event) {\\nalert(1)//\\\"\\n}'\n  dispatching a focus event RAN the injected code (a marker payload set a window global).\n  document.activeElement was already the injected input on load, i.e. autofocus applied.\nNOT observed, stated plainly: the on-load alert never popped in this environment because the automation tab is never focused - document.hasFocus() === false and visibilityState === 'hidden', and a focus event is not dispatched to an unfocused document. The Browser pane would not composite, so a foreground screenshot was not possible. Everything up to and including handler execution is measured; only the 'fires with zero interaction on a focused tab' step rests on autofocus behaving as specified.\nAlso measured: the //-terminated form is required. Without it the template's own closing quote is appended to the unquoted attribute value (onfocus=rtx=1\") and the handler is a syntax error that never runs - a version of this payload failed exactly that way before being corrected."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "subscriber wrote two define() lines into wp-config.php (200 success) vs logged-out 400 '0'; the planted value became a live onfocus handler in the admin page and executed",
+    "at": "2026-07-27T12:33:15.616954+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) F-1 sweep + engine3 dynamic three-actor probe + browser DOM verification",
+  "cve_conflict_note": "CVE-2025-58679 (CWE-862 Missing Authorization, appmysite <= 3.15.0, PR:N C:L/I:N/A:N 5.3) is a conflict candidate by CWE. Source-level check: downloaded 3.14.0, 3.15.0 and 3.15.1 and diffed. The fix for that CVE is entirely in includes/class-ams-rest-routes.php (permission_callback swapped from ams_authorize_user_data_access to ams_authorize_admin_only / ams_authorize_authenticated). save_ams_license_key is ungated in 3.14.0, 3.15.0, 3.15.1 and the current 3.15.3 - untouched by that patch, a different endpoint, different file, and different impact (that one is unauthenticated read; this one is authenticated write). Not a duplicate and not an incomplete fix of it.",
+  "created_at": "2026-07-27T12:33:15.616954+00:00",
+  "updated_at": "2026-07-27T12:33:27.332073+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T12:33:27.332053+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "CVE-2025-58679",
+    "evidence": "CVE-2025-58679 (CWE-862, appmysite <= 3.15.0, PR:N C:L/I:N/A:N) is the only CWE-matching candidate. Downloaded 3.14.0, 3.15.0 and 3.15.1 and diffed: that patch is entirely in includes/class-ams-rest-routes.php (permission_callback swapped to ams_authorize_admin_only / ams_authorize_authenticated). wp_ajax_save_ams_license_key is registered and ungated identically in 3.14.0, 3.15.0, 3.15.1 and the current 3.15.3 - different file, different endpoint, unauthenticated-read vs authenticated-write. Not a duplicate, not an incomplete fix. NVD's only other appmysite entry, CVE-2023-49762, is CWE-200.",
+    "candidates": []
+  },
+  "cve_relationship": "new CVE-2025-58679",
+  "history": [
+    {
+      "at": "2026-07-27T12:33:27.332077+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "CVE-2025-58679 (CWE-862, appmysite <= 3.15.0, PR:N C:L/I:N/A:N) is the only CWE-matching candidate. Downloaded 3.14.0, 3.15.0 and 3.15.1 and diffed: that patch is entirely in includes/class-ams-rest-routes.php (permission_callback swapped to ams_authorize_admin_only / ams_authorize_authenticated). wp_ajax_save_ams_license_key is registered and ungated identically in 3.14.0, 3.15.0, 3.15.1 and the current 3.15.3 - different file, different endpoint, unauthenticated-read vs authenticated-write. Not a duplicate, not an incomplete fix. NVD's only other appmysite entry, CVE-2023-49762, is CWE-200."
+    }
+  ]
+}

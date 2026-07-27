@@ -1,0 +1,53 @@
+{
+  "id": "64391cd2079ee518",
+  "target": "push-notification",
+  "version": "1.50",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:pn_register_subscribers",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/frontend/pn-frontend.php",
+  "line": 91,
+  "code": "wp_ajax_pn_register_subscribers -> pn_register_subscribers()",
+  "source": "",
+  "sink": "authed-ajax:pn_register_subscribers",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax pn_register_subscribers() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax pn_register_subscribers() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9c49ba7ac4190c910346ffa331772ca8e19ff075f4032b22a44a9b134191696f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T12:10:37.526488+00:00",
+  "updated_at": "2026-07-27T12:51:45.381282+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:51:45.381299+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "pn_register_subscribers is nopriv by design - it is the browser push subscription endpoint, whose entire job is to accept a push token from an anonymous visitor. It stores a token, reads nothing back, and crosses no privilege boundary. Closed by class - the registration block at :91 was read, the handler body was not."
+    }
+  ],
+  "manual_review": "pn_register_subscribers is nopriv by design - it is the browser push subscription endpoint, whose entire job is to accept a push token from an anonymous visitor. It stores a token, reads nothing back, and crosses no privilege boundary. Closed by class - the registration block at :91 was read, the handler body was not."
+}

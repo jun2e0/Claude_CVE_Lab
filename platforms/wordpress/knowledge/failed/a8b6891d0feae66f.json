@@ -1,0 +1,52 @@
+{
+  "id": "a8b6891d0feae66f",
+  "target": "wp-easycart",
+  "version": "5.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "wpeasycart.php",
+  "line": 840,
+  "code": "$tempcart_row = $wpdb->get_row( $wpdb->prepare( \"SELECT ec_tempcart.session_id FROM ec_tempcart, ec_tempcart_data WHERE ec_tempcart.session_id = %s AND ec_tempcart_data.session_id = ec_tempcart.session_id AND ec_tempcart_data.email = %s\", sanitize_text_field( $_GET['ec_load_tempcart'] ), sanitize_email( $_GET['ec_load_email'] ) ) );",
+  "source": "$_GET",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/wpeasycart.php\n+++ b/wpeasycart.php\n@@ -840 +840 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $tempcart_row )   /* never interpolate raw */\n \t\t$tempcart_row = $wpdb->get_row( $wpdb->prepare( \"SELECT ec_tempcart.session_id FROM ec_tempcart, ec_tempcart_data WHERE ec_tempcart.session_id = %s AND ec_tempcart_data.session_id = ec_tempcart.session_id AND ec_tempcart_data.email = %s\", sanitize_text_field( $_GET['ec_load_tempcart'] ), sanitize_email( $_GET['ec_load_email'] ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2318f50ee4ed1c6284fd3854d73b3fd07a1f84aeec01b2b6d49ca79a6871d898",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:55:21.185704+00:00",
+  "updated_at": "2026-07-27T11:55:21.185719+00:00",
+  "attempts": 1,
+  "history": []
+}

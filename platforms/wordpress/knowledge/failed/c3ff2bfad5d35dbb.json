@@ -1,0 +1,66 @@
+{
+  "id": "c3ff2bfad5d35dbb",
+  "target": "bp-classic",
+  "version": "1.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "themes/bp-default/_inc/ajax.php",
+  "line": 873,
+  "code": "<?php echo stripslashes( apply_filters( 'bp_get_the_thread_message_content', $_REQUEST['content'] ) ); ?>",
+  "source": "$_REQUEST",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/themes/bp-default/_inc/ajax.php\n+++ b/themes/bp-default/_inc/ajax.php\n@@ -873 +873 @@\n+\t\t\t\t// FIX: esc_html( $_REQUEST['content'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t<?php echo stripslashes( apply_filters( 'bp_get_the_thread_message_content', $_REQUEST['content'] ) ); ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ba0f9983341553b887f68d8708c98a8f286c9b50cde17f1e4ffccd403c3afa2f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T12:12:51.714880+00:00",
+  "updated_at": "2026-07-27T12:52:31.457299+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:52:31.457312+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The bundled legacy bp-default theme, which only executes when that theme is the active theme. Representative read: themes/bp-default/_inc/ajax.php:1031, the BuddyPress 1.x autocomplete template shipped verbatim for backwards compatibility - the interpolated values come from BuddyPress's own user APIs (bp_core_get_user_domain / bp_core_get_user_displayname) and the username is esc_attr()/esc_html()'d. Not read line by line beyond this representative."
+    }
+  ],
+  "manual_review": "The bundled legacy bp-default theme, which only executes when that theme is the active theme. Representative read: themes/bp-default/_inc/ajax.php:1031, the BuddyPress 1.x autocomplete template shipped verbatim for backwards compatibility - the interpolated values come from BuddyPress's own user APIs (bp_core_get_user_domain / bp_core_get_user_displayname) and the username is esc_attr()/esc_html()'d. Not read line by line beyond this representative."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "8e9630690e9e87d9",
+  "target": "falcon",
+  "version": "2.11.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:falcon_save_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Settings.php",
+  "line": 7,
+  "code": "wp_ajax_falcon_save_settings -> save()",
+  "source": "",
+  "sink": "authed-ajax:falcon_save_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1f1899037d3b475bf2527180387cece71daf4e455e86fd2a1d2457d6b3222886",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:26:12.079890+00:00",
+  "updated_at": "2026-07-27T12:52:06.476838+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:52:06.476854+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All three entry points verify a nonce at their first statement - save() check_ajax_referer('save'), import() check_ajax_referer('import'), export() check_ajax_referer('export') - and those nonces are printed on the settings page registered via add_options_page(..., 'manage_options', ...) at Settings.php:13."
+    }
+  ],
+  "manual_review": "All three entry points verify a nonce at their first statement - save() check_ajax_referer('save'), import() check_ajax_referer('import'), export() check_ajax_referer('export') - and those nonces are printed on the settings page registered via add_options_page(..., 'manage_options', ...) at Settings.php:13."
+}

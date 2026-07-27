@@ -1,0 +1,83 @@
+{
+  "id": "decab70627407cbf",
+  "target": "points-and-rewards-for-woocommerce",
+  "version": "2.10.2",
+  "vuln_class": "broken_access_control",
+  "finding": "wp_ajax_nopriv_skip_onboarding_popup reaches a handler with no nonce and no capability check, so any unauthenticated visitor can write the wps_wpr_onboarding-data-skipped option. Impact is small and is stated as such: the option's only consumer suppresses the plugin's own onboarding popup for two days.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/class-wpswings-onboarding-helper.php",
+  "line": 812,
+  "code": "add_action( 'wp_ajax_skip_onboarding_popup',        array( $this, 'wps_wpr_skip_onboarding_popup' ) );  // :120\nadd_action( 'wp_ajax_nopriv_skip_onboarding_popup', array( $this, 'wps_wpr_skip_onboarding_popup' ) );  // :121\n\npublic function wps_wpr_skip_onboarding_popup() {                                                       // :812\n    $get_skipped_timstamp = update_option( 'wps_wpr_onboarding-data-skipped', time() );\n    echo wp_json_encode( 'true' );\n    wp_die();\n}   // no check_ajax_referer, no wp_verify_nonce, no current_user_can",
+  "source": "unauthenticated POST to admin-ajax.php (no cookie, no nonce)",
+  "sink": "unauth-ajax:skip_onboarding_popup -> update_option('wps_wpr_onboarding-data-skipped')",
+  "guards": [],
+  "engines": [
+    "engine4-authz",
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The sibling handler registered two lines above, wps_wpr_send_onboarding_data (:689), does check_ajax_referer('wps_onboarding_nonce','nonce') AND current_user_can('manage_woocommerce') - so the omission on skip_onboarding_popup is an oversight, not a design choice. Impact bounded by reading the only consumer: wps_wpr_can_show_onboarding_popup() (:265) reads the option and returns false while now < timestamp + 2 days. Nothing else reads it (grepped the whole plugin: two hits, the writer and that reader). So the effect is exactly 'hide the plugin's onboarding popup from the administrator for two days' - no data is read, nothing else is written. Escalation pass (protocol I): nothing to escalate. The value written is time(), not attacker input; the option name is a literal; there is no second stage. Reported at its real size.",
+  "cwe": "CWE-862 (Missing Authorization)",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N = 5.3 (Medium) by the calculator, but the vector overstates it: I:L is charged for the ability to write a persistent option, while the only observable effect is suppressing the plugin's own admin popup for two days. Treat 5.3 as a ceiling.",
+  "diff": "--- a/includes/class-wpswings-onboarding-helper.php\n+++ b/includes/class-wpswings-onboarding-helper.php\n@@ -121\n-add_action( 'wp_ajax_nopriv_skip_onboarding_popup', array( $this, 'wps_wpr_skip_onboarding_popup' ) );\n@@ public function wps_wpr_skip_onboarding_popup() {\n+\tcheck_ajax_referer( 'wps_onboarding_nonce', 'nonce' );\n+\tif ( ! current_user_can( 'manage_woocommerce' ) ) {\n+\t\twp_die( -1, 403 );\n+\t}\n@@ (the same guard the sibling wps_wpr_send_onboarding_data already uses at :691)\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "Read both onboarding handlers; :689 is nonce+capability gated, :812 has nothing. Grepped the option: exactly one reader (:274) and one writer (:814)."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP / PHP 8.3 with WooCommerce and the plugin active. Two actors:\n  baseline, non-existent action, no session -> HTTP 400 '0'\n  UNAUTHENTICATED (no cookie, no nonce), action=skip_onboarding_popup -> HTTP 200 \"true\"\nState, not status code: the option wps_wpr_onboarding-data-skipped did not exist before the request and held the unix timestamp 1785156505 after it."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "unauthenticated POST created wps_wpr_onboarding-data-skipped; baseline 400 '0'",
+    "at": "2026-07-27T12:49:19.137142+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) read of both onboarding handlers + engine3 two-actor probe",
+  "venue_note": "Patchstack explicitly rejects access-control issues that only dismiss an admin notice, so this is out of their scope; WPScan (NO AUTHORISATION, Min Access Unauthenticated) is the only honest venue, and even there it is a minor report. Recorded because it is real, not because it is valuable.",
+  "created_at": "2026-07-27T12:49:19.137142+00:00",
+  "updated_at": "2026-07-27T12:49:30.614422+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T12:49:30.614412+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 8 CVE(s) for 'points-and-rewards-for-woocommerce' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2024-8658, CVE-2023-27608. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2024-8658",
+        "why": [
+          "IDENTICAL CVSS vector"
+        ]
+      },
+      {
+        "cve": "CVE-2023-27608",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "at": "2026-07-27T12:49:30.614426+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 8 CVE(s) for 'points-and-rewards-for-woocommerce' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2024-8658, CVE-2023-27608. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "id": "457b025fad906aaf",
+  "target": "upload-larger-plugins",
+  "version": "2.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "upload-larger-plugins.php",
+  "line": 228,
+  "code": "$status = wp_handle_upload(",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/upload-larger-plugins.php\n+++ b/upload-larger-plugins.php\n@@ -228 +228 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $status = wp_handle_upload(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "43f41ce0534921ced348a5ee141b4837e7493840f23967e9395545f46fa3caa3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T12:09:42.902811+00:00",
+  "updated_at": "2026-07-27T12:51:31.416842+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:51:31.416856+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The uploader opens with 'if (!current_user_can('install_plugins') || ...) return;' followed by check_ajax_referer('uploadlargerplugins-uploader'). install_plugins is an administrator capability, and the forced zip extension/type are applied after that gate."
+    }
+  ],
+  "manual_review": "The uploader opens with 'if (!current_user_can('install_plugins') || ...) return;' followed by check_ajax_referer('uploadlargerplugins-uploader'). install_plugins is an administrator capability, and the forced zip extension/type are applied after that gate."
+}

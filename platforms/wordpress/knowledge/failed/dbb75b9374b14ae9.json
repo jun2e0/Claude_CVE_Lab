@@ -1,0 +1,52 @@
+{
+  "id": "dbb75b9374b14ae9",
+  "target": "wp-easycart",
+  "version": "5.9.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "design/layout/base-responsive-v3/ec_add_to_cart_shortcode.php",
+  "line": 385,
+  "code": "<li class=\"ec_details_swatch ec_advanced <?php echo ( $first_optionitem_image_type ) ? 'ec_optionitem_images' : ''; ?> ec_option_adv_<?php echo esc_attr( $optionset->option_to_product_id ); ?>_<?php echo esc_attr( $product->product_id ); ?>_<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?> ec_active<?php if( $optionitems[$j]->optionitem_initially_selected || ( isset( $optionset->option_meta['url_var'] ) && $optionset->option_meta['url_var'] != '' && isset( $_GET[$optionset->option_meta['url_var']] ) && sanitize_text_field( $_GET[$optionset->option_meta['url_var']] ) == $optionitems[$j]->optionitem_name ) || ( isset( $_GET['o'.$optionset->option_id] ) && sanitize_text_field( $_GET['o'.$optionset->option_id] ) == $optionitems[$j]->optionitem_name ) ){ ?> ec_selected<?php }?>\" data-rand-id=\"<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?>\" data-product-id=\"<?php echo esc_attr( $product->product_id ); ?>\" data-optionitem-id=\"<?php echo esc_attr( $optionitems[$j]->optionitem_id ); ?>\" data-option-id=\"<?php echo esc_attr( $optionset->option_id ); ?>\" data-product-option-id=\"<?php echo esc_attr( $optionset->option_to_product_id ); ?>\" data-optionitem-price=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price ); ?>\" data-optionitem-price-onetime=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_onetime ); ?>\" data-optionitem-price-override=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_override ); ?>\" data-optionitem-price-multiplier=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_multiplier ); ?>\"><img src=\"<?php if( substr( $optionitems[$j]->optionitem_icon, 0, 7 ) == 'http://' || substr( $optionitems[$j]->optionitem_icon, 0, 8 ) == 'https://' ){ echo esc_attr( $optionitems[$j]->optionitem_icon ); }else{ echo esc_attr( plugins_url( \"/wp-easycart-data/products/swatches/\" . $optionitems[$j]->optionitem_icon, EC_PLUGIN_DATA_DIRECTORY ) ); } ?>\" title=\"<?php echo esc_attr( $optionitems[$j]->optionitem_name ); ?> <?php",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/design/layout/base-responsive-v3/ec_add_to_cart_shortcode.php\n+++ b/design/layout/base-responsive-v3/ec_add_to_cart_shortcode.php\n@@ -385 +385 @@\n-\t\t\t\t\t\t\t\t<li class=\"ec_details_swatch ec_advanced <?php echo ( $first_optionitem_image_type ) ? 'ec_optionitem_images' : ''; ?> ec_option_adv_<?php echo esc_attr( $optionset->option_to_product_id ); ?>_<?php echo esc_attr( $product->product_id ); ?>_<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?> ec_active<?php if( $optionitems[$j]->optionitem_initially_selected || ( isset( $optionset->option_meta['url_var'] ) && $optionset->option_meta['url_var'] != '' && isset( $_GET[$optionset->option_meta['url_var']] ) && sanitize_text_field( $_GET[$optionset->option_meta['url_var']] ) == $optionitems[$j]->optionitem_name ) || ( isset( $_GET['o'.$optionset->option_id] ) && sanitize_text_field( $_GET['o'.$optionset->option_id] ) == $optionitems[$j]->optionitem_name ) ){ ?> ec_selected<?php }?>\" data-rand-id=\"<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?>\" data-product-id=\"<?php echo esc_attr( $product->product_id ); ?>\" data-optionitem-id=\"<?php echo esc_attr( $optionitems[$j]->optionitem_id ); ?>\" data-option-id=\"<?php echo esc_attr( $optionset->option_id ); ?>\" data-product-option-id=\"<?php echo esc_attr( $optionset->option_to_product_id ); ?>\" data-optionitem-price=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price ); ?>\" data-optionitem-price-onetime=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_onetime ); ?>\" data-optionitem-price-override=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_override ); ?>\" data-optionitem-price-multiplier=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_multiplier ); ?>\"><img src=\"<?php if( substr( $optionitems[$j]->optionitem_icon, 0, 7 ) == 'http://' || substr( $optionitems[$j]->optionitem_icon, 0, 8 ) == 'https://' ){ echo esc_attr( $optionitems[$j]->optionitem_icon ); }else{ echo esc_attr( plugins_url( \"/wp-easycart-data/products/swatches/\" . $optionitems[$j]->optionitem_icon, EC_PLUGIN_DATA_DIRECTORY ) ); } ?>\" title=\"<?php echo esc_attr( $optionitems[$j]->optionitem_name ); ?> <?php \n+\t\t\t\t\t\t\t\t// FIX: esc_html( $first_optionitem_image_type )   /* or esc_attr / wp_kses_post depending on context */\n+\t\t\t\t\t\t\t\t<li class=\"ec_details_swatch ec_advanced <?php echo ( $first_optionitem_image_type ) ? 'ec_optionitem_images' : ''; ?> ec_option_adv_<?php echo esc_attr( $optionset->option_to_product_id ); ?>_<?php echo esc_attr( $product->product_id ); ?>_<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?> ec_active<?php if( $optionitems[$j]->optionitem_initially_selected || ( isset( $optionset->option_meta['url_var'] ) && $optionset->option_meta['url_var'] != '' && isset( $_GET[$optionset->option_meta['url_var']] ) && sanitize_text_field( $_GET[$optionset->option_meta['url_var']] ) == $optionitems[$j]->optionitem_name ) || ( isset( $_GET['o'.$optionset->option_id] ) && sanitize_text_field( $_GET['o'.$optionset->option_id] ) == $optionitems[$j]->optionitem_name ) ){ ?> ec_selected<?php }?>\" data-rand-id=\"<?php echo esc_attr( $wpeasycart_addtocart_shortcode_rand ); ?>\" data-product-id=\"<?php echo esc_attr( $product->product_id ); ?>\" data-optionitem-id=\"<?php echo esc_attr( $optionitems[$j]->optionitem_id ); ?>\" data-option-id=\"<?php echo esc_attr( $optionset->option_id ); ?>\" data-product-option-id=\"<?php echo esc_attr( $optionset->option_to_product_id ); ?>\" data-optionitem-price=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price ); ?>\" data-optionitem-price-onetime=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_onetime ); ?>\" data-optionitem-price-override=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_override ); ?>\" data-optionitem-price-multiplier=\"<?php echo esc_attr( $optionitems[$j]->optionitem_price_multiplier ); ?>\"><img src=\"<?php if( substr( $optionitems[$j]->optionitem_icon, 0, 7 ) == 'http://' || substr( $optionitems[$j]->optionitem_icon, 0, 8 ) == 'https://' ){ echo esc_attr( $optionitems[$j]->optionitem_icon ); }else{ echo esc_attr( plugins_url( \"/wp-easycart-data/products/swatches/\" . $optionitems[$j]->optionitem_icon, EC_PLUGIN_DATA_DIRECTORY ) ); } ?>\" title=\"<?php echo esc_attr( $optionitems[$j]->optionitem_name ); ?> <?php\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2318f50ee4ed1c6284fd3854d73b3fd07a1f84aeec01b2b6d49ca79a6871d898",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:55:15.016236+00:00",
+  "updated_at": "2026-07-27T11:55:15.016251+00:00",
+  "attempts": 1,
+  "history": []
+}

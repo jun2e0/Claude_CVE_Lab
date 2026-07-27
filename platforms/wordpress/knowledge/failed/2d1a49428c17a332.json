@@ -1,0 +1,60 @@
+{
+  "id": "2d1a49428c17a332",
+  "target": "embedder-for-google-reviews",
+  "version": "2.1.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "admin/includes/class-grwp-free-api-service.php",
+  "line": 215,
+  "code": "$get_results = wp_remote_get( $license_request_url, [",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/includes/class-grwp-free-api-service.php\n+++ b/admin/includes/class-grwp-free-api-service.php\n@@ -215 +215 @@\n+// FIX: wp_http_validate_url( $get_results ) + host allowlist before the request\n $get_results = wp_remote_get( $license_request_url, [\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "05e272a710a200ebd257febcb03276601e1c53ed98f1586469534904d342d376",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:59:29.103174+00:00",
+  "updated_at": "2026-07-27T12:51:22.011447+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:51:22.011461+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not SSRF: the host is the literal https://easyreviewsapi.com/get-results.php and only query parameters come from the request, so the destination cannot be moved. The enclosing handler is also gated - every one of the four handlers calls validate_request(), which requires wp_verify_nonce('grwp_nonce_action') AND current_user_can('manage_options'). (Noted in passing: validate_request() returns true early when wp_doing_cron(), a fail-open shape, but DOING_CRON is only defined by wp-cron.php, which does not dispatch wp_ajax_ actions, so it is not reachable.)"
+    }
+  ],
+  "manual_review": "Not SSRF: the host is the literal https://easyreviewsapi.com/get-results.php and only query parameters come from the request, so the destination cannot be moved. The enclosing handler is also gated - every one of the four handlers calls validate_request(), which requires wp_verify_nonce('grwp_nonce_action') AND current_user_can('manage_options'). (Noted in passing: validate_request() returns true early when wp_doing_cron(), a fail-open shape, but DOING_CRON is only defined by wp-cron.php, which does not dispatch wp_ajax_ actions, so it is not reachable.)"
+}

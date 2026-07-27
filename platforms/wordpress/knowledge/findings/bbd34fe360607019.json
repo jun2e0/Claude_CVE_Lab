@@ -1,0 +1,56 @@
+{
+  "id": "bbd34fe360607019",
+  "target": "wp-easycart",
+  "version": "5.9.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/classes/cart/ec_cartpage.php",
+  "line": 9745,
+  "code": "copy( $upload['file'], $copy_to );",
+  "source": "",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches copy with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy",
+  "diff": "--- a/inc/classes/cart/ec_cartpage.php\n+++ b/inc/classes/cart/ec_cartpage.php\n@@ -9745 +9745 @@\n+\t\t\t\t// FIX: sanitize_file_name( basename( $upload['file'] ) ) + base-dir containment check\n \t\t\t\tcopy( $upload['file'], $copy_to );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2318f50ee4ed1c6284fd3854d73b3fd07a1f84aeec01b2b6d49ca79a6871d898",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:55:03.240750+00:00",
+  "updated_at": "2026-07-27T12:51:00.229816+00:00",
+  "attempts": 1,
+  "history": [],
+  "manual_note": "engine1 manual, NOT confirmed dynamically. Code case: wpeasycart.php:494 dispatches $_POST['ec_cart_form_action'] on the 'wp' hook with no nonce and no login, reaching ec_cartpage::process_add_to_cart() -> upload_customer_file() (inc/classes/cart/ec_cartpage.php:9719). There the destination is built from the RAW client filename: $copy_to = $upload_path . $tempcart_id . '/' . sanitize_text_field($_FILES[...]['name']), and sanitize_text_field strips neither '../' nor path separators, so copy() at :9745 can write outside the plugin directory. The in_array($_FILES[...]['type'], $filetypes) test is on the client-supplied Content-Type and is not a control. Honest bound on impact: wp_handle_upload() runs first with the same filename, so WordPress core's mime allow-list still governs the EXTENSION - measured in this lab: php/js/html/svg are rejected, css/txt/jpg/pdf/zip/ics are allowed. So this is arbitrary-PATH write of an allowed-extension file (including overwriting existing files, since copy() truncates), NOT code execution. It also does not meet Patchstack's upload criterion, which requires full control of path AND extension. Precondition: the store must have a product carrying an advanced option of type 'file' - a store setting, not a default. Dynamic attempt (2026-07-27): seeded ec_product/ec_option(option_type=file)/ec_option_to_product/ec_optionitem by hand and posted the multipart add-to-cart with filename '../../../../../../../../var/www/html/rt_traversal_proof.jpg'. A trace mu-plugin confirms the request REACHES the dispatcher with the file present, but ec_tempcart stayed at 0 rows, so add_to_cart() never created the row that upload_customer_file() is called for and the sink was never entered. That is a gap in my store modelling (session/cart bootstrap), NOT evidence the code is safe. Left OPEN for a follow-up with a properly configured storefront.",
+  "manual_status": "open_unconfirmed",
+  "manual_review": "OPEN, NOT a false positive - see manual_note on this record. Unauthenticated add-to-cart reaches upload_customer_file(), whose destination path is built from the RAW $_FILES name. Extension is still governed by wp_handle_upload (measured: php/js/html/svg rejected, css/txt/jpg/pdf/zip allowed), so it is arbitrary-path write of an allowed-extension file, not RCE. My dynamic attempt reached the dispatcher but add_to_cart() never created the tempcart row, so the sink was not entered - a gap in my store modelling, not evidence of safety. Deferred."
+}

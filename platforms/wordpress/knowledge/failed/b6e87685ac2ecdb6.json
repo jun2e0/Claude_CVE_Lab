@@ -1,0 +1,65 @@
+{
+  "id": "b6e87685ac2ecdb6",
+  "target": "foobox-image-lightbox",
+  "version": "2.8.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "free/includes/class-exclude.php",
+  "line": 108,
+  "code": "$include = array_key_exists( 'foobox_include_check', $_POST ) ? $_POST['foobox_include_check'] : '';",
+  "source": "$_POST",
+  "sink": "include/require",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches include/require, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/free/includes/class-exclude.php\n+++ b/free/includes/class-exclude.php\n@@ -108 +108 @@\n+\t\t\t\t\t// FIX: use an allowlist; validate_file($include) and restrict to a known base dir\n \t\t\t\t\t$include = array_key_exists( 'foobox_include_check', $_POST ) ? $_POST['foobox_include_check'] : '';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f0c1f05deb0e05d1ee27fdcbb6775c0a5b3cd362b2803e4b6efde9e77babe5d5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:29:24.434359+00:00",
+  "updated_at": "2026-07-27T12:52:25.431365+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:52:25.431379+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Post metabox save/render, not file inclusion - the engine mis-typed get_post_meta/update_post_meta as LFI. Representative read: save_meta() (:85) runs only after wp_verify_nonce of 'foobox_exclude_nonce', the stored value is compared to the literals 'exclude'/'include', and grepping the whole plugin shows the meta is never echoed."
+    }
+  ],
+  "manual_review": "Post metabox save/render, not file inclusion - the engine mis-typed get_post_meta/update_post_meta as LFI. Representative read: save_meta() (:85) runs only after wp_verify_nonce of 'foobox_exclude_nonce', the stored value is compared to the literals 'exclude'/'include', and grepping the whole plugin shows the meta is never echoed."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "44b10797d1a53461",
+  "target": "cookiehub",
+  "version": "1.2.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:register_account",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/ch-api.php",
+  "line": 107,
+  "code": "wp_ajax_register_account -> register_account()",
+  "source": "",
+  "sink": "authed-ajax:register_account",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax register_account() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax register_account() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33ff0b32cf4bf4df17eabd3450d0cdfad342f9a20ace7bb61c665beca24b3d3b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T11:25:47.981560+00:00",
+  "updated_at": "2026-07-27T12:51:30.424872+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:51:30.424888+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All four wp_ajax_ handlers verify a nonce, and every one of those nonces is minted only on the plugin's settings screen. Representative read: update_domain_code (ch-api.php:2) checks wp_verify_nonce('update_domain_code_nonce'), and that nonce is created at ch-settings.php:38, rendered by a page registered with add_options_page(..., 'manage_options', ...) at ch-admin.php:24. A lower-privileged user cannot obtain the token (protocol G-2/G-5)."
+    }
+  ],
+  "manual_review": "All four wp_ajax_ handlers verify a nonce, and every one of those nonces is minted only on the plugin's settings screen. Representative read: update_domain_code (ch-api.php:2) checks wp_verify_nonce('update_domain_code_nonce'), and that nonce is created at ch-settings.php:38, rendered by a page registered with add_options_page(..., 'manage_options', ...) at ch-admin.php:24. A lower-privileged user cannot obtain the token (protocol G-2/G-5)."
+}

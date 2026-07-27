@@ -1,0 +1,54 @@
+{
+  "id": "dffc0f232bbfb88a",
+  "target": "wp-extra",
+  "version": "8.6.8",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via rt-wp-file-upload",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_semgrep",
+  "confidence": "medium",
+  "severity_hint": "ERROR",
+  "file": "src/Modules/Common/Posts.php",
+  "line": 98,
+  "code": "$attachment_id = media_handle_sideload($file, $post_id);",
+  "source": "",
+  "sink": "rt-wp-file-upload",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Modules/Common/Posts.php\n+++ b/src/Modules/Common/Posts.php\n@@ -98 +98 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $attachment_id = media_handle_sideload($file, $post_id);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "13635823e93656242fca9d0ee9a23d9f904710d023e1a8e550143762cf4c6699",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T12:07:57.501781+00:00",
+  "updated_at": "2026-07-27T12:51:00.229816+00:00",
+  "attempts": 1,
+  "history": [],
+  "manual_review": "OPEN, NOT a false positive. wp_ajax_getimage_image -> ajax_download_image() does download_url($_POST['url']) then media_handle_sideload(), guarded only by check_ajax_referer('extra_dl_nonce') - no capability check - so on paper it is a Contributor-reachable read-SSRF (the fetched body becomes an attachment the caller can read, which is the shape H-7b says is in scope). Two things blocked confirmation here, both measured: the handler is only registered when the admin has enabled the 'mce_classic' feature (Settings::is_feature_active, Base.php:11), and even with it enabled the nonce never appears, because it is attached with wp_localize_script('jquery', 'EXTRA_DL', ...) and jQuery is not enqueued on the block-editor post-new.php (grep for jquery in the rendered page: 0 hits). So I could not obtain the nonce as a Contributor in a default WP 7.x install. Deferred - needs a classic-editor configuration to settle.",
+  "manual_status": "open_unconfirmed"
+}

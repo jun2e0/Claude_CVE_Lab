@@ -1,0 +1,61 @@
+{
+  "id": "2b2cedd62aa195ad",
+  "target": "wp-extra",
+  "version": "8.6.8",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/WPSettings/Import.php",
+  "line": 44,
+  "code": "$operation_result = @file_put_contents($import_path, $import_content);",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_put_contents with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/src/WPSettings/Import.php\n+++ b/src/WPSettings/Import.php\n@@ -44 +44 @@\n+                // FIX: sanitize_file_name( basename( $operation_result ) ) + base-dir containment check\n                 $operation_result = @file_put_contents($import_path, $import_content);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "13635823e93656242fca9d0ee9a23d9f904710d023e1a8e550143762cf4c6699",
+  "os": "Windows 11",
+  "first_seen": "2026-07-27T12:07:57.452047+00:00",
+  "updated_at": "2026-07-27T12:51:17.996323+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T12:51:17.996375+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "render() writes ABSPATH . $this->get_arg('description') - the destination comes from the field definition in the plugin's own settings schema, not from the request; only the file CONTENT is $_POST-fed, and the whole render happens inside the plugin's settings page."
+    }
+  ],
+  "manual_review": "render() writes ABSPATH . $this->get_arg('description') - the destination comes from the field definition in the plugin's own settings schema, not from the request; only the file CONTENT is $_POST-fed, and the whole render happens inside the plugin's settings page."
+}
