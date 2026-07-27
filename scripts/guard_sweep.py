@@ -107,8 +107,15 @@ SENSITIVE_PATTERNS = [
     # backup / SQL / config files
     (r"['\"][^'\"]*\.(?:sql|sql\.gz)['\"]|\bwp-config\.php\b"
      r"|['\"][^'\"]*backup[^'\"]*['\"]", "backup/SQL/config file"),
-    # whole-option dumps: an unauth handler echoing all options leaks whatever is in them
-    (r"\bwp_load_alloptions\s*\(", "all-options dump"),
+    # NOTE: wp_load_alloptions() was here as an "all-options dump" signal and was
+    # REMOVED 2026-07-27 - it is pure noise. WordPress core calls it internally from
+    # the option cache, so every handler that merely touches set_transient() or
+    # update_option() "reaches" it two hops down. Observed on link-whisper (3
+    # handlers) and faz-cookie-manager, none of which disclose anything:
+    #   ajax_get_maintenance_timers -> set_transient() -> update_option_cache()
+    #       -> wp_load_alloptions
+    # A real all-options disclosure looks like a handler echoing get_option() output
+    # in a loop, which this pattern never distinguished.
 ]
 SENSITIVE_RE = [(re.compile(p, re.I), label) for p, label in SENSITIVE_PATTERNS]
 
