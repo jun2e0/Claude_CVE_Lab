@@ -1,0 +1,60 @@
+{
+  "id": "62f624e33aedb192",
+  "target": "pgall-for-woocommerce",
+  "version": "5.5.7",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/gateways/tosspayments/class-wc-gateway-tosspayments-vbank.php",
+  "line": 61,
+  "code": "$this->add_log( print_r( $payload, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/gateways/tosspayments/class-wc-gateway-tosspayments-vbank.php\n+++ b/includes/gateways/tosspayments/class-wc-gateway-tosspayments-vbank.php\n@@ -61 +61 @@\n+// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n $this->add_log( print_r( $payload, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1133c162accbdf5eedb9e699d793e82f6c740df498c3f77bdcf030b05446ee5b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:18:10.516938+00:00",
+  "updated_at": "2026-07-27T10:57:55.794292+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:57:55.794292+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XSS FP: same add_log() pattern."
+    }
+  ],
+  "manual_review": "XSS FP: same add_log() pattern."
+}

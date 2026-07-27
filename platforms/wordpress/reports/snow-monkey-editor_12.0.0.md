@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `snow-monkey-editor` v12.0.0
 
-- Generated: 2026-07-24 08:13:57Z
+- Generated: 2026-07-27 10:25:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2555ef60b33eb017cefe69e4536cfe699582deb4d4221be60150594679db6df7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

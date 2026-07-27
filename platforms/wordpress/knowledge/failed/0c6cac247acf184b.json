@@ -1,0 +1,60 @@
+{
+  "id": "0c6cac247acf184b",
+  "target": "payoneer-checkout",
+  "version": "3.5.10",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "modules/inpsyde/payment-gateway/src/PaymentGateway.php",
+  "line": 291,
+  "code": "return call_user_func($field['sanitize_callback'], $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/modules/inpsyde/payment-gateway/src/PaymentGateway.php\n+++ b/modules/inpsyde/payment-gateway/src/PaymentGateway.php\n@@ -291 +291 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $field['sanitize_callback'] ) + allowlist\n return call_user_func($field['sanitize_callback'], $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3226e279e7d9e6080266b34b3e07e6793c75e2b4997bec8f6ef38b87aa7e0a1d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:20:28.012440+00:00",
+  "updated_at": "2026-07-27T10:58:13.383208+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:58:13.383208+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "RCE FP: call_user_func($field['sanitize_callback'], $value) - $field is the WooCommerce settings-field definition array registered by the developer (form_fields property), not attacker-controlled. Standard WC pattern."
+    }
+  ],
+  "manual_review": "RCE FP: call_user_func($field['sanitize_callback'], $value) - $field is the WooCommerce settings-field definition array registered by the developer (form_fields property), not attacker-controlled. Standard WC pattern."
+}

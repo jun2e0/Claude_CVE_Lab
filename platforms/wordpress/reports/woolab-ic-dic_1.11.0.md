@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woolab-ic-dic` v1.11.0
 
-- Generated: 2026-07-27 09:56:31Z
+- Generated: 2026-07-27 10:15:28Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e91e0f44a0632195354bcfb0c113c10bbb229c53790b530dc31fda9f421ff60e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,61 @@
+{
+  "id": "4b01288fbfbb55aa",
+  "target": "pgall-for-woocommerce",
+  "version": "5.5.7",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-pafw-payment-gateway.php",
+  "line": 574,
+  "code": "$this->add_log( \"[오류] \" . $message . \"\\n\" . print_r( wc_clean( $_REQUEST ), true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r",
+  "source": "$_REQUEST",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/class-pafw-payment-gateway.php\n+++ b/includes/class-pafw-payment-gateway.php\n@@ -574 +574 @@\n+\t\t\t\t// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t$this->add_log( \"[오류] \" . $message . \"\\n\" . print_r( wc_clean( $_REQUEST ), true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1133c162accbdf5eedb9e699d793e82f6c740df498c3f77bdcf030b05446ee5b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:18:09.989992+00:00",
+  "updated_at": "2026-07-27T10:57:47.557284+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:57:47.557284+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XSS FP: $this->add_log(print_r(wc_clean($_REQUEST),true)) - writes to a log FILE, not the HTTP response; engine treated add_log() as echo."
+    }
+  ],
+  "manual_review": "XSS FP: $this->add_log(print_r(wc_clean($_REQUEST),true)) - writes to a log FILE, not the HTTP response; engine treated add_log() as echo."
+}

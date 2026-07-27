@@ -1,0 +1,53 @@
+{
+  "id": "f8b85fdcdb61886f",
+  "target": "advance-bank-payment-transfer-gateway",
+  "version": "1.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:invoice_response",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/hooks.php",
+  "line": 92,
+  "code": "wp_ajax_invoice_response -> abpt_ajax_process_request()",
+  "source": "",
+  "sink": "authed-ajax:invoice_response",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Authenticated ajax abpt_ajax_process_request() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax abpt_ajax_process_request() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "77cb777e3e8f60f3ac41d86137b66f55f78de576f154fb393085d92edb570482",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:23:53.266902+00:00",
+  "updated_at": "2026-07-27T10:57:35.465165+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:57:35.465165+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BAC FP: same abpt_ajax_process_request handler with is_user_logged_in+nonce gate; nopriv registration goes through the same early-exit guard."
+    }
+  ],
+  "manual_review": "BAC FP: same abpt_ajax_process_request handler with is_user_logged_in+nonce gate; nopriv registration goes through the same early-exit guard."
+}

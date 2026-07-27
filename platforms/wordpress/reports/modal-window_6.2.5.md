@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `modal-window` v6.2.5
 
-- Generated: 2026-07-27 09:55:56Z
+- Generated: 2026-07-27 10:15:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `497088f9ad2f4a593e86bddaf05ae2cc6ff92752338ebd56e1778f0828fa602f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,60 @@
+{
+  "id": "ef55b7274abc3806",
+  "target": "woocommerce-and-1centerprise-data-exchange",
+  "version": "0.10.0",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "exchange.php",
+  "line": 113,
+  "code": "header(\"Content-Type: $content_type; charset=\" . WC1C_XML_CHARSET);",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/exchange.php\n+++ b/exchange.php\n@@ -113 +113 @@\n+// FIX: strip CR/LF and sanitize before header( $content_type )\n header(\"Content-Type: $content_type; charset=\" . WC1C_XML_CHARSET);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "504cd6eacb85f04812ddc43200cda7bf9deec92fd34046e8730f2074b0d91507",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:19:40.281302+00:00",
+  "updated_at": "2026-07-27T10:58:12.143164+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:58:12.144171+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Header-injection FP: header() sets Content-Type from a boolean-branch $content_type ('text/plain' vs 'text/xml'); no attacker input reaches the header value."
+    }
+  ],
+  "manual_review": "Header-injection FP: header() sets Content-Type from a boolean-branch $content_type ('text/plain' vs 'text/xml'); no attacker input reaches the header value."
+}

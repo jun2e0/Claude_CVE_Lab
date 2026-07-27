@@ -1,0 +1,53 @@
+{
+  "id": "fae550ff8c756e05",
+  "target": "woocommerce-and-1centerprise-data-exchange",
+  "version": "0.10.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "exchange.php",
+  "line": 307,
+  "code": "$input_file = fopen(\"php://input\", 'r'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen",
+  "source": "php://input",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [interprocedural (param $filename/$type)]: taint reaches fopen",
+  "diff": "--- a/exchange.php\n+++ b/exchange.php\n@@ -307 +307 @@\n+    // FIX: use an allowlist; validate_file($input_file) and restrict to a known base dir\n     $input_file = fopen(\"php://input\", 'r'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $filename/$type)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "504cd6eacb85f04812ddc43200cda7bf9deec92fd34046e8730f2074b0d91507",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:19:40.271917+00:00",
+  "updated_at": "2026-07-27T10:19:40.271917+00:00",
+  "attempts": 1,
+  "history": []
+}

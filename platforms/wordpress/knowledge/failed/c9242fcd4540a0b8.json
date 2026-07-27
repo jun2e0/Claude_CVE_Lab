@@ -1,0 +1,52 @@
+{
+  "id": "c9242fcd4540a0b8",
+  "target": "woocommerce-and-1centerprise-data-exchange",
+  "version": "0.10.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "exchange.php",
+  "line": 484,
+  "code": "$fp = fopen($path, 'r') or wc1c_error(sprintf(\"Failed to open file %s\", $filename)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $filename/$type)]: taint reaches fopen",
+  "diff": "--- a/exchange.php\n+++ b/exchange.php\n@@ -484 +484 @@\n+// FIX: use an allowlist; validate_file($fp) and restrict to a known base dir\n $fp = fopen($path, 'r') or wc1c_error(sprintf(\"Failed to open file %s\", $filename)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $filename/$type)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "504cd6eacb85f04812ddc43200cda7bf9deec92fd34046e8730f2074b0d91507",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T10:19:40.318234+00:00",
+  "updated_at": "2026-07-27T10:19:40.318234+00:00",
+  "attempts": 1,
+  "history": []
+}
