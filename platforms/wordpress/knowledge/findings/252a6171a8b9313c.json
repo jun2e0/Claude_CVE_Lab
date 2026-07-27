@@ -1,0 +1,106 @@
+{
+  "id": "252a6171a8b9313c",
+  "target": "coupon-creator",
+  "version": "3.5.0",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauthenticated post title/ID disclosure (private/draft/any status) via pngx_dropdown method-dispatch -> format_posts_for_dropdown -> get_post (no cap check)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "plugin-engine/src/Pngx/Ajax/Dropdown.php",
+  "line": 279,
+  "code": "$data = call_user_func_array( [ $this, $args->source ], array_values( (array) $args ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/plugin-engine/src/Pngx/Ajax/Dropdown.php\n+++ b/plugin-engine/src/Pngx/Ajax/Dropdown.php\n@@ -279 +279 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data ) + allowlist\n \t\t\t$data = call_user_func_array( [ $this, $args->source ], array_values( (array) $args ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    },
+    {
+      "method": "engine3-dynamic",
+      "verdict": "confirmed",
+      "result": "confirmed",
+      "evidence": "Unauthenticated POST /wp-admin/admin-ajax.php action=pngx_dropdown source=format_posts_for_dropdown search[]=28 search[]=29 -> JSON returned titles of a PRIVATE post (id 28 \"RT_SECRET_PRIVATE_POST_R66\") and a DRAFT post (id 29 \"RT_SECRET_DRAFT_POST_R66\"). route() (Dropdown.php:266-288, wp_ajax_nopriv_pngx_dropdown, no cap/nonce) dispatches to a class method named by $_POST[source] via call_user_func_array; format_posts_for_dropdown() calls get_post() (no capability check) and returns post_title -> unauth title/ID disclosure for ANY post of ANY status (private/draft/pending/future/trash) or post_type by ID enumeration. NOTE: the sibling source=search_posts (arbitrary WP_Query) is NOT exploitable — it fatals with \"Class Pngx\\Ajax\\WP_Query not found\" (Dropdown.php:129 uses unqualified \"new WP_Query\" inside namespace Pngx\\Ajax). search_terms works (get_terms, global fallback) but only leaks public terms/taxonomies. Confirmed on local Docker WP 7.0.1 + coupon-creator 3.5.0.",
+      "at": "2026-07-27T04:45:28.905533+00:00"
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "result": "confirmed",
+    "evidence": "Unauthenticated POST /wp-admin/admin-ajax.php action=pngx_dropdown source=format_posts_for_dropdown search[]=28 search[]=29 -> JSON returned titles of a PRIVATE post (id 28 \"RT_SECRET_PRIVATE_POST_R66\") and a DRAFT post (id 29 \"RT_SECRET_DRAFT_POST_R66\"). route() (Dropdown.php:266-288, wp_ajax_nopriv_pngx_dropdown, no cap/nonce) dispatches to a class method named by $_POST[source] via call_user_func_array; format_posts_for_dropdown() calls get_post() (no capability check) and returns post_title -> unauth title/ID disclosure for ANY post of ANY status (private/draft/pending/future/trash) or post_type by ID enumeration. NOTE: the sibling source=search_posts (arbitrary WP_Query) is NOT exploitable — it fatals with \"Class Pngx\\Ajax\\WP_Query not found\" (Dropdown.php:129 uses unqualified \"new WP_Query\" inside namespace Pngx\\Ajax). search_terms works (get_terms, global fallback) but only leaks public terms/taxonomies. Confirmed on local Docker WP 7.0.1 + coupon-creator 3.5.0.",
+    "at": "2026-07-27T04:45:28.905533+00:00"
+  },
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4775c91d500f6fe04ea0cac132ee544a3b0c949fe3af9da2b48df55f47645cf1",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T04:36:11.018777+00:00",
+  "updated_at": "2026-07-27T04:48:34.155935+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-27T04:45:28.905533+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated POST /wp-admin/admin-ajax.php action=pngx_dropdown source=format_posts_for_dropdown search[]=28 search[]=29 -> JSON returned titles of a PRIVATE post (id 28 \"RT_SECRET_PRIVATE_POST_R66\") and a DRAFT post (id 29 \"RT_SECRET_DRAFT_POST_R66\"). route() (Dropdown.php:266-288, wp_ajax_nopriv_pngx_dropdown, no cap/nonce) dispatches to a class method named by $_POST[source] via call_user_func_array; format_posts_for_dropdown() calls get_post() (no capability check) and returns post_title -> unauth title/ID disclosure for ANY post of ANY status (private/draft/pending/future/trash) or post_type by ID enumeration. NOTE: the sibling source=search_posts (arbitrary WP_Query) is NOT exploitable — it fatals with \"Class Pngx\\Ajax\\WP_Query not found\" (Dropdown.php:129 uses unqualified \"new WP_Query\" inside namespace Pngx\\Ajax). search_terms works (get_terms, global fallback) but only leaks public terms/taxonomies. Confirmed on local Docker WP 7.0.1 + coupon-creator 3.5.0."
+    },
+    {
+      "at": "2026-07-27T04:48:34.155935+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "SAME KNOWN PATTERN as CVE-2023-6557 (The Events Calendar < 6.2.9, CVSS 5.3): unauthenticated sensitive information exposure via route() hooked to wp_ajax_nopriv_tribe_dropdown, leaking titles+IDs of private/draft/pending posts. coupon-creator bundles Pngx (Plugin Engine 4.0.2), a FORK of Tribe Common, carrying the identical Pngx\\Ajax\\Dropdown::route() hooked to wp_ajax_nopriv_pngx_dropdown (only the action/hook name changed: tribe_dropdown -> pngx_dropdown). Same class, same CVSS 5.3, same disclosure primitive. NOT a novel bug -- it is the CVE-2023-6557 lineage unpatched in the forked library. NUANCE: in coupon-creator the primary CVE-2023-6557 vector (source=search_posts, arbitrary WP_Query) is DEAD because Dropdown.php:129 uses unqualified \"new WP_Query\" inside namespace Pngx\\Ajax -> fatal \"Class Pngx\\Ajax\\WP_Query not found\". The working primitive here is source=format_posts_for_dropdown with search[]=<id> (get_post has no cap check) -> narrower title-by-ID leak, plus source=search_terms (public terms). Verified dynamically (private id28 + draft id29 titles leaked unauth) on WP 7.0.1 + coupon-creator 3.5.0. Sources checked: wpscan CVE-2023-6557, Wordfence TEC<=6.2.8.2 advisory, Patchstack coupon-creator (only CVE-2020-36751 CSRF listed -- no dropdown entry for coupon-creator)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cwe": "CWE-862 -> CWE-200",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3 Medium",
+  "manual_review": "Dynamically confirmed unauth info disclosure. engine1 mislabeled as RCE because of call_user_func_array, but method dispatch is limited to Dropdown class methods; the reachable impact is unauth post-title/ID disclosure via format_posts_for_dropdown+get_post. search_posts arbitrary-WP_Query variant is dead (namespace fatal on \"new WP_Query\").",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T04:48:34.155935+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "search",
+    "cve": "CVE-2023-6557",
+    "evidence": "SAME KNOWN PATTERN as CVE-2023-6557 (The Events Calendar < 6.2.9, CVSS 5.3): unauthenticated sensitive information exposure via route() hooked to wp_ajax_nopriv_tribe_dropdown, leaking titles+IDs of private/draft/pending posts. coupon-creator bundles Pngx (Plugin Engine 4.0.2), a FORK of Tribe Common, carrying the identical Pngx\\Ajax\\Dropdown::route() hooked to wp_ajax_nopriv_pngx_dropdown (only the action/hook name changed: tribe_dropdown -> pngx_dropdown). Same class, same CVSS 5.3, same disclosure primitive. NOT a novel bug -- it is the CVE-2023-6557 lineage unpatched in the forked library. NUANCE: in coupon-creator the primary CVE-2023-6557 vector (source=search_posts, arbitrary WP_Query) is DEAD because Dropdown.php:129 uses unqualified \"new WP_Query\" inside namespace Pngx\\Ajax -> fatal \"Class Pngx\\Ajax\\WP_Query not found\". The working primitive here is source=format_posts_for_dropdown with search[]=<id> (get_post has no cap check) -> narrower title-by-ID leak, plus source=search_terms (public terms). Verified dynamically (private id28 + draft id29 titles leaked unauth) on WP 7.0.1 + coupon-creator 3.5.0. Sources checked: wpscan CVE-2023-6557, Wordfence TEC<=6.2.8.2 advisory, Patchstack coupon-creator (only CVE-2020-36751 CSRF listed -- no dropdown entry for coupon-creator).",
+    "candidates": [
+      {
+        "cve": "CVE-2023-6557",
+        "why": "identical route()/nopriv dropdown pattern in Tribe Common; Pngx is a Tribe Common fork",
+        "cvss": "5.3"
+      },
+      {
+        "cve": "CVE-2020-36751",
+        "why": "the only existing coupon-creator CVE (save_meta CSRF <=3.1) -- unrelated to this finding",
+        "cvss": "n/a"
+      }
+    ]
+  },
+  "cve_relationship": "duplicate CVE-2023-6557"
+}
