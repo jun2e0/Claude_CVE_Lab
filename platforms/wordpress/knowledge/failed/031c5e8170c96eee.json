@@ -1,0 +1,52 @@
+{
+  "id": "031c5e8170c96eee",
+  "target": "wp-express-checkout",
+  "version": "2.4.8",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via curl_setopt_url",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/class-utils-downloads.php",
+  "line": 312,
+  "code": "curl_setopt($ch, CURLOPT_URL, $file_url);",
+  "source": "",
+  "sink": "curl_setopt_url",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $file_url)]: taint reaches curl_setopt_url",
+  "diff": "--- a/includes/class-utils-downloads.php\n+++ b/includes/class-utils-downloads.php\n@@ -312 +312 @@\n+// FIX: wp_http_validate_url( $ch ) + host allowlist before the request\n curl_setopt($ch, CURLOPT_URL, $file_url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $file_url)]: taint reaches curl_setopt_url"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1179aee18fff7ca197d987f79d6747f720aee39c5c105e9f2b6589f3b74a738d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:15:20.103946+00:00",
+  "updated_at": "2026-07-27T05:15:20.103946+00:00",
+  "attempts": 1,
+  "history": []
+}

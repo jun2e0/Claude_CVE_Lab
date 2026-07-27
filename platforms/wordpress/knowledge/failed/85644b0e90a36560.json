@@ -1,0 +1,60 @@
+{
+  "id": "85644b0e90a36560",
+  "target": "wp-express-checkout",
+  "version": "2.4.8",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/includes/class-orders-meta-boxes.php",
+  "line": 375,
+  "code": "<a class=\"button wpec-order-action\" data-action=\"reset_download_counts\" data-order=\"<?php echo $order->get_id() ?>\" data-nonce=\"<?php echo wp_create_nonce( 'reset-download-counts' ); ?>\" href=\"#\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/includes/class-orders-meta-boxes.php\n+++ b/admin/includes/class-orders-meta-boxes.php\n@@ -375 +375 @@\n+\t\t\t\t// FIX: esc_html( $order )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t<a class=\"button wpec-order-action\" data-action=\"reset_download_counts\" data-order=\"<?php echo $order->get_id() ?>\" data-nonce=\"<?php echo wp_create_nonce( 'reset-download-counts' ); ?>\" href=\"#\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1179aee18fff7ca197d987f79d6747f720aee39c5c105e9f2b6589f3b74a738d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:15:20.223739+00:00",
+  "updated_at": "2026-07-27T05:26:45.714461+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:26:45.714461+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "frontend_check_coupon (nopriv): coupon-validity/discount oracle — intended frontend pre-check; actual price enforced server-side at PayPal capture. Coupon enumeration only, low impact. Other flows are check_ajax_referer/cap gated (guard_sweep guarded=6)."
+    }
+  ],
+  "manual_review": "frontend_check_coupon (nopriv): coupon-validity/discount oracle — intended frontend pre-check; actual price enforced server-side at PayPal capture. Coupon enumeration only, low impact. Other flows are check_ajax_referer/cap gated (guard_sweep guarded=6)."
+}

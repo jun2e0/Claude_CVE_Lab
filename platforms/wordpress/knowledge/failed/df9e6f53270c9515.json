@@ -1,0 +1,60 @@
+{
+  "id": "df9e6f53270c9515",
+  "target": "patchstack",
+  "version": "2.3.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/listener.php",
+  "line": 111,
+  "code": "call_user_func( [ $this, $actions[ $action ] ] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/listener.php\n+++ b/includes/listener.php\n@@ -111 +111 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n call_user_func( [ $this, $actions[ $action ] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fc3f533baaa827e5a7513083c37dc3ba62ca302534716c9d7d38ecf73cbea7c6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:20:41.603476+00:00",
+  "updated_at": "2026-07-27T05:27:04.701958+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:27:04.701958+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Patchstack plugin admin/scan flows; nonce/cap gated or vendor-API. Reviewed clean."
+    }
+  ],
+  "manual_review": "Patchstack plugin admin/scan flows; nonce/cap gated or vendor-API. Reviewed clean."
+}

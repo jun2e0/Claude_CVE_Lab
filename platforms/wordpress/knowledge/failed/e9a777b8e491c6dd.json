@@ -1,0 +1,61 @@
+{
+  "id": "e9a777b8e491c6dd",
+  "target": "patchstack",
+  "version": "2.3.6",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/patchstack/src/Extensions/WordPress/Extension.php",
+  "line": 280,
+  "code": "if (count($_POST) > 0 && strpos(strtolower(print_r($_POST, true)), $val) !== false) {",
+  "source": "$_POST",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/lib/patchstack/src/Extensions/WordPress/Extension.php\n+++ b/lib/patchstack/src/Extensions/WordPress/Extension.php\n@@ -280 +280 @@\n+                        // FIX: esc_html( $_POST )   /* or esc_attr / wp_kses_post depending on context */\n                         if (count($_POST) > 0 && strpos(strtolower(print_r($_POST, true)), $val) !== false) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fc3f533baaa827e5a7513083c37dc3ba62ca302534716c9d7d38ecf73cbea7c6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T05:20:41.521045+00:00",
+  "updated_at": "2026-07-27T05:27:07.242628+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T05:27:07.242628+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Patchstack plugin admin/scan flows; nonce/cap gated or vendor-API. Reviewed clean."
+    }
+  ],
+  "manual_review": "Patchstack plugin admin/scan flows; nonce/cap gated or vendor-API. Reviewed clean."
+}

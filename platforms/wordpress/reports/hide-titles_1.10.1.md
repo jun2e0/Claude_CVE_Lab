@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hide-titles` v1.10.1
 
-- Generated: 2026-07-25 13:57:46Z
+- Generated: 2026-07-27 05:17:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `48f2963c9d77487d2ec97028ddf6cc685e33b907df44ff112bac15c9d01d82f0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
