@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hreflang-manager-lite` v1.19
 
-- Generated: 2026-07-22 07:07:40Z
+- Generated: 2026-07-27 09:40:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fbf9872410b44a2f34820601b75a0c48644bff3b48883deef5ce65035b0887a9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

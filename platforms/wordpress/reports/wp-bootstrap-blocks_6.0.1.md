@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-bootstrap-blocks` v6.0.1
 
-- Generated: 2026-07-27 04:41:04Z
+- Generated: 2026-07-27 09:36:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5b88bed9f80dfe3407eea9049c62d4090edc83e8b5ea0e020b846d7247201399`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

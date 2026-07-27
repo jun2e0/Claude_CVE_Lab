@@ -1,0 +1,52 @@
+{
+  "id": "36feb880b6ada7ae",
+  "target": "woo-refund-and-exchange-lite",
+  "version": "4.6.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wps_rma_send_onboarding_data",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-woo-refund-and-exchange-lite-onboarding-steps.php",
+  "line": 125,
+  "code": "wps_rma_send_onboarding_data -> wps_rma_send_onboarding_data()",
+  "source": "",
+  "sink": "unauth-ajax:wps_rma_send_onboarding_data",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler wps_rma_send_onboarding_data() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wps_rma_onboarding_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler wps_rma_send_onboarding_data() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wps_rma_onboarding_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b4d2ebf133dd2b2d2ad8ece2320888db9dbc6cc7c4d06ba747f5f34b4e4bf107",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T09:40:15.947499+00:00",
+  "updated_at": "2026-07-27T10:04:45.258007+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:04:45.258007+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BAC FP: wps_rma_send_onboarding_data (nopriv) is nonce-guarded (check_ajax_referer wps_rma_onboarding_nonce, printed only in admin footer); fixed telemetry endpoint."
+    }
+  ],
+  "manual_review": "BAC FP: wps_rma_send_onboarding_data (nopriv) is nonce-guarded (check_ajax_referer wps_rma_onboarding_nonce, printed only in admin footer); fixed telemetry endpoint."
+}

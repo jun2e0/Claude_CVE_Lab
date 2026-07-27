@@ -1,0 +1,61 @@
+{
+  "id": "aa008bdcf1455c5c",
+  "target": "jf3-maintenance-mode",
+  "version": "2.2.1",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpjf3_maintenance_redirect.php",
+  "line": 229,
+  "code": "setcookie( 'wpjf3_mr_access_key', $_GET['wpjf3_mr_temp_access_key'], $wpjf3_mr_cookie_time, '/' );",
+  "source": "$_GET",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/wpjf3_maintenance_redirect.php\n+++ b/wpjf3_maintenance_redirect.php\n@@ -229 +229 @@\n+\t\t\t\t\t// FIX: strip CR/LF and sanitize before header( $_GET['wpjf3_mr_temp_access_key'] )\n \t\t\t\t\tsetcookie( 'wpjf3_mr_access_key', $_GET['wpjf3_mr_temp_access_key'], $wpjf3_mr_cookie_time, '/' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9df5fd4814129545228d3dd6e9475f5043ae2ffe067af45f007a2c95144e4836",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T09:38:22.630149+00:00",
+  "updated_at": "2026-07-27T10:04:38.226987+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:04:38.226987+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Header-injection FP: setcookie value must exactly match a stored active access_key (in_array check) and PHP setcookie() URL-encodes the value (rejects CR/LF). Not attacker-controlled/injectable."
+    }
+  ],
+  "manual_review": "Header-injection FP: setcookie value must exactly match a stored active access_key (in_array check) and PHP setcookie() URL-encodes the value (rejects CR/LF). Not attacker-controlled/injectable."
+}

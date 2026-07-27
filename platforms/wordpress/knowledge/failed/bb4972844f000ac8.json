@@ -1,0 +1,60 @@
+{
+  "id": "bb4972844f000ac8",
+  "target": "say-what",
+  "version": "2.2.6",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/ListTable.php",
+  "line": 78,
+  "code": "$this->items = $wpdb->get_results( $sql, ARRAY_A );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/src/ListTable.php\n+++ b/src/ListTable.php\n@@ -78 +78 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $this )   /* never interpolate raw */\n $this->items = $wpdb->get_results( $sql, ARRAY_A );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2e204f8e347fd4a2d5d747831348b251eacfa09a12ef1005eb4113245ed2d2f0",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T09:40:57.044034+00:00",
+  "updated_at": "2026-07-27T10:04:47.740746+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:04:47.740746+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SQLi FP: ORDER BY $order_by is only appended when isset($sortable[$order_by]) (whitelist of column keys); direction is coerced to the literal 'DESC'/'ASC'. Admin ListTable. Not injectable."
+    }
+  ],
+  "manual_review": "SQLi FP: ORDER BY $order_by is only appended when isset($sortable[$order_by]) (whitelist of column keys); direction is coerced to the literal 'DESC'/'ASC'. Admin ListTable. Not injectable."
+}

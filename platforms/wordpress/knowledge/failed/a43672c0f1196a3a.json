@@ -1,0 +1,60 @@
+{
+  "id": "a43672c0f1196a3a",
+  "target": "joomsport-sports-league-results-management",
+  "version": "5.7.10",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/meta-boxes/joomsport-meta-team.php",
+  "line": 542,
+  "code": "$metadata2 = isset($groups[0]->group_partic)?  unserialize($groups[0]->group_partic):array();",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/meta-boxes/joomsport-meta-team.php\n+++ b/includes/meta-boxes/joomsport-meta-team.php\n@@ -542 +542 @@\n+// FIX: json_decode($metadata2) OR unserialize($metadata2, ['allowed_classes' => false])\n $metadata2 = isset($groups[0]->group_partic)?  unserialize($groups[0]->group_partic):array();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "63687008e510aa850c2de1eaa9b56276f540707e3a1900d34c0ccad42fd88162",
+  "os": "Windows 10",
+  "first_seen": "2026-07-27T09:36:24.626401+00:00",
+  "updated_at": "2026-07-27T10:04:23.362621+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T10:04:23.362621+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "POI FP: unserialize of group_partic; sole writer forces array_map('absint') before serialize -> int array only, gadget injection impossible. meta-team writer re-serializes existing safe data."
+    }
+  ],
+  "manual_review": "POI FP: unserialize of group_partic; sole writer forces array_map('absint') before serialize -> int array only, gadget injection impossible. meta-team writer re-serializes existing safe data."
+}
