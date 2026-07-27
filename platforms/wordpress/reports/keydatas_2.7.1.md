@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `keydatas` v2.7.1
 
-- Generated: 2026-07-26 11:27:28Z
+- Generated: 2026-07-27 02:08:03Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `986c737d6958b22a21d4bc56c8b87f3f898f328073ae0ec8cc29b4a0a6c93631`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

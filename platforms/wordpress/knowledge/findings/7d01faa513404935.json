@@ -1,0 +1,82 @@
+{
+  "id": "7d01faa513404935",
+  "target": "blockonomics-bitcoin-payments",
+  "version": "3.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via delete_option",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "blockonomics-woocommerce.php",
+  "line": 112,
+  "code": "add_action( 'wp_ajax_test_setup', 'blockonomics_test_setup' );  // no cap, no nonce",
+  "source": "",
+  "sink": "delete_option",
+  "guards": [],
+  "engines": [
+    "manual_engine1",
+    "guard_sweep"
+  ],
+  "agreement": true,
+  "rationale": "entry=authed(subscriber); the plugin's ONLY ajax entry point and it has neither current_user_can() nor a nonce check. blockonomics_test_setup() -> Blockonomics::testSetup(), whose first two statements are unconditional delete_option('blockonomics_store_name') and delete_option('blockonomics_enabled_cryptos'). On the empty-API-key path it then returns early, so the options stay deleted. getCachedActiveCurrencies() reads enabled_cryptos for checkout display, so the gateway is left with an empty currency list until an admin re-runs Test Setup. Found by the new guard_sweep --sensitive sight (§H-7).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual_code_review",
+      "result": "hit"
+    },
+    {
+      "method": "guard_sweep_sensitive",
+      "result": "hit"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "authenticated subscriber POST /wp-admin/admin-ajax.php action=test_setup (no nonce)",
+      "evidence": "subscriber uid=39 (manage_options=no). Before: store_name='RT Test Store', enabled_cryptos='btc,bch'. After one request: BOTH deleted and getCachedActiveCurrencies() returns [] (checkout shows no crypto). Logged-out baseline: '0' / HTTP 400, so the boundary is Subscriber, NOT unauthenticated. No third-party contact: the empty-API-key path returns before get_stores(), and an outbound blocker recorded 0 attempts to blockonomics.co.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L (5.4)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authenticated subscriber POST /wp-admin/admin-ajax.php action=test_setup (no nonce)",
+    "evidence": "subscriber uid=39 (manage_options=no). Before: store_name='RT Test Store', enabled_cryptos='btc,bch'. After one request: BOTH deleted and getCachedActiveCurrencies() returns [] (checkout shows no crypto). Logged-out baseline: '0' / HTTP 400, so the boundary is Subscriber, NOT unauthenticated. No third-party contact: the empty-API-key path returns before get_stores(), and an outbound blocker recorded 0 attempts to blockonomics.co.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L (5.4)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-27T02:14:43.381887+00:00",
+  "updated_at": "2026-07-27T02:14:53.745608+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-27T02:14:43.401525+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "subscriber uid=39 (manage_options=no). Before: store_name='RT Test Store', enabled_cryptos='btc,bch'. After one request: BOTH deleted and getCachedActiveCurrencies() returns [] (checkout shows no crypto). Logged-out baseline: '0' / HTTP 400, so the boundary is Subscriber, NOT unauthenticated. No third-party contact: the empty-API-key path returns before get_stores(), and an outbound blocker recorded 0 attempts to blockonomics.co."
+    },
+    {
+      "at": "2026-07-27T02:14:53.745635+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD quick search (F-3-Q default): 'Blockonomics' returns 2 results, neither conflicts. CVE-2022-47145 is reflected XSS (CWE-79) in <=3.5.7 - different class and version line. CVE-2026-35448 is WWBN AVideo's BlockonomicsYPT plugin, i.e. DIFFERENT SOFTWARE, not this WordPress plugin. No CWE-862 / missing-authorization entry exists for blockonomics-bitcoin-payments. probably_new means 'this search raised no conflict', not 'proven new' - a human confirms before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T02:14:53.745584+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "NVD quick search (F-3-Q default): 'Blockonomics' returns 2 results, neither conflicts. CVE-2022-47145 is reflected XSS (CWE-79) in <=3.5.7 - different class and version line. CVE-2026-35448 is WWBN AVideo's BlockonomicsYPT plugin, i.e. DIFFERENT SOFTWARE, not this WordPress plugin. No CWE-862 / missing-authorization entry exists for blockonomics-bitcoin-payments. probably_new means 'this search raised no conflict', not 'proven new' - a human confirms before submission.",
+    "candidates": []
+  }
+}
