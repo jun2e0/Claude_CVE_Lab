@@ -1,0 +1,66 @@
+{
+  "id": "7802592c334d2cf5",
+  "target": "announcer",
+  "version": "6.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/location-rules/index.php",
+  "line": 301,
+  "code": "echo '<label><input type=\"checkbox\" ' . $isCheck . ' value=\"' . $k . '\"> ' . $v . '</label><br/>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/location-rules/index.php\n+++ b/includes/location-rules/index.php\n@@ -301 +301 @@\n+// FIX: esc_html( $isCheck )   /* or esc_attr / wp_kses_post depending on context */\n echo '<label><input type=\"checkbox\" ' . $isCheck . ' value=\"' . $k . '\"> ' . $v . '</label><br/>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5acd055ba147abcb64913b6c1a4d54c96e1cf512acc30394a24b7e288bcbc570",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:32.525078+00:00",
+  "updated_at": "2026-07-27T00:19:04.122659+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:39.287745+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-27T00:19:04.122659+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "announcer: 'RCE' is call_user_func_array on a plugin-registered location-rule callback ($rule_id is a key selector validated by array_key_exists); XSS echoes server-generated list values (page/term titles). Handler gated by check_ajax_referer('ancr_lr_nonce')+current_user_can('edit_posts'); request-controlled $selected is only used in in_array (not echoed)."
+    }
+  ],
+  "manual_review": "announcer: 'RCE' is call_user_func_array on a plugin-registered location-rule callback ($rule_id is a key selector validated by array_key_exists); XSS echoes server-generated list values (page/term titles). Handler gated by check_ajax_referer('ancr_lr_nonce')+current_user_can('edit_posts'); request-controlled $selected is only used in in_array (not echoed)."
+}

@@ -1,0 +1,57 @@
+{
+  "id": "262ece893c8d3362",
+  "target": "rafflepress",
+  "version": "1.12.23",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:rafflepress_lite_action_token",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/routes.php",
+  "line": 477,
+  "code": "rafflepress_lite_action_token -> rafflepress_lite_action_token()",
+  "source": "",
+  "sink": "unauth-ajax:rafflepress_lite_action_token",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler rafflepress_lite_action_token() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler rafflepress_lite_action_token() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33e03822b7df632208dd885fd4e99a38e300acbd99424f047c5f75d1299db054",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:51:08.626059+00:00",
+  "updated_at": "2026-07-27T00:18:08.084373+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:51:22.344634+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:08.084373+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "rafflepress: unauth entries (giveaway_api/comment) use $wpdb->prepare(%d/%s)+absint/sanitize_email and return JSON via wp_send_json. routes.php REST candidates are permission_callback-gated (guard_sweep transitive: only 2 by-design unauth entries, both SQL-safe). Admin giveaway-builder XSS is editor-gated and escaped on render. Mature Awesome Motive product."
+    }
+  ],
+  "manual_review": "rafflepress: unauth entries (giveaway_api/comment) use $wpdb->prepare(%d/%s)+absint/sanitize_email and return JSON via wp_send_json. routes.php REST candidates are permission_callback-gated (guard_sweep transitive: only 2 by-design unauth entries, both SQL-safe). Admin giveaway-builder XSS is editor-gated and escaped on render. Mature Awesome Motive product."
+}

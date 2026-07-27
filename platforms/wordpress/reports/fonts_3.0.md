@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fonts` v3.0
 
-- Generated: 2026-07-23 04:34:21Z
+- Generated: 2026-07-26 23:52:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6cbcb25b8a4a09782a5f9e589105cef2a1e2f9abad3f12a5daea7a66f69e0cf2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

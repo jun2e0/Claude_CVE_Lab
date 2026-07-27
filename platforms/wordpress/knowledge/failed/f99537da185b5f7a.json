@@ -1,0 +1,65 @@
+{
+  "id": "f99537da185b5f7a",
+  "target": "wp-subscribe-form",
+  "version": "1.6.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/sfba-post-meta-boxes.php",
+  "line": 197,
+  "code": "<option value=\"constantcontact\" <?php selected( $sfba_subscription_selection_dd, 'constantcontact' ); ?> data-href=\"<?php echo P_UPGRADE_LINK; ?>\">Constant Contact  (Upgrade to Pro)</option>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/includes/sfba-post-meta-boxes.php\n+++ b/includes/sfba-post-meta-boxes.php\n@@ -197 +197 @@\n+// FIX: esc_html( $sfba_subscription_selection_dd )   /* or esc_attr / wp_kses_post depending on context */\n <option value=\"constantcontact\" <?php selected( $sfba_subscription_selection_dd, 'constantcontact' ); ?> data-href=\"<?php echo P_UPGRADE_LINK; ?>\">Constant Contact  (Upgrade to Pro)</option>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "92421c8aa119a1d82960275d5d1df4d7574a7ff8f330739992ea90ceac278f10",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:58:07.939922+00:00",
+  "updated_at": "2026-07-27T00:19:20.297196+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:58:08.347358+00:00",
+      "verdict": "likely_true_positive_dataflow",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:20.297196+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-subscribe-form: SQLi:117 is a magic-quotes FP (sanitize_text_field WITHOUT wp_unslash keeps WP's slashes so the single quote is escaped in the SQL string); delete handlers (sfba_delete_db_record/data) are current_user_can('manage_options')-gated + $wpdb->prepare(%d); export (index.php) is activate_plugins-gated + '..' blocked by regex and '/' stripped; template include LFI uses admin post-meta (_sfba_form_template) on the post-edit screen; stored 'XSS' in custom-columns echoes plugin-generated shortcode meta (not user input) and meta-boxes/support-page are admin; inputs are sanitize_text_field (tags stripped); header_injection is Referer-based (PHP header() blocks CRLF). All FP/admin-gated."
+    }
+  ],
+  "manual_review": "wp-subscribe-form: SQLi:117 is a magic-quotes FP (sanitize_text_field WITHOUT wp_unslash keeps WP's slashes so the single quote is escaped in the SQL string); delete handlers (sfba_delete_db_record/data) are current_user_can('manage_options')-gated + $wpdb->prepare(%d); export (index.php) is activate_plugins-gated + '..' blocked by regex and '/' stripped; template include LFI uses admin post-meta (_sfba_form_template) on the post-edit screen; stored 'XSS' in custom-columns echoes plugin-generated shortcode meta (not user input) and meta-boxes/support-page are admin; inputs are sanitize_text_field (tags stripped); header_injection is Referer-based (PHP header() blocks CRLF). All FP/admin-gated."
+}

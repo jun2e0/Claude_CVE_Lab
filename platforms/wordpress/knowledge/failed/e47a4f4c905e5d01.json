@@ -1,0 +1,72 @@
+{
+  "id": "e47a4f4c905e5d01",
+  "target": "announcer",
+  "version": "6.3",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/location-rules/index.php",
+  "line": 288,
+  "code": "$list = call_user_func_array( $rules[ $rule_id ][ 'callback' ], array( 1, '' ) ); # Mode 1",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/location-rules/index.php\n+++ b/includes/location-rules/index.php\n@@ -288 +288 @@\n+            // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $list ) + allowlist\n             $list = call_user_func_array( $rules[ $rule_id ][ 'callback' ], array( 1, '' ) ); # Mode 1\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5acd055ba147abcb64913b6c1a4d54c96e1cf512acc30394a24b7e288bcbc570",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:32.542015+00:00",
+  "updated_at": "2026-07-27T00:19:04.720625+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:39.305146+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:04.720625+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "announcer: 'RCE' is call_user_func_array on a plugin-registered location-rule callback ($rule_id is a key selector validated by array_key_exists); XSS echoes server-generated list values (page/term titles). Handler gated by check_ajax_referer('ancr_lr_nonce')+current_user_can('edit_posts'); request-controlled $selected is only used in in_array (not echoed)."
+    }
+  ],
+  "manual_review": "announcer: 'RCE' is call_user_func_array on a plugin-registered location-rule callback ($rule_id is a key selector validated by array_key_exists); XSS echoes server-generated list values (page/term titles). Handler gated by check_ajax_referer('ancr_lr_nonce')+current_user_can('edit_posts'); request-controlled $selected is only used in in_array (not echoed)."
+}

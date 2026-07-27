@@ -1,0 +1,65 @@
+{
+  "id": "2087a0cda894fa50",
+  "target": "yabe-webfont",
+  "version": "1.0.100",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Api/Font.php",
+  "line": 685,
+  "code": "$payload = \\file_get_contents(\\dirname(YABE_WEBFONT::FILE) . '/fonts.json');",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/Api/Font.php\n+++ b/src/Api/Font.php\n@@ -685 +685 @@\n+            // FIX: use an allowlist; validate_file($payload) and restrict to a known base dir\n             $payload = \\file_get_contents(\\dirname(YABE_WEBFONT::FILE) . '/fonts.json');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ddee116fb6253c9f13d95a7e4245366b36ccaefb0ddcbf4f54037a99bec748e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:47.296011+00:00",
+  "updated_at": "2026-07-27T00:19:05.301651+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:51.150654+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:05.301651+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "yabe-webfont: every REST route permission_callback = wp_verify_nonce(X-WP-Nonce,'wp_rest') && current_user_can('manage_options'). File-upload (Upload.php), SSRF (AdobeFonts download_url), LFI (Font.php) and path_traversal are reachable only by an admin who can already upload/manage. Admin-gated."
+    }
+  ],
+  "manual_review": "yabe-webfont: every REST route permission_callback = wp_verify_nonce(X-WP-Nonce,'wp_rest') && current_user_can('manage_options'). File-upload (Upload.php), SSRF (AdobeFonts download_url), LFI (Font.php) and path_traversal are reachable only by an admin who can already upload/manage. Admin-gated."
+}

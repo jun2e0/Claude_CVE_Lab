@@ -1,0 +1,65 @@
+{
+  "id": "a309e82eaa5b7b77",
+  "target": "payplug",
+  "version": "2.18.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Gateway/PayplugIpnResponse.php",
+  "line": 51,
+  "code": "call_user_func([$this, sprintf('process_%s_resource', $resource->object)], $resource);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/src/Gateway/PayplugIpnResponse.php\n+++ b/src/Gateway/PayplugIpnResponse.php\n@@ -51 +51 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n call_user_func([$this, sprintf('process_%s_resource', $resource->object)], $resource);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a8f785a3c12de1cbab66f4a74ac0c3ad0bb5559b22319bbf157fe7b975adb5d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:54:28.166611+00:00",
+  "updated_at": "2026-07-27T00:18:32.709420+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:54:39.422056+00:00",
+      "verdict": "likely_true_positive_dataflow",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:32.709420+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "payplug: IPN (woocommerce_api_paypluggateway) is validated by the PayPlug SDK Notification::treat() which re-fetches the resource from PayPlug's API (server-authoritative, raw POST not trusted); admin REST routes are permission_callback-gated; simulate_oney_payment is a display-only installment calculator (returns popup HTML, no charge/state change; amount range-validated against min/max)."
+    }
+  ],
+  "manual_review": "payplug: IPN (woocommerce_api_paypluggateway) is validated by the PayPlug SDK Notification::treat() which re-fetches the resource from PayPlug's API (server-authoritative, raw POST not trusted); admin REST routes are permission_callback-gated; simulate_oney_payment is a display-only installment calculator (returns popup HTML, no charge/state change; amount range-validated against min/max)."
+}

@@ -1,0 +1,62 @@
+{
+  "id": "1d166a4110584483",
+  "target": "beaver-builder-lite-version",
+  "version": "2.10.2.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "extensions/fl-builder-seo-plugins/classes/class-fl-builder-seo-plugins.php",
+  "line": 148,
+  "code": "echo do_shortcode( \"[fl_builder_insert_layout id=$id]\" );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/extensions/fl-builder-seo-plugins/classes/class-fl-builder-seo-plugins.php\n+++ b/extensions/fl-builder-seo-plugins/classes/class-fl-builder-seo-plugins.php\n@@ -148 +148 @@\n+\t\t// FIX: esc_html( $id )   /* or esc_attr / wp_kses_post depending on context */\n \t\techo do_shortcode( \"[fl_builder_insert_layout id=$id]\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "89429e1f301cd1181e088be63064508cfa9506a3a3461f66dade39d77580e470",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:53:39.436543+00:00",
+  "updated_at": "2026-07-27T00:18:25.311164+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-27T00:18:25.311164+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "beaver-builder: guard_sweep found 0 unauth entry points. call_user_func('render_'.$type) is a fixed-method asset render ($type from internal set); the deserialize is unserialize(serialize($node)) deep-clone of the plugin's own layout data; the ajax dispatcher calls plugin-registered fl_ajax action methods (builder edit capability + nonce). LFI/path_traversal/xss candidates are builder admin functionality (edit_posts+). Mature commercial plugin; all admin/builder-gated FP."
+    }
+  ],
+  "manual_review": "beaver-builder: guard_sweep found 0 unauth entry points. call_user_func('render_'.$type) is a fixed-method asset render ($type from internal set); the deserialize is unserialize(serialize($node)) deep-clone of the plugin's own layout data; the ajax dispatcher calls plugin-registered fl_ajax action methods (builder edit capability + nonce). LFI/path_traversal/xss candidates are builder admin functionality (edit_posts+). Mature commercial plugin; all admin/builder-gated FP."
+}

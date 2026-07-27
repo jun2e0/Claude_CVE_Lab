@@ -1,0 +1,65 @@
+{
+  "id": "6a34ef3cde044eab",
+  "target": "import-shopify-to-woocommerce",
+  "version": "1.3.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "import-shopify-to-woocommerce.php",
+  "line": 945,
+  "code": "$products = json_decode( file_get_contents( $file_path ), true );//phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/import-shopify-to-woocommerce.php\n+++ b/import-shopify-to-woocommerce.php\n@@ -945 +945 @@\n+// FIX: use an allowlist; validate_file($products) and restrict to a known base dir\n $products = json_decode( file_get_contents( $file_path ), true );//phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b1c17692ee857eaaa64e884abbd3aa5fbcc0d848d5068d46598d8c650073f708",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:57:17.465780+00:00",
+  "updated_at": "2026-07-27T00:19:10.145402+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:57:17.488402+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:10.145402+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "import-shopify: LFI:163 (log view) is current_user_can('manage_options')+check_admin_referer + a log-file whitelist (in_array(basename($file,'.txt'), log_files())); :945 is the admin sync handler reading a server-side import file. Admin-gated."
+    }
+  ],
+  "manual_review": "import-shopify: LFI:163 (log view) is current_user_can('manage_options')+check_admin_referer + a log-file whitelist (in_array(basename($file,'.txt'), log_files())); :945 is the admin sync handler reading a server-side import file. Admin-gated."
+}

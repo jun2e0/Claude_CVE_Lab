@@ -1,0 +1,65 @@
+{
+  "id": "896a578a49e21e53",
+  "target": "slicewp",
+  "version": "1.2.10",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "includes/users/shortcodes/functions-actions-shortcodes.php",
+  "line": 303,
+  "code": "wp_redirect( $_POST['redirect_url'] );",
+  "source": "$_POST",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/users/shortcodes/functions-actions-shortcodes.php\n+++ b/includes/users/shortcodes/functions-actions-shortcodes.php\n@@ -303 +303 @@\n+        // FIX: wp_safe_redirect( wp_validate_redirect( $_POST['redirect_url'], home_url() ) )\n         wp_redirect( $_POST['redirect_url'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "451605339a1680000c2f5734b6efc8a677018488454ef2467e1ca338a1a28268",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:03.014776+00:00",
+  "updated_at": "2026-07-26T23:56:14.947404+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:14.947404+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
+    }
+  ]
+}

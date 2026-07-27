@@ -1,0 +1,66 @@
+{
+  "id": "cd7b087092e4685e",
+  "target": "order-import-export-for-woocommerce",
+  "version": "2.7.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/modules/history/history.php",
+  "line": 447,
+  "code": "$url_params_allowed=array(); //this array will only include the allowed $_GET params. This will use in pagination section",
+  "source": "$_GET",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/admin/modules/history/history.php\n+++ b/admin/modules/history/history.php\n@@ -447 +447 @@\n+\t\t// FIX: use an allowlist; validate_file($url_params_allowed) and restrict to a known base dir\n \t\t$url_params_allowed=array(); //this array will only include the allowed $_GET params. This will use in pagination section\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "502eb9c43a8a75b92c495d3c6b02ab0bbd593df3b8f5101e62774af3eb30d4c9",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:51:36.525882+00:00",
+  "updated_at": "2026-07-27T00:18:22.894872+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:51:40.595257+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-27T00:18:22.894872+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "order-import-export: guard_sweep found 0 unauth entry points (all authed-ajax handlers reach a guard transitively via wrapper). authz candidates are wrapper-gated FPs (G-4 pattern the transitive sweep resolves). Admin import/export requires capability."
+    }
+  ],
+  "manual_review": "order-import-export: guard_sweep found 0 unauth entry points (all authed-ajax handlers reach a guard transitively via wrapper). authz candidates are wrapper-gated FPs (G-4 pattern the transitive sweep resolves). Admin import/export requires capability."
+}

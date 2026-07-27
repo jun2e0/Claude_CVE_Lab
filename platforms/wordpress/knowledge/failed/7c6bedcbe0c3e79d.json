@@ -1,0 +1,65 @@
+{
+  "id": "7c6bedcbe0c3e79d",
+  "target": "zoninator",
+  "version": "0.11.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/class-zoninator-api-controller.php",
+  "line": 415,
+  "code": "$value = ( is_array( $value ) ) ? array_map( $sanitize_callback, $value ) : call_user_func( $sanitize_callback, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/class-zoninator-api-controller.php\n+++ b/src/class-zoninator-api-controller.php\n@@ -415 +415 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n \t\t\t$value = ( is_array( $value ) ) ? array_map( $sanitize_callback, $value ) : call_user_func( $sanitize_callback, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c2d9099bd2c6f302a14ca90605c91d4f03f5063a16314a06e4f3730e365c7656",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:55:22.428973+00:00",
+  "updated_at": "2026-07-27T00:18:40.581751+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:55:22.449156+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:40.581751+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "zoninator: call_user_func($sanitize_callback,$value) in get_param() -- $sanitize_callback is supplied by the plugin's own calling code (a sanitizer name), not by the request. Not attacker-controlled callback -> not RCE."
+    }
+  ],
+  "manual_review": "zoninator: call_user_func($sanitize_callback,$value) in get_param() -- $sanitize_callback is supplied by the plugin's own calling code (a sanitizer name), not by the request. Not attacker-controlled callback -> not RCE."
+}

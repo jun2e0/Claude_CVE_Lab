@@ -1,0 +1,65 @@
+{
+  "id": "03533dc49eb228b5",
+  "target": "slicewp",
+  "version": "1.2.10",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/payouts/views/view-create-payout.php",
+  "line": 119,
+  "code": "<option value=\"selected\" <?php echo ( ( ! empty( $request['included_affiliates'] ) && $request['included_affiliates'] == 'selected' ) ? 'selected=\"selected\"' : '' ); ?>><?php echo __( 'Only selected affiliates...', 'slicewp' ); ?></option>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/admin/payouts/views/view-create-payout.php\n+++ b/includes/admin/payouts/views/view-create-payout.php\n@@ -119 +119 @@\n+\t\t\t\t\t\t// FIX: esc_html( $request['included_affiliates'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t<option value=\"selected\" <?php echo ( ( ! empty( $request['included_affiliates'] ) && $request['included_affiliates'] == 'selected' ) ? 'selected=\"selected\"' : '' ); ?>><?php echo __( 'Only selected affiliates...', 'slicewp' ); ?></option>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "451605339a1680000c2f5734b6efc8a677018488454ef2467e1ca338a1a28268",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:03.143109+00:00",
+  "updated_at": "2026-07-27T00:18:41.187779+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:15.074386+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:41.187779+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "slicewp: only unauth entry is register_visit (inputs sanitized: esc_url_raw/slicewp_sanitize_visit_landing_url/sanitize_text_field/absint). Admin views/settings are manage_options-gated (self-XSS at most); affiliate-area templates output %d ints or esc_attr/esc_html; date-range-picker esc_attr's $_GET date filters; commissions REQUEST_URI in add_query_arg has query stripped by strtok('?') and path is browser-encoded. setup-wizard authz + functions-actions-ajax LFI are admin-gated. No exploitable unauth/low-priv sink."
+    }
+  ],
+  "manual_review": "slicewp: only unauth entry is register_visit (inputs sanitized: esc_url_raw/slicewp_sanitize_visit_landing_url/sanitize_text_field/absint). Admin views/settings are manage_options-gated (self-XSS at most); affiliate-area templates output %d ints or esc_attr/esc_html; date-range-picker esc_attr's $_GET date filters; commissions REQUEST_URI in add_query_arg has query stripped by strtok('?') and path is browser-encoded. setup-wizard authz + functions-actions-ajax LFI are admin-gated. No exploitable unauth/low-priv sink."
+}

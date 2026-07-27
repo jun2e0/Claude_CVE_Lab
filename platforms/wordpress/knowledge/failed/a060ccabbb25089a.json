@@ -1,0 +1,58 @@
+{
+  "id": "a060ccabbb25089a",
+  "target": "double-opt-in",
+  "version": "5.1.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "src/Admin/AdminRestController.php",
+  "line": 780,
+  "code": "$row = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM {$table} WHERE id = %d\", $id ), ARRAY_A );",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/src/Admin/AdminRestController.php\n+++ b/src/Admin/AdminRestController.php\n@@ -780 +780 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $row )   /* never interpolate raw */\n \t\t$row = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM {$table} WHERE id = %d\", $id ), ARRAY_A );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a90e1ff6678730bff89eb3d923223232eceb9677925234f4181bc0b87e2c654a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:58:39.729858+00:00",
+  "updated_at": "2026-07-26T23:58:39.858300+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:58:39.858300+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
+    }
+  ]
+}

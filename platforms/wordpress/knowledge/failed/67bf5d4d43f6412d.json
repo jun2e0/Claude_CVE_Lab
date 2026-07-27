@@ -1,0 +1,65 @@
+{
+  "id": "67bf5d4d43f6412d",
+  "target": "yabe-webfont",
+  "version": "1.0.100",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via download_url",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Utils/Upload.php",
+  "line": 68,
+  "code": "$temp_file = \\download_url($file_url);",
+  "source": "",
+  "sink": "download_url",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [interprocedural (param $file_url)]: taint reaches download_url",
+  "diff": "--- a/src/Utils/Upload.php\n+++ b/src/Utils/Upload.php\n@@ -68 +68 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $temp_file = \\download_url($file_url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $file_url)]: taint reaches download_url"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ddee116fb6253c9f13d95a7e4245366b36ccaefb0ddcbf4f54037a99bec748e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:56:47.225277+00:00",
+  "updated_at": "2026-07-27T00:19:05.880504+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:56:51.024243+00:00",
+      "verdict": "likely_true_positive_dataflow",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:05.880504+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "yabe-webfont: every REST route permission_callback = wp_verify_nonce(X-WP-Nonce,'wp_rest') && current_user_can('manage_options'). File-upload (Upload.php), SSRF (AdobeFonts download_url), LFI (Font.php) and path_traversal are reachable only by an admin who can already upload/manage. Admin-gated."
+    }
+  ],
+  "manual_review": "yabe-webfont: every REST route permission_callback = wp_verify_nonce(X-WP-Nonce,'wp_rest') && current_user_can('manage_options'). File-upload (Upload.php), SSRF (AdobeFonts download_url), LFI (Font.php) and path_traversal are reachable only by an admin who can already upload/manage. Admin-gated."
+}

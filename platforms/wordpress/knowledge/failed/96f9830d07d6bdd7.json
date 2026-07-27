@@ -1,0 +1,66 @@
+{
+  "id": "96f9830d07d6bdd7",
+  "target": "order-import-export-for-woocommerce",
+  "version": "2.7.6",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/modules/import/classes/class-import-ajax.php",
+  "line": 182,
+  "code": "if ( $tmp_name && is_uploaded_file( $tmp_name ) && @move_uploaded_file( $tmp_name, $file_path ) ) {",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file",
+  "diff": "--- a/admin/modules/import/classes/class-import-ajax.php\n+++ b/admin/modules/import/classes/class-import-ajax.php\n@@ -182 +182 @@\n+\t\t\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t\t\tif ( $tmp_name && is_uploaded_file( $tmp_name ) && @move_uploaded_file( $tmp_name, $file_path ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "502eb9c43a8a75b92c495d3c6b02ab0bbd593df3b8f5101e62774af3eb30d4c9",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:51:36.550853+00:00",
+  "updated_at": "2026-07-27T00:18:21.083005+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:51:40.627916+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-27T00:18:21.083005+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "order-import-export: guard_sweep found 0 unauth entry points (all authed-ajax handlers reach a guard transitively via wrapper). authz candidates are wrapper-gated FPs (G-4 pattern the transitive sweep resolves). Admin import/export requires capability."
+    }
+  ],
+  "manual_review": "order-import-export: guard_sweep found 0 unauth entry points (all authed-ajax handlers reach a guard transitively via wrapper). authz candidates are wrapper-gated FPs (G-4 pattern the transitive sweep resolves). Admin import/export requires capability."
+}

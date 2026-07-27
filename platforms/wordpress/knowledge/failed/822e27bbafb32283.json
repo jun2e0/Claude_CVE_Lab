@@ -1,0 +1,65 @@
+{
+  "id": "822e27bbafb32283",
+  "target": "payplug",
+  "version": "2.18.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/PayplugWoocommerceRequest.php",
+  "line": 423,
+  "code": "$order_id = $wpdb->get_var(",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/PayplugWoocommerceRequest.php\n+++ b/src/PayplugWoocommerceRequest.php\n@@ -423 +423 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $order_id )   /* never interpolate raw */\n             $order_id = $wpdb->get_var(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a8f785a3c12de1cbab66f4a74ac0c3ad0bb5559b22319bbf157fe7b975adb5d",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:54:28.183826+00:00",
+  "updated_at": "2026-07-27T00:18:32.106700+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:54:39.438967+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:32.106700+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "payplug: IPN (woocommerce_api_paypluggateway) is validated by the PayPlug SDK Notification::treat() which re-fetches the resource from PayPlug's API (server-authoritative, raw POST not trusted); admin REST routes are permission_callback-gated; simulate_oney_payment is a display-only installment calculator (returns popup HTML, no charge/state change; amount range-validated against min/max)."
+    }
+  ],
+  "manual_review": "payplug: IPN (woocommerce_api_paypluggateway) is validated by the PayPlug SDK Notification::treat() which re-fetches the resource from PayPlug's API (server-authoritative, raw POST not trusted); admin REST routes are permission_callback-gated; simulate_oney_payment is a display-only installment calculator (returns popup HTML, no charge/state change; amount range-validated against min/max)."
+}

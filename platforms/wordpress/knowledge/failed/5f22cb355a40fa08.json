@@ -1,0 +1,65 @@
+{
+  "id": "5f22cb355a40fa08",
+  "target": "double-opt-in",
+  "version": "5.1.5",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "src/Integration/CF7Integration.php",
+  "line": 483,
+  "code": "$files = maybe_unserialize( $optIn->get_files() );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Integration/CF7Integration.php\n+++ b/src/Integration/CF7Integration.php\n@@ -483 +483 @@\n+// FIX: json_decode($files) OR unserialize($files, ['allowed_classes' => false])\n $files = maybe_unserialize( $optIn->get_files() );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a90e1ff6678730bff89eb3d923223232eceb9677925234f4181bc0b87e2c654a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:58:39.710183+00:00",
+  "updated_at": "2026-07-27T00:19:20.878998+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:58:39.832140+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:19:20.878998+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "double-opt-in: maybe_unserialize reads DB columns (content/files) that are stored via maybe_serialize($fields)/maybe_serialize($files) of plugin-built arrays (AbstractFormIntegration.php:574-575) -> stored blob is a serialized array, not a raw attacker 'O:' object string. Attacker field values are string elements, so no object injection."
+    }
+  ],
+  "manual_review": "double-opt-in: maybe_unserialize reads DB columns (content/files) that are stored via maybe_serialize($fields)/maybe_serialize($files) of plugin-built arrays (AbstractFormIntegration.php:574-575) -> stored blob is a serialized array, not a raw attacker 'O:' object string. Attacker field values are string elements, so no object injection."
+}

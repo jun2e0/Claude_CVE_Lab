@@ -1,0 +1,65 @@
+{
+  "id": "5399d8eb0b5431e5",
+  "target": "organize-series",
+  "version": "3.1.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "src/libraries/edd/PluginUpdater.php",
+  "line": 419,
+  "code": "$request    = wp_remote_post( $this->api_url, array( 'timeout' => 15, 'sslverify' => $verify_ssl, 'body' => $api_params ) );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/libraries/edd/PluginUpdater.php\n+++ b/src/libraries/edd/PluginUpdater.php\n@@ -419 +419 @@\n+// FIX: wp_http_validate_url( $request ) + host allowlist before the request\n $request    = wp_remote_post( $this->api_url, array( 'timeout' => 15, 'sslverify' => $verify_ssl, 'body' => $api_params ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4eb85101e09844fa3b7a176395f7b9bb1fede83ee2421ec0397b5dd6f5b8d52b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:55:07.544735+00:00",
+  "updated_at": "2026-07-27T00:18:35.099857+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:55:08.113483+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:35.099857+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+    }
+  ],
+  "manual_review": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+}

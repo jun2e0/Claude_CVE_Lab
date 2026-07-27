@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `specia-companion` v6.4
+
+- Generated: 2026-07-26 23:58:52Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `7bb3913066f82e029bf7163431bc8749911f2b37513bc45cf1307bac9caa99e0`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          specia-companion
+Version:         6.4
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

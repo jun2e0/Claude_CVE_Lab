@@ -1,0 +1,66 @@
+{
+  "id": "705c5c0815720ec5",
+  "target": "organize-series",
+  "version": "3.1.2",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "addons/publisher/series_issue_manager.php",
+  "line": 224,
+  "code": "extract($_POST, EXTR_SKIP);",
+  "source": "$_POST",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches extract with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches extract",
+  "diff": "--- a/addons/publisher/series_issue_manager.php\n+++ b/addons/publisher/series_issue_manager.php\n@@ -224 +224 @@\n+        // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $_POST ) + allowlist\n         extract($_POST, EXTR_SKIP);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches extract"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4eb85101e09844fa3b7a176395f7b9bb1fede83ee2421ec0397b5dd6f5b8d52b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:55:07.471294+00:00",
+  "updated_at": "2026-07-27T00:18:36.951684+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:55:08.019936+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-27T00:18:36.951684+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+    }
+  ],
+  "manual_review": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+}

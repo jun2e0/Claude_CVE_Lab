@@ -1,0 +1,69 @@
+{
+  "id": "1a255d5e81ee9a6f",
+  "target": "organize-series",
+  "version": "3.1.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "addons/post-navigation/post-navigation.php",
+  "line": 184,
+  "code": "$value = is_array($value) ? map_deep($value, $sanitize_cb) : call_user_func($sanitize_cb, $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/addons/post-navigation/post-navigation.php\n+++ b/addons/post-navigation/post-navigation.php\n@@ -184 +184 @@\n+                        // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n                         $value = is_array($value) ? map_deep($value, $sanitize_cb) : call_user_func($sanitize_cb, $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4eb85101e09844fa3b7a176395f7b9bb1fede83ee2421ec0397b5dd6f5b8d52b",
+  "os": "Windows 10",
+  "first_seen": "2026-07-26T23:55:07.620789+00:00",
+  "updated_at": "2026-07-27T00:18:33.312034+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-26T23:55:08.217504+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-27T00:18:33.312034+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+    }
+  ],
+  "manual_review": "organize-series: 'RCE' candidates are extract($_POST, EXTR_SKIP) variable-injection inside created_{series}/edited_{series} taxonomy term hooks (WP core gates term create/edit by the taxonomy's edit_terms capability; explicit current_user_can check present in the reorder ajax). No code-execution sink (no eval/system/dynamic-callback). Admin/editor-gated variable-injection code-smell, not RCE."
+}
