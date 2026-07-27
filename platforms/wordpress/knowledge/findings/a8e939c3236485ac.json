@@ -1,0 +1,102 @@
+{
+  "id": "a8e939c3236485ac",
+  "target": "patreon-connect",
+  "version": "1.9.17",
+  "vuln_class": "csrf",
+  "finding": "No nonce anywhere on the /patreon-authorization/ route: one attacker link clicked by an admin replaces the site's Patreon client id/secret and creator access/refresh tokens with the attacker's, taking over the integration; with post sync on this then publishes attacker-authored posts with kses removed (site-wide stored XSS).",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/patreon_routing.php",
+  "line": 429,
+  "code": "if (isset($state['patreon_action'])) {\n    if (!current_user_can('manage_options')) { echo '...'; exit; }   // <- the ONLY gate; no nonce\n    $oauth_client->client_id = PATREON_PLUGIN_CLIENT_ID;\n    $tokens = $oauth_client->get_tokens($wp->query_vars['code'], site_url().'/patreon-authorization/', ['scopes'=>'w:identity.clients']);\n    ...\n    update_option('patreon-client-id', ...); update_option('patreon-client-secret', ...);\n    update_option('patreon-creators-access-token', ...); update_option('patreon-creators-refresh-token', ...);",
+  "source": "$wp->query_vars['state'] (public query var) + $wp->query_vars['code'] on the unauthenticated parse_request route",
+  "sink": "parse_request:/patreon-authorization/ state.patreon_action -> update_option(patreon-client-secret/creators-access-token)",
+  "guards": [
+    "current_user_can(manage_options) - capability only, no nonce"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Patreon_Routing::parse_request routes any URI containing '/patreon-authorization/' to handle_authorization_flow() with no authentication and no nonce. When the attacker-supplied, base64/JSON-encoded 'state' contains a 'patreon_action' key, the handler exchanges the attacker-supplied ?code= for tokens against PATREON_PLUGIN_CLIENT_ID (the public client every install shares), creates a NEW oauth client under whoever owns that code, and writes the result over patreon-client-id / patreon-client-secret / patreon-creators-access-token / patreon-creators-refresh-token / patreon-setup-done / patreon-installation-api-version. The only gate is current_user_can('manage_options') - a capability check, which is not a CSRF control - so a single link clicked by a logged-in administrator repoints the site's entire Patreon integration at the attacker's account. SECOND STAGE (also demonstrated): once the creator token is the attacker's, Patreon_Content_Sync::add_new_patreon_post() calls remove_filter('content_save_pre', 'wp_filter_post_kses') at patreon_content_sync.php:239 and then wp_insert_post() at :243 with post_content taken verbatim from the API and post_status='publish' - so the attacker's campaign content is published on the victim site with raw <script> intact. Reported separately from the open-redirect defect in the same function (id 37f7c221a1e24506): different enabler, different fix (nonce vs wp_safe_redirect) - protocol F-2.",
+  "cwe": "CWE-352 (CSRF) -> CWE-284 integration takeover -> CWE-79 (stored XSS, second stage)",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:H = 8.1 (High). Scoring the second-stage stored XSS as scope-changed (S:C/C:L/I:H/A:L) gives 8.8; a reviewer who treats the lost integration as A:L instead of A:H gets ~7.1. Primary claim is 8.1.",
+  "diff": "--- a/classes/patreon_routing.php\n+++ b/classes/patreon_routing.php\n@@ handle_authorization_flow()\n             if (isset($state['patreon_action'])) {\n+                // The OAuth state is attacker-controlled and this branch rewrites the site's\n+                // credentials - it needs a real CSRF control, not just a capability check.\n+                if (!isset($state['nonce']) || !wp_verify_nonce($state['nonce'], 'patreon_connect_site')) {\n+                    wp_die(__('Security check failed.', 'patreon-connect'), '', ['response' => 403]);\n+                }\n                 if (!current_user_can('manage_options')) { ... }\n@@ and mint that nonce into the state when the admin starts the flow from the setup wizard\n",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "hit",
+      "detail": "patreon_routing.php:429-543. grep of the plugin for wp_verify_nonce/check_admin_referer on this route: 0 hits. Credential writes at :495-503."
+    },
+    {
+      "method": "engine3-dynamic",
+      "result": "confirmed",
+      "detail": "Local WP 7.0.1 / PHP 8.3, patreon-connect 1.9.17. Options pre-seeded to LEGIT_* values. A single GET as a logged-in admin, no nonce: /index.php/patreon-authorization/?code=ATTACKER_OAUTH_CODE&state=eyJwYXRyZW9uX2FjdGlvbiI6InJlY29ubmVjdF9zaXRlIn0= -> HTTP 302 to admin.php?page=patreon_wordpress_setup_wizard&setup_stage=post_sync_0 (a normal-looking success screen), and every credential option replaced: patreon-client-id=ATTACKER_CLIENT_ID_pwned, patreon-client-secret=ATTACKER_CLIENT_SECRET_pwned, patreon-creators-access-token=ATTACKER_CREATOR_ACCESS_TOKEN_pwned, patreon-creators-refresh-token=ATTACKER_CREATOR_REFRESH_TOKEN_pwned, patreon-setup-done=1. STAGE 2: with post sync enabled, the plugin's own patreon_five_minute_action cron imported from the now-attacker-owned campaign -> new post #159, post_status=publish, post_content='<script>alert(document.domain)</script><h1>RT-PATREON-CHAIN2</h1>' - the script tag survived because kses is removed before wp_insert_post. No third-party system was contacted: patreon.com calls were intercepted by a temporary local pre_http_request mu-plugin standing in for an attacker-owned campaign."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3-dynamic",
+    "verdict": "confirmed",
+    "evidence": "one admin-clicked GET replaced all 4 Patreon credential options; cron then published a post with raw <script>",
+    "at": "2026-07-27T08:28:39.942032+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "manual_review": "engine1 (Claude) manual read + engine3 dynamic, two stages",
+  "poc": "poc/wp_patreon-connect_1.9.17_unauth-open-redirect (stage 0; chain documented there) - dedicated folder TBD",
+  "created_at": "2026-07-27T08:28:39.942032+00:00",
+  "updated_at": "2026-07-27T08:28:46.975728+00:00",
+  "attempts": 1,
+  "cve_due_diligence": {
+    "checked_at": "2026-07-27T08:28:46.975709+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2021-24230, CVE-2025-24588, CVE-2024-37430, CVE-2023-41129. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2021-24230",
+        "why": [
+          "IDENTICAL CVSS vector"
+        ]
+      },
+      {
+        "cve": "CVE-2025-24588",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-37430",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2023-41129",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2021-24231",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "at": "2026-07-27T08:28:46.975732+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 10 CVE(s) for 'patreon-connect' and none matches this defect's CWE; 9 weaker candidate(s): CVE-2021-24230, CVE-2025-24588, CVE-2024-37430, CVE-2023-41129. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ]
+}
