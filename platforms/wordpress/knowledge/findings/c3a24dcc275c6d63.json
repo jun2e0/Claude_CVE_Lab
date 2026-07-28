@@ -1,0 +1,52 @@
+{
+  "id": "c3a24dcc275c6d63",
+  "target": "fv-player",
+  "version": "8.1.5",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "controller/s3-upload.php",
+  "line": 276,
+  "code": "error_log('validate_file_upload: getID3 analysis: ' . print_r($ThisFileInfo, true));",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/controller/s3-upload.php\n+++ b/controller/s3-upload.php\n@@ -276 +276 @@\n+// FIX: esc_html( $ThisFileInfo )   /* or esc_attr / wp_kses_post depending on context */\n error_log('validate_file_upload: getID3 analysis: ' . print_r($ThisFileInfo, true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c160429f467bda1a42e1c75eee2efe82456b374958f4efa5be47eefbda3b7a6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:51:06.412474+00:00",
+  "updated_at": "2026-07-28T01:51:06.412484+00:00",
+  "attempts": 1,
+  "history": []
+}

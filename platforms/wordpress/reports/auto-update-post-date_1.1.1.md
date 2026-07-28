@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `auto-update-post-date` v1.1.1
 
-- Generated: 2026-07-27 02:48:59Z
+- Generated: 2026-07-28 01:49:16Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9eaee5b7234038c1820d1d916eb1c6f28c8c11b38e57886caf11736dafd0db49`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
