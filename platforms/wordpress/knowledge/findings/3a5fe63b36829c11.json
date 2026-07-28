@@ -1,0 +1,77 @@
+{
+  "id": "3a5fe63b36829c11",
+  "target": "ecomail",
+  "version": "2.4.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via rest_route:ecomail/v1/webhook (permission_callback=__return_true)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Api/EcomailApi.php",
+  "line": 155,
+  "code": "register_rest_route(...'webhook', CREATABLE, callback=handle_webhook, permission_callback='__return_true'); handle_webhook(): get_user_by('email',$payload['email']); update_user_meta($user->ID,'_ecomail_subscribe',$payload['status']); returns user_id",
+  "source": "unauthenticated HTTP (REST body payload[email], payload[status])",
+  "sink": "rest_route:ecomail/v1/webhook (permission_callback=__return_true)",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated REST route ecomail/v1/webhook has permission_callback='__return_true' and NO signature/secret verification. handle_webhook() (a) leaks user existence + numeric user_id (200+user_id for a registered email vs 404 for unknown) = unauth user enumeration/ID disclosure, and (b) writes attacker-controlled value to user meta '_ecomail_subscribe' on ANY user selected by email, including the administrator (id 1). CWE-862 Missing Authorization. Missed by all automated engines (authz engine did not flag the __return_true REST route); found by engine1 manual review.",
+  "diff": "--- a/src/Api/EcomailApi.php\n+++ b/src/Api/EcomailApi.php\n@@ webhook route @@\n-  'permission_callback' => '__return_true',\n+  'permission_callback' => function( $r ){ return hash_equals( (string) get_option('ecomail_webhook_secret'), (string) $r->get_header('x-ecomail-signature') ); },\n   // and verify an HMAC of the raw body; do not disclose user_id / existence in the response.",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 dynamic PoC + escalation/chain trace",
+      "evidence": "Unauth POST ?rest_route=/ecomail/v1/webhook: victim@example.com -> HTTP200 {user_id:11, subscription_status:'INJECTED_BY_ATTACKER'}; admin@example.com -> HTTP200 {user_id:1, status:'probe'}; nobody-xyz@example.com -> HTTP404 'User not found' (enumeration oracle). wp-cli confirms user_meta _ecomail_subscribe persisted: uid11=[INJECTED_BY_ATTACKER], uid1(admin)=[probe]. No cookie/nonce sent.",
+      "escalation": "CHAIN TRACE (protocol §I-2): traced the '_ecomail_subscribe' write primitive to every read site (grep across plugin). Rejected by evidence: value is normalized to a fixed enum on read — WooCommerce.php display_subscription_status() echoes only 'Subscribed'/'Unsubscribed' derived via $status==='SUBSCRIBED', esc_html/esc_attr applied; Ecomail.php toggle checks ===SUBSCRIBED. Raw attacker value is NEVER echoed, never used in SQL, never affects capabilities => stored-XSS and privesc chains do NOT materialize. Meta key is hardcoded ('_ecomail_subscribe') so no arbitrary-key meta write. Sibling unauth routes cart/product use __return_true too but only forward data to the vendor Ecomail API (no arbitrary-host SSRF). Conclusion: impact stays unauth user-enum + user_id disclosure + fixed-key meta integrity; did NOT escalate.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N = 6.5 (ceiling, with meta-write integrity). Floor 5.3 (user enumeration/ID disclosure alone, I:N)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 dynamic PoC + escalation/chain trace",
+    "evidence": "Unauth POST ?rest_route=/ecomail/v1/webhook: victim@example.com -> HTTP200 {user_id:11, subscription_status:'INJECTED_BY_ATTACKER'}; admin@example.com -> HTTP200 {user_id:1, status:'probe'}; nobody-xyz@example.com -> HTTP404 'User not found' (enumeration oracle). wp-cli confirms user_meta _ecomail_subscribe persisted: uid11=[INJECTED_BY_ATTACKER], uid1(admin)=[probe]. No cookie/nonce sent.",
+    "escalation": "CHAIN TRACE (protocol §I-2): traced the '_ecomail_subscribe' write primitive to every read site (grep across plugin). Rejected by evidence: value is normalized to a fixed enum on read — WooCommerce.php display_subscription_status() echoes only 'Subscribed'/'Unsubscribed' derived via $status==='SUBSCRIBED', esc_html/esc_attr applied; Ecomail.php toggle checks ===SUBSCRIBED. Raw attacker value is NEVER echoed, never used in SQL, never affects capabilities => stored-XSS and privesc chains do NOT materialize. Meta key is hardcoded ('_ecomail_subscribe') so no arbitrary-key meta write. Sibling unauth routes cart/product use __return_true too but only forward data to the vendor Ecomail API (no arbitrary-host SSRF). Conclusion: impact stays unauth user-enum + user_id disclosure + fixed-key meta integrity; did NOT escalate.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N = 6.5 (ceiling, with meta-write integrity). Floor 5.3 (user enumeration/ID disclosure alone, I:N)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "latest",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32",
+  "first_seen": "2026-07-28T23:44:27.251155+00:00",
+  "updated_at": "2026-07-28T23:44:52.739505+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T23:44:27.277318+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth POST ?rest_route=/ecomail/v1/webhook: victim@example.com -> HTTP200 {user_id:11, subscription_status:'INJECTED_BY_ATTACKER'}; admin@example.com -> HTTP200 {user_id:1, status:'probe'}; nobody-xyz@example.com -> HTTP404 'User not found' (enumeration oracle). wp-cli confirms user_meta _ecomail_subscribe persisted: uid11=[INJECTED_BY_ATTACKER], uid1(admin)=[probe]. No cookie/nonce sent."
+    },
+    {
+      "at": "2026-07-28T23:44:52.739505+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD query for 'ecomail' returned 0 known CVEs; no CWE-862/CVSS-vector conflict candidate. No Patchstack/WPScan advisory found for ecomail webhook missing-auth. Confirmed against live 2.4.3 source (permission_callback=__return_true on ecomail/v1/webhook). Not source-diffed against older versions, so probably_new not certified-new."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T23:44:52.739505+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "NVD query for 'ecomail' returned 0 known CVEs; no CWE-862/CVSS-vector conflict candidate. No Patchstack/WPScan advisory found for ecomail webhook missing-auth. Confirmed against live 2.4.3 source (permission_callback=__return_true on ecomail/v1/webhook). Not source-diffed against older versions, so probably_new not certified-new.",
+    "candidates": []
+  }
+}

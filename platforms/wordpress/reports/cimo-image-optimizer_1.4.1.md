@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `cimo-image-optimizer` v1.4.1
 
-- Generated: 2026-07-22 07:14:37Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 23:35:09Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `2d6e4918540104c3797250b248fd4f784484e64ea397bc0d4366bcaf882f58d5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

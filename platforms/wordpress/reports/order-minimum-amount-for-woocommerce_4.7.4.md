@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `order-minimum-amount-for-woocommerce` v4.7.4
 
-- Generated: 2026-07-22 09:47:48Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 23:34:22Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `58c8edf6f4779459b7ec60e2fd821de64de2225d7e7f242dae703f3c9adf1914`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

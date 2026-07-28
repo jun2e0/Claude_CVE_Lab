@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `if-so-conditional-elementor-elements` v1.4
 
-- Generated: 2026-07-27 04:50:22Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 23:36:20Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `b1b57720dfac49efa0ace41982c44eb2513249cc63a7041ebb6c8d528bd53d98`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

@@ -1,0 +1,60 @@
+{
+  "id": "f7792a94327e4921",
+  "target": "themehunk-megamenu-plus",
+  "version": "1.2.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/megamenu-base.php",
+  "line": 446,
+  "code": "$old_settings = (array) maybe_unserialize( get_post_meta($menu_item_id, 'themehunk_megamenu_builder_options', true));",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/megamenu-base.php\n+++ b/inc/megamenu-base.php\n@@ -446 +446 @@\n+// FIX: json_decode($old_settings) OR unserialize($old_settings, ['allowed_classes' => false])\n $old_settings = (array) maybe_unserialize( get_post_meta($menu_item_id, 'themehunk_megamenu_builder_options', true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "249874d7da40486775e5cdfd3e3a7042170c4fda59f34577fa83d12dc7796fc3",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T23:29:32.684105+00:00",
+  "updated_at": "2026-07-28T23:49:01.268902+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T23:49:01.268902+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize source is get_post_meta() authored by admin/editor when creating the CPT/nav item (cap-gated: edit_posts/edit_theme_options); not attacker-controllable, and handler is nonce-gated (wp_send_json_error->wp_die). No object-injection primitive for a low-priv/unauth actor."
+    }
+  ],
+  "manual_review": "unserialize source is get_post_meta() authored by admin/editor when creating the CPT/nav item (cap-gated: edit_posts/edit_theme_options); not attacker-controllable, and handler is nonce-gated (wp_send_json_error->wp_die). No object-injection primitive for a low-priv/unauth actor."
+}
