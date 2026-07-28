@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `checkout-files-upload-woocommerce` v2.2.6
 
-- Generated: 2026-07-28 01:24:07Z
+- Generated: 2026-07-28 01:32:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6f137eb0c02ddaf647ec06c01c46bfe2d573384033133946d4e8984c4920be19`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +11,8 @@
 |---|---|
 | 🟡 likely_true_positive_semgrep | 2 |
 | 🔵 inconclusive_authgated | 1 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

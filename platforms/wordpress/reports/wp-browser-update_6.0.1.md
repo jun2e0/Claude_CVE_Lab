@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-browser-update` v6.0.1
 
-- Generated: 2026-07-28 01:28:04Z
+- Generated: 2026-07-28 01:35:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d71ee0374326ade589fe146cab9186617c298f6d5f3efa8c254fef4e233c1804`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

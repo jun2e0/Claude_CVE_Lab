@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cache-warmer` v1.3.10
 
-- Generated: 2026-07-28 01:27:18Z
+- Generated: 2026-07-28 01:35:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7a6680ce47140867a986fa700de431547544c6ee19f9bb2122e0221ca1f115ce`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | 🟡 likely_true_positive_semgrep | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

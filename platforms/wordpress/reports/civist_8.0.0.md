@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `civist` v8.0.0
 
-- Generated: 2026-07-28 01:23:23Z
+- Generated: 2026-07-28 01:32:02Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b75d4de522387a1b34f540a5fc600cd8e3d62b02910789db730d3f5ddae8ddc5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

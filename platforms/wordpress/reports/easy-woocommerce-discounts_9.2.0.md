@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `easy-woocommerce-discounts` v9.2.0
 
-- Generated: 2026-07-28 01:27:37Z
+- Generated: 2026-07-28 01:35:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `745254e9da78df613767025c0589835eb2d34050e93af5e3d38742acda3c55e1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -12,6 +12,8 @@
 | 🟢 likely_true_positive_dataflow | 3 |
 | 🔵 inconclusive_authgated | 3 |
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 8 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

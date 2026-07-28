@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-customer-reviews` v3.8.1
 
-- Generated: 2026-07-28 01:25:47Z
+- Generated: 2026-07-28 01:33:58Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1e1c364a7d1d6d8d6bab313dbd11e08614030f2c7b69334e8c08a4bec51b4ca8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 3 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

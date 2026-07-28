@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `power-coupons` v1.0.6
 
-- Generated: 2026-07-28 01:22:23Z
+- Generated: 2026-07-28 01:31:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0b289abdd5b31a8ae609e47c9bc659982b6e74b642f53a6d148e59f6c45ed694`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +11,8 @@
 |---|---|
 | 🟣 authz_review | 3 |
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
