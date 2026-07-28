@@ -236,6 +236,31 @@ engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으
   스윕의 "guarded" 는 **가드 존재**이지 **인가**가 아니다. nopriv 진입점은 스윕 결과와 무관하게 G-2 절차
   (nonce action 발급 지점 grep)를 손으로 밟아라.
 
+**⚠ G-2c. 핸들러가 아니라 *등록 지점*이 도달성을 죽인다 — `admin_init` 은 `admin-ajax.php` 에서 안 돈다
+(2026-07-28 실측).** 가드가 진짜로 없는데도 **엔드포인트에 핸들러가 아예 안 걸리는** 부류가 있다.
+YITH `plugin-fw` 의 `save_toggle_element()` (`class-yit-metabox.php:492`) 는 `metaboxes-fields-nonce` 와
+`absint(post_ID)` 만 보고 `current_user_can('edit_post', $post_id)` 가 **없으며** `elseif` 분기에서
+`delete_post_meta($post_id, $field_id)` 를 **둘 다 요청값으로** 실행한다. 그런데:
+- 그 `add_action('wp_ajax_…')` 는 **`YIT_Metabox::init()` 안**에 있고, `init()` 은 플러그인이 메타박스를
+  **인스턴스화할 때만** 불린다. KB 가 아는 YITH 21개 중 인스턴스화하는 건 **둘뿐** —
+  `gift-cards`(`is_admin() && ! DOING_AJAX` 로 감쌈)와 `popup`(`admin_init` 에 훅).
+- **`admin_init` 은 `admin-ajax.php` 요청에서 발화하지 않는다.** 그래서 두 경우 모두 **ajax 엔드포인트에는
+  핸들러가 없다** → 공격 요청은 워드프레스의 맨 `0`(핸들러 없음)만 받는다. 기능 자체가 죽은 코드다.
+- **규칙:** `wp_ajax_*` 등록이 `admin_init` 콜백(또는 `!DOING_AJAX` 분기) 안에 있으면 **그 핸들러는 실행될 수
+  없다.** 인가 누락을 보고하기 전에 **등록 컨텍스트를 먼저 확인**하라. 반대로 `plugins_loaded`/`init`/
+  생성자에서 등록되면 정상 도달한다.
+- **재사용 가능한 측정법(추론보다 이걸 써라).** 임시 mu-plugin 하나로 요청 종류별 `$wp_filter` 등록 여부를
+  찍는다 — 코어 동작을 기억으로 단정하지 않게 해 준다(§I-2c):
+  ```php
+  add_action('admin_init', function(){ file_put_contents('/tmp/p.log',"admin_init FIRED\n",FILE_APPEND); },1);
+  add_action('wp_loaded', function(){ global $wp_filter; $a='wp_ajax_<action>';
+    file_put_contents('/tmp/p.log', sprintf("ctx=%s logged_in=%s registered=%s\n",
+      (defined('DOING_AJAX')&&DOING_AJAX)?'AJAX':(is_admin()?'ADMIN':'FRONT'),
+      is_user_logged_in()?'yes':'no', isset($wp_filter[$a])?'YES':'NO'), FILE_APPEND); }, PHP_INT_MAX);
+  ```
+  로그인 쿠키는 `wp_generate_auth_cookie()` 로 만들어 `curl -b` 로 넘기면 **인증 상태에서도** 확인된다.
+  검증이 끝나면 mu-plugin 과 로그는 반드시 삭제한다.
+
 **⚠ G-3. 엔진 패턴 아티팩트 — sink 처럼 보이는 "글자" (2026-07-26 R52).** 정독 중 아래는 즉시 FP 로 닫는다.
 - **배열 키가 `include`** : `$args['include'] = $terms;` 가 include/require sink 으로 잡힘
   (`tag-groups/include/helpers/class.rest_api.php:468`).

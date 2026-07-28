@@ -1,0 +1,52 @@
+{
+  "id": "b22006a55bef2dbb",
+  "target": "yith-essential-kit-for-woocommerce-1",
+  "version": "2.53.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 86,
+  "code": "wp_ajax_yith_plugin_fw_save_toggle_element_metabox -> save_toggle_element()",
+  "source": "",
+  "sink": "authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dc548eedd21b60d1c25cf83920afd1bd1d29c926acf988042d03ac6c8483b358",
+  "os": "Windows 11",
+  "first_seen": "2026-07-20T15:16:53.238625+00:00",
+  "updated_at": "2026-07-28T14:15:20.854605+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T14:15:20.854621+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "UNREACHABLE - measured, not reasoned. save_toggle_element() (plugin-fw/includes/class-yit-metabox.php:492) genuinely lacks current_user_can('edit_post', $post_id) and its elseif branch does delete_post_meta($post_id, $field_id) with both values request-controlled. But the action is registered inside YIT_Metabox::init(), which only runs when a plugin instantiates a metabox. Of the 21 YITH plugins in the KB only two do: yith-woocommerce-gift-cards, which calls init_metabox() under `is_admin() && ! DOING_AJAX`, and yith-woocommerce-popup, which hooks add_metabox() to `admin_init`. Lab measurement with an mu-plugin reporting $wp_filter membership per request kind: on an AUTHENTICATED admin-ajax.php request admin_init does NOT fire and metabox_action=NO, while on an admin page admin_init fires and metabox_action=YES; the attack request returns WordPress's bare '0' (no handler). No non-YITH plugin in the local 2,716-plugin corpus bundles plugin-fw. GENERAL RULE worth keeping: `admin_init` does not run on admin-ajax.php, so any wp_ajax_ handler registered from an admin_init callback is dead on the endpoint that would execute it."
+    }
+  ],
+  "manual_review": "UNREACHABLE - measured, not reasoned. save_toggle_element() (plugin-fw/includes/class-yit-metabox.php:492) genuinely lacks current_user_can('edit_post', $post_id) and its elseif branch does delete_post_meta($post_id, $field_id) with both values request-controlled. But the action is registered inside YIT_Metabox::init(), which only runs when a plugin instantiates a metabox. Of the 21 YITH plugins in the KB only two do: yith-woocommerce-gift-cards, which calls init_metabox() under `is_admin() && ! DOING_AJAX`, and yith-woocommerce-popup, which hooks add_metabox() to `admin_init`. Lab measurement with an mu-plugin reporting $wp_filter membership per request kind: on an AUTHENTICATED admin-ajax.php request admin_init does NOT fire and metabox_action=NO, while on an admin page admin_init fires and metabox_action=YES; the attack request returns WordPress's bare '0' (no handler). No non-YITH plugin in the local 2,716-plugin corpus bundles plugin-fw. GENERAL RULE worth keeping: `admin_init` does not run on admin-ajax.php, so any wp_ajax_ handler registered from an admin_init callback is dead on the endpoint that would execute it."
+}
