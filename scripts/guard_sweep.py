@@ -55,7 +55,11 @@ except Exception:
 # The leading `&` matters: `add_action('wp_ajax_x', [&$this, 'handler'])` is common
 # (backup-backup registers all 16 of its handlers that way) and without `&?` the
 # whole plugin came back as "0 entry points scanned" - another silent zero.
+# `new Some_Controller()` as the receiver is common in REST registrations
+# ([ new SiteController(), 'get_sites' ]); without it the callback silently fails to
+# resolve and the route is reported with whatever callback the regex finds next.
 _RECEIVER = (r"(?:&?\$this(?:->\w+)*|&?\$\w+(?:->\w+)*|self|static|__CLASS__"
+             r"|new\s+[\w\\]+\s*\([^()]*\)"
              r"|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")")
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
@@ -68,8 +72,23 @@ REG = re.compile(
 # (permission_callback => '__return_true'). Parse the registration and the
 # following lines, since the args array is almost always multi-line.
 REST = re.compile(r"register_rest_route\s*\(", re.I)
-REST_CB = re.compile(r"['\"]callback['\"]\s*=>\s*(?:array\s*\(|\[)?\s*"
-                     r"(?:" + _RECEIVER + r"\s*,\s*)?['\"](\w+)['\"]")
+# The receiver alternative must stay INSIDE array(...)/[...]: _RECEIVER also matches a
+# bare quoted string (for array('Cls','method')), so making it optional let it swallow a
+# plain 'my_callback' and capture the NEXT quoted token instead - which is literally
+# "permission_callback". Measured 2026-07-28 on kubio: every REST route came back as
+# callback=permission_callback -> HANDLER-NOT-FOUND -> 42 bogus [OPEN] rows on routes that
+# are in fact gated by current_user_can('edit_theme_options'). False alarms on that scale
+# bury the real ones, so order the alternatives instead of making the group optional.
+REST_CB = re.compile(
+    r"['\"]callback['\"]\s*=>\s*(?:"
+    r"(?:array\s*\(|\[)\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"   # array($this,'m') / ['Cls','m']
+    r"|['\"](\w+)['\"]"                                               # 'plain_function'
+    r")")
+
+
+def _rest_cb_name(m) -> str:
+    """REST_CB has two capture slots (array-receiver form, plain-string form)."""
+    return m.group(1) or m.group(2)
 REST_PERM = re.compile(r"['\"]permission_callback['\"]\s*=>\s*(.+?)[,\n]", re.S)
 REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
 
@@ -308,12 +327,21 @@ def main() -> int:
 
         # --- REST routes (added 2026-07-27; the woo-rede finding was one) ------
         for rm in REST.finditer(text):
-            chunk = text[rm.start():rm.start() + 900]     # args array is multi-line
+            # Stop at the NEXT register_rest_route(): a fixed 900-char window spans
+            # 3-4 route definitions in a compact file, so route A was routinely parsed
+            # with route B's callback and permission_callback. Measured 2026-07-28 on
+            # themegrill-demo-importer, where the public GET /data route was reported
+            # with the NEXT route's `install` callback - i.e. the sweep said an
+            # unauthenticated caller could reach the demo importer, which is false
+            # (/install carries permission_callback => current_user_can('install_themes')).
+            nxt = REST.search(text, rm.end())
+            end = min(nxt.start(), rm.start() + 900) if nxt else rm.start() + 900
+            chunk = text[rm.start():end]                  # args array is multi-line
             cb = REST_CB.search(chunk)
             perm = REST_PERM.search(chunk)
             if not cb:
                 continue
-            fn = cb.group(1)
+            fn = _rest_cb_name(cb)
             ns = REST_NS.search(chunk)
             route = (ns.group(1).strip() + " " + ns.group(2).strip()) if ns else "?"
             route = re.sub(r"['\"]", "", route)[:46]
