@@ -1,0 +1,65 @@
+{
+  "id": "9893c4b90f70d537",
+  "target": "companion-sitemap-generator",
+  "version": "4.6.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "dashboard/dashboard.php",
+  "line": 28,
+  "code": "echo csg_write_file( 'robots.txt', sanitize_textarea_field( $_POST['csg_robots_content'] ) );",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/dashboard/dashboard.php\n+++ b/dashboard/dashboard.php\n@@ -28 +28 @@\n+\t// FIX: esc_html( $_POST['csg_robots_content'] )   /* or esc_attr / wp_kses_post depending on context */\n \techo csg_write_file( 'robots.txt', sanitize_textarea_field( $_POST['csg_robots_content'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5ec5a8a023f7b4e23de77615a77192b57f6ff6d24b06a6e08ff3668dc648eb8b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T00:54:12.562866+00:00",
+  "updated_at": "2026-07-28T01:26:05.797056+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:26:05.797070+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] csg_write_file('robots.txt', sanitize_textarea_field($_POST['csg_robots_content'])) is preceded on the line above by check_admin_referer('csg_robots__nonce') and sits on the plugin's own manage_options settings screen. Administrator-only."
+    }
+  ],
+  "manual_review": "[read] csg_write_file('robots.txt', sanitize_textarea_field($_POST['csg_robots_content'])) is preceded on the line above by check_admin_referer('csg_robots__nonce') and sits on the plugin's own manage_options settings screen. Administrator-only."
+}

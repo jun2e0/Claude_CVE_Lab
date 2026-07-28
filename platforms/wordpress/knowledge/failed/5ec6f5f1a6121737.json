@@ -1,0 +1,60 @@
+{
+  "id": "5ec6f5f1a6121737",
+  "target": "paytpv-for-woocommerce",
+  "version": "5.44",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/woocommerce-paytpv.php",
+  "line": 1221,
+  "code": "$result = $wpdb->get_row( \"SELECT count(*) as num_orders FROM $wpdb->posts",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/woocommerce-paytpv.php\n+++ b/inc/woocommerce-paytpv.php\n@@ -1221 +1221 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result )   /* never interpolate raw */\n \t\t\t$result = $wpdb->get_row( \"SELECT count(*) as num_orders FROM $wpdb->posts\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19a3e8034514d94782ae0fb5b8678a982fd1c328f4e043e571a079c07fb506ae",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:02:33.043184+00:00",
+  "updated_at": "2026-07-28T01:26:26.616976+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:26:26.616991+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] numPurchaseCustomer($id_customer, ...) interpolates $id_customer unquoted, which would be the real SQLi shape (protocol H-2 quote-free context) - but every caller passes get_current_user_id() with literal interval arguments (:1301, :1303, :1304). No request value reaches it. The :1239 sibling additionally uses $wpdb->prepare()."
+    }
+  ],
+  "manual_review": "[read] numPurchaseCustomer($id_customer, ...) interpolates $id_customer unquoted, which would be the real SQLi shape (protocol H-2 quote-free context) - but every caller passes get_current_user_id() with literal interval arguments (:1301, :1303, :1304). No request value reaches it. The :1239 sibling additionally uses $wpdb->prepare()."
+}

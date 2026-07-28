@@ -1,0 +1,60 @@
+{
+  "id": "1f357e858c347c85",
+  "target": "wp-time-capsule",
+  "version": "1.22.27",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "wp-tcapsule-bridge/wp-files/file.php",
+  "line": 1363,
+  "code": "<?php echo $text ?>",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-tcapsule-bridge/wp-files/file.php\n+++ b/wp-tcapsule-bridge/wp-files/file.php\n@@ -1363 +1363 @@\n+// FIX: esc_html( $text )   /* or esc_attr / wp_kses_post depending on context */\n <?php echo $text ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b9106c7e54a4252d096a0b56ade448f926143976a5b42bcf2344dffa669cda7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T00:59:02.299466+00:00",
+  "updated_at": "2026-07-28T01:25:24.739541+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:25:24.739558+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read: representative wp-time-capsule.php:2340-2379 + Classes/AppFunctions/AppFunctions.php:227] Every WPTC AJAX handler except the three named below starts with WPTC_Base_Factory::get('Wptc_App_Functions')->verify_ajax_requests(), and that wrapper was read to the end for fail-open paths (protocol G-6): on admin-ajax it always reaches check_ajax_referer('wptc_nonce','security') and then current_user_can('administrator') and die_with_msg() otherwise. Its only early `return false` is behind empty($_REQUEST['action']), which cannot happen on admin-ajax.php. guard_sweep agrees: 80 of 83 entry points guarded. So these sinks are administrator-only, and an administrator already has unfiltered_html / file access. The three UNguarded handlers were read separately: wptc_sync_purchase (:3657) and clear_upgrade_after_backup_flags_wptc (:3761) are recorded in the round report, and wptc_copy_stage_to_live lives in Pro/Staging/stage-to-live/wp-time-capsule-staging.php, which is a SEPARATE plugin file copied into a staging site's plugins directory (Pro/Staging/init.php:1268) and is never loaded by the wordpress.org plugin as installed - dead in this context."
+    }
+  ],
+  "manual_review": "[read: representative wp-time-capsule.php:2340-2379 + Classes/AppFunctions/AppFunctions.php:227] Every WPTC AJAX handler except the three named below starts with WPTC_Base_Factory::get('Wptc_App_Functions')->verify_ajax_requests(), and that wrapper was read to the end for fail-open paths (protocol G-6): on admin-ajax it always reaches check_ajax_referer('wptc_nonce','security') and then current_user_can('administrator') and die_with_msg() otherwise. Its only early `return false` is behind empty($_REQUEST['action']), which cannot happen on admin-ajax.php. guard_sweep agrees: 80 of 83 entry points guarded. So these sinks are administrator-only, and an administrator already has unfiltered_html / file access. The three UNguarded handlers were read separately: wptc_sync_purchase (:3657) and clear_upgrade_after_backup_flags_wptc (:3761) are recorded in the round report, and wptc_copy_stage_to_live lives in Pro/Staging/stage-to-live/wp-time-capsule-staging.php, which is a SEPARATE plugin file copied into a staging site's plugins directory (Pro/Staging/init.php:1268) and is never loaded by the wordpress.org plugin as installed - dead in this context."
+}

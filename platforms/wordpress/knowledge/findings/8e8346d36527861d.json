@@ -1,0 +1,46 @@
+{
+ "id": "8e8346d36527861d",
+ "target": "paytpv-for-woocommerce",
+ "version": "5.44",
+ "vuln_class": "auth_bypass",
+ "finding": "AUTH_BYPASS via woocommerce_api_woocommerce_paytpv -> check_paytpv_resquest() -> HMAC skipped -> replaceIdUser/replaceTokenUser/removeCardTokenization",
+ "status": "Candidate",
+ "verdict": "needs_review",
+ "confidence": "high",
+ "severity_hint": "high",
+ "file": "inc/woocommerce-paytpv.php",
+ "line": 845,
+ "code": "if (!str_contains($_REQUEST[\"Order\"], '_tokenization')) { ...compute $localSign...; if ($_REQUEST['NotificationHash'] != $localSign) { print 'PAYCOMET WC KO Firma'; exit; } }",
+ "source": "$_REQUEST['Order'] / $_REQUEST['IdUser'] / $_REQUEST['TokenUser']",
+ "sink": "woocommerce_api_woocommerce_paytpv -> check_paytpv_resquest() -> HMAC skipped -> replaceIdUser/replaceTokenUser/removeCardTokenization",
+ "guards": [
+  "HMAC-SHA512 NotificationHash -- but only inside an if() that the attacker can skip"
+ ],
+ "engines": [
+  "manual_engine1"
+ ],
+ "agreement": false,
+ "rationale": "inc/woocommerce-paytpv.php:123 registers the gateway notification endpoint on woocommerce_api_woocommerce_paytpv, i.e. the fully unauthenticated URL /?wc-api=woocommerce_paytpv, handled by check_paytpv_resquest() (:662). The PAYCOMET signature verification lives at :845-:872 and is wrapped in `if ( ! str_contains( $_REQUEST['Order'], '_tokenization' ) )`. Immediately afterwards, :873-:899 does the opposite test -- `if ( str_contains( $_REQUEST['Order'], '_tokenization' ) )` -- and in that branch takes $id_card from the Order string, looks up the stored card, and rewrites the saved payment token on every subscription bound to it: Paytpv::replaceIdUser($order['order_id'], $_REQUEST['IdUser']) and Paytpv::replaceTokenUser($order['order_id'], $_REQUEST['TokenUser']), then Paytpv::removeCardTokenization($id_card). It also prints $_REQUEST['IdUser'] back unescaped at :895. So the exact request shape that reaches the token-rewriting branch is the one shape for which the signature is never checked -- a fail-open guard in the sense of protocol G-6, on an unauthenticated payment endpoint. STATIC ONLY: not dynamically confirmed. removeCardTokenization() and the surrounding flow call the PAYCOMET API, and this session already caused one unintended request to a third-party service, so probing was NOT attempted. Confirming this needs the vendor hosts pinned to 127.0.0.1 first.",
+ "diff": "--- a/inc/woocommerce-paytpv.php\n+++ b/inc/woocommerce-paytpv.php\n@@ check_paytpv_resquest()\n-\t\t\t\t\t\tif (!str_contains($_REQUEST[\"Order\"], '_tokenization')) {\n-\t\t\t\t\t\t\t...\n-\t\t\t\t\t\t\tif ($_REQUEST[ 'NotificationHash' ] != $localSign) { print 'PAYCOMET WC KO Firma'; exit; }\n-\t\t\t\t\t\t}\n+\t\t\t\t\t\t// Verify the signature for EVERY notification, including tokenization ones.\n+\t\t\t\t\t\t$localSign = /* ...same computation, with the tokenization terminal... */;\n+\t\t\t\t\t\tif ( ! hash_equals( $localSign, (string) ( $_REQUEST['NotificationHash'] ?? '' ) ) ) {\n+\t\t\t\t\t\t\tstatus_header( 403 );\n+\t\t\t\t\t\t\texit;\n+\t\t\t\t\t\t}\n",
+ "verification": [
+  {
+   "method": "manual_code_review",
+   "result": "hit",
+   "detail": "entry :123 woocommerce_api_woocommerce_paytpv (unauthenticated); handler :662; signature check :845-:872 skipped when Order contains '_tokenization'; token rewrite :873-:899 runs only when it does; unescaped reflection of $_REQUEST['IdUser'] at :895."
+  }
+ ],
+ "dynamic": null,
+ "patch": "",
+ "rule_id": "manual-engine1-2026-07-28",
+ "wordpress": "",
+ "php": "",
+ "docker_image": "",
+ "plugin_sha256": "",
+ "os": "",
+ "first_seen": "2026-07-28T01:25:21.849000+00:00",
+ "updated_at": "2026-07-28T01:25:21.849014+00:00",
+ "attempts": 1,
+ "history": [],
+ "manual_review": "REVIEWED - KEPT OPEN, not closed and not confirmed. The static case is strong (see rationale): on the unauthenticated /?wc-api=woocommerce_paytpv endpoint the HMAC check is inside if(!str_contains($_REQUEST['Order'],'_tokenization')) while the payment-token rewrite is inside the matching positive test, so the one request shape that reaches the rewrite is the one shape that is never signature-checked. NOT dynamically probed on purpose: the flow calls the PAYCOMET API and this session had already caused one unintended third-party request. Next step is to pin the vendor hostnames to 127.0.0.1 in the container and only then replay.",
+ "manual_status": "open_unconfirmed"
+}
