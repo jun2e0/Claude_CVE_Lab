@@ -96,6 +96,20 @@ GUARD_TOKENS = [
     "is_user_logged_in", "auth_redirect",
 ]
 
+# ...but for a LOGGED-OUT caller these three are not authorization at all, they are
+# CSRF tokens (§G-2). If the nonce is minted on a public page the attacker just reads
+# it. Counting them as "guarded" on a nopriv entry point is a silent false negative:
+# 2026-07-28 this sweep reported contact-form-7-dynamic-text-extension as
+# "guarded: 2  NO-GUARD: 0" for the very handler that turned out to be an
+# unauthenticated arbitrary-shortcode primitive. So nopriv + nonce-only gets its own
+# bucket - still not a verdict, but it stops the sweep from saying "nothing here".
+NONCE_TOKENS = {"check_ajax_referer", "check_admin_referer", "wp_verify_nonce"}
+
+
+def _terminal_token(hit: str) -> str:
+    """reaches_guard() returns either a token or 'helper() -> token'."""
+    return hit.rsplit("-> ", 1)[-1].strip() if hit else ""
+
 # --- §H-7: does the handler reach a SENSITIVE OBJECT? -----------------------
 # Patchstack accepts Broken Access Control only when it reaches "significant or
 # sensitive objects - e.g. API keys or secrets (with demonstrated impact),
@@ -280,6 +294,7 @@ def main() -> int:
 
     funcs = index_functions(root)
     guarded: list[tuple[str, str, str]] = []
+    nonce_gated: list[tuple[str, str, str, str, int]] = []
     open_: list[tuple[str, str, str, int]] = []
     sensitive_hits: list[tuple[str, str, str, bool]] = []
     closures: list[tuple[str, str, int]] = []
@@ -348,10 +363,16 @@ def main() -> int:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
             hit = reaches_guard(fn, funcs, a.depth, set())
+            # nopriv + nonce-only is NOT authorization (§G-2) - bucket it separately.
+            nonce_only = bool(hit) and "nopriv" in hook and _terminal_token(hit) in NONCE_TOKENS
             sens = reaches_sensitive(fn, funcs, a.depth, set()) if a.sensitive else None
             if sens:
-                sensitive_hits.append((hook, fn, sens, bool(hit)))
-            if hit:
+                sensitive_hits.append((hook, fn, sens, bool(hit) and not nonce_only))
+            if nonce_only:
+                f, ln, _ = funcs[fn][0]
+                nonce_gated.append((hook, fn, _terminal_token(hit),
+                                    str(f.relative_to(root)), ln))
+            elif hit:
                 guarded.append((hook, fn, hit))
             else:
                 f, ln, _ = funcs[fn][0]
@@ -359,11 +380,21 @@ def main() -> int:
 
     print(f"# {root.name}: {len(seen_hooks)} entry point(s) scanned "
           f"(depth={a.depth}, custom guards={a.guards or 'none'})")
-    print(f"# guarded: {len(guarded)}   NO-GUARD hypotheses: {len(open_)}\n")
+    print(f"# guarded: {len(guarded)}   NO-GUARD hypotheses: {len(open_)}"
+          f"   nopriv+nonce-only: {len(nonce_gated)}\n")
     for hook, fn, where, ln in sorted(open_):
         print(f"  [OPEN] {hook:<48} {fn:<30} {where}:{ln}")
     if not open_:
         print("  (none)")
+
+    if nonce_gated:
+        print("\n# ⚠ G-2: these are UNAUTHENTICATED entry points whose only guard is a NONCE.")
+        print("#   For a logged-out caller a nonce is a CSRF token, not authorization. Decide it")
+        print("#   by where the nonce is MINTED: grep the action string, and if wp_create_nonce/")
+        print("#   wp_nonce_field for it runs on wp_enqueue_scripts (a public page), the token is")
+        print("#   public and this entry point is effectively UNGUARDED.")
+        for hook, fn, tok, where, ln in sorted(nonce_gated):
+            print(f"  [NONCE-ONLY] {hook:<42} {fn:<28} {tok}  {where}:{ln}")
 
     # G-4 assist: name the plugin's own auth helpers instead of waiting to be asked.
     suspects: dict[str, set] = {}
