@@ -48,16 +48,26 @@ MANUAL_ENGINES = {
 #
 # 기계가 강제하는 건 "체이닝을 시도하고 결론을 적었는가"이지 "결론이 옳은가"가 아니다.
 # **"안 올랐다"도 유효한 결론이다** — 무엇을 시도해서 왜 안 됐는지만 적혀 있으면 통과다.
-CHAIN_GATE_SINCE = "2026-07-28"   # 이 날짜 이후 확정건부터 적용(소급 안 함 — 과거 382건은 기록이 없다)
+# ⚠ 컷오버는 "이미 끝난 라운드는 건드리지 않는다"는 뜻이다 (사용자 지시 2026-07-28).
+#   처음엔 "2026-07-28"(날짜)로 잡았는데, 그러면 같은 날 이미 닫힌 협업자 라운드까지 걸린다.
+#   그 라운드는 커밋·푸시가 끝난 상태라 깨지는 건 없지만, 게이트를 다시 돌리면 빨간불이 뜬다.
+#   규칙을 소급해서 남의 완료된 작업을 빨간불로 만들면 게이트를 무시하게 되고, 그 순간 게이트는 죽는다.
+#   ⇒ 이 시각 **이후에 확정되는 건부터** 적용한다. 지금까지의 확정건은 전부 면제(집계만 출력).
+CHAIN_GATE_SINCE = "2026-07-28T13:00:00"
 CHAIN_METHOD_HINTS = ("escalation", "chain")
 
 
 def _confirmed_at(entry: dict) -> str:
-    """이 레코드가 '확정'된 시점. history 의 confirmed 항목 우선, 없으면 updated_at."""
+    """이 레코드가 '확정'된 시점. history 의 confirmed 항목 우선, 없으면 updated_at.
+
+    반환값은 'YYYY-MM-DDTHH:MM:SS' 19자로 잘라 비교에 쓴다 — KB 에 'Z' 로 끝나는 것과
+    '+00:00' 으로 끝나는 것이 섞여 있어서 문자열 비교가 접미사 때문에 어긋날 수 있다.
+    (둘 다 UTC 라 앞 19자만 보면 안전하다.)
+    """
     for h in entry.get("history", []):
         if (h.get("verdict") or "").lower() == "confirmed" and h.get("at"):
-            return str(h["at"])
-    return str(entry.get("updated_at") or "")
+            return str(h["at"])[:19]
+    return str(entry.get("updated_at") or "")[:19]
 
 
 def _has_chain_record(entry: dict) -> bool:
@@ -217,10 +227,18 @@ def reconcile(slugs: list[str]) -> int:
         print("      verification[].method 에 'escalation'/'chain' 을 포함한 항목")
         print("  >>> \"안 올랐다\"도 유효한 결론이다 — 무엇을 시도해서 왜 안 됐는지 적으면 통과한다")
     elif total_confirmed:
-        print(f"(체이닝) 확정 {total_confirmed}건 전부 시도·결론 기록됨.")
-    if grandfathered:
-        print(f"(체이닝) 컷오버({CHAIN_GATE_SINCE}) 이전 확정 {grandfathered}건은 면제 — "
-              f"소급 적용하지 않는다.")
+        # ⚠ 면제된 건을 "기록됨"으로 세면 안 된다 — 없는 근거를 있다고 말하는 셈이다.
+        recorded = total_confirmed - grandfathered
+        if grandfathered and recorded:
+            print(f"(체이닝) 확정 {total_confirmed}건 = 시도·결론 기록 {recorded}건 "
+                  f"+ 컷오버({CHAIN_GATE_SINCE}) 이전이라 면제 {grandfathered}건.")
+        elif grandfathered:
+            print(f"(체이닝) 확정 {total_confirmed}건 전부 컷오버({CHAIN_GATE_SINCE}) 이전 — "
+                  f"**면제이지 기록이 아니다.** 이 라운드엔 체이닝 결론이 없다.")
+        else:
+            print(f"(체이닝) 확정 {total_confirmed}건 전부 시도·결론 기록됨.")
+    elif grandfathered:
+        print(f"(체이닝) 컷오버({CHAIN_GATE_SINCE}) 이전 확정 {grandfathered}건 면제.")
 
     ok = total_unread == 0 and not cve_todo and not chain_todo
     parts = []

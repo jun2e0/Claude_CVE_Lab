@@ -85,7 +85,8 @@ python scripts/coverage_reconcile.py --slugs-file scripts/_slugs_<ts>.txt
 #   findings/<id>.json  ->  dynamic.escalation_attempted: "무엇을 시도했고 어떻게 됐는지"
 #   findings/<id>.json  ->  verification[].method 에 'escalation' 또는 'chain' 포함
 # ⚠ "안 올랐다"도 유효한 결론이다 — 게이트는 '시도하고 적었는가'만 본다, '올랐는가'가 아니라.
-# ⚠ CHAIN_GATE_SINCE(2026-07-28) 이전 확정건은 면제(소급하면 게이트가 무의미해진다).
+# ⚠ CHAIN_GATE_SINCE(2026-07-28T13:00:00) 이후 확정건부터 적용. 이미 닫힌 라운드는 면제.
+#   출력은 '기록 n건 + 면제 m건' 으로 구분해 센다 — 면제를 기록으로 세지 않는다.
 python scripts/tests/test_chain_gate.py   # 회귀 — '반드시 막아야 하는' 3케이스 포함
 
 # --- n-day 버전 diff (engine 5) ---

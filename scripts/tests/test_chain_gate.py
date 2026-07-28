@@ -21,8 +21,8 @@ sys.path.insert(0, str(HERE.parent))
 
 import coverage_reconcile as cr  # noqa: E402
 
-AFTER = "2026-07-28T10:00:00+00:00"    # on/after the cutover
-BEFORE = "2026-07-20T10:00:00+00:00"   # before the cutover
+AFTER = "2026-07-28T14:00:00+00:00"    # after the cutover (13:00)
+BEFORE = "2026-07-28T02:11:28+00:00"   # before it - a round that was already closed
 
 
 def entry(confirmed_at, *, escalation=None, methods=(), status="Confirmed"):
@@ -62,6 +62,11 @@ CASES = [
 
     ("no record but confirmed BEFORE the cutover -> grandfathered, does not block",
      entry(BEFORE), False, 1),
+
+    # The reason the cutover moved: a collaborator's round that was already closed and
+    # pushed must not turn red just because a new rule landed afterwards.
+    ("Z-suffixed timestamp before the cutover is also grandfathered (no 'Z' vs '+00:00' skew)",
+     entry("2026-07-28T02:11:28Z"), False, 1),
 ]
 
 
