@@ -1,84 +1,89 @@
 {
-  "id": "a529bd5b135b8d8f",
-  "target": "accelerated-mobile-pages",
-  "version": "1.1.15",
-  "vuln_class": "sensitive_data_exposure",
-  "finding": "SENSITIVE_DATA_EXPOSURE via authed-ajax:ampforwp_search_infinite_scroll_post -> echo wp_json_encode( raw WP_Post objects incl. post_content + post_password )",
-  "status": "Confirmed",
-  "verdict": "confirmed",
-  "confidence": "high",
-  "severity_hint": "medium",
-  "file": "templates/features.php",
-  "line": 10601,
-  "code": "add_action('wp_ajax_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\nadd_action('wp_ajax_nopriv_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\nfunction ampforwp_search_infinite_scroll_post(){\n  if( isset($_POST['security']) && wp_verify_nonce($_POST['security'],'ampforwp_filtered_post_nounce') ){\n    $search = sanitize_text_field($_POST['search']);\n    $args = array(\"post_type\"=>\"post\", \"s\"=>$search, \"post__not_in\"=>$exclude_id);\n    $query = get_posts( $args );\n    foreach ($query as $key => $value) { $post_data[] = $value; }\n    echo wp_json_encode($post_data);   // <-- whole WP_Post rows, unfiltered\n  }\n  die;\n}",
-  "source": "$_POST['search'] (attacker-chosen search term); $_POST['security'] (nonce scraped from post-new.php)",
-  "sink": "authed-ajax:ampforwp_search_infinite_scroll_post -> echo wp_json_encode( raw WP_Post objects incl. post_content + post_password )",
-  "guards": [
-    "wp_verify_nonce(ampforwp_filtered_post_nounce)"
-  ],
-  "engines": [
-    "manual_engine1",
-    "engine0_authz",
-    "engine3_dynamic"
-  ],
-  "agreement": true,
-  "rationale": "The handler's only gate is a nonce, and the nonce is not an authorization boundary here (protocol G-2): 'ampforwp_filtered_post_nounce' is minted at templates/ampforwp-infinite-scroll-select-post-meta.php:33, inside a metabox registered with add_meta_box('ampforwp_select_post_metabox', ..., 'post') and therefore rendered on post-new.php / post.php to ANY role that can open the post editor - Contributor included. add_meta_box carries no capability of its own. Past the nonce there is no current_user_can() and no post-status or password filtering: the handler pushes the raw WP_Post objects returned by get_posts() straight into wp_json_encode(), so every public property goes out on the wire, including post_content and the PLAINTEXT post_password. Contributors are not entitled to either for posts they do not own. The correct fix is a capability check plus returning only ID/title, the two fields the UI actually uses.",
-  "diff": "--- a/templates/features.php\n+++ b/templates/features.php\n@@ ampforwp_search_infinite_scroll_post()\n-add_action('wp_ajax_nopriv_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\n function ampforwp_search_infinite_scroll_post(){\n+  if ( ! current_user_can( 'edit_others_posts' ) ) {\n+    wp_send_json_error( array( 'message' => 'forbidden' ), 403 );\n+  }\n   if( isset($_POST['security']) && wp_verify_nonce($_POST['security'],'ampforwp_filtered_post_nounce') ){\n@@ and return only what the picker renders, never the raw row\n-      $post_data[] = $value;\n+      $post_data[] = array( 'ID' => $value->ID, 'post_title' => $value->post_title );\n",
-  "verification": [
-    {
-      "method": "manual_code_review",
-      "result": "hit",
-      "detail": "registration templates/features.php:10599-10600 (wp_ajax_ + wp_ajax_nopriv_); handler at :10601 has no current_user_can; get_posts() at :10610 with post_type=post and the attacker's search string; echo wp_json_encode($post_data) at :10617 emits whole WP_Post objects. Nonce mint traced to templates/ampforwp-infinite-scroll-select-post-meta.php:33, a metabox on the 'post' edit screen (no capability argument)."
-    },
-    {
-      "method": "engine3_dynamic_lowpriv_probe",
-      "result": "confirmed",
-      "detail": "Lab: administrator-owned post 211, post_status=publish, post_password='RT-PLAINTEXT-PWD-9914', post_content contains 'SECRET-BODY-AMP-7731'. Actor: Contributor 'rtcontrib'. (A) logged out, no nonce -> HTTP 200, empty body. (B) Contributor cookie, no nonce -> HTTP 200, empty body. So the nonce IS enforced and the nopriv registration is not independently exploitable. (C) Contributor fetches their OWN /wp-admin/post-new.php (HTTP 200, 1,148,687 bytes), scrapes ampforwp_filtered_post_nounce, and POSTs it with search=SECRET-BODY-AMP -> HTTP 200, 673 bytes containing \"post_content\":\"SECRET-BODY-AMP-7731 internal quarterly numbers, not for the public.\" and \"post_password\":\"RT-PLAINTEXT-PWD-9914\". Both markers matched exactly."
-    },
-    {
-      "method": "engine1_escalation_reach",
-      "result": "measured",
-      "detail": "Reach measured case by case rather than assumed (protocol I-4). (i) Post status: seeded an administrator-owned PRIVATE post and a DRAFT post with unique markers - neither is returned (2-byte '[]'), because get_posts() defaults to post_status=publish. Only PUBLISHED posts leak, so the disclosure is bounded to password-protected published content plus its password. (ii) post_type is hard-coded 'post', so pages and CPTs are out. (iii) Volume: get_posts()'s default numberposts=5 caps one request at five rows; the search term is attacker-chosen so the set is still enumerable across requests. (iv) Config precondition: with ampforwp-infinite-scroll / -single turned OFF the metabox does not render and the nonce is not mintable at all (harvest returned no nonce, metabox marker absent) - so the settings are a genuine precondition. But a nonce harvested while the feature was on keeps working after it is turned off (re-tested: still leaked), because the AJAX action is registered unconditionally at file scope."
-    }
-  ],
-  "dynamic": {
-    "verdict": "confirmed",
-    "class": "sensitive_data_exposure",
-    "target": "http://host.docker.internal:8080/wp-admin/admin-ajax.php?action=ampforwp_search_infinite_scroll_post",
-    "evidence": "Contributor received the full post_content and the plaintext post_password of an administrator-owned password-protected post",
-    "baseline": "logged out -> empty body; Contributor without the nonce -> empty body",
-    "preconditions": "Contributor-or-above account, and the ampforwp-infinite-scroll + ampforwp-infinite-scroll-single settings enabled so the metabox mints the nonce (non-default)",
-    "third_party": "none - the handler is DB-only",
-    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3 (claimed); floor CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N = 3.7 if the non-default setting is scored as attack complexity. I do NOT claim C:H: private and draft posts are provably out of reach.",
-    "escalation_attempted": "Checked the sibling handler ampforwp_infinite_scroll_post_ajax (:10624) - it returns only ID and post_title, which archives expose anyway. Tried to widen the status reach to private/draft: does not work (measured). Tried to widen post_type: hard-coded. The search string reaches WP_Query's 's' after sanitize_text_field and is escaped by WP_Query, so no SQLi. No second stage found beyond using the disclosed post_password to read the protected post anonymously."
+ "id": "a529bd5b135b8d8f",
+ "target": "accelerated-mobile-pages",
+ "version": "1.1.15",
+ "vuln_class": "sensitive_data_exposure",
+ "finding": "SENSITIVE_DATA_EXPOSURE via authed-ajax:ampforwp_search_infinite_scroll_post -> echo wp_json_encode( raw WP_Post objects incl. post_content + post_password )",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "medium",
+ "file": "templates/features.php",
+ "line": 10601,
+ "code": "add_action('wp_ajax_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\nadd_action('wp_ajax_nopriv_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\nfunction ampforwp_search_infinite_scroll_post(){\n  if( isset($_POST['security']) && wp_verify_nonce($_POST['security'],'ampforwp_filtered_post_nounce') ){\n    $search = sanitize_text_field($_POST['search']);\n    $args = array(\"post_type\"=>\"post\", \"s\"=>$search, \"post__not_in\"=>$exclude_id);\n    $query = get_posts( $args );\n    foreach ($query as $key => $value) { $post_data[] = $value; }\n    echo wp_json_encode($post_data);   // <-- whole WP_Post rows, unfiltered\n  }\n  die;\n}",
+ "source": "$_POST['search'] (attacker-chosen search term); $_POST['security'] (nonce scraped from post-new.php)",
+ "sink": "authed-ajax:ampforwp_search_infinite_scroll_post -> echo wp_json_encode( raw WP_Post objects incl. post_content + post_password )",
+ "guards": [
+  "wp_verify_nonce(ampforwp_filtered_post_nounce)"
+ ],
+ "engines": [
+  "manual_engine1",
+  "engine0_authz",
+  "engine3_dynamic"
+ ],
+ "agreement": true,
+ "rationale": "The handler's only gate is a nonce, and the nonce is not an authorization boundary here (protocol G-2): 'ampforwp_filtered_post_nounce' is minted at templates/ampforwp-infinite-scroll-select-post-meta.php:33, inside a metabox registered with add_meta_box('ampforwp_select_post_metabox', ..., 'post') and therefore rendered on post-new.php / post.php to ANY role that can open the post editor - Contributor included. add_meta_box carries no capability of its own. Past the nonce there is no current_user_can() and no post-status or password filtering: the handler pushes the raw WP_Post objects returned by get_posts() straight into wp_json_encode(), so every public property goes out on the wire, including post_content and the PLAINTEXT post_password. Contributors are not entitled to either for posts they do not own. The correct fix is a capability check plus returning only ID/title, the two fields the UI actually uses.",
+ "diff": "--- a/templates/features.php\n+++ b/templates/features.php\n@@ ampforwp_search_infinite_scroll_post()\n-add_action('wp_ajax_nopriv_ampforwp_search_infinite_scroll_post','ampforwp_search_infinite_scroll_post');\n function ampforwp_search_infinite_scroll_post(){\n+  if ( ! current_user_can( 'edit_others_posts' ) ) {\n+    wp_send_json_error( array( 'message' => 'forbidden' ), 403 );\n+  }\n   if( isset($_POST['security']) && wp_verify_nonce($_POST['security'],'ampforwp_filtered_post_nounce') ){\n@@ and return only what the picker renders, never the raw row\n-      $post_data[] = $value;\n+      $post_data[] = array( 'ID' => $value->ID, 'post_title' => $value->post_title );\n",
+ "verification": [
+  {
+   "method": "manual_code_review",
+   "result": "hit",
+   "detail": "registration templates/features.php:10599-10600 (wp_ajax_ + wp_ajax_nopriv_); handler at :10601 has no current_user_can; get_posts() at :10610 with post_type=post and the attacker's search string; echo wp_json_encode($post_data) at :10617 emits whole WP_Post objects. Nonce mint traced to templates/ampforwp-infinite-scroll-select-post-meta.php:33, a metabox on the 'post' edit screen (no capability argument)."
   },
-  "patch": "",
-  "rule_id": "manual-engine1-2026-07-28",
-  "wordpress": "",
-  "php": "",
-  "docker_image": "",
-  "plugin_sha256": "",
-  "os": "",
-  "first_seen": "2026-07-28T02:15:32.130601+00:00",
-  "updated_at": "2026-07-28T02:27:48.066516+00:00",
-  "attempts": 1,
-  "history": [
-    {
-      "at": "2026-07-28T02:27:48.066520+00:00",
-      "engine": "engine6-cve",
-      "verdict": "probably_new",
-      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'accelerated-mobile-pages' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
-    }
-  ],
-  "cve_due_diligence": {
-    "checked_at": "2026-07-28T02:27:48.066504+00:00",
-    "sources": [
-      "nvd"
-    ],
-    "verdict": "probably_new",
-    "depth": "search",
-    "cve": "",
-    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'accelerated-mobile-pages' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
-    "candidates": []
+  {
+   "method": "engine3_dynamic_lowpriv_probe",
+   "result": "confirmed",
+   "detail": "Lab: administrator-owned post 211, post_status=publish, post_password='RT-PLAINTEXT-PWD-9914', post_content contains 'SECRET-BODY-AMP-7731'. Actor: Contributor 'rtcontrib'. (A) logged out, no nonce -> HTTP 200, empty body. (B) Contributor cookie, no nonce -> HTTP 200, empty body. So the nonce IS enforced and the nopriv registration is not independently exploitable. (C) Contributor fetches their OWN /wp-admin/post-new.php (HTTP 200, 1,148,687 bytes), scrapes ampforwp_filtered_post_nounce, and POSTs it with search=SECRET-BODY-AMP -> HTTP 200, 673 bytes containing \"post_content\":\"SECRET-BODY-AMP-7731 internal quarterly numbers, not for the public.\" and \"post_password\":\"RT-PLAINTEXT-PWD-9914\". Both markers matched exactly."
+  },
+  {
+   "method": "engine1_escalation_reach",
+   "result": "measured",
+   "detail": "Reach measured case by case rather than assumed (protocol I-4). (i) Post status: seeded an administrator-owned PRIVATE post and a DRAFT post with unique markers - neither is returned (2-byte '[]'), because get_posts() defaults to post_status=publish. Only PUBLISHED posts leak, so the disclosure is bounded to password-protected published content plus its password. (ii) post_type is hard-coded 'post', so pages and CPTs are out. (iii) Volume: get_posts()'s default numberposts=5 caps one request at five rows; the search term is attacker-chosen so the set is still enumerable across requests. (iv) Config precondition: with ampforwp-infinite-scroll / -single turned OFF the metabox does not render and the nonce is not mintable at all (harvest returned no nonce, metabox marker absent) - so the settings are a genuine precondition. But a nonce harvested while the feature was on keeps working after it is turned off (re-tested: still leaked), because the AJAX action is registered unconditionally at file scope."
+  },
+  {
+   "method": "engine1_escalation_chain",
+   "result": "confirmed",
+   "detail": "Chaining pass. The disclosed post_password is not just data, it is a reusable credential, and that de-privileges every subsequent read down to Unauthenticated. Measured end to end: (1) anonymous GET of the protected post -> HTTP 200 showing WordPress's post-password-form, secret marker absent; (2) POST the leaked password 'CHAIN-PWD-8842' to /wp-login.php?action=postpass -> HTTP 200, wp-postpass_<hash> cookie issued; (3) anonymous GET with that cookie -> HTTP 200 and the protected body 'CHAIN-SECRET-BODY-5521' is returned. So one Contributor-level request converts into an indefinitely reusable anonymous read that never touches the vulnerable endpoint again, and the password can be handed to anyone. This does not raise the CVSS of the flaw itself - obtaining the password still requires PR:L - but it is the reason the impact is a credential leak rather than a one-off disclosure."
   }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "class": "sensitive_data_exposure",
+  "target": "http://host.docker.internal:8080/wp-admin/admin-ajax.php?action=ampforwp_search_infinite_scroll_post",
+  "evidence": "Contributor received the full post_content and the plaintext post_password of an administrator-owned password-protected post",
+  "baseline": "logged out -> empty body; Contributor without the nonce -> empty body",
+  "preconditions": "Contributor-or-above account, and the ampforwp-infinite-scroll + ampforwp-infinite-scroll-single settings enabled so the metabox mints the nonce (non-default)",
+  "third_party": "none - the handler is DB-only",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3 (claimed); floor CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:N/A:N = 3.7 if the non-default setting is scored as attack complexity. I do NOT claim C:H: private and draft posts are provably out of reach.",
+  "escalation_attempted": "Chained. post_password proven reusable: leaked password -> wp-postpass cookie -> persistent anonymous read of the protected post. Status reach re-confirmed as publish-only (private/draft still unreachable), so C:H is still NOT claimed and the score stays 4.3 / floor 3.7."
+ },
+ "patch": "",
+ "rule_id": "manual-engine1-2026-07-28",
+ "wordpress": "",
+ "php": "",
+ "docker_image": "",
+ "plugin_sha256": "",
+ "os": "",
+ "first_seen": "2026-07-28T02:15:32.130601+00:00",
+ "updated_at": "2026-07-28T03:11:41.093964+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-28T02:27:48.066520+00:00",
+   "engine": "engine6-cve",
+   "verdict": "probably_new",
+   "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'accelerated-mobile-pages' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+  }
+ ],
+ "cve_due_diligence": {
+  "checked_at": "2026-07-28T02:27:48.066504+00:00",
+  "sources": [
+   "nvd"
+  ],
+  "verdict": "probably_new",
+  "depth": "search",
+  "cve": "",
+  "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'accelerated-mobile-pages' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+  "candidates": []
+ }
 }

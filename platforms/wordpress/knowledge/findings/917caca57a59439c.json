@@ -1,77 +1,82 @@
 {
-  "id": "917caca57a59439c",
-  "target": "fv-player",
-  "version": "8.1.5",
-  "vuln_class": "broken_access_control",
-  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:flowplayer_conversion_script -> wp_update_post() over every post + echo of their titles/permalinks",
-  "status": "Confirmed",
-  "verdict": "confirmed",
-  "confidence": "high",
-  "severity_hint": "medium",
-  "file": "controller/backend.php",
-  "line": 660,
-  "code": "add_action('wp_ajax_flowplayer_conversion_script', 'flowplayer_conversion_script'); function flowplayer_conversion_script() { $posts = $wpdb->get_results(\"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type != 'revision'\"); foreach ($posts as $fv_post) { if (stripos($fv_post->post_content, '[flowplayer') !== false) { wp_update_post(...); echo '<li><a href=\"'.get_permalink($fv_post->ID).'\">'.get_the_title($fv_post->ID).'</a> updated</li>'; } } }",
-  "source": "(no request parameters - the handler takes none)",
-  "sink": "authed-ajax:flowplayer_conversion_script -> wp_update_post() over every post + echo of their titles/permalinks",
-  "guards": [],
-  "engines": [
-    "manual_engine1",
-    "guard_sweep",
-    "engine3_dynamic"
-  ],
-  "agreement": true,
-  "rationale": "controller/backend.php:658 registers add_action('wp_ajax_flowplayer_conversion_script', ...) - authenticated but with NO capability requirement, NO nonce and no wp_ajax_nopriv_ counterpart. The handler at :660 selects EVERY row of wp_posts except revisions, and for each one whose content contains the legacy '[flowplayer' shortcode it calls wp_update_post() to rewrite that content and then echoes the post's title and permalink. So any logged-in user down to Subscriber can (a) mutate the stored content of posts they do not own, in any status, and (b) have the titles and permalinks of those posts - including private and draft ones - returned to them. It also deletes the option fvwpflowplayer_conversion. 27 of the plugin's 29 AJAX entry points are guarded, which is what makes this an omission rather than a design choice.",
-  "diff": "--- a/controller/backend.php\n+++ b/controller/backend.php\n@@ flowplayer_conversion_script()\n function flowplayer_conversion_script() {\n+  if ( ! current_user_can( 'manage_options' ) ) {\n+    wp_die( -1, 403 );\n+  }\n+  check_ajax_referer( 'fv_flowplayer_conversion' );\n   global $wpdb;\n@@ and emit the trigger with wp_nonce_url()/wp_localize_script() so the admin UI still works\n",
-  "verification": [
-    {
-      "method": "manual_code_review",
-      "result": "hit",
-      "detail": "registration backend.php:658 (wp_ajax_ only, no capability); handler :660 has no check_ajax_referer / wp_verify_nonce / current_user_can; unbounded SELECT over wp_posts at :663; wp_update_post at :675; echo of get_permalink()/get_the_title() at :676."
-    },
-    {
-      "method": "engine3_dynamic_lowpriv_probe",
-      "result": "confirmed",
-      "detail": "Three actors against /wp-admin/admin-ajax.php. (A) baseline non-existent action with the Subscriber cookie -> HTTP 400 '0'. (B) logged out, real action -> HTTP 400 '0' (no nopriv registration), which pins the requirement at exactly 'any logged-in user'. (C) Subscriber 'rtsub_fv', no nonce -> HTTP 200 returning '<ol><li><a href=\"http://localhost:8080/?p=209\">RT Private Legacy Video Page</a> updated</li></ol><strong>Conversion was succesful. Total number of converted posts: 1</strong>' - i.e. the title and permalink of a PRIVATE post owned by the administrator were disclosed to a Subscriber. State, not status code: post 209's stored content went from 'before [flowplayer src=\"secret.mp4\"] after' to 'before [fvplayer src=\"secret.mp4\"] after' while remaining post_status=private."
-    }
-  ],
-  "dynamic": {
-    "verdict": "confirmed",
-    "class": "broken_access_control",
-    "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=flowplayer_conversion_script",
-    "evidence": "Subscriber rewrote the stored content of a private post and received its title and permalink",
-    "baseline": "bogus action -> 400 '0'; logged out -> 400 '0'",
-    "preconditions": "none for the authorization defect; the content rewrite only lands on posts that contain the legacy '[flowplayer' shortcode, which is the migration case the routine exists for",
-    "third_party": "none - the handler is DB-only",
-    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N = 5.4; floor CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3 on a site with no legacy shortcodes, where only the disclosure half applies",
-    "escalation_attempted": "the write is bounded - the only mutation is str_replace('[flowplayer','[fvplayer'), so no attacker-chosen content can be injected; the sibling unguarded handler pointers_ajax_cookie only sets a cookie on the caller's own browser; no further primitive found"
+ "id": "917caca57a59439c",
+ "target": "fv-player",
+ "version": "8.1.5",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:flowplayer_conversion_script -> wp_update_post() over every post + echo of their titles/permalinks",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "medium",
+ "file": "controller/backend.php",
+ "line": 660,
+ "code": "add_action('wp_ajax_flowplayer_conversion_script', 'flowplayer_conversion_script'); function flowplayer_conversion_script() { $posts = $wpdb->get_results(\"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type != 'revision'\"); foreach ($posts as $fv_post) { if (stripos($fv_post->post_content, '[flowplayer') !== false) { wp_update_post(...); echo '<li><a href=\"'.get_permalink($fv_post->ID).'\">'.get_the_title($fv_post->ID).'</a> updated</li>'; } } }",
+ "source": "(no request parameters - the handler takes none)",
+ "sink": "authed-ajax:flowplayer_conversion_script -> wp_update_post() over every post + echo of their titles/permalinks",
+ "guards": [],
+ "engines": [
+  "manual_engine1",
+  "guard_sweep",
+  "engine3_dynamic"
+ ],
+ "agreement": true,
+ "rationale": "controller/backend.php:658 registers add_action('wp_ajax_flowplayer_conversion_script', ...) - authenticated but with NO capability requirement, NO nonce and no wp_ajax_nopriv_ counterpart. The handler at :660 selects EVERY row of wp_posts except revisions, and for each one whose content contains the legacy '[flowplayer' shortcode it calls wp_update_post() to rewrite that content and then echoes the post's title and permalink. So any logged-in user down to Subscriber can (a) mutate the stored content of posts they do not own, in any status, and (b) have the titles and permalinks of those posts - including private and draft ones - returned to them. It also deletes the option fvwpflowplayer_conversion. 27 of the plugin's 29 AJAX entry points are guarded, which is what makes this an omission rather than a design choice.",
+ "diff": "--- a/controller/backend.php\n+++ b/controller/backend.php\n@@ flowplayer_conversion_script()\n function flowplayer_conversion_script() {\n+  if ( ! current_user_can( 'manage_options' ) ) {\n+    wp_die( -1, 403 );\n+  }\n+  check_ajax_referer( 'fv_flowplayer_conversion' );\n   global $wpdb;\n@@ and emit the trigger with wp_nonce_url()/wp_localize_script() so the admin UI still works\n",
+ "verification": [
+  {
+   "method": "manual_code_review",
+   "result": "hit",
+   "detail": "registration backend.php:658 (wp_ajax_ only, no capability); handler :660 has no check_ajax_referer / wp_verify_nonce / current_user_can; unbounded SELECT over wp_posts at :663; wp_update_post at :675; echo of get_permalink()/get_the_title() at :676."
   },
-  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
-  "rule_id": "manual-engine1-2026-07-28",
-  "wordpress": "",
-  "php": "",
-  "docker_image": "",
-  "plugin_sha256": "",
-  "os": "",
-  "first_seen": "2026-07-28T01:54:00.938276+00:00",
-  "updated_at": "2026-07-28T01:54:17.397714+00:00",
-  "attempts": 1,
-  "history": [
-    {
-      "at": "2026-07-28T01:54:17.397717+00:00",
-      "engine": "engine6-cve",
-      "verdict": "probably_new",
-      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'fv-player' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
-    }
-  ],
-  "cve_due_diligence": {
-    "checked_at": "2026-07-28T01:54:17.397693+00:00",
-    "sources": [
-      "nvd"
-    ],
-    "verdict": "probably_new",
-    "depth": "search",
-    "cve": "",
-    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'fv-player' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
-    "candidates": []
+  {
+   "method": "engine3_dynamic_lowpriv_probe",
+   "result": "confirmed",
+   "detail": "Three actors against /wp-admin/admin-ajax.php. (A) baseline non-existent action with the Subscriber cookie -> HTTP 400 '0'. (B) logged out, real action -> HTTP 400 '0' (no nopriv registration), which pins the requirement at exactly 'any logged-in user'. (C) Subscriber 'rtsub_fv', no nonce -> HTTP 200 returning '<ol><li><a href=\"http://localhost:8080/?p=209\">RT Private Legacy Video Page</a> updated</li></ol><strong>Conversion was succesful. Total number of converted posts: 1</strong>' - i.e. the title and permalink of a PRIVATE post owned by the administrator were disclosed to a Subscriber. State, not status code: post 209's stored content went from 'before [flowplayer src=\"secret.mp4\"] after' to 'before [fvplayer src=\"secret.mp4\"] after' while remaining post_status=private."
+  },
+  {
+   "method": "engine1_escalation_chain",
+   "result": "measured",
+   "detail": "Chaining pass. Hypothesis tested and DISPROVED: wp_update_post() on a 'future' post could in principle trip WordPress's future->publish transition inside wp_insert_post(), which would make this premature publication of scheduled content. Seeded a post scheduled 120s ahead, a draft, and a past-dated post, then fired the action as the Subscriber. Measured after cache flush: the scheduled post stayed 'future', the draft stayed 'draft'. No status transition. Recording the negative so it is not re-tried. What the same test DID establish, and what widens the finding: the response disclosed the titles and permalinks of the SCHEDULED post and the DRAFT post as well, not only private ones - the query at controller/backend.php:663 has no status filter at all, so unpublished editorial content of every status leaks, and its stored content is rewritten too (all three came back REWRITTEN). No cross-finding chain with the other confirmations this round: the primitive yields no credential and no capability change."
   }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "class": "broken_access_control",
+  "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=flowplayer_conversion_script",
+  "evidence": "Subscriber rewrote the stored content of a private post and received its title and permalink",
+  "baseline": "bogus action -> 400 '0'; logged out -> 400 '0'",
+  "preconditions": "none for the authorization defect; the content rewrite only lands on posts that contain the legacy '[flowplayer' shortcode, which is the migration case the routine exists for",
+  "third_party": "none - the handler is DB-only",
+  "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N = 5.4; floor CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3 on a site with no legacy shortcodes, where only the disclosure half applies",
+  "escalation_attempted": "Chained. Premature-publish hypothesis tested and disproved (status is preserved). Reach widened by measurement instead: private, draft AND scheduled posts all leak title+permalink and all get rewritten. Write remains bounded to str_replace('[flowplayer','[fvplayer'), so still no arbitrary content injection."
+ },
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "manual-engine1-2026-07-28",
+ "wordpress": "",
+ "php": "",
+ "docker_image": "",
+ "plugin_sha256": "",
+ "os": "",
+ "first_seen": "2026-07-28T01:54:00.938276+00:00",
+ "updated_at": "2026-07-28T03:11:41.093964+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-28T01:54:17.397717+00:00",
+   "engine": "engine6-cve",
+   "verdict": "probably_new",
+   "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'fv-player' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+  }
+ ],
+ "cve_due_diligence": {
+  "checked_at": "2026-07-28T01:54:17.397693+00:00",
+  "sources": [
+   "nvd"
+  ],
+  "verdict": "probably_new",
+  "depth": "search",
+  "cve": "",
+  "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'fv-player' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+  "candidates": []
+ }
 }

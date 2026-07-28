@@ -157,6 +157,15 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   `cd platforms/wordpress/plugins` 를 한 상태에서 같은 상대경로를 읽으니 `No such file or directory` 가 났다.
   **결과가 0/없음으로 보이면 먼저 `pwd` 를 의심할 것**(규칙 0-b 의 조용한 0 변종). 배치·백그라운드 명령은
   `cd /c/Users/.../Claude_CVE_Lab && ...` 처럼 **매번 절대경로로 시작**한다.
+- **⚠ 컨테이너 안에서 `get_permalink()`·`home_url()` 을 그대로 HTTP 로 치면 안 닿는다 (2026-07-28 실측).**
+  랩 WP 의 `siteurl` 은 `http://localhost:8080` 인데 포트매핑이 `8080:80` 이라 **컨테이너 안의 `localhost:8080`
+  은 아무것도 아니다.** `wp_remote_get(get_permalink($id))` 는 빈 응답 코드를 돌려주고, 그걸 "안 샌다"로
+  읽으면 그대로 오판이다(규칙 0-b 조용한 0). ⇒ 컨테이너에서 자기 사이트를 칠 땐
+  `str_replace('http://localhost:8080', 'http://host.docker.internal:8080', get_permalink($id))` 로 치환한다.
+- **⚠ `wp eval-file` 은 전역 스코프로 실행되지 않는다 (2026-07-28 실측).** 스크립트 최상단에 `$BASE = ...`
+  를 두고 헬퍼 함수 안에서 `global $BASE;` 로 받으면 **빈 문자열**이 된다 → 모든 URL 이 상대경로가 되고
+  요청이 전부 실패한다. 증상은 "전 항목 0/안 나옴" 이라 취약점이 없는 것처럼 보인다.
+  ⇒ **`define('RT_BASE', ...)` 상수를 쓴다.** 결과가 전부 0이면 먼저 이걸 의심할 것.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
 - **⛔ `pre_http_request` 인터셉터는 raw cURL 을 못 막는다 — 2026-07-28 에 이걸로 실제 스코프 위반을 냈다.**
   `wp-time-capsule` 의 무가드 핸들러 `wptc_sync_purchase` 를 구독자로 찔렀는데, 그 플러그인의 `doCall()` 은
