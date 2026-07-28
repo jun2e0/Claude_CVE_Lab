@@ -1,0 +1,83 @@
+{
+  "id": "91f3bf69d8bf378c",
+  "target": "yith-woocommerce-popup",
+  "version": "1.57.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 492,
+  "code": "wp_ajax_yith_plugin_fw_save_toggle_element_metabox -> YIT_Metabox::save_toggle_element() -> delete_post_meta($post_id, $field_id)",
+  "source": "$_REQUEST['post_ID'], $_REQUEST['toggle_id']",
+  "sink": "authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "guards": [
+    "nonce:metaboxes-fields-nonce"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine4-authz"
+  ],
+  "agreement": true,
+  "rationale": "YIT_Metabox::save_toggle_element() checks wp_verify_nonce($_REQUEST['yit_metaboxes_nonce'], 'metaboxes-fields-nonce') and absint($_REQUEST['post_ID']) and nothing else. Its elseif branch runs delete_post_meta($post_id, $field_id) with BOTH the target post and the meta key taken from the request, and there is no current_user_can('edit_post', $post_id) anywhere on the path. The nonce is printed by plugin-fw/templates/metaboxes/tab.php inside the post-edit metabox, so any user who can open ONE screen that renders a YITH metabox can mint it - and the CPT that renders it here is registered with capability_type 'post', which means Contributor. The handler is registered in YIT_Metabox::init(), which yith-woocommerce-popup calls from add_metabox() hooked to admin_init; admin_init DOES fire on admin-ajax.php (measured), so the action is present on the endpoint. This is framework code (plugin-fw) shipped inside every YITH plugin, so any YITH plugin that instantiates a metabox is affected.",
+  "diff": "--- a/plugin-fw/includes/class-yit-metabox.php\n+++ b/plugin-fw/includes/class-yit-metabox.php\n@@\n             $post_id = isset( $_REQUEST['post_ID'] ) ? absint( $_REQUEST['post_ID'] ) : false;\n             if ( ! $post_id ) {\n                 return;\n             }\n+            // The nonce only proves the request came from a page we rendered; it says\n+            // nothing about whether this user may edit THIS post.\n+            if ( ! current_user_can( 'edit_post', $post_id ) ) {\n+                return;\n+            }\n+            // And the toggle must belong to this metabox, not be any meta key at all.\n",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "nonce-only authed ajax -> delete_post_meta with request-controlled post id AND key"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+chain+escalation",
+      "evidence": "Lab: WP 7.0.1, WooCommerce, yith-woocommerce-popup 1.57.0. Actor: a CONTRIBUTOR (user_can(edit_post, victim)=false, manage_options=false). (1) The contributor opens /wp-admin/post-new.php?post_type=yith_popup - a screen their role is allowed to open - and scrapes yit_metaboxes_nonce from the YITH metabox (HTTP 200, nonce 3198904fea). (2) POST admin-ajax.php action=yith_plugin_fw_save_toggle_element_metabox with post_ID=<admin-owned post> and toggle_id=<any meta key>. Persisted state after: _rt_victim_meta DELETED and _thumbnail_id DELETED on post 335, whose post_author is 1 (admin). (3) Control: the same request with a bogus nonce leaves the meta intact, so the nonce is the only gate and it is obtainable at Contributor level. Registration was verified on the endpoint that executes it: an mu-plugin reading $wp_filter at SHUTDOWN (not wp_loaded, which fires before admin_init) reports wp_ajax_yith_plugin_fw_save_toggle_element_metabox registered=YES on admin-ajax.php.",
+      "escalation_attempted": "S I-1/I-2 pass, measured on planted objects. (a) Traced the primitive to what a real site keeps in post meta rather than stopping at 'a meta row disappears'. WooCommerce product 337 (admin-owned): deleted _price, _regular_price and _stock_status -> wc_get_product()->get_price() is now '' and is_purchasable() is FALSE. A Contributor can therefore make every product in the shop unbuyable, which is what takes this past 'annoying' - hence A:L, named on that measurement. (b) Restriction-shaped meta: deleted a _rt_required_role key off an admin-owned page to show the primitive reaches the keys membership/restriction plugins use. NOT claiming an access-control bypass from that - whether a given plugin fails open or closed is its own question and I did not test a real one. (c) Did NOT rise: post_password is a COLUMN in wp_posts, not post meta, so the primitive cannot strip password protection - measured, the value survived the request. (d) Did NOT rise: this is delete-only for arbitrary keys; the sibling branch that WRITES goes through sanitize_and_save_field() and is restricted to fields registered in the metabox, so it is not an arbitrary-meta-write. (e) Not unauthenticated: the nonce is bound to a logged-in user, so Contributor is the floor, not anonymous."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+chain+escalation",
+    "evidence": "Lab: WP 7.0.1, WooCommerce, yith-woocommerce-popup 1.57.0. Actor: a CONTRIBUTOR (user_can(edit_post, victim)=false, manage_options=false). (1) The contributor opens /wp-admin/post-new.php?post_type=yith_popup - a screen their role is allowed to open - and scrapes yit_metaboxes_nonce from the YITH metabox (HTTP 200, nonce 3198904fea). (2) POST admin-ajax.php action=yith_plugin_fw_save_toggle_element_metabox with post_ID=<admin-owned post> and toggle_id=<any meta key>. Persisted state after: _rt_victim_meta DELETED and _thumbnail_id DELETED on post 335, whose post_author is 1 (admin). (3) Control: the same request with a bogus nonce leaves the meta intact, so the nonce is the only gate and it is obtainable at Contributor level. Registration was verified on the endpoint that executes it: an mu-plugin reading $wp_filter at SHUTDOWN (not wp_loaded, which fires before admin_init) reports wp_ajax_yith_plugin_fw_save_toggle_element_metabox registered=YES on admin-ajax.php.",
+    "escalation_attempted": "S I-1/I-2 pass, measured on planted objects. (a) Traced the primitive to what a real site keeps in post meta rather than stopping at 'a meta row disappears'. WooCommerce product 337 (admin-owned): deleted _price, _regular_price and _stock_status -> wc_get_product()->get_price() is now '' and is_purchasable() is FALSE. A Contributor can therefore make every product in the shop unbuyable, which is what takes this past 'annoying' - hence A:L, named on that measurement. (b) Restriction-shaped meta: deleted a _rt_required_role key off an admin-owned page to show the primitive reaches the keys membership/restriction plugins use. NOT claiming an access-control bypass from that - whether a given plugin fails open or closed is its own question and I did not test a real one. (c) Did NOT rise: post_password is a COLUMN in wp_posts, not post meta, so the primitive cannot strip password protection - measured, the value survived the request. (d) Did NOT rise: this is delete-only for arbitrary keys; the sibling branch that WRITES goes through sanitize_and_save_field() and is restricted to fields registered in the metabox, so it is not an arbitrary-meta-write. (e) Not unauthenticated: the nonce is bound to a logged-in user, so Contributor is the floor, not anonymous."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T15:01:02.294168+00:00",
+  "updated_at": "2026-07-28T15:03:10.232955+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T15:01:02.334389+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab: WP 7.0.1, WooCommerce, yith-woocommerce-popup 1.57.0. Actor: a CONTRIBUTOR (user_can(edit_post, victim)=false, manage_options=false). (1) The contributor opens /wp-admin/post-new.php?post_type=yith_popup - a screen their role is allowed to open - and scrapes yit_metaboxes_nonce from the YITH metabox (HTTP 200, nonce 3198904fea). (2) POST admin-ajax.php action=yith_plugin_fw_save_toggle_element_metabox with post_ID=<admin-owned post> and toggle_id=<any meta key>. Persisted state after: _rt_victim_meta DELETED and _thumbnail_id DELETED on post 335, whose post_author is 1 (admin). (3) Control: the same request with a bogus nonce leaves the meta intact, so the nonce is the only gate and it is obtainable at Contributor level. Registration was verified on the endpoint that executes it: an mu-plugin reading $wp_filter at SHUTDOWN (not wp_loaded, which fires before admin_init) reports wp_ajax_yith_plugin_fw_save_toggle_element_metabox registered=YES on admin-ajax.php."
+    },
+    {
+      "at": "2026-07-28T15:03:10.232958+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Fetched 1.48.0 (the version CVE-2025-54675 covers) and diffed plugin-fw/includes/class-yit-metabox.php: save_toggle_element() is byte-identical to 1.57.0, so the CSRF fix that closed CVE-2025-54675 did not touch this function. The two are different defects: CVE-2025-54675 is CWE-352 (a request accepted with no nonce, PR:N UI:R), whereas this one REQUIRES a valid metaboxes-fields-nonce and fails on a bogus one (measured) - what it lacks is current_user_can('edit_post', $post_id), i.e. CWE-862 at PR:L with no user interaction. It is also framework code (plugin-fw) rather than popup-specific code. NVD lists no other CVE for this plugin and none for plugin-fw's toggle-element handler."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:L = 7.1 (claimed; A:L is named on the measured WooCommerce is_purchasable()=false) | 6.5 if a reviewer drops A:L",
+  "reachability": "Needs a YITH plugin that instantiates a YIT_Metabox. yith-woocommerce-popup 1.57.0 does (add_metabox() on admin_init), on a CPT registered with capability_type 'post' -> Contributor can open the screen that mints the nonce. yith-woocommerce-gift-cards also instantiates one but guards it with `is_admin() && ! DOING_AJAX`, so it alone does not expose the endpoint. The other 19 YITH plugins in the KB instantiate no metabox.",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T15:03:10.232940+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Fetched 1.48.0 (the version CVE-2025-54675 covers) and diffed plugin-fw/includes/class-yit-metabox.php: save_toggle_element() is byte-identical to 1.57.0, so the CSRF fix that closed CVE-2025-54675 did not touch this function. The two are different defects: CVE-2025-54675 is CWE-352 (a request accepted with no nonce, PR:N UI:R), whereas this one REQUIRES a valid metaboxes-fields-nonce and fails on a bogus one (measured) - what it lacks is current_user_can('edit_post', $post_id), i.e. CWE-862 at PR:L with no user interaction. It is also framework code (plugin-fw) rather than popup-specific code. NVD lists no other CVE for this plugin and none for plugin-fw's toggle-element handler.",
+    "candidates": []
+  }
+}

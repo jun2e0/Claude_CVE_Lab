@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `quick-buy-now-button-for-woocommerce` v1.1.6
 
-- Generated: 2026-07-27 11:09:36Z
+- Generated: 2026-07-28 14:42:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `740869ac04698daedabb612df9fb401a2d47a85498fc3649236d92de7069f94e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

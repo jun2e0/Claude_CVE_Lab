@@ -1,0 +1,66 @@
+{
+  "id": "f240885ffcd6b30a",
+  "target": "google-captcha",
+  "version": "1.87",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/allowlist.php",
+  "line": 390,
+  "code": "$result = $wpdb->query( 'DELETE FROM `' . $wpdb->prefix . 'gglcptch_allowlist` WHERE `id` IN (' . $list . ');' );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/allowlist.php\n+++ b/includes/allowlist.php\n@@ -390 +390 @@\n+\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result )   /* never interpolate raw */\n \t\t\t\t\t$result = $wpdb->query( 'DELETE FROM `' . $wpdb->prefix . 'gglcptch_allowlist` WHERE `id` IN (' . $list . ');' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d37b3bb35f443ef1ab463168e1a971fedd5610e8fda4690d096602bdfd381ae7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:39:29.874827+00:00",
+  "updated_at": "2026-07-28T15:19:43.943669+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:19:43.943685+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every element of $_REQUEST['id'] is passed through absint() in the loop immediately above the implode(), and the branch is entered only after check_admin_referer($this->basename, 'gglcptch_nonce_name'). Nothing string-typed reaches the IN (...) clause."
+    }
+  ],
+  "manual_review": "Every element of $_REQUEST['id'] is passed through absint() in the loop immediately above the implode(), and the branch is entered only after check_admin_referer($this->basename, 'gglcptch_nonce_name'). Nothing string-typed reaches the IN (...) clause."
+}

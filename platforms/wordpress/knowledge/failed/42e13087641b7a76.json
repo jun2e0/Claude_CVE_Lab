@@ -1,0 +1,60 @@
+{
+  "id": "42e13087641b7a76",
+  "target": "the-plus-addons-for-elementor-page-builder",
+  "version": "6.4.17",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/user-experience/class-tp-deactivate-feedback.php",
+  "line": 314,
+  "code": "$data = wp_remote_post(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/user-experience/class-tp-deactivate-feedback.php\n+++ b/includes/user-experience/class-tp-deactivate-feedback.php\n@@ -314 +314 @@\n+// FIX: wp_http_validate_url( $data ) + host allowlist before the request\n $data = wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "be5df335ed89da6d33f572db2b6088642645d0d0a90c7a4e6977d987a3685543",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:32:51.599268+00:00",
+  "updated_at": "2026-07-28T15:20:05.354952+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:20:05.354971+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The Plus Addons: the 'SSRF' sinks are wp_remote_* to hardcoded vendor endpoints (dashboard/license and the deactivate-feedback form), not request-controlled URLs. The two nopriv handlers (tpae_form_submission, L_theplus_more_post) were read in full: both take their configuration from an AES-256-GCM blob (L_tp_plus_simple_decrypt, per-site key in the tp_key_random_generate option), so recipient/query settings cannot be forged, and load-more additionally checks get_post_type_object($post_type)->public before querying."
+    }
+  ],
+  "manual_review": "The Plus Addons: the 'SSRF' sinks are wp_remote_* to hardcoded vendor endpoints (dashboard/license and the deactivate-feedback form), not request-controlled URLs. The two nopriv handlers (tpae_form_submission, L_theplus_more_post) were read in full: both take their configuration from an AES-256-GCM blob (L_tp_plus_simple_decrypt, per-site key in the tp_key_random_generate option), so recipient/query settings cannot be forged, and load-more additionally checks get_post_type_object($post_type)->public before querying."
+}

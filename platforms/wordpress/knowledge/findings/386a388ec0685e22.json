@@ -1,0 +1,60 @@
+{
+  "id": "386a388ec0685e22",
+  "target": "gutenkit-blocks-addon",
+  "version": "2.4.15",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via download_url",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/Routes/MediaUploadFromUrl.php",
+  "line": 58,
+  "code": "$downloaded_file = \\download_url( $image['url'] );",
+  "source": "",
+  "sink": "download_url",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/Routes/MediaUploadFromUrl.php\n+++ b/includes/Routes/MediaUploadFromUrl.php\n@@ -58 +58 @@\n+\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t$downloaded_file = \\download_url( $image['url'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0cd46fbad9fe949c4d7dcefa93a90b3ae45ba97d9a113ad775913acd586bdb4e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:40:34.667591+00:00",
+  "updated_at": "2026-07-28T14:40:34.667603+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:20:36.285522+00:00",
+      "engine": "manual",
+      "verdict": "kept_real",
+      "evidence": "REAL but not promoted this round - needs one more measurement. REST gutenkit/v1/media-upload-from-url has permission_callback => current_user_can('upload_files') (Author+), and its callback passes $image['url'] straight to download_url() and then wp_handle_sideload() with a request-controlled basename($image['filename']). So an AUTHOR can make the server fetch an arbitrary URL, and because the fetched bytes land in the media library the response body is readable afterwards - i.e. read-SSRF, which is the one SSRF shape S H-7b says is in scope. What is NOT yet measured: whether wp_handle_sideload's wp_check_filetype_and_ext lets a text/plain body through under a .txt name in this WP version. Measure that before writing it up; do not submit on the code reading alone."
+    }
+  ],
+  "manual_review": "REAL but not promoted this round - needs one more measurement. REST gutenkit/v1/media-upload-from-url has permission_callback => current_user_can('upload_files') (Author+), and its callback passes $image['url'] straight to download_url() and then wp_handle_sideload() with a request-controlled basename($image['filename']). So an AUTHOR can make the server fetch an arbitrary URL, and because the fetched bytes land in the media library the response body is readable afterwards - i.e. read-SSRF, which is the one SSRF shape S H-7b says is in scope. What is NOT yet measured: whether wp_handle_sideload's wp_check_filetype_and_ext lets a text/plain body through under a .txt name in this WP version. Measure that before writing it up; do not submit on the code reading alone."
+}

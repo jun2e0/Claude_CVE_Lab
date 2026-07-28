@@ -1,0 +1,52 @@
+{
+  "id": "7dc7ec8a35a64e6d",
+  "target": "the-plus-addons-for-elementor-page-builder",
+  "version": "6.4.17",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:L_theplus_more_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/widgets-feature/class-tp-load-more.php",
+  "line": 57,
+  "code": "L_theplus_more_post -> L_theplus_more_post_ajax()",
+  "source": "",
+  "sink": "unauth-ajax:L_theplus_more_post",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler L_theplus_more_post_ajax() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['theplus-addons'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler L_theplus_more_post_ajax() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['theplus-addons'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "be5df335ed89da6d33f572db2b6088642645d0d0a90c7a4e6977d987a3685543",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:32:51.665337+00:00",
+  "updated_at": "2026-07-28T15:20:07.744333+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:20:07.744346+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The Plus Addons: the 'SSRF' sinks are wp_remote_* to hardcoded vendor endpoints (dashboard/license and the deactivate-feedback form), not request-controlled URLs. The two nopriv handlers (tpae_form_submission, L_theplus_more_post) were read in full: both take their configuration from an AES-256-GCM blob (L_tp_plus_simple_decrypt, per-site key in the tp_key_random_generate option), so recipient/query settings cannot be forged, and load-more additionally checks get_post_type_object($post_type)->public before querying."
+    }
+  ],
+  "manual_review": "The Plus Addons: the 'SSRF' sinks are wp_remote_* to hardcoded vendor endpoints (dashboard/license and the deactivate-feedback form), not request-controlled URLs. The two nopriv handlers (tpae_form_submission, L_theplus_more_post) were read in full: both take their configuration from an AES-256-GCM blob (L_tp_plus_simple_decrypt, per-site key in the tp_key_random_generate option), so recipient/query settings cannot be forged, and load-more additionally checks get_post_type_object($post_type)->public before querying."
+}

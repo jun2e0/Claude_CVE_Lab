@@ -1,0 +1,60 @@
+{
+  "id": "b6b8dd526acc737d",
+  "target": "wp-asset-clean-up",
+  "version": "1.4.0.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/FileSystem.php",
+  "line": 77,
+  "code": "return @file_get_contents($localPathToFile);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $localPathToFile)]: taint reaches file_get_contents",
+  "diff": "--- a/classes/FileSystem.php\n+++ b/classes/FileSystem.php\n@@ -77 +77 @@\n+// FIX: use an allowlist; validate_file($localPathToFile) and restrict to a known base dir\n return @file_get_contents($localPathToFile);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $localPathToFile)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "370ba93420b6d0b7566844958a58f4ded47ec09aa95b2e71d0014c6bcd7cd139",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:30:20.942149+00:00",
+  "updated_at": "2026-07-28T15:19:47.373648+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:19:47.373663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Wp Asset CleanUp admin surface. Verified the gate pattern in this same file at Update.php:1537: `if (! Menu::userCanAccessPlugin()) { echo 'Error: Not enough privileges...'; exit(); }` runs before the remote fetch/echo. The values printed are the plugin's own generated asset paths and settings, authored by whoever already has that capability, so no privilege boundary is crossed. SettingsAdminOnlyForAdmin.php is named for its own gate."
+    }
+  ],
+  "manual_review": "Wp Asset CleanUp admin surface. Verified the gate pattern in this same file at Update.php:1537: `if (! Menu::userCanAccessPlugin()) { echo 'Error: Not enough privileges...'; exit(); }` runs before the remote fetch/echo. The values printed are the plugin's own generated asset paths and settings, authored by whoever already has that capability, so no privilege boundary is crossed. SettingsAdminOnlyForAdmin.php is named for its own gate."
+}

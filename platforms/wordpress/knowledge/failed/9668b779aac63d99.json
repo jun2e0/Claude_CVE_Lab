@@ -1,0 +1,60 @@
+{
+  "id": "9668b779aac63d99",
+  "target": "wp-health",
+  "version": "2.26.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "src/Services/Provider/Compatibility/SecuPressEDDUpdater.php",
+  "line": 288,
+  "code": "$version_info->sections = maybe_unserialize($version_info->sections);",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Services/Provider/Compatibility/SecuPressEDDUpdater.php\n+++ b/src/Services/Provider/Compatibility/SecuPressEDDUpdater.php\n@@ -288 +288 @@\n+// FIX: json_decode($version_info) OR unserialize($version_info, ['allowed_classes' => false])\n $version_info->sections = maybe_unserialize($version_info->sections);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "001919c4b9f5685e1737828f49cba4a6d587296ac3b15f6035f8ffe7c023f649",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T14:44:03.921537+00:00",
+  "updated_at": "2026-07-28T15:20:14.247109+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T15:20:14.247127+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "WP Umbrella: every one of these sits behind the plugin's remote-API auth. The router marks the routes PERMISSION_WITH_SECRET_TOKEN (Core/Controllers.php), and MaintenanceMode's generated drop-in verifies an Ed25519 signature (sodium_crypto_sign_verify_detached) over method+path+body-hash+timestamp+nonce. Note for the record: UploadModule::withFile() really does move_uploaded_file() to ABSPATH . sanitize_file_name($_FILES['file']['name']) with no extension restriction - that is webroot write-anything, and the ONLY thing standing in front of it is the vendor secret token. Worth re-checking if that token check is ever weakened."
+    }
+  ],
+  "manual_review": "WP Umbrella: every one of these sits behind the plugin's remote-API auth. The router marks the routes PERMISSION_WITH_SECRET_TOKEN (Core/Controllers.php), and MaintenanceMode's generated drop-in verifies an Ed25519 signature (sodium_crypto_sign_verify_detached) over method+path+body-hash+timestamp+nonce. Note for the record: UploadModule::withFile() really does move_uploaded_file() to ABSPATH . sanitize_file_name($_FILES['file']['name']) with no extension restriction - that is webroot write-anything, and the ONLY thing standing in front of it is the vendor secret token. Worth re-checking if that token check is ever weakened."
+}
