@@ -216,6 +216,26 @@ engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으
 - 결제/주문 핸들러가 **금액·수량·상품ID 를 요청에서 읽는가** → 저장된 권위 값(post meta/옵션)과 대조하는가.
   대조 코드도 IPN/웹훅도 없으면 결제 금액 조작이다.
 
+**⚠ G-2b. 핸들러 몸통이 "아무것도 안 하는" 미인증 진입점이 가장 위험할 수 있다 — 디스패처 (2026-07-28,
+확정 1건).** G-2 는 *가드*의 함정이고 이건 *영향*의 함정이다. `contact-form-7-dynamic-text-extension 5.0.6`
+의 `wp_ajax_nopriv_wpcf7dtx` 핸들러는 옵션도 메타도 안 건드린다 — 그래서 engine4 의 `_analyze_handler()`
+가 "민감 동작 없음"으로 **건너뛰었고**, triage 표면점수가 **0.0** 이라 T3 로 떨어졌다. 실제로는 요청 값을
+`do_shortcode('[' . $value . ']')` 로 넘긴다 → **그 핸들러의 영향 범위는 자기 몸통이 아니라 그 사이트에
+등록된 다른 모든 것**이다(실측: 미인증으로 `[CF7_bloginfo show=admin_email]` = 관리자 메일, Code Snippets
+설치 사이트에선 저장된 스니펫 소스 + uid=0 실행).
+- **규칙: 미인증 진입점을 볼 때 read/write sink 가 없다고 닫지 말고 "런타임에 결정되는 호출"을 찾아라** —
+  `do_shortcode($x)` · `call_user_func($x)` · `apply_filters($x, …)` · `do_action($x)` · `$$f()`.
+  리터럴 태그(`do_shortcode('[banner]')`)는 해당 없음.
+- **툴킷 반영**: `authz.py` 에 `SENSITIVE_DISPATCH` 추가 + `_analyze_handler()` 가 **호출 1홉**을 따라간다
+  (DTX 는 핸들러가 헬퍼만 부르고 `do_shortcode` 는 그 헬퍼 안에 있었다). 회귀는
+  `scripts/tests/test_authz.py` — 합성 픽스처라 플러그인이 디스크에 없어도 **항상 돈다**.
+- **덤으로 잡은 조용한 버그**: `NONCE_ACTION_RE` 의 첫 인자 매칭이 `[^,]+` 라
+  `wp_verify_nonce(helper('n', $_POST), 'action')` 처럼 **첫 인자가 함수 호출**이면 안쪽 콤마에서 끊겨
+  action 문자열을 못 뽑았다 → **공개 nonce 인데 "출처 불명"으로 강등**(high→medium). 고쳤다.
+- **`guard_sweep` 은 여전히 nonce 를 가드로 센다** — 이 건도 `guarded: 2 / NO-GUARD 0` 으로 나왔다.
+  스윕의 "guarded" 는 **가드 존재**이지 **인가**가 아니다. nopriv 진입점은 스윕 결과와 무관하게 G-2 절차
+  (nonce action 발급 지점 grep)를 손으로 밟아라.
+
 **⚠ G-3. 엔진 패턴 아티팩트 — sink 처럼 보이는 "글자" (2026-07-26 R52).** 정독 중 아래는 즉시 FP 로 닫는다.
 - **배열 키가 `include`** : `$args['include'] = $terms;` 가 include/require sink 으로 잡힘
   (`tag-groups/include/helpers/class.rest_api.php:468`).

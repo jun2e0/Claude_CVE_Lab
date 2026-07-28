@@ -1,0 +1,61 @@
+{
+  "id": "e8deafe1734d6bdc",
+  "target": "wp-staging",
+  "version": "4.9.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "Backup/Ajax/Upload.php",
+  "line": 188,
+  "code": "$result = file_put_contents($fullPath, file_get_contents($file['tmp_name']), FILE_APPEND);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/Backup/Ajax/Upload.php\n+++ b/Backup/Ajax/Upload.php\n@@ -188 +188 @@\n+            // FIX: use an allowlist; validate_file($result) and restrict to a known base dir\n             $result = file_put_contents($fullPath, file_get_contents($file['tmp_name']), FILE_APPEND);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60048af8232eca0c728b47ea7fdce85ccd6736e4e705ecb1d63b938b83259f43",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T12:58:00.868315+00:00",
+  "updated_at": "2026-07-28T13:33:39.733906+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T13:33:39.733946+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "LFI twin of the path-traversal record at the same line. Same containment: canRenderAjax() (manageWPSTG capability + WPSTG nonce, or access token) + OTP, sanitize_file_name(), the .wpstg extension check in isWpstgBackupFile()/isBackupPart(), and the realpath(dirname(fullPath)) === realpath(backupsDirectory) test before any I/O. The file_get_contents argument is PHP tmp_name, not a request path."
+    }
+  ],
+  "manual_review": "LFI twin of the path-traversal record at the same line. Same containment: canRenderAjax() (manageWPSTG capability + WPSTG nonce, or access token) + OTP, sanitize_file_name(), the .wpstg extension check in isWpstgBackupFile()/isBackupPart(), and the realpath(dirname(fullPath)) === realpath(backupsDirectory) test before any I/O. The file_get_contents argument is PHP tmp_name, not a request path."
+}

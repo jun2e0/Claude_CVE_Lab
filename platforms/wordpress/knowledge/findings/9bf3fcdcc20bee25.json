@@ -1,0 +1,52 @@
+{
+  "id": "9bf3fcdcc20bee25",
+  "target": "wp-postviews",
+  "version": "1.78.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:postviews",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "wp-postviews.php",
+  "line": 798,
+  "code": "wp_ajax_postviews -> increment_views()",
+  "source": "",
+  "sink": "authed-ajax:postviews",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax increment_views() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax increment_views() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "22dde9fe3af37e90d128fb7840aec416fe75c85362d818a5758018e692b1e0ea",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T12:50:49.271432+00:00",
+  "updated_at": "2026-07-28T12:50:49.271442+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T13:30:46.942552+00:00",
+      "engine": "manual",
+      "verdict": "kept_real_low_impact",
+      "evidence": "REAL but low impact - kept, not submitted. wp_ajax_nopriv_postviews -> increment_views() is guarded only by check_ajax_referer('wp_postviews_nonce'), and that nonce is minted by wp_localize_script() at wp-postviews.php:170 on PUBLIC pages, so it is a public token exactly like the CF7-DTX case confirmed in this round. An unauthenticated caller can therefore do update_post_meta((int)$_POST['postviews_id'], 'views', n+1) against ANY post id, including drafts and private posts. What holds the severity down: the key is fixed ('views'), the value is only ever incremented by one, and the handler returns early unless WP_CACHE is defined and views_options['use_ajax'] != 0 (default 1, so the real gate is a caching plugin). Impact is view-counter manipulation: I:L, no confidentiality. Not being written up as a submission; recorded so the next round does not re-derive it."
+    }
+  ],
+  "manual_review": "REAL but low impact - kept, not submitted. wp_ajax_nopriv_postviews -> increment_views() is guarded only by check_ajax_referer('wp_postviews_nonce'), and that nonce is minted by wp_localize_script() at wp-postviews.php:170 on PUBLIC pages, so it is a public token exactly like the CF7-DTX case confirmed in this round. An unauthenticated caller can therefore do update_post_meta((int)$_POST['postviews_id'], 'views', n+1) against ANY post id, including drafts and private posts. What holds the severity down: the key is fixed ('views'), the value is only ever incremented by one, and the handler returns early unless WP_CACHE is defined and views_options['use_ajax'] != 0 (default 1, so the real gate is a caching plugin). Impact is view-counter manipulation: I:L, no confidentiality. Not being written up as a submission; recorded so the next round does not re-derive it."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "c39884f4b72135e7",
+  "target": "wp-staging",
+  "version": "4.9.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpstg_hide_later",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Backend/Administrator.php",
+  "line": 174,
+  "code": "wp_ajax_wpstg_hide_later -> ajaxHideLaterRating()",
+  "source": "",
+  "sink": "authed-ajax:wpstg_hide_later",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajaxHideLaterRating() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajaxHideLaterRating() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60048af8232eca0c728b47ea7fdce85ccd6736e4e705ecb1d63b938b83259f43",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T12:58:01.499852+00:00",
+  "updated_at": "2026-07-28T13:22:29.974747+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T13:22:29.974769+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine4 G-4 blind spot: the handler IS guarded, by the plugin's own wrapper Backend/Administrator.php:573 isAuthenticated() -> Framework/Security/Auth.php:58 isAuthenticatedRequest(), which requires the WPSTG nonce AND current_user_can(Capabilities::manageWPSTG()) (or a valid WP STAGING access token). No WordPress primitive appears on the handler's own line, so GUARD_TOKENS sees none. A subscriber cannot invoke these."
+    }
+  ],
+  "manual_review": "engine4 G-4 blind spot: the handler IS guarded, by the plugin's own wrapper Backend/Administrator.php:573 isAuthenticated() -> Framework/Security/Auth.php:58 isAuthenticatedRequest(), which requires the WPSTG nonce AND current_user_can(Capabilities::manageWPSTG()) (or a valid WP STAGING access token). No WordPress primitive appears on the handler's own line, so GUARD_TOKENS sees none. A subscriber cannot invoke these."
+}

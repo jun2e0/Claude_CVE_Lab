@@ -55,10 +55,15 @@ OWNERSHIP_RE = re.compile(
 LOGGEDIN_RE = re.compile(r"is_user_logged_in|auth_redirect|wp_get_current_user\s*\(\)\s*->\s*ID")
 NONCE_RE = re.compile(r"wp_verify_nonce|check_ajax_referer|check_admin_referer|verify_request_nonce|verify_nonce")
 PWPROTECT_RE = re.compile(r"post_password_required")
-# nonce action string used, so we can check whether it is publicly minted (issue #3)
+# nonce action string used, so we can check whether it is publicly minted (issue #3).
+# The first argument is frequently a CALL, not a bare variable -- e.g. DTX's
+# wp_verify_nonce(wpcf7dtx_array_has_key('n', $_POST), 'wpcf7dtx_ajax'). A `[^,]+`
+# first group stops at that inner comma and the action never gets extracted, which
+# silently downgrades a PUBLIC nonce to "unknown" (severity medium instead of high).
+# So allow one level of nested parentheses.
 NONCE_ACTION_RE = re.compile(
     r"(?:check_ajax_referer|check_admin_referer)\s*\(\s*['\"]([\w-]+)['\"]"
-    r"|wp_verify_nonce\s*\([^,]+,\s*['\"]([\w-]+)['\"]")
+    r"|wp_verify_nonce\s*\((?:[^()]|\([^()]*\))*?,\s*['\"]([\w-]+)['\"]")
 
 # ---------------------------------------------------------------- sensitive ops
 SENSITIVE_READ = re.compile(
@@ -77,6 +82,27 @@ SENSITIVE_WRITE = re.compile(
     r"|->add_creds|mycred_add|mycred_update_option|->set_prefs"                     # points/credits
     r"|move_uploaded_file|wp_handle_upload|file_put_contents|\bfwrite\s*\("         # file writes
     r"|->\s*(?:insert|update|delete|replace)\s*\(|->query\s*\(\s*['\"]?\s*(?:INSERT|UPDATE|DELETE|REPLACE)"  # direct DB
+)
+
+# Dispatchers. A handler whose body neither reads nor writes anything sensitive
+# still matters when it hands request data to something that resolves at RUNTIME:
+# its blast radius is then whatever ELSE is registered on the site, not what its
+# own body says. Found the hard way (2026-07-28, contact-form-7-dynamic-text-extension
+# 5.0.6): `wp_ajax_nopriv_wpcf7dtx` -> do_shortcode('[' . $_POST value . ']') was scored
+# surface 0.0 and dropped to Tier 3 because _analyze_handler() saw no read/write sink,
+# yet unauthenticated callers could execute ANY shortcode registered on the site
+# (measured: site admin e-mail via [CF7_bloginfo], and with Code Snippets installed the
+# full source of stored snippets plus execution of them at uid=0).
+# Deliberately narrow: only dispatchers whose target/argument is variable.
+SENSITIVE_DISPATCH = re.compile(
+    # do_shortcode() whose argument involves a variable anywhere -- the tag is
+    # commonly built as '[' . $value . ']', so anchoring at the open paren misses it.
+    # A literal tag ('[rt_banner]') has no $ and is correctly ignored.
+    r"\bdo_shortcode\s*\([^()]*\$"
+    r"|\bcall_user_func(?:_array)?\s*\(\s*\$"    # call_user_func($var, ...)
+    r"|\bapply_filters\s*\(\s*\$"                # runtime-named filter
+    r"|\bdo_action\s*\(\s*\$"                    # runtime-named action
+    r"|\$\$\w+\s*\("                             # $$var()
 )
 
 # ---------------------------------------------------------------- entry points
@@ -138,17 +164,41 @@ def _line_of(text: str, idx: int) -> int:
     return text.count("\n", 0, idx) + 1
 
 
-def _analyze_handler(body: str) -> tuple[bool, list[str]]:
-    """Return (has_sensitive_op, list of op labels). Guard presence checked by caller."""
+_THIS_CALL_RE = re.compile(r"\$this->(\w+)\s*\(")
+# Plain `foo(...)` calls, so a handler that is only a thin wrapper is not read as empty.
+_FUNC_CALL_RE = re.compile(r"\b([a-zA-Z_]\w*)\s*\(")
+
+
+def _callees(body: str, lookup: dict[str, str]) -> list[str]:
+    """Bodies of the functions this one calls and that we can resolve (1 hop)."""
+    names = {m.group(1) for m in _THIS_CALL_RE.finditer(body)}
+    names |= {m.group(1) for m in _FUNC_CALL_RE.finditer(body)}
+    return [lookup[n] for n in names if n in lookup]
+
+
+def _analyze_handler(body: str, lookup: dict[str, str] | None = None,
+                     depth: int = 1) -> tuple[bool, list[str]]:
+    """Return (has_sensitive_op, list of op labels). Guard presence checked by caller.
+
+    Follows one hop into resolvable callees, because the sensitive operation is
+    routinely in a helper rather than in the registered handler. The CF7-DTX case
+    that motivated SENSITIVE_DISPATCH is exactly this shape: the handler body only
+    calls wpcf7dtx_get_dynamic(), and the do_shortcode() is inside THAT.
+    """
     ops = []
     if SENSITIVE_READ.search(body):
         ops.append("reads/renders post content or meta")
     if SENSITIVE_WRITE.search(body):
         ops.append("writes option/meta/user/post")
+    if SENSITIVE_DISPATCH.search(body):
+        ops.append("dispatches request data to a runtime-resolved callable/shortcode "
+                   "(effect is bounded by what else the site registers, not by this body)")
+    if not ops and lookup and depth > 0:
+        for callee in _callees(body, lookup):
+            hit, sub = _analyze_handler(callee, lookup, depth - 1)
+            if hit:
+                return True, [f"{s} (via a helper it calls)" for s in sub]
     return (bool(ops), ops)
-
-
-_THIS_CALL_RE = re.compile(r"\$this->(\w+)\s*\(")
 
 
 def _guard_kinds(body: str, lookup: dict[str, str], depth: int = 1) -> set[str]:
@@ -217,7 +267,7 @@ def scan_file(path: Path, root: Path, plugin: str, version: str,
                 message=f"{access} entry '{action}' -> {handler}() (handler unresolved; review authorization)",
             ))
             return
-        has_sensitive, ops = _analyze_handler(body)
+        has_sensitive, ops = _analyze_handler(body, lookup)
         if not has_sensitive:
             return
         kinds = _guard_kinds(body, lookup)

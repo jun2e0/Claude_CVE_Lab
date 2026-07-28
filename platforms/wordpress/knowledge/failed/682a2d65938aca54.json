@@ -1,0 +1,52 @@
+{
+  "id": "682a2d65938aca54",
+  "target": "yith-woocommerce-catalog-mode",
+  "version": "2.57.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 86,
+  "code": "wp_ajax_yith_plugin_fw_save_toggle_element_metabox -> save_toggle_element()",
+  "source": "",
+  "sink": "authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "76add36359fd1325c999b1dd24cbb06df627bbc895b78ea30e519c2f74cf84e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T12:52:11.114363+00:00",
+  "updated_at": "2026-07-28T13:25:38.536714+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T13:25:38.536738+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not reachable in yith-woocommerce-catalog-mode 2.57.0: the action is registered inside YIT_Metabox::init() (plugin-fw/includes/class-yit-metabox.php:86), and this plugin never instantiates a metabox (no yit_metabox()->init() anywhere in includes/), so wp_ajax_yith_plugin_fw_save_toggle_element_metabox is never added. BUT do not carry the old R33 reason ('admin settings nonce') forward - it is wrong about the handler. save_toggle_element() (line 492) checks only wp_verify_nonce(metaboxes-fields-nonce) and absint(post_ID); its elseif branch runs delete_post_meta($post_id, $field_id) with BOTH the post id and the meta key taken from the request and NO current_user_can('edit_post', $post_id). The nonce is printed by plugin-fw/templates/metaboxes/tab.php inside the post-edit metabox, so any user who can open one screen that renders a YITH metabox can delete arbitrary post meta (e.g. _price, _stock, _thumbnail_id) on ANY post, including posts they cannot edit. LEAD: re-check this in the YITH plugins that DO call yit_metabox()->init() - yith-woocommerce-wishlist / -compare / -frequently-bought-together are already in the KB with the same candidate and were closed on the same shallow reason."
+    }
+  ],
+  "manual_review": "Not reachable in yith-woocommerce-catalog-mode 2.57.0: the action is registered inside YIT_Metabox::init() (plugin-fw/includes/class-yit-metabox.php:86), and this plugin never instantiates a metabox (no yit_metabox()->init() anywhere in includes/), so wp_ajax_yith_plugin_fw_save_toggle_element_metabox is never added. BUT do not carry the old R33 reason ('admin settings nonce') forward - it is wrong about the handler. save_toggle_element() (line 492) checks only wp_verify_nonce(metaboxes-fields-nonce) and absint(post_ID); its elseif branch runs delete_post_meta($post_id, $field_id) with BOTH the post id and the meta key taken from the request and NO current_user_can('edit_post', $post_id). The nonce is printed by plugin-fw/templates/metaboxes/tab.php inside the post-edit metabox, so any user who can open one screen that renders a YITH metabox can delete arbitrary post meta (e.g. _price, _stock, _thumbnail_id) on ANY post, including posts they cannot edit. LEAD: re-check this in the YITH plugins that DO call yit_metabox()->init() - yith-woocommerce-wishlist / -compare / -frequently-bought-together are already in the KB with the same candidate and were closed on the same shallow reason."
+}
