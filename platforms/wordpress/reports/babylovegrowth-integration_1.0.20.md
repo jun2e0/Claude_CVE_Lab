@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `babylovegrowth-integration` v1.0.20
 
-- Generated: 2026-07-26 06:36:14Z
+- Generated: 2026-07-28 01:25:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f8caa3c6252b9cb50f77f6ce544c72cf30f89b8861417a6b6bba56868fa1d35f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `companion-sitemap-generator` v4.6.2
 
-- Generated: 2026-07-28 00:54:12Z
+- Generated: 2026-07-28 01:22:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5ec5a8a023f7b4e23de77615a77192b57f6ff6d24b06a6e08ff3668dc648eb8b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +11,8 @@
 |---|---|
 | 🟡 likely_true_positive_semgrep | 2 |
 | 🔵 inconclusive_authgated | 1 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

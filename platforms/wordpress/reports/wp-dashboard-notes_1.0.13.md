@@ -1,0 +1,43 @@
+# Vulnerability Scan Report — `wp-dashboard-notes` v1.0.13
+
+- Generated: 2026-07-28 01:26:30Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `8cd02f0bda714003639fc439ee2a0b423d4e60fa62f5dd815d3751333eb3c4a9`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+| 🟣 authz_review | 1 |
+
+## Findings (candidates / confirmed)
+
+### 🟣 BROKEN_ACCESS_CONTROL — `includes/class-wpdn-ajax.php:31` (medium confidence)
+
+- **Verdict:** authz_review
+- **Sink:** `authed-ajax:wpdn_add_note`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Authenticated ajax wpdn_add_note() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          wp-dashboard-notes
+Version:         1.0.13
+Finding:         broken_access_control via authed-ajax:wpdn_add_note
+Status:          authz_review
+Candidates:      1  FalsePositives(x-verified): 0
+Root Cause:      wp_ajax_wpdn_add_note -> wpdn_add_note()
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       dynamic PoC on top candidate
+======================================
+```
