@@ -1,0 +1,253 @@
+# Submission Pack — <Plugin Name> ≤ <version> · <one-line summary>
+### Patchstack + WPScan · English & 한국어 (one document)
+
+<!--
+  ⚠ POC_FORMAT.md §3-3 의 골격이다. 섹션 순서는 **A = PATCHSTACK, B = WPSCAN 으로 고정**이다(뒤집지 말 것).
+  ⚠ 두 섹션 모두 폼의 모든 필드를 빠짐없이 채운다. venue 판단(어디로 낼지)은 위의 VENUE 노트에만 적고,
+    그 판단을 이유로 어느 한 섹션의 필수 필드를 비우지 않는다.
+  ⚠ 드롭다운 값은 상상해서 쓰지 말고 POC_FORMAT.md §3-3 의 enum 에서 그대로 고른다.
+    특히 `Missing Authorization` 은 Patchstack 목록에 **없다** → 일반 미인가는 `Broken Access Control`.
+  ⚠ 공개원칙 경고문·"제출 전 체크리스트" 섹션은 넣지 않는다.
+-->
+
+> ✅ **CVE due diligence — <performed at source level / search depth>, result recorded (protocol F-3).**
+> <NVD 조회 결과. 같은 CWE 충돌 후보가 있으면 그 CVE 를 적고, 옛 버전을 실제로 받아 읽었는지 밝힌다.
+>  `probably_new` 는 "이 검색으로는 충돌이 안 걸렸다"는 뜻이지 신규 증명이 아니다 — 그렇게 적는다.>
+> **Verdict: `<new | probably_new | incomplete_fix | duplicate>`**
+>
+> ⚠ **VENUE / 제출처: <WPScan | Patchstack>.** <왜 그쪽인지. Patchstack 스코프 조건(민감객체 BAC /
+>  경로+확장자 완전제어 업로드 / 사이트 전역 stored XSS 등)에 **맞지 않으면 맞지 않는다고** 쓴다.
+>  **부풀려 끼워맞추지 말 것.** 아래 두 섹션은 그래도 완전히 채워 둔다.>
+
+---
+
+## 0. Shared facts / 공통 정보
+
+| Field | Value |
+|---|---|
+| Component / 대상 | <Display name from wordpress.org> |
+| Slug | `<slug>` |
+| WordPress.org | https://wordpress.org/plugins/<slug>/ |
+| Active installs | <n> (<above/below> Patchstack's 1,000 threshold) |
+| Affected / 영향 버전 | ≤ <version> (tested / 검증: <version>) |
+| Class / 유형 | <CWE-### Name> (+ CWE-352 CSRF, no nonce either) |
+| Access / 권한 요건 | **<Unauthenticated / Subscriber+ / Contributor+>** |
+| Precondition / 전제조건 | <없으면 "none". 있으면 그것이 기본 설정인지 아닌지까지 밝힌다.> |
+| CVSS 3.1 | **<score> (<severity>)** `AV:?/AC:?/PR:?/UI:?/S:?/C:?/I:?/A:?` <· floor <score> if ...> |
+| File / 파일 | `<file>:<line>` (registration) · `<file>:<line>` (handler) |
+| Researcher / 연구자 | *(your name/alias)* · e-mail *(your email — not published)* |
+
+**One-line / 한 줄:** <EN 한 문장> / <KO 한 문장>
+
+---
+
+## 0-1. Root cause / 근본 원인
+
+```php
+// <file>:<line>
+<registration line>
+
+// <file>:<line>
+<handler head, with a comment marking exactly what is missing>
+```
+
+**The omission is specific, which is what makes it a defect rather than a design choice.**
+
+| handler | file:line | nonce | capability |
+|---|---|---|---|
+| `<sibling>` | `<file>:<line>` | ✅ | ✅ |
+| **`<vulnerable>`** | **`<file>:<line>`** | ❌ **none** | ❌ **none** |
+
+---
+
+## 0-2. Honest impact bounds / 임팩트 한계 (정직 표기)
+
+Measured, not assumed:
+
+- **Confidentiality:** <무엇이 읽히는가 / 안 읽히면 안 읽힌다고>. `C:?`
+- **Integrity:** <무엇이 쓰이는가>. `I:?`
+- **Availability:** <무엇이 소모/중단되는가>. `A:?`
+- **<안 되는 것>:** <예: no PHP code injection — verified in source AND by writing a hostile value and reading it back>
+- **CSRF (CWE-352):** <nonce 도 없으면 cross-site 로도 트리거된다는 점>
+- **Escalation pass (protocol §I):** <무엇을 시도했고 무엇이 안 됐는지. 안 올랐으면 "안 올랐다"고 적는다.>
+
+---
+
+# A. PATCHSTACK — English
+
+```
+Component type
+Plugin
+```
+```
+Affected component
+<Display name>
+```
+```
+Component slug
+<slug>
+```
+```
+Component link
+https://wordpress.org/plugins/<slug>/
+```
+```
+Prefix
+<=
+```
+```
+Affected version(s)
+<version>
+```
+```
+Pre-requisite
+<Unauthenticated | Subscriber | Customer | Custom role>
+```
+```
+OWASP 2021: Vulnerability class
+<one of the 10, e.g. A1: Broken Access Control>
+```
+```
+OWASP 2021: Vulnerability type
+<one of the 42, e.g. Broken Access Control / Cross Site Scripting (XSS) / Settings Change>
+```
+```
+Vulnerability title
+<Plugin> <= <version> - <what an attacker of role X can do>
+```
+```
+Vulnerability description
+<1-2 sentences. What is registered, what is missing, what the attacker achieves.>
+```
+```
+How to reproduce
+Preconditions: <...>. An account at the lowest role, <role>, is required - nothing more.
+
+1. Confirm the endpoint is NOT public / establish the baseline refusal:
+     curl -i -X POST 'https://<site>/wp-admin/admin-ajax.php' --data 'action=<action>'
+   Expected: HTTP 400 with body "0".
+
+2. <The attack, with the exact request and NO nonce field of any kind.>
+   Expected: <exact response>.
+
+3. Judge by persisted state, not by the response:
+     <wp option get ... / wp post list ... / grep ...>
+   Expected: <before> -> <after>.
+
+Lab verification: <what was actually run locally, with the observed values>.
+```
+```
+Additional information
+Root cause: <file:line facts>.
+
+The omission is specific: <sibling handler that does check>.
+
+Impact, stated conservatively: <C/I/A one by one, including what does NOT work>.
+
+CWE-###. CVSS 3.1 <score> <vector>.
+
+Suggested fix: <the exact lines to add, matching the pattern the plugin already uses elsewhere>.
+
+CVE due diligence: <what was searched, what was downloaded and read, and the verdict>.
+```
+```
+Checkboxes
+[x] I confirm this vulnerability has not been publicly disclosed
+[x] I agree to the coordinated disclosure policy
+```
+
+# A′. PATCHSTACK — 한국어 설명
+
+| 폼 필드 | 제출할 값 (영어로 제출) |
+|---|---|
+| Component type | `Plugin` |
+| Affected component | `<Display name>` |
+| Component slug | `<slug>` |
+| Component link | `https://wordpress.org/plugins/<slug>/` |
+| Prefix | `<=` |
+| Affected version(s) | `<version>` |
+| Pre-requisite | `<...>` (폼에서 선택 가능한 4개 중 하나 ✓) |
+| OWASP class | `<...>` |
+| OWASP type | `<...>` |
+
+**무엇이 문제인가.** <한글 설명 + file:line>
+
+**재현.** ① <기준선> ② <공격> ③ **상태로 판정**: <before → after>
+
+**임팩트는 정직하게.** <C/I/A + 안 되는 것>
+
+---
+
+# B. WPSCAN — English
+
+```
+Title
+<Plugin> <= <version> - <Role>+ <Vuln class> (No Nonce, No Capability) on <action> <what it does>
+```
+```
+Vulnerability type
+<one of the WPScan enum, e.g. NO AUTHORISATION / XSS / SQLI / TRAVERSAL / IDOR>
+```
+```
+Affected plugin(s)
+<slug>
+```
+```
+Affected theme(s)
+(leave empty - this is a plugin)
+```
+```
+Min Required Access
+<Unauthenticated | Subscriber | Contributor | Author | Editor | Admin>
+```
+```
+Published date
+(date of your submission)
+```
+```
+Description
+<Full prose: registration, missing guards, the sibling that does check, effects stated
+conservatively, the affected version, and what was tested locally. WPScan has no separate
+"Affected version" field, so the version goes in the title and here.>
+```
+```
+PoC (cURL)
+# Step 1 - baseline refusal, so the difference below is the finding.
+curl -i -X POST 'https://<site>/wp-admin/admin-ajax.php' --data 'action=<bogus>'
+# Expected: HTTP/1.1 400 ... 0
+
+# Step 2 - the attack, with NO nonce field of any kind.
+curl -i -X POST 'https://<site>/wp-admin/admin-ajax.php' \
+     -H 'Cookie: wordpress_logged_in_<hash>=<cookie>' \
+     --data 'action=<action>'
+# Expected: <exact response>
+
+# Step 3 - judge by persisted state, not by the response body.
+<state command>    # <before> -> <after>
+```
+```
+Reference URLs
+https://wordpress.org/plugins/<slug>/
+https://plugins.trac.wordpress.org/browser/<slug>/trunk/<file>
+```
+```
+Checkboxes
+[x] I have verified this issue on the latest version
+[x] I agree to the WPScan disclosure policy
+```
+
+# B′. WPSCAN — 한국어 설명
+
+| 폼 필드 | 제출할 값 |
+|---|---|
+| Title | 위 영문 제목 |
+| Vulnerability type | `<...>` |
+| Affected plugin(s) | `<slug>` |
+| Affected theme(s) | 비움 |
+| Min Required Access | `<...>` |
+
+**설명 요약.** <한글 요약 + file:line>
+
+**PoC.** ① <기준선> ② <공격> ③ **상태로 판정**
+
+**임팩트(부풀리지 않음).** <C/I/A 와 한계>
