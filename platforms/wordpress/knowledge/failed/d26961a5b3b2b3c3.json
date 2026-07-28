@@ -1,0 +1,61 @@
+{
+  "id": "d26961a5b3b2b3c3",
+  "target": "accelerated-mobile-pages",
+  "version": "1.1.15",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "templates/template-mode/template-mode.php",
+  "line": 113,
+  "code": "header(\"Access-Control-Allow-Origin:\".esc_attr($_SERVER['HTTP_ORIGIN']) );",
+  "source": "$_SERVER['HTTP_",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/templates/template-mode/template-mode.php\n+++ b/templates/template-mode/template-mode.php\n@@ -113 +113 @@\n+\t\t  // FIX: strip CR/LF and sanitize before header( $_SERVER['HTTP_ORIGIN'] )\n \t\t  header(\"Access-Control-Allow-Origin:\".esc_attr($_SERVER['HTTP_ORIGIN']) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "179e22cdd9dc87d6e30f55e925c51731fd830bce8ec030bfa9e380c2b657a387",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:55:03.637219+00:00",
+  "updated_at": "2026-07-28T02:16:14.906516+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:16:14.906531+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not header injection: PHP's header() has rejected CRLF since 5.1.2, and the value is esc_attr()'d anyway. What IS here is a CORS reflection - amp_theme_ajaxcomments() (registered nopriv at :51) emits Access-Control-Allow-Credentials: true together with Access-Control-Allow-Origin: $_SERVER['HTTP_ORIGIN']. Read the whole handler before judging the impact: the only thing any origin can read back is wp_json_encode(array('response' => ...)), i.e. 'Nonce not verified', 'Comment Successfully submitted', or a comment error string. No token, no user data, nothing that is not already public. Cross-origin comment submission is not a gain either, since core comment posting has no CSRF protection to begin with. Real misconfiguration, no impact worth reporting - recorded here so a future round does not re-litigate it."
+    }
+  ],
+  "manual_review": "Not header injection: PHP's header() has rejected CRLF since 5.1.2, and the value is esc_attr()'d anyway. What IS here is a CORS reflection - amp_theme_ajaxcomments() (registered nopriv at :51) emits Access-Control-Allow-Credentials: true together with Access-Control-Allow-Origin: $_SERVER['HTTP_ORIGIN']. Read the whole handler before judging the impact: the only thing any origin can read back is wp_json_encode(array('response' => ...)), i.e. 'Nonce not verified', 'Comment Successfully submitted', or a comment error string. No token, no user data, nothing that is not already public. Cross-origin comment submission is not a gain either, since core comment posting has no CSRF protection to begin with. Real misconfiguration, no impact worth reporting - recorded here so a future round does not re-litigate it."
+}

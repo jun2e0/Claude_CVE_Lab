@@ -1,0 +1,60 @@
+{
+  "id": "234cf38baac96414",
+  "target": "colibri-page-builder",
+  "version": "1.0.378",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "extend-builder/api/api.php",
+  "line": 42,
+  "code": "call_user_func_array(array($this, $slug), array($data));",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/extend-builder/api/api.php\n+++ b/extend-builder/api/api.php\n@@ -42 +42 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n call_user_func_array(array($this, $slug), array($data));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b32361f0700837c5bf2806feeb47c9a237e0f41a7bc6c5ad1f3643340ba68c5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:52:28.000631+00:00",
+  "updated_at": "2026-07-28T02:19:08.778868+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:19:08.778883+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The dynamic dispatch call_user_func_array(array($this,$slug),...) with $slug from the decoded $_REQUEST['api'] is real, but Api::apiCall() opens (:23) with if(!colibri_user_can_customize()){ wp_send_json_error('unauthenticated'); wp_die(); } and colibri_user_can_customize() (extend-builder/extend-builder.php:5) is is_user_logged_in() && current_user_can('edit_theme_options'), followed at :31 by check_ajax_referer('extend_builder_api_nonce'). The reachable targets are also bounded by method_exists() on the Api object itself."
+    }
+  ],
+  "manual_review": "The dynamic dispatch call_user_func_array(array($this,$slug),...) with $slug from the decoded $_REQUEST['api'] is real, but Api::apiCall() opens (:23) with if(!colibri_user_can_customize()){ wp_send_json_error('unauthenticated'); wp_die(); } and colibri_user_can_customize() (extend-builder/extend-builder.php:5) is is_user_logged_in() && current_user_can('edit_theme_options'), followed at :31 by check_ajax_referer('extend_builder_api_nonce'). The reachable targets are also bounded by method_exists() on the Api object itself."
+}
