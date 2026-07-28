@@ -1,0 +1,90 @@
+{
+  "id": "e5cf11bb333dab59",
+  "target": "pagarme-payments-for-woocommerce",
+  "version": "3.9.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:STW3dqRT6E -> Charges::handle_ajax_operations() -> ChargeService::cancelById()/captureById()",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Controller/Charges.php",
+  "line": 27,
+  "code": "// src/Controller/Charges.php:27  (Core::initialize() constructs every controller unconditionally)\nadd_action('wp_ajax_STW3dqRT6E', array($this, 'handle_ajax_operations'));\n\npublic function handle_ajax_operations() {                       // :40\n    if (!Utils::is_request_ajax()) { exit(0); }                   // :42  <-- the ONLY check\n    $charge_id = Utils::post('charge_id', false);                 // :45\n    $amount    = Utils::post('amount', 0);                        // :46\n    $mode      = Utils::post('mode', false);                      // :47\n    ...\n    if (!in_array($mode, ['capture','cancel'])) { ... }           // :56\n    $method = \"handle_charge_\" . $mode;\n    $response = $this->$method($charge_id, $amount);              // :64\n}\nprivate function handle_charge_cancel($charge_id, $amount)  { ... cancelById($charge_id, $amount); }   // :87\nprivate function handle_charge_capture($charge_id, $amount) { ... captureById($charge_id, $amount); }  // :98",
+  "source": "$_POST['charge_id'], $_POST['amount'], $_POST['mode']",
+  "sink": "authed-ajax:STW3dqRT6E -> Charges::handle_ajax_operations() -> ChargeService::cancelById()/captureById()",
+  "guards": [
+    "Utils::is_request_ajax()"
+  ],
+  "engines": [
+    "manual_engine1",
+    "engine0_authz",
+    "guard_sweep",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "src/Controller/Charges.php:27 registers wp_ajax_STW3dqRT6E with no nonce and no capability check. The handler's only gate is Utils::is_request_ajax() (src/Helper/Utils.php:132), which returns true when the request carries X-Requested-With: XMLHttpRequest, or a query string starting with wc-ajax, or an X-Request-Type: ajax header - all three are attacker-supplied, so it is a request-shape test, not a security control. Core::initialize() (src/Core.php:57-71) instantiates every controller unconditionally, so the action is registered for every logged-in user. Past the gate the caller chooses charge_id, amount and mode, and :64 dispatches into handle_charge_cancel (:87) or handle_charge_capture (:98), which call ChargeService::cancelById() / captureById() - the operations that void or capture a payment. These are meant to be administrator actions from the order screen (src/Block/Adminhtml/Sales/Order/MetaBox/ChargeActions.php).",
+  "diff": "--- a/src/Controller/Charges.php\n+++ b/src/Controller/Charges.php\n@@ handle_ajax_operations()\n     if (!Utils::is_request_ajax()) {\n         exit(0);\n     }\n+    check_ajax_referer('pagarme_charge_operations');\n+    if (!current_user_can('edit_shop_orders')) {\n+        http_response_code(403);\n+        Utils::error_server_json('forbidden', 'Insufficient permissions.');\n+        exit(1);\n+    }\n@@ and emit the nonce with the existing admin charge-actions metabox script\n@@ additionally verify the charge belongs to the order being acted on\n",
+  "verification": [
+    {
+      "method": "manual_code_review",
+      "result": "hit",
+      "detail": "Registration :27 (wp_ajax_ only, no nopriv). Handler :40 has no check_ajax_referer / wp_verify_nonce / current_user_can. Utils::is_request_ajax() at src/Helper/Utils.php:132 only reads attacker-controlled headers. Dispatch :64 -> :87 cancelById / :98 captureById."
+    },
+    {
+      "method": "guard_sweep",
+      "result": "hit",
+      "detail": "§H-7c sweep flagged [OPEN] wp_ajax_STW3dqRT6E -> handle_ajax_operations src/Controller/Charges.php:41."
+    },
+    {
+      "method": "engine3_dynamic_lowpriv_probe",
+      "result": "confirmed",
+      "detail": "Four rungs against /wp-admin/admin-ajax.php with a Subscriber account 'rtsub_pg' (roles=subscriber), no nonce sent at any point. (A) Subscriber + non-existent action -> HTTP 400. (B) LOGGED OUT + the real action -> HTTP 400, which pins the requirement at exactly 'any logged-in user' (there is no nopriv registration). (C) Subscriber + the real action with no charge_id -> HTTP 412 {\"status\":\"error\",\"code\":\"empty_charge_id\"...} and with an invalid mode -> HTTP 412 {\"code\":\"invalid_mode\"...}. Those two JSON bodies are emitted at :51-52 and :57-58, i.e. INSIDE the handler, so the Subscriber is provably executing it. (D) Subscriber + charge_id + mode=cancel/capture -> the PHP stack trace shows the request reaching all the way in: #4 class-wp-hook.php -> Charges->handle_ajax_operations() ; #3 Charges.php(64) -> handle_charge_cancel('ch_rt_1', 100) ; #2 Charges.php(87) -> ChargeService->cancelById('ch_rt_1', 100) ; and the identical trace through Charges.php(98) -> captureById() for mode=capture."
+    },
+    {
+      "method": "engine1_negative_control",
+      "result": "measured",
+      "detail": "Two things deliberately NOT claimed. First, the probe stopped at the SDK's id-format check - ChargeId::validateValue() requires /^ch_\\w{16}$/ (vendor/pagarme/ecommerce-module-core/.../ValueObjects/Id/ChargeId.php:11) - and I did not keep crafting ids to get past it, because the next step is an outbound call to the payment processor and the authorization boundary is already proven by the stack trace. That check is well-formedness, NOT authorization. Second, Utils::is_request_ajax() was tested as a guard and is not one, but it does gate: dropping X-Requested-With made the handler exit(0) with an empty HTTP 200. An attacker sets the header, so it costs nothing - but the report should say the header is required rather than pretend there is no check at all. Containment: the plugin's SDK uses raw cURL (vendor/apimatic/unirest-php, vendor/mashape/unirest-php), which a pre_http_request filter cannot intercept, so all nine pagar.me hostnames were pinned to 127.0.0.1 in the container and verified with getent BEFORE any probe. No third-party system was contacted."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "broken_access_control",
+    "target": "http://host.docker.internal:8080/wp-admin/admin-ajax.php?action=STW3dqRT6E",
+    "evidence": "Subscriber reached ChargeService::cancelById() and captureById() with an attacker-chosen charge id and amount; proven by the PHP stack trace and by two 412 error bodies that only exist inside the handler",
+    "baseline": "logged out + real action -> HTTP 400; subscriber + bogus action -> HTTP 400",
+    "preconditions": "a Subscriber-or-above account, the X-Requested-With: XMLHttpRequest header, and knowledge of a charge id. A customer's own charge object is rendered to them on the thank-you page (src/Block/Checkout/ThankYou/Billet.php:36-41); other customers' ids are 16 random word characters and were NOT shown to be enumerable",
+    "third_party": "none contacted - nine pagar.me hosts pinned to 127.0.0.1 and verified before probing",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N = 6.5 (claimed, for acting on a charge the attacker can see - e.g. their own); floor CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:N = 5.3 if you require targeting another customer's charge id, which is random. I stand behind 5.3 unconditionally.",
+    "escalation_attempted": "Chaining pass run per protocol §I. (1) Re-read the whole controller: handle_actions() and handle_actions_add_notes() are webhook paths, not AJAX-reachable from here. (2) Followed the primitive to its read sites - the mode string is concatenated into $method = 'handle_charge_'.$mode at :63, which looks like arbitrary method invocation, but :56 restricts $mode to the in_array whitelist ['capture','cancel'] first, so there is NO dynamic-method escape; tested and rejected. (3) Second stage: cancelById/captureById act through the store's own API key, so the reachable set is the store's charges, not global ones - the impact is 'any of this store's payments', not 'any Pagar.me payment'. (4) Reach measured case by case: logged-out is refused (400), the X-Requested-With header is required but attacker-set, and the id must match /^ch_\\w{16}$/. (5) Score kept as a range with a named floor. The score did NOT move from the initial read - recording that it was attempted and what was ruled out."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-engine1-2026-07-28",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-28T04:41:02.290428+00:00",
+  "updated_at": "2026-07-28T04:41:16.971873+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T04:41:16.971878+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'pagarme-payments-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T04:41:16.971863+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'pagarme-payments-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

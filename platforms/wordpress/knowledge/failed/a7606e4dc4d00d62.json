@@ -1,0 +1,65 @@
+{
+  "id": "a7606e4dc4d00d62",
+  "target": "formlayer",
+  "version": "1.0.7",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via rt-wp-file-upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "main/ajax.php",
+  "line": 217,
+  "code": "$movefile        = wp_handle_upload($uploadedfile, $upload_overrides);",
+  "source": "",
+  "sink": "rt-wp-file-upload",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/main/ajax.php\n+++ b/main/ajax.php\n@@ -217 +217 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $movefile        = wp_handle_upload($uploadedfile, $upload_overrides);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "be71e9fa78b590ec1af4033a90577949b0091e4e3bf453fcf3762e1d7e973a5f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:23:10.449567+00:00",
+  "updated_at": "2026-07-28T04:33:50.512846+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:23:27.907349+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:50.512868+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_handle_upload() on the public form-submission path (wp_ajax_nopriv_formlayer_submit_form, :12 -> handle_form_submit at :79, gated by check_ajax_referer('formlayer-frontend','nonce') whose nonce is printed on the public form, so treat it as unauthenticated). Measured against H-7's condition - 'must provide full control over the path and extension' - the attacker has neither. $upload_overrides is ['test_form' => false] and, critically, test_type is NEVER set (verified by grep across the whole plugin: the string appears nowhere), so wp_handle_upload() runs core's wp_check_filetype_and_ext() and rejects .php/.phtml regardless of the claimed type. The path is wp_upload_dir(). Worth noting as weak defence-in-depth: the plugin's own extension allowlist at :207 only applies to field types 'image' and 'camera', while :180 also accepts type 'file' with no plugin-side check at all - for a 'file' field the only thing standing between an anonymous visitor and an upload is core's mime test. Not an arbitrary file upload, but the first thing to re-check if core's behaviour is ever bypassed."
+    }
+  ],
+  "manual_review": "wp_handle_upload() on the public form-submission path (wp_ajax_nopriv_formlayer_submit_form, :12 -> handle_form_submit at :79, gated by check_ajax_referer('formlayer-frontend','nonce') whose nonce is printed on the public form, so treat it as unauthenticated). Measured against H-7's condition - 'must provide full control over the path and extension' - the attacker has neither. $upload_overrides is ['test_form' => false] and, critically, test_type is NEVER set (verified by grep across the whole plugin: the string appears nowhere), so wp_handle_upload() runs core's wp_check_filetype_and_ext() and rejects .php/.phtml regardless of the claimed type. The path is wp_upload_dir(). Worth noting as weak defence-in-depth: the plugin's own extension allowlist at :207 only applies to field types 'image' and 'camera', while :180 also accepts type 'file' with no plugin-side check at all - for a 'file' field the only thing standing between an anonymous visitor and an upload is core's mime test. Not an arbitrary file upload, but the first thing to re-check if core's behaviour is ever bypassed."
+}

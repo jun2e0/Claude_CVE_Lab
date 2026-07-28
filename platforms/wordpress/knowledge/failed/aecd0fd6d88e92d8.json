@@ -1,0 +1,57 @@
+{
+  "id": "aecd0fd6d88e92d8",
+  "target": "ads-for-wp",
+  "version": "1.9.36",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:adsforwp_check_amp_sticky_ad_status",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "output/class-adsforwp-output-functions.php",
+  "line": 100,
+  "code": "adsforwp_check_amp_sticky_ad_status -> adsforwp_check_amp_sticky_ad_status()",
+  "source": "",
+  "sink": "unauth-ajax:adsforwp_check_amp_sticky_ad_status",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler adsforwp_check_amp_sticky_ad_status() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['adsforwp_ajax_check_front_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler adsforwp_check_amp_sticky_ad_status() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['adsforwp_ajax_check_front_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "54bce59633b3c0b3a0650e178540ecb7f4cb6b3b9a222fcc890bcff5206805a0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:25:54.776998+00:00",
+  "updated_at": "2026-07-28T04:33:48.944300+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:26:29.987321+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:48.944314+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "This is the wp_ajax_nopriv_ registration, so I read both unauthenticated handlers rather than stopping at the label. adsforwp_update_amp_sticky_ad_status() (:555) requires wp_verify_nonce($_GET['adsforwp_front_nonce'],'adsforwp_ajax_check_front_nonce') and then does exactly one thing: setcookie('adsforwp-stick-ad-id7', ...) on the CALLER's own browser. adsforwp_check_amp_sticky_ad_status() (:578) has the same gate and only reads whether an ad id is in a group. Neither touches another user's state."
+    }
+  ],
+  "manual_review": "This is the wp_ajax_nopriv_ registration, so I read both unauthenticated handlers rather than stopping at the label. adsforwp_update_amp_sticky_ad_status() (:555) requires wp_verify_nonce($_GET['adsforwp_front_nonce'],'adsforwp_ajax_check_front_nonce') and then does exactly one thing: setcookie('adsforwp-stick-ad-id7', ...) on the CALLER's own browser. adsforwp_check_amp_sticky_ad_status() (:578) has the same gate and only reads whether an ad id is in a group. Neither touches another user's state."
+}

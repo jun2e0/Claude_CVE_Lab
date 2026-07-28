@@ -1,0 +1,57 @@
+{
+  "id": "7ff014d46ff51f75",
+  "target": "ads-for-wp",
+  "version": "1.9.36",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:adsforwp_create_ajax_select_box",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-adsforwp-ajax-selectbox.php",
+  "line": 11,
+  "code": "wp_ajax_adsforwp_create_ajax_select_box -> adsforwp_ajax_select_creator()",
+  "source": "",
+  "sink": "authed-ajax:adsforwp_create_ajax_select_box",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax adsforwp_ajax_select_creator() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax adsforwp_ajax_select_creator() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "54bce59633b3c0b3a0650e178540ecb7f4cb6b3b9a222fcc890bcff5206805a0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:25:54.754415+00:00",
+  "updated_at": "2026-07-28T04:33:48.045801+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:26:29.948070+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:48.045816+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The four wp_ajax_ registrations here (no nopriv) all funnel into handlers that begin by requiring a nonce: adsforwp_ajax_select_creator() (:618) exits unless wp_verify_nonce($_POST['adsforwp_call_nonce'],'adsforwp_select_action_nonce'), and adsforwp_comparision_condition_type_values() (:47) does the same with 'adsforwp_visitor_condition_action_nonce'. Past the gate they only echo select-box markup built from get_post_types()/taxonomy lists - public taxonomy metadata, no object the caller picks."
+    }
+  ],
+  "manual_review": "The four wp_ajax_ registrations here (no nopriv) all funnel into handlers that begin by requiring a nonce: adsforwp_ajax_select_creator() (:618) exits unless wp_verify_nonce($_POST['adsforwp_call_nonce'],'adsforwp_select_action_nonce'), and adsforwp_comparision_condition_type_values() (:47) does the same with 'adsforwp_visitor_condition_action_nonce'. Past the gate they only echo select-box markup built from get_post_types()/taxonomy lists - public taxonomy metadata, no object the caller picks."
+}

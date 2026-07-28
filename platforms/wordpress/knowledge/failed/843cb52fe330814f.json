@@ -1,0 +1,65 @@
+{
+  "id": "843cb52fe330814f",
+  "target": "head-meta-data",
+  "version": "20260421",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "head-meta-data.php",
+  "line": 820,
+  "code": "<div class=\"toggle<?php if (isset($_GET[\"settings-updated\"])) { echo ' default-hidden'; } ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/head-meta-data.php\n+++ b/head-meta-data.php\n@@ -820 +820 @@\n+\t\t\t\t\t\t// FIX: esc_html( $_GET[\"settings-updated\"] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t<div class=\"toggle<?php if (isset($_GET[\"settings-updated\"])) { echo ' default-hidden'; } ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "24f42cd34a550d8493384f22d668bacd31dbde60fb8dd1b82a2eda2fce0327e5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:21:41.685224+00:00",
+  "updated_at": "2026-07-28T04:33:54.023715+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:22:13.674494+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:54.023727+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "No request-derived data on either line. :820 echoes $head_meta_data_plugin, a global assigned the literal 'Head Meta Data' at :41, and :850 is static markup whose only dynamic part is isset($_GET['settings-updated']) used as a boolean to pick a CSS class - the value is never printed. The whole template is the options screen registered at :711 with add_options_page(..., 'manage_options', ...)."
+    }
+  ],
+  "manual_review": "No request-derived data on either line. :820 echoes $head_meta_data_plugin, a global assigned the literal 'Head Meta Data' at :41, and :850 is static markup whose only dynamic part is isset($_GET['settings-updated']) used as a boolean to pick a CSS class - the value is never printed. The whole template is the options screen registered at :711 with add_options_page(..., 'manage_options', ...)."
+}

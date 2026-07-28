@@ -1,0 +1,65 @@
+{
+  "id": "48bb04e8c883648f",
+  "target": "pagination-styler-for-woocommerce",
+  "version": "3.6.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "berocket/includes/custom_post.php",
+  "line": 263,
+  "code": "echo '<option value=\"'.$post_id.'\">(ID: '.$post_id.') '.get_the_title($post_id).'</option>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/berocket/includes/custom_post.php\n+++ b/berocket/includes/custom_post.php\n@@ -263 +263 @@\n+                            // FIX: esc_html( $post_id )   /* or esc_attr / wp_kses_post depending on context */\n                             echo '<option value=\"'.$post_id.'\">(ID: '.$post_id.') '.get_the_title($post_id).'</option>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8db48ef20ce404572235f748d6d0b8cd3f8c25fe6bb12d09f7a673390db3f089",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:19:49.390682+00:00",
+  "updated_at": "2026-07-28T04:33:40.819330+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:20:44.641044+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:40.819349+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. The 'Copy settings from' metabox echoes get_the_title($post_id) unescaped, but $post_id comes from $this->get_custom_posts() and the title is only settable by someone who can already edit this plugin's own CPT, rendering on that same CPT's edit screen - actor and victim need the same capability, so no privilege boundary is crossed. Escaping would still be correct hygiene."
+    }
+  ],
+  "manual_review": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. The 'Copy settings from' metabox echoes get_the_title($post_id) unescaped, but $post_id comes from $this->get_custom_posts() and the title is only settable by someone who can already edit this plugin's own CPT, rendering on that same CPT's edit screen - actor and victim need the same capability, so no privilege boundary is crossed. Escaping would still be correct hygiene."
+}

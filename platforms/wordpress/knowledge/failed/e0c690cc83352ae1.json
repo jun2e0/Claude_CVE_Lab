@@ -1,0 +1,71 @@
+{
+  "id": "e0c690cc83352ae1",
+  "target": "pagination-styler-for-woocommerce",
+  "version": "3.6.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "berocket/includes/error_notices.php",
+  "line": 48,
+  "code": "echo self::get_plugin_error_html($plugin_id);",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/berocket/includes/error_notices.php\n+++ b/berocket/includes/error_notices.php\n@@ -48 +48 @@\n+            // FIX: esc_html( $plugin_id )   /* or esc_attr / wp_kses_post depending on context */\n             echo self::get_plugin_error_html($plugin_id);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8db48ef20ce404572235f748d6d0b8cd3f8c25fe6bb12d09f7a673390db3f089",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:19:49.308597+00:00",
+  "updated_at": "2026-07-28T04:33:39.978067+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:20:44.554876+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:39.978081+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. get_plugin_error_ajax() (:33) opens at :35 with if(!current_user_can('manage_options') || !wp_verify_nonce($wp_nonce,'berocket_error_notices_get')) { echo ...; wp_die(); } - capability AND nonce, terminating. $plugin_id is sanitize_key()'d then intval()'d."
+    }
+  ],
+  "manual_review": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. get_plugin_error_ajax() (:33) opens at :35 with if(!current_user_can('manage_options') || !wp_verify_nonce($wp_nonce,'berocket_error_notices_get')) { echo ...; wp_die(); } - capability AND nonce, terminating. $plugin_id is sanitize_key()'d then intval()'d."
+}

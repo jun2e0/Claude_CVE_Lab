@@ -1,0 +1,65 @@
+{
+  "id": "8333a73e82d77b71",
+  "target": "pagination-styler-for-woocommerce",
+  "version": "3.6.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "berocket/includes/admin_notices.php",
+  "line": 1348,
+  "code": "<div class=\"notice notice-info berocket-rate-stars berocket-rate-stars-block berocket-rate-stars-<?php echo $plugin['id']; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/berocket/includes/admin_notices.php\n+++ b/berocket/includes/admin_notices.php\n@@ -1348 +1348 @@\n+                    // FIX: esc_html( $plugin['id'] )   /* or esc_attr / wp_kses_post depending on context */\n                     <div class=\"notice notice-info berocket-rate-stars berocket-rate-stars-block berocket-rate-stars-<?php echo $plugin['id']; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8db48ef20ce404572235f748d6d0b8cd3f8c25fe6bb12d09f7a673390db3f089",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:19:49.368987+00:00",
+  "updated_at": "2026-07-28T04:33:39.108427+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:20:44.620048+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:39.108440+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. The 'rate us' admin notice prints $plugin['id'] into a CSS class; that array is the plugin's own registry of BeRocket products, never a request value."
+    }
+  ],
+  "manual_review": "Same bundled BeRocket library as sales-report-for-woocommerce, and I verified that by HASH rather than by memory: md5sum of berocket/includes/{updater,admin_notices,error_notices,custom_post}.php and berocket/includes/admin/import_export.php are byte-identical between the two plugins. The analysis below is the one I performed on those exact bytes earlier today. The 'rate us' admin notice prints $plugin['id'] into a CSS class; that array is the plugin's own registry of BeRocket products, never a request value."
+}

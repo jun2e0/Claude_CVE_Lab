@@ -1,0 +1,57 @@
+{
+ "id": "abe3669a55d4519c",
+ "target": "quadmenu",
+ "version": "3.3.6",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:quadmenu_save_nav_menu_item_settings",
+ "status": "Candidate",
+ "verdict": "authz_review",
+ "confidence": "medium",
+ "severity_hint": "medium",
+ "file": "lib/backend/class-ajax.php",
+ "line": 34,
+ "code": "wp_ajax_quadmenu_save_nav_menu_item_settings -> ajax_save_nav_menu_item_settings()",
+ "source": "",
+ "sink": "authed-ajax:quadmenu_save_nav_menu_item_settings",
+ "guards": [
+  "nonce"
+ ],
+ "engines": [
+  "authz"
+ ],
+ "agreement": false,
+ "rationale": "Authenticated ajax ajax_save_nav_menu_item_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+ "diff": "",
+ "verification": [
+  {
+   "method": "engine4_authz",
+   "result": "hit",
+   "detail": "Authenticated ajax ajax_save_nav_menu_item_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+  }
+ ],
+ "dynamic": null,
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "",
+ "wordpress": "7.0.1",
+ "php": "8.3.32",
+ "docker_image": "wordpress:latest",
+ "plugin_sha256": "6c4f64e354a77da310130ac8dce61ddebef1a52daaa72c6c5c3ee65b6483457d",
+ "os": "Windows 11",
+ "first_seen": "2026-07-28T04:23:58.857012+00:00",
+ "updated_at": "2026-07-28T04:33:43.742130+00:00",
+ "attempts": 2,
+ "history": [
+  {
+   "at": "2026-07-28T04:24:00.534809+00:00",
+   "verdict": "authz_review",
+   "confidence": "medium"
+  },
+  {
+   "at": "2026-07-28T04:33:43.742130+00:00",
+   "engine": "manual",
+   "verdict": "reviewed_kept_open",
+   "evidence": "All four QuadMenu AJAX handlers really do gate on check_ajax_referer('quadmenu','nonce',false) with NO current_user_can, so the whole question is where that nonce can be minted (G-2). I enumerated it: wp_create_nonce('quadmenu') appears exactly three times - lib/backend/class-ajax.php:67, lib/class-compiler.php:60 and lib/class-panel.php:45 - and each one only reaches a page through the 'quadmenu_global_js_data' filter, applied in three places: Compiler::enqueue (:70, hooked to 'redux/page/'.QUADMENU_DB_OPTIONS.'/enqueue', i.e. the Redux options page), Panel::enqueue (:40, which returns early unless get_current_screen()->base is a quadmenu screen) and lib/frontend/class-frontend.php:92 - **which is inside a commented-out block**; the live front-end localization at :97 ships only ajaxurl and gutter, no nonce. The Redux pages declare 'permissions' => 'manage_options' / 'edit_theme_options' (lib/class-options.php:107, :211, :262, :337, :421) and the QuadMenu submenu is registered with 'manage_options' (lib/class-panel.php:55). So the nonce is administrator-only and these are administrator-to-administrator paths. Same shape: wp_ajax_quadmenu_save_nav_menu_item_settings -> ajax_save_nav_menu_item_settings() (:457) does update_post_meta($menu_item_id, QUADMENU_DB_ITEM, $updated_settings) where both the post id and the settings array come straight from $_REQUEST. Arbitrary post meta write behind the nonce only."
+  }
+ ],
+ "manual_review": "All four QuadMenu AJAX handlers really do gate on check_ajax_referer('quadmenu','nonce',false) with NO current_user_can, so the whole question is where that nonce can be minted (G-2). I enumerated it: wp_create_nonce('quadmenu') appears exactly three times - lib/backend/class-ajax.php:67, lib/class-compiler.php:60 and lib/class-panel.php:45 - and each one only reaches a page through the 'quadmenu_global_js_data' filter, applied in three places: Compiler::enqueue (:70, hooked to 'redux/page/'.QUADMENU_DB_OPTIONS.'/enqueue', i.e. the Redux options page), Panel::enqueue (:40, which returns early unless get_current_screen()->base is a quadmenu screen) and lib/frontend/class-frontend.php:92 - **which is inside a commented-out block**; the live front-end localization at :97 ships only ajaxurl and gutter, no nonce. The Redux pages declare 'permissions' => 'manage_options' / 'edit_theme_options' (lib/class-options.php:107, :211, :262, :337, :421) and the QuadMenu submenu is registered with 'manage_options' (lib/class-panel.php:55). So the nonce is administrator-only and these are administrator-to-administrator paths. Same shape: wp_ajax_quadmenu_save_nav_menu_item_settings -> ajax_save_nav_menu_item_settings() (:457) does update_post_meta($menu_item_id, QUADMENU_DB_ITEM, $updated_settings) where both the post id and the settings array come straight from $_REQUEST. Arbitrary post meta write behind the nonce only."
+}

@@ -1,0 +1,55 @@
+{
+  "id": "a1e9ce7d41cd2af2",
+  "target": "quadmenu",
+  "version": "3.3.6",
+  "vuln_class": "file_write",
+  "finding": "FILE_WRITE via wp_ajax_nopriv_quadmenu_compiler_save -> save_file() -> put_contents into the uploads dir",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "lib/class-compiler.php",
+  "line": 30,
+  "code": "add_action('wp_ajax_quadmenu_compiler_save', array($this,'compiler_save'));            // :29\nadd_action('wp_ajax_nopriv_quadmenu_compiler_save', array($this,'compiler_save'));     // :30 <-- UNAUTH\npublic function compiler_save() {                                                       // :91\n  if (!check_ajax_referer('quadmenu','nonce',false)) { ... }   // the ONLY gate, no capability\n  $file_ext = pathinfo($_REQUEST['output']['imports'][0], PATHINFO_EXTENSION);          // :108\n  if (!in_array($file_ext, array('less','css'))) wp_die('Cheating?');                   // :110\n  $file_name = str_replace(\".{$file_ext}\", '.css', basename($_REQUEST['output']['imports'][0]));\n  $this->save_file($file_name, QUADMENU_UPLOAD_DIR, stripslashes($_REQUEST['output']['css']));  // :119",
+  "source": "$_REQUEST['output']['css'] (file body), $_REQUEST['output']['imports'][0] (file name)",
+  "sink": "wp_ajax_nopriv_quadmenu_compiler_save -> save_file() -> put_contents into the uploads dir",
+  "guards": [
+    "check_ajax_referer(quadmenu)"
+  ],
+  "engines": [
+    "manual_engine1"
+  ],
+  "agreement": false,
+  "rationale": "NOT FOUND BY THE PIPELINE - this came out of reading the registrations by hand, and it is recorded because the shape is dangerous even though this build is not exploitable. lib/class-compiler.php:30 registers compiler_save() for UNAUTHENTICATED callers. The handler's only gate is a nonce; there is no capability check. Past it, the attacker fully controls the file BODY ($_REQUEST['output']['css'], only stripslashes applied) and influences the NAME (basename() of $_REQUEST['output']['imports'][0]). The write target is QUADMENU_UPLOAD_DIR, defined at lib/class-plugin.php:190 as {uploads basedir}/{theme}/ - a web-served directory - and lib/frontend/class-frontend.php:44 loads QUADMENU_UPLOAD_DIR.'quadmenu-locations.css' on the front end, so overwriting that one filename would inject attacker CSS into every public page. WHAT STOPS IT, verified rather than assumed: wp_create_nonce('quadmenu') exists in exactly three places (lib/backend/class-ajax.php:67, lib/class-compiler.php:60, lib/class-panel.php:45) and each only reaches a browser through the 'quadmenu_global_js_data' filter, which is applied by Compiler::enqueue (:70, hooked to the Redux options page), Panel::enqueue (:40, returns early unless the current screen is a QuadMenu screen) and lib/frontend/class-frontend.php:92 - and THAT one is inside a commented-out block. The live front-end localization at :97 ships only ajaxurl and gutter. The Redux pages require manage_options / edit_theme_options (lib/class-options.php:107, :211, :262, :337, :421) and the submenu is registered with manage_options (lib/class-panel.php:55). An anonymous caller therefore cannot obtain a nonce that verifies for uid 0, so the nopriv registration is dead weight in 3.3.6. Extension escape was also checked and does not work: pathinfo() must yield 'less' or 'css', and the subsequent str_replace forces the stored name to end in .css ('evil.php.less' -> 'evil.php.css'), so there is no code execution even with the nonce.",
+  "diff": "--- a/lib/class-compiler.php\n+++ b/lib/class-compiler.php\n@@ __construct()\n-\t\tadd_action( 'wp_ajax_nopriv_quadmenu_compiler_save', array( $this, 'compiler_save' ) );\n@@ compiler_save()\n \t\tif ( ! check_ajax_referer( 'quadmenu', 'nonce', false ) ) { ... }\n+\t\tif ( ! current_user_can( 'edit_theme_options' ) ) {\n+\t\t\tPlugin::send_json_error( esc_html__( 'Insufficient permissions.', 'quadmenu' ) );\n+\t\t}\n",
+  "verification": [
+    {
+      "method": "manual_code_review",
+      "result": "hit",
+      "detail": "Registration lib/class-compiler.php:30 is wp_ajax_nopriv_. Handler at :91 has a nonce and no current_user_can. Body fully attacker-controlled at :119; name via basename() at :116; target QUADMENU_UPLOAD_DIR = uploads/{theme}/ per lib/class-plugin.php:190, read back on the front end at lib/frontend/class-frontend.php:44."
+    },
+    {
+      "method": "engine1_reachability",
+      "result": "blocked",
+      "detail": "Enumerated every wp_create_nonce('quadmenu') and every application of the 'quadmenu_global_js_data' filter. The only front-end emitter (lib/frontend/class-frontend.php:92) is commented out; the live one at :97 carries no nonce. All remaining emitters sit behind manage_options / edit_theme_options screens. So no anonymous or low-privileged actor can mint a passing nonce in 3.3.6, and I am NOT claiming exploitability."
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_attempted",
+    "class": "file_write",
+    "evidence": "not dynamically probed - reachability is blocked at the nonce, so a dynamic run would only re-demonstrate the refusal",
+    "preconditions": "would require a publicly minted 'quadmenu' nonce, which this build does not emit",
+    "escalation_attempted": "Chained on paper to establish what the ceiling WOULD be if the nonce ever became public, since that is the whole reason to record this: attacker-controlled body + a name that can be forced to 'quadmenu-locations.css' + that file being loaded on every front-end page (lib/frontend/class-frontend.php:44) = site-wide CSS injection, plus overwrite of any other .css in uploads/{theme}/. Tried to reach code execution and could not: pathinfo() restricts the input extension to less/css and str_replace rewrites it to .css, so 'evil.php.less' lands as 'evil.php.css'. Also tried to find a public mint for the nonce and found only a commented-out one. Score not raised; recorded as blocked-by-reachability."
+  },
+  "patch": "",
+  "rule_id": "manual-engine1-2026-07-28",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-28T04:35:25.880921+00:00",
+  "updated_at": "2026-07-28T04:35:25.880935+00:00",
+  "attempts": 1,
+  "history": []
+}

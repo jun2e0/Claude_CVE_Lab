@@ -1,0 +1,65 @@
+{
+  "id": "5b674e856b5795b1",
+  "target": "ads-for-wp",
+  "version": "1.9.36",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-adsforwp-admin-common-functions.php",
+  "line": 114,
+  "code": "$response = wp_remote_get( $url );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote",
+  "diff": "--- a/admin/class-adsforwp-admin-common-functions.php\n+++ b/admin/class-adsforwp-admin-common-functions.php\n@@ -114 +114 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_get( $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "54bce59633b3c0b3a0650e178540ecb7f4cb6b3b9a222fcc890bcff5206805a0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:25:54.712494+00:00",
+  "updated_at": "2026-07-28T04:33:46.292739+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:26:29.908571+00:00",
+      "verdict": "likely_true_positive_dataflow",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:46.292752+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_remote_get($url) inside adsforwp_import_all_settings() (:101), whose first statement (:103) is if(!current_user_can('manage_options')) return;. The URL is get_option('adsforwp-file-upload_url'), an administrator-set value - a destination only an administrator can choose is not a meaningful SSRF."
+    }
+  ],
+  "manual_review": "wp_remote_get($url) inside adsforwp_import_all_settings() (:101), whose first statement (:103) is if(!current_user_can('manage_options')) return;. The URL is get_option('adsforwp-file-upload_url'), an administrator-set value - a destination only an administrator can choose is not a meaningful SSRF."
+}

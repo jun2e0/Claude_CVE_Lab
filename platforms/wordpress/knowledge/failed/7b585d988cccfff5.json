@@ -1,0 +1,65 @@
+{
+  "id": "7b585d988cccfff5",
+  "target": "ads-for-wp",
+  "version": "1.9.36",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "admin/class-adsforwp-admin-settings.php",
+  "line": 1144,
+  "code": "$response   = wp_remote_post(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/class-adsforwp-admin-settings.php\n+++ b/admin/class-adsforwp-admin-settings.php\n@@ -1144 +1144 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response   = wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "54bce59633b3c0b3a0650e178540ecb7f4cb6b3b9a222fcc890bcff5206805a0",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T04:25:54.692460+00:00",
+  "updated_at": "2026-07-28T04:33:47.155315+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T04:26:29.882587+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T04:33:47.155328+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_remote_post to the fixed vendor endpoint http://magazine3.company/wp-json/api/central/email/subscribe, behind wp_verify_nonce($_POST['adsforwp_security_nonce'],'adsforwp_ajax_check_nonce') at :1130. The attacker controls the posted name/email/website fields but not the destination."
+    }
+  ],
+  "manual_review": "wp_remote_post to the fixed vendor endpoint http://magazine3.company/wp-json/api/central/email/subscribe, behind wp_verify_nonce($_POST['adsforwp_security_nonce'],'adsforwp_ajax_check_nonce') at :1130. The attacker controls the posted name/email/website fields but not the destination."
+}
