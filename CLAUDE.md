@@ -186,6 +186,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   은 아무것도 아니다.** `wp_remote_get(get_permalink($id))` 는 빈 응답 코드를 돌려주고, 그걸 "안 샌다"로
   읽으면 그대로 오판이다(규칙 0-b 조용한 0). ⇒ 컨테이너에서 자기 사이트를 칠 땐
   `str_replace('http://localhost:8080', 'http://host.docker.internal:8080', get_permalink($id))` 로 치환한다.
+- **⚠ 백그라운드 실행에 `nohup ... &` 를 겹쳐 쓰지 말 것 — 자식이 조용히 죽는다 (2026-07-28 실측).**
+  Claude 의 Bash 툴은 `run_in_background: true` 로 **이미** 백그라운드로 돌린다. 거기에 `nohup cmd &`
+  까지 쓰면 바깥 셸이 즉시 끝나면서 **exit 0 을 돌려주고 자식은 죽는다.** 30개 전수 스캔이 `[1/30]`
+  까지 9줄만 쓰고 멈췄는데 툴은 "completed (exit code 0)" 라고 보고했다 — 로그만 보면 성공처럼 보인다.
+  ⇒ **`run_in_background: true` 를 쓸 땐 명령을 그대로 적는다**(`&` 도 `nohup` 도 없이).
+  ⇒ 그리고 완료 알림을 받으면 **exit code 가 아니라 산출물의 양**을 확인한다(규칙 0-b).
 - **⚠ `wp eval-file` 은 전역 스코프로 실행되지 않는다 (2026-07-28 실측).** 스크립트 최상단에 `$BASE = ...`
   를 두고 헬퍼 함수 안에서 `global $BASE;` 로 받으면 **빈 문자열**이 된다 → 모든 URL 이 상대경로가 되고
   요청이 전부 실패한다. 증상은 "전 항목 0/안 나옴" 이라 취약점이 없는 것처럼 보인다.
