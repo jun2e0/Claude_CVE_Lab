@@ -1,0 +1,60 @@
+{
+  "id": "be1652cec5716e2e",
+  "target": "bbp-style-pack",
+  "version": "6.4.7",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "bbpress-admin/class-bbp-admin.php",
+  "line": 1374,
+  "code": "$response = wp_remote_get(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/bbpress-admin/class-bbp-admin.php\n+++ b/bbpress-admin/class-bbp-admin.php\n@@ -1374 +1374 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_get(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "224a8a0d745659b5618ea1621b6cd9fd382bc6bc02edd6d4ef209918ce4fffc4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:19:36.107009+00:00",
+  "updated_at": "2026-07-28T09:04:37.522713+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:04:37.522726+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] Vendored copy of bbPress 2.6.9-2.6.12 admin code, included only when that exact bbPress version is active and BuddyBoss is not. bbp_suggest_topic / bbp_suggest_user are registered wp_ajax_ only (no nopriv) and both bail with wp_die() unless current_user_can('moderate'); their output is passed through esc_html__(). The :1374 wp_remote_get targets a bbPress update URL on the admin tools screen, not request input."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] Vendored copy of bbPress 2.6.9-2.6.12 admin code, included only when that exact bbPress version is active and BuddyBoss is not. bbp_suggest_topic / bbp_suggest_user are registered wp_ajax_ only (no nopriv) and both bail with wp_die() unless current_user_can('moderate'); their output is passed through esc_html__(). The :1374 wp_remote_get targets a bbPress update URL on the admin tools screen, not request input."
+}

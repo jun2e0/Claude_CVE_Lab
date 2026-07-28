@@ -1,0 +1,60 @@
+{
+  "id": "0431b0e9a5951cb8",
+  "target": "interactive-3d-flipbook-powered-physics-engine",
+  "version": "1.16.19",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/edit-save.php",
+  "line": 241,
+  "code": "file_put_contents($fn, base64_decode($b64));",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $b64)]: taint reaches file_put_contents",
+  "diff": "--- a/inc/edit-save.php\n+++ b/inc/edit-save.php\n@@ -241 +241 @@\n+// FIX: sanitize_file_name( basename( $fn ) ) + base-dir containment check\n file_put_contents($fn, base64_decode($b64));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $b64)]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "622423103c726818b17079c672bf0edf06396727f65ad62ec7fe220efedc0a07",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:30:12.327507+00:00",
+  "updated_at": "2026-07-28T09:04:04.256738+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:04:04.256752+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] props_save() is a save_post hook, not an AJAX route: it requires the PROPS_NONCE and runs in the post-editor request of a user who can already edit that post."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] props_save() is a save_post hook, not an AJAX route: it requires the PROPS_NONCE and runs in the post-editor request of a user who can already edit that post."
+}

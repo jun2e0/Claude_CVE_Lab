@@ -1,0 +1,72 @@
+{
+  "id": "59f048bd3edf53e0",
+  "target": "bbp-style-pack",
+  "version": "6.4.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via echo",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/functions_quote.php",
+  "line": 106,
+  "code": "function bsp_function() { wp_verify_nonce($_POST['quote'], 'get_id_content'); $id = absint(...$_POST['id']...); if (bbp_is_reply($id)) { $content = bbp_get_reply_content($id); } if (bbp_is_topic($id)) { $content = bbp_get_topic_content($id); } ... echo $content;",
+  "source": "$_POST['id'] (unauthenticated, wp_ajax_nopriv_get_status_by_ajax)",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "claude-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "bsp_function() calls wp_verify_nonce($_POST['quote'], 'get_id_content') but DISCARDS the return value -- there is no if, no die, no check_ajax_referer. Execution continues regardless of whether the nonce is valid, absent or garbage. The handler then takes an arbitrary post ID from $_POST['id'] and echoes bbp_get_topic_content($id) or bbp_get_reply_content($id). Those bbPress getters read post_content directly; bbPress enforces private/hidden forum access in its query and template layer, not in the getters, so the capability boundary is simply never consulted. Result: any anonymous visitor can read the body of topics and replies inside PRIVATE bbPress forums. Precondition (vendor-supported, E-1): bbPress installed and the plugin's own Quote module enabled (bsp_style_settings_quote['quote_activate']), which is what loads this file.",
+  "diff": "--- a/includes/functions_quote.php\n+++ b/includes/functions_quote.php\n@@ function bsp_function()\n-  wp_verify_nonce( $_POST['quote'], 'get_id_content' );\n+  check_ajax_referer( 'get_id_content', 'quote' );   // actually enforce it\n   $id = absint( filter_var( $_POST['id'], ... ) );\n+  // and enforce bbPress's own read boundary before echoing content\n+  $forum_id = bbp_get_forum_id( $id );\n+  if ( ! bbp_user_can_view_forum( array( 'forum_id' => $forum_id ) ) ) { wp_die( '', '', 403 ); }\n",
+  "verification": [
+    {
+      "method": "dynamic-unauth-probe",
+      "detail": "POST admin-ajax.php action=get_status_by_ajax&id=319&quote=INVALID_NONCE with no cookies -> returned 'RT-BBP-PRIVATE-TOPIC-SECRET-9f2a'; id=320 -> 'RT-BBP-PRIVATE-REPLY-SECRET-9f2a'. The nonce sent was deliberately invalid, which is what demonstrates the discarded return value."
+    },
+    {
+      "method": "negative-control-normal-access",
+      "detail": "Same anonymous client fetching the same objects the normal way: GET /?p=319 follows to /forums/topic/rt-private-topic/ and returns HTTP 404 with the secret absent; GET /?p=318 (the private forum) also 404; wp-json/wp/v2/posts/319 -> 404. So bbPress IS denying anonymous access and only this endpoint bypasses it."
+    },
+    {
+      "method": "escalation / chain",
+      "detail": "ESCALATION: enumeration CONFIRMED -- the selector is a plain sequential post ID with no rate limit and no working nonce, so walking IDs 316..322 unauthenticated returned every private object (319, 320). That turns 'one post' into 'all private forum content', which is why C:H rather than C:L. WHAT DID NOT WORK: (a) author PII does not leak -- the rendered output was '<div class=\"bsp-quote-title\">On  said </div>' with the author link empty, so no username/display-name disclosure to add; (b) no write primitive to chain -- the plugin's only other nopriv handler, bbp_report_post, uses check_ajax_referer('report-post-nonce','nonce') in its 2-argument form, which dies on failure, so it is genuinely gated; (c) no privilege escalation path -- the handler is read-only and echoes, it never writes. Therefore I:N/A:N stands and the score does not rise past 7.5."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": "Yes. Raised scope (not vector) by measuring §I-2b enumeration: sequential post IDs with no rate limit meant the walk returned all private topics and replies, so the impact is the whole private forum, not a single post. Did NOT rise further: author identity was measured NOT to leak (empty author link in the rendered output), the sibling nopriv handler bbp_report_post is properly check_ajax_referer-gated so there is no write primitive to chain, and the handler is read-only. I:N/A:N kept deliberately.",
+    "cvss": "claimed 7.5 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N -- C:H because enumeration was measured, so the whole content of private/hidden forums is readable, which for a private support forum is the asset itself. PRECONDITION stated honestly: bbPress + the Quote module enabled + at least one private/hidden forum; on a site whose forums are all public this endpoint only re-serves already-public content and the impact is nil. I:N/A:N are deliberate (no write primitive found, see escalation notes)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11 / Docker Desktop",
+  "first_seen": "2026-07-28T08:58:09.468616+00:00",
+  "updated_at": "2026-07-28T08:58:52.564048+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T08:58:52.564052+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Fetched bbp-style-pack 5.5.5 (the version range of the only plausibly-conflicting CVE) and read includes/functions_quote.php directly. bsp_function() has ALWAYS discarded the wp_verify_nonce() return value -- identical bare call at 5.5.5:87 and 6.4.7:106 -- and wp_ajax_nopriv_get_status_by_ajax has been registered in both. No capability or bbPress forum-visibility check exists in either version (the only *_can_* call in the file is bbp_current_user_can_access_create_reply_form(), in unrelated form-rendering code). Between 5.5.5 and 6.4.7 the vendor hardened $id (raw $_POST['id'] -> absint(filter_var(...))), which fixes injection but not access control. The one conflict candidate, CVE-2023-33997, is Unauth Reflected XSS (CWE-79) in <=5.5.5 -- a different CWE, a different defect and an output-encoding fix; NVD's other two bbp-style-pack entries are likewise not access-control issues. No advisory describes unauthenticated disclosure of private/hidden forum content via this endpoint => new."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T08:58:52.564030+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Fetched bbp-style-pack 5.5.5 (the version range of the only plausibly-conflicting CVE) and read includes/functions_quote.php directly. bsp_function() has ALWAYS discarded the wp_verify_nonce() return value -- identical bare call at 5.5.5:87 and 6.4.7:106 -- and wp_ajax_nopriv_get_status_by_ajax has been registered in both. No capability or bbPress forum-visibility check exists in either version (the only *_can_* call in the file is bbp_current_user_can_access_create_reply_form(), in unrelated form-rendering code). Between 5.5.5 and 6.4.7 the vendor hardened $id (raw $_POST['id'] -> absint(filter_var(...))), which fixes injection but not access control. The one conflict candidate, CVE-2023-33997, is Unauth Reflected XSS (CWE-79) in <=5.5.5 -- a different CWE, a different defect and an output-encoding fix; NVD's other two bbp-style-pack entries are likewise not access-control issues. No advisory describes unauthenticated disclosure of private/hidden forum content via this endpoint => new.",
+    "candidates": []
+  }
+}

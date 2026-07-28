@@ -1,0 +1,81 @@
+{
+  "id": "76e9fdfbf446dd4d",
+  "target": "team-showcase-supreme",
+  "version": "9.0",
+  "vuln_class": "dos",
+  "finding": "DOS via while-loop",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "settings/helper/functions.php",
+  "line": 303,
+  "code": "$found = true; while($found) { ... $data['styledata'] = $wpdb->get_row(... WHERE id = %d, $ids); if($data['styledata']['profile_details_type'] != 2){ $ids = $data['styledata']['id']; } else { $found = false; } }",
+  "source": "$_GET['ids'] / $_GET['styleId'] (unauthenticated, wp_ajax_nopriv_wpm_6310_team_member_details)",
+  "sink": "while-loop",
+  "guards": [],
+  "engines": [
+    "claude-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "wpm_6310_team_member_details is registered on wp_ajax_nopriv_ unconditionally (index.php:95) with no nonce and no capability check. Its while($found) loop only terminates when the fetched member row has profile_details_type == 2. When the requested id does not resolve to a row, $data['styledata'] is null, so $data['styledata']['profile_details_type'] is null (!= 2) and the loop reassigns $ids = $data['styledata']['id'] = null -- the next iteration issues the identical query and the loop never terminates. A single unauthenticated GET therefore pins one PHP worker at 100% CPU until max_execution_time. The same non-termination occurs for any existing member row whose profile_details_type != 2, because $ids is reassigned to the same id it already holds. It reproduces on a freshly activated plugin with no plugin data at all, which is what makes it environment-independent.",
+  "diff": "--- a/settings/helper/functions.php\n+++ b/settings/helper/functions.php\n@@ function wpm_6310_team_member_details()\n-  $found = true;\n-  while($found) {\n+  $found = true;\n+  $seen  = array();\n+  while($found) {\n+    if($ids === null || isset($seen[(int)$ids])) { break; }  // no row, or revisiting an id\n+    $seen[(int)$ids] = true;\n@@\n     $data['styledata'] = $wpdb->get_row($wpdb->prepare('... WHERE id = %d', $ids), ARRAY_A);\n+    if(!$data['styledata']) { break; }\n",
+  "verification": [
+    {
+      "method": "dynamic-unauth-probe",
+      "detail": "curl 'admin-ajax.php?action=wpm_6310_team_member_details&ids=999999&styleId=0' with no cookies -> no response at 25s (curl HTTP 000); a second probe returned HTTP 500 only after 60.28s, i.e. at PHP max_execution_time."
+    },
+    {
+      "method": "baseline-control",
+      "detail": "admin-ajax.php?action=heartbeat on the same install -> HTTP 200 in 0.048s. The hang is specific to this handler, not to the lab."
+    },
+    {
+      "method": "cpu-measurement",
+      "detail": "docker stats during a single in-flight request: rt_wordpress_wp CPU=100.14%. It is a busy spin, not an I/O wait."
+    },
+    {
+      "method": "escalation / chain",
+      "detail": "CHAIN RESULT: DID NOT RISE ABOVE A:L, and here is what was tried. (1) Concurrency: 5 simultaneous requests -> container CPU 235%, but the homepage still answered HTTP 200 in 0.228s (vs 0.048s baseline), i.e. 4.5x degradation, NOT an outage. I therefore refuse to claim A:H -- I could not demonstrate worker-pool saturation and will not extrapolate to it. (2) No confidentiality or integrity primitive: the handler never returns before the loop and all of its queries are $wpdb->prepare('%d'), so there is no data read or write to chain -- C:N/I:N. (3) No amplification via the other nopriv handler: wpm_6310_myplugin_send_feedback is wp_ajax_ only (no nopriv). What DOES carry: amplification is roughly 1000x (a 0.05s attacker request buys 60s of server CPU), which is the honest core of the report."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": "Yes -- and it did not raise the score. Tried (a) concurrency to reach A:H: 5 parallel requests drove CPU to 235% and slowed the homepage 4.5x but did not take the site down, so A:L stands and A:H is explicitly NOT claimed; (b) looking for a read/write primitive in the same handler: none, every query is prepared with %d and nothing is emitted before the loop, so C:N/I:N; (c) a second unauthenticated amplifier in the same plugin: wpm_6310_myplugin_send_feedback is registered wp_ajax_ only, not nopriv. Recorded as a negative so the next round does not retry it.",
+    "cvss": "claimed 5.3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L -- measured: one unauthenticated request = one PHP worker at 100% CPU for max_execution_time (60s here), 5 concurrent = 235% CPU and 4.5x homepage latency. A:H (7.5) is NOT claimed because worker-pool exhaustion was not demonstrated; the amplification factor (~1000x) makes sustained outage plausible but unmeasured, and asserting it would be inflation."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11 / Docker Desktop",
+  "first_seen": "2026-07-28T08:48:13.049337+00:00",
+  "updated_at": "2026-07-28T08:58:09.449984+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T08:51:13.445480+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Fetched team-showcase-supreme 7.4 and 8.9 and read settings/helper/functions.php directly. The unbounded while($found) loop in wpm_6310_team_member_details() is present at the SAME line (303) and byte-equivalent in 7.4, 8.9 and 9.0, and index.php registers wp_ajax_nopriv_wpm_6310_team_member_details in all three -- so the defect is long-standing and has never been patched. The only NVD entry for this plugin is CVE-2024-52385 (PHP Remote File Inclusion, n/a through <=7.4), a different CWE, a different file and a closed version range that predates 9.0; it is not this defect. NVD keyword search returns no DoS/infinite-loop/resource-exhaustion advisory for this plugin. Note the same root cause also exists at functions.php:450 in wpm_6310_team_member_info(), which is registered wp_ajax_ only (authenticated, Subscriber+) -- same patch fixes both, so they are one submission unit per F-2."
+    },
+    {
+      "at": "2026-07-28T08:58:09.449990+00:00",
+      "verdict": "confirmed",
+      "confidence": "high"
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T08:51:13.445459+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Fetched team-showcase-supreme 7.4 and 8.9 and read settings/helper/functions.php directly. The unbounded while($found) loop in wpm_6310_team_member_details() is present at the SAME line (303) and byte-equivalent in 7.4, 8.9 and 9.0, and index.php registers wp_ajax_nopriv_wpm_6310_team_member_details in all three -- so the defect is long-standing and has never been patched. The only NVD entry for this plugin is CVE-2024-52385 (PHP Remote File Inclusion, n/a through <=7.4), a different CWE, a different file and a closed version range that predates 9.0; it is not this defect. NVD keyword search returns no DoS/infinite-loop/resource-exhaustion advisory for this plugin. Note the same root cause also exists at functions.php:450 in wpm_6310_team_member_info(), which is registered wp_ajax_ only (authenticated, Subscriber+) -- same patch fixes both, so they are one submission unit per F-2.",
+    "candidates": []
+  }
+}

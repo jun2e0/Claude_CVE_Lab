@@ -1,0 +1,60 @@
+{
+  "id": "b3569d54c3a69a82",
+  "target": "koala-ai",
+  "version": "1.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "KoalaAI-API.php",
+  "line": 105,
+  "code": "call_user_func(array(__CLASS__, $method), $data);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/KoalaAI-API.php\n+++ b/KoalaAI-API.php\n@@ -105 +105 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $method ) + allowlist\n call_user_func(array(__CLASS__, $method), $data);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1fe3ad6356d9f96f19a5cc3fd7f7dd1bc7368c49446ef908e9ad659380bb1dea",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:25:05.610090+00:00",
+  "updated_at": "2026-07-28T09:03:48.943192+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:03:48.943205+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] call_user_func() dispatches only through a hardcoded $method_map (9 fixed method names), so the callable is never attacker-chosen. The nopriv route is additionally gated by check_uuid(), which requires an exact match against a wp_generate_uuid4() secret stored at activation - 128 bits, not guessable. The 'LFI' hit is the same fixed map."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] call_user_func() dispatches only through a hardcoded $method_map (9 fixed method names), so the callable is never attacker-chosen. The nopriv route is additionally gated by check_uuid(), which requires an exact match against a wp_generate_uuid4() secret stored at activation - 128 bits, not guessable. The 'LFI' hit is the same fixed map."
+}

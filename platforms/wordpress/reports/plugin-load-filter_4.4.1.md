@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `plugin-load-filter` v4.4.1
 
-- Generated: 2026-07-27 02:47:48Z
+- Generated: 2026-07-28 08:19:51Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5cf82ed195f2005bb9735908e005b93db0058d136988bed042899b26471285ec`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,67 @@
+{
+  "id": "49f6c2d54546c991",
+  "target": "jvm-rich-text-icons",
+  "version": "1.8.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/settings.php",
+  "line": 155,
+  "code": "$svg_content = file_get_contents($base.$new_file_name);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/settings.php\n+++ b/src/settings.php\n@@ -155 +155 @@\n+                    // FIX: use an allowlist; validate_file($svg_content) and restrict to a known base dir\n                     $svg_content = file_get_contents($base.$new_file_name);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9451441ccb53a3243922ca3e4c7e22d4b149d3188e87ee7f7940d88494f289f1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:25:20.899242+00:00",
+  "updated_at": "2026-07-28T09:03:50.530564+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:03:50.530582+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] The SVG upload/delete/sanitize AJAX handlers check current_user_can('upload_files') + a nonce, but the ONLY page that mints those nonces is add_options_page(..., 'manage_options', ...). An Author cannot obtain the nonce, so in practice the reachable role is administrator - and an unsanitized SVG uploaded by an administrator is not a privilege boundary crossing. (If a future version exposes the nonce to upload_files-level users this becomes site-wide stored XSS, because the free build ships no SVG sanitizer and technology defaults to inline-svg.)"
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] The SVG upload/delete/sanitize AJAX handlers check current_user_can('upload_files') + a nonce, but the ONLY page that mints those nonces is add_options_page(..., 'manage_options', ...). An Author cannot obtain the nonce, so in practice the reachable role is administrator - and an unsanitized SVG uploaded by an administrator is not a privilege boundary crossing. (If a future version exposes the nonce to upload_files-level users this becomes site-wide stored XSS, because the free build ships no SVG sanitizer and technology defaults to inline-svg.)"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "223aa63f065329ff",
+  "target": "interactive-3d-flipbook-powered-physics-engine",
+  "version": "1.16.19",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/ajax-get.php",
+  "line": 53,
+  "code": "'controlProps'=> unserialize(isset($meta[META_PREFIX.'controlProps'][0])? $meta[META_PREFIX.'controlProps'][0]: serialize($def['controlProps'])),",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $post)]: taint reaches unserialize",
+  "diff": "--- a/inc/ajax-get.php\n+++ b/inc/ajax-get.php\n@@ -53 +53 @@\n+// FIX: json_decode($meta[META_PREFIX.'controlProps']) OR unserialize($meta[META_PREFIX.'controlProps'], ['allowed_classes' => false])\n 'controlProps'=> unserialize(isset($meta[META_PREFIX.'controlProps'][0])? $meta[META_PREFIX.'controlProps'][0]: serialize($def['controlProps'])),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $post)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "622423103c726818b17079c672bf0edf06396727f65ad62ec7fe220efedc0a07",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:30:12.308905+00:00",
+  "updated_at": "2026-07-28T09:04:05.100007+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:04:05.100033+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] unserialize() at :49/:53 reads 3dfb_* post meta that only an administrator can write (inc/ajax-post.php write handlers all call is_request_allowed(), which requires a valid nonce AND the administrator role), so there is no attacker-controlled serialized input = no POI. The :17 SQLi is fed through a_to_sql_list(), which wraps every element in quotes after esc_sql(). NOTE: the real defect in this file is client_post() at :118, recorded separately as confirmed (id 95288b71b8028abb, incomplete fix of CVE-2026-1314)."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] unserialize() at :49/:53 reads 3dfb_* post meta that only an administrator can write (inc/ajax-post.php write handlers all call is_request_allowed(), which requires a valid nonce AND the administrator role), so there is no attacker-controlled serialized input = no POI. The :17 SQLi is fed through a_to_sql_list(), which wraps every element in quotes after esc_sql(). NOTE: the real defect in this file is client_post() at :118, recorded separately as confirmed (id 95288b71b8028abb, incomplete fix of CVE-2026-1314)."
+}

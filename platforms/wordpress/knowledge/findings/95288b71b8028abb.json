@@ -1,0 +1,86 @@
+{
+  "id": "95288b71b8028abb",
+  "target": "interactive-3d-flipbook-powered-physics-engine",
+  "version": "1.16.19",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_send_json",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/ajax-get.php",
+  "line": 118,
+  "code": "function client_post($id, $thumbnailUrl) { $id = intval($id); $q = new WP_Query(['post_type'=>POST_ID,'p'=>$id]); if($q->post_count) { $post = post_to_user_post($q->posts[0], true); ...",
+  "source": "$_GET['id'] (unauthenticated, wp_ajax_nopriv_fb3d_send_post)",
+  "sink": "wp_send_json",
+  "guards": [],
+  "engines": [
+    "claude-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "client_post() is the ONLY read path in inc/ajax-get.php that does not call filter_denied_posts(). Its four siblings (client_posts_in, client_post_pages, client_posts_in_pages, client_post_first_page) all do. filter_denied_posts() excludes post_password != '' for users below editor, so the plugin itself declares password-protected flipbooks off limits to anonymous callers. wp_ajax_nopriv_fb3d_send_post therefore discloses the full record of a password-protected flipbook -- title, outline, props and 3dfb_data (which holds the document source URL) -- with no cookie, nonce or password. Additionally wp_ajax_nopriv_fb3d_send_posts lists password-protected flipbooks in its inventory because it filters only on post_status='publish' and a password-protected post IS publish, so no ID guessing is required. Measured A/B on the same install and the same ID (313, publish + post_password): fb3d_send_post returns the record; fb3d_send_posts_in (guarded) returns []. Draft (314) and private (315) are blocked by WP_Query's default status filter -- measured, not assumed, so the claim is scoped to password-protected flipbooks.",
+  "diff": "--- a/inc/ajax-get.php\n+++ b/inc/ajax-get.php\n@@ function client_post($id, $thumbnailUrl)\n   $id = intval($id);\n   if($id) {\n+    $allowed = filter_denied_posts([$id]);\n+    if(!in_array($id, $allowed)) { return NULL; }\n     $q = new WP_Query(['post_type'=> POST_ID, 'p'=> $id]);\n@@ function send_posts_json()  // inventory must hide password-protected books too\n-    $rq['post_status'] = 'publish';\n+    $rq['post_status'] = 'publish';\n+    $rq['has_password'] = false;\n",
+  "verification": [
+    {
+      "method": "dynamic-unauth-probe",
+      "detail": "curl admin-ajax.php?action=fb3d_send_post&id=313 (publish+post_password='s3cr3t', post_author=1) with no cookies -> HTTP 200, full record incl. 3dfb_data source URL."
+    },
+    {
+      "method": "ab-control-guarded-sibling",
+      "detail": "Same ID via action=fb3d_send_posts_in (which DOES call filter_denied_posts) -> {'code':0,'posts':[]}. Same plugin, same request, guard present vs absent."
+    },
+    {
+      "method": "negative-control-status",
+      "detail": "id=314 (draft) and id=315 (private) -> {'code':3,'post':null}. Impact scoped to password-protected only."
+    },
+    {
+      "method": "fixture-validity-control",
+      "detail": "First run used wp-cli defaults leaving post_author=0, which equals get_current_user_id() for anonymous and made filter_denied_posts pass everything. Re-ran with post_author=1; only then was the A/B meaningful."
+    },
+    {
+      "method": "escalation / chain",
+      "detail": "CHAIN CONFIRMED (3 unauthenticated requests, no ID guessing): (1) action=fb3d_send_posts returns the full flipbook inventory INCLUDING the password-protected one, because it filters only post_status='publish'. (2) action=fb3d_send_post&id=<that id> returns 3dfb_data holding the source URL. (3) GET that URL -> retrieved the document body ('%PDF-1.4 RT-CONFIDENTIAL-PDF-BODY-9f2a') while still unauthenticated. So the impact is the protected DOCUMENT, not just metadata. ESCALATION THAT DID NOT WORK, and why: (a) no write primitive exists to chain -- inc/ajax-post.php's two handlers (fb3d_receive_book_template, fb3d_receive_question_answer) both call is_request_allowed(), which requires a valid nonce AND the administrator role, so options/templates cannot be poisoned; (b) the sibling nopriv endpoint fb3d_send_media_image does NOT leak attachments of unpublished parents -- tested id=316 (parent=draft) -> code:3, with a positive control (id=317, parent=published) proving the endpoint does reach that branch; (c) draft/private flipbooks stay blocked. Therefore the score is NOT raised on integrity or availability: I:N/A:N stands."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": "Yes. Traced the primitive to its read point per §I-2: the leaked 3dfb_data.source URL was fetched unauthenticated and returned the actual document body, so impact is the document itself (C:L -> C:H). Enumeration per §I-2b: selector is a sequential post ID and there is no rate limit or nonce, but ID guessing is unnecessary because fb3d_send_posts hands over the whole inventory in one request. Did NOT rise on I or A: no unauthenticated write path exists (both write handlers require nonce + administrator), and the media sibling was measured non-leaking with a positive control.",
+    "cvss": "claimed 7.5 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N -- the flipbook password is the only access control the site owner has for that document through this plugin and it is fully bypassed end-to-end (inventory -> record -> document body, all measured). FLOOR 5.3 (C:L) if the flipbook's source points at content that is public anyway; in that case only the title/outline/props of a password-protected book leak. I:N and A:N are deliberate -- no write primitive was found (see escalation notes)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11 / Docker Desktop",
+  "first_seen": "2026-07-28T08:48:13.030002+00:00",
+  "updated_at": "2026-07-28T08:58:09.430289+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T08:50:13.205890+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Fetched 1.16.13 (pre-patch) and diffed inc/ajax-get.php against 1.16.19. In 1.16.13 filter_denied_posts() does not exist at all. The CVE-2026-1314 patch (changeset 3467608) introduced it and wired it into 4 of the 5 read paths -- client_posts_in, client_post_pages, client_posts_in_pages, client_post_first_page -- but left client_post() BYTE-IDENTICAL to the vulnerable 1.16.13 version. The advisory's stated impact is 'flipbook page metadata for draft, private and password-protected flipbooks'; the password-protected half of that impact still reproduces in 1.16.19 through wp_ajax_nopriv_fb3d_send_post, measured A/B against the now-guarded sibling. Also send_posts_json's post_status='publish' filter is new in 1.16.19 but does not exclude password-protected posts (they ARE publish), so the inventory still lists them. Same CWE-862, same unauthenticated access, same impact class => incomplete fix of CVE-2026-1314, NOT a new vulnerability. CVE-2025-58226 (CWE-201, <=1.16.16) ruled out: different class (embedded sensitive data in sent output), and its version range closed before 1.16.17."
+    },
+    {
+      "at": "2026-07-28T08:58:09.430295+00:00",
+      "verdict": "confirmed",
+      "confidence": "high"
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T08:50:13.205870+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-1314",
+    "evidence": "Fetched 1.16.13 (pre-patch) and diffed inc/ajax-get.php against 1.16.19. In 1.16.13 filter_denied_posts() does not exist at all. The CVE-2026-1314 patch (changeset 3467608) introduced it and wired it into 4 of the 5 read paths -- client_posts_in, client_post_pages, client_posts_in_pages, client_post_first_page -- but left client_post() BYTE-IDENTICAL to the vulnerable 1.16.13 version. The advisory's stated impact is 'flipbook page metadata for draft, private and password-protected flipbooks'; the password-protected half of that impact still reproduces in 1.16.19 through wp_ajax_nopriv_fb3d_send_post, measured A/B against the now-guarded sibling. Also send_posts_json's post_status='publish' filter is new in 1.16.19 but does not exclude password-protected posts (they ARE publish), so the inventory still lists them. Same CWE-862, same unauthenticated access, same impact class => incomplete fix of CVE-2026-1314, NOT a new vulnerability. CVE-2025-58226 (CWE-201, <=1.16.16) ruled out: different class (embedded sensitive data in sent output), and its version range closed before 1.16.17.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-1314"
+}

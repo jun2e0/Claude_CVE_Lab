@@ -1,0 +1,57 @@
+{
+  "id": "87ff65ef69dc0e15",
+  "target": "bbp-style-pack",
+  "version": "6.4.7",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "modtools/moderation.php",
+  "line": 269,
+  "code": "wp_redirect( remove_query_arg( array( 'reply_id', 'topic_id', 'action', $this->plugin_slug . '-wp_nonce' ), $_SERVER['REQUEST_URI'] ) );",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "wp_redirect",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modtools/moderation.php\n+++ b/modtools/moderation.php\n@@ -269 +269 @@\n+\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $this, home_url() ) )\n \t\t\twp_redirect( remove_query_arg( array( 'reply_id', 'topic_id', 'action', $this->plugin_slug . '-wp_nonce' ), $_SERVER['REQUEST_URI'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "224a8a0d745659b5618ea1621b6cd9fd382bc6bc02edd6d4ef209918ce4fffc4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:19:36.160028+00:00",
+  "updated_at": "2026-07-28T08:19:36.160042+00:00",
+  "attempts": 1,
+  "history": []
+}

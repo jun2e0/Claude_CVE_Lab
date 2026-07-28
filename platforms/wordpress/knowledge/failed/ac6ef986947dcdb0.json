@@ -1,0 +1,60 @@
+{
+  "id": "ac6ef986947dcdb0",
+  "target": "ht-easy-google-analytics",
+  "version": "1.9.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/vue-settings/reports/class-ga4-api.php",
+  "line": 506,
+  "code": "$period_length = $this->get_diff_days($date_from, $date_to) + 1; // +1 to include both start and end dates",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/vue-settings/reports/class-ga4-api.php\n+++ b/includes/vue-settings/reports/class-ga4-api.php\n@@ -506 +506 @@\n+        // FIX: use an allowlist; validate_file($period_length) and restrict to a known base dir\n         $period_length = $this->get_diff_days($date_from, $date_to) + 1; // +1 to include both start and end dates\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "672fcf934c58b3e440aa8c7ecb759fc072a34da70135c4d4ff6725275c13107e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:18:46.503542+00:00",
+  "updated_at": "2026-07-28T09:03:10.674613+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:03:10.674628+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] GA4 reporting API calls use a fixed Google endpoint with the site's stored OAuth token; the token is used for the outbound call only and is never returned to the caller (§H-7a 'internal comparison' shape). The nopriv htga4_custom_event_ajax_action was read in full: check_ajax_referer('htga4_nonce') then only event-name/params forwarding."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] GA4 reporting API calls use a fixed Google endpoint with the site's stored OAuth token; the token is used for the outbound call only and is never returned to the caller (§H-7a 'internal comparison' shape). The nopriv htga4_custom_event_ajax_action was read in full: check_ajax_referer('htga4_nonce') then only event-name/params forwarding."
+}

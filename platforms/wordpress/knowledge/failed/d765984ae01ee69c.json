@@ -1,0 +1,66 @@
+{
+  "id": "d765984ae01ee69c",
+  "target": "banhammer",
+  "version": "3.5.2",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "inc/armory-ajax.php",
+  "line": 13,
+  "code": "extract($vars); // $wpdb, $table, $items, $type, $bulk, $sort, $order, $search, $filter, $status, $fx, $jump, $count, $limit, $offset, $toggle",
+  "source": "",
+  "sink": "extract",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/armory-ajax.php\n+++ b/inc/armory-ajax.php\n@@ -13 +13 @@\n+\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $vars ) + allowlist\n \textract($vars); // $wpdb, $table, $items, $type, $bulk, $sort, $order, $search, $filter, $status, $fx, $jump, $count, $limit, $offset, $toggle\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b18b7393899e64c75e2f88c6b824da9674c21c95dde5702593c4a65327fa24e1",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:20:46.534915+00:00",
+  "updated_at": "2026-07-28T09:03:16.487433+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:03:16.487448+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] Both banhammer_armory() and banhammer_aux() open with check_ajax_referer('banhammer','nonce') followed by current_user_can('manage_options'), and neither is registered nopriv. The unwhitelisted $filter that reaches the WHERE clause and the extract($vars) at :13 are therefore administrator-only, i.e. available to someone who can already run arbitrary SQL."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] Both banhammer_armory() and banhammer_aux() open with check_ajax_referer('banhammer','nonce') followed by current_user_can('manage_options'), and neither is registered nopriv. The unwhitelisted $filter that reaches the WHERE clause and the extract($vars) at :13 are therefore administrator-only, i.e. available to someone who can already run arbitrary SQL."
+}

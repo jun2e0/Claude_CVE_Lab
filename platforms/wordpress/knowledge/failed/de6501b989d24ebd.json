@@ -1,0 +1,66 @@
+{
+  "id": "de6501b989d24ebd",
+  "target": "google-calendar-events",
+  "version": "4.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/updater.php",
+  "line": 384,
+  "code": "echo '<div style=\"background:#fff;padding:10px;\">' . $response->sections['changelog'] . '</div>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/updater.php\n+++ b/includes/admin/updater.php\n@@ -384 +384 @@\n+\t\t\t// FIX: esc_html( $response )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo '<div style=\"background:#fff;padding:10px;\">' . $response->sections['changelog'] . '</div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abfde55f65eb26bec2e8e12615c4c8117c4b1fe2c2a6f8f9798045692e127643",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:29:07.471165+00:00",
+  "updated_at": "2026-07-28T09:04:03.434963+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:04:03.434977+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] Every simcal_* action in includes/admin/ajax.php is registered wp_ajax_ only (no nopriv) and these are admin screens. The :239 'SSRF' posts to SIMPLE_CALENDAR_STORE_URL / simcal_get_url('home'), which are compile-time constants, not request input. The nopriv calendar endpoint (default-calendar-list.php draw_list_ajax) DOES carry an explicit post_status/current_user_can('read_post') check - read and verified."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] Every simcal_* action in includes/admin/ajax.php is registered wp_ajax_ only (no nopriv) and these are admin screens. The :239 'SSRF' posts to SIMPLE_CALENDAR_STORE_URL / simcal_get_url('home'), which are compile-time constants, not request input. The nopriv calendar endpoint (default-calendar-list.php draw_list_ajax) DOES carry an explicit post_status/current_user_can('read_post') check - read and verified."
+}

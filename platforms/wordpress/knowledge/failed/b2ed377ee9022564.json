@@ -1,0 +1,60 @@
+{
+  "id": "b2ed377ee9022564",
+  "target": "woocommerce-products-filter",
+  "version": "1.4.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "ext/products_messenger/index.php",
+  "line": 339,
+  "code": "$products = $wpdb->get_results( $data['request'] );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/ext/products_messenger/index.php\n+++ b/ext/products_messenger/index.php\n@@ -339 +339 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $products )   /* never interpolate raw */\n $products = $wpdb->get_results( $data['request'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "821f92f6c81ad4fd352c1ed339de1d39a882b8d3281b3b24ac02294961a88572",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T08:23:48.872929+00:00",
+  "updated_at": "2026-07-28T09:03:39.914311+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T09:03:39.914326+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_170815] woof_add_subscr()/woof_remove_subscr() are registered nopriv but die with 403 for anonymous callers (`$user_id = get_current_user_id(); if ($user_id < 1) wp_die('Unauthorized', 403)`), on top of a nonce check. The $wpdb->get_results($data['request']) at :339 executes a string read from server-side storage keyed by user id that was produced by WP_Query, not by the request, and it additionally passes sanitazed_sql_query() (SELECT-only, DML keywords rejected). No attacker-controlled path into the SQL."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_170815] woof_add_subscr()/woof_remove_subscr() are registered nopriv but die with 403 for anonymous callers (`$user_id = get_current_user_id(); if ($user_id < 1) wp_die('Unauthorized', 403)`), on top of a nonce check. The $wpdb->get_results($data['request']) at :339 executes a string read from server-side storage keyed by user id that was produced by WP_Query, not by the request, and it additionally passes sanitazed_sql_query() (SELECT-only, DML keywords rejected). No attacker-controlled path into the SQL."
+}
