@@ -1,0 +1,60 @@
+{
+  "id": "9c1420add2d2cdc4",
+  "target": "wpspeed",
+  "version": "2.6.10",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Core/FileRetriever.php",
+  "line": 106,
+  "code": "$sContents = @file_get_contents($sPath);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/src/Core/FileRetriever.php\n+++ b/src/Core/FileRetriever.php\n@@ -106 +106 @@\n+// FIX: use an allowlist; validate_file($sContents) and restrict to a known base dir\n $sContents = @file_get_contents($sPath);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7af4209b27e60eed507fdd14edc3eddb5321623ac4bc390bb663798ed394cdb5",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T05:20:59.855858+00:00",
+  "updated_at": "2026-07-28T05:31:12.960800+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T05:31:12.961800+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "@file_get_contents(\\$sPath) inside asset combiner utility. \\$sPath comes from Helper::getFilePath(\\$aUrl['url']) in Combiner::cacheContent (:290) where \\$aUrl['url'] is parsed from the site's own HTML link/script tags for asset combining. Not attacker-controlled request path."
+    }
+  ],
+  "manual_review": "@file_get_contents(\\$sPath) inside asset combiner utility. \\$sPath comes from Helper::getFilePath(\\$aUrl['url']) in Combiner::cacheContent (:290) where \\$aUrl['url'] is parsed from the site's own HTML link/script tags for asset combining. Not attacker-controlled request path."
+}

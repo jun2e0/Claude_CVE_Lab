@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gravity-forms-custom-post-types` v3.1.31
 
-- Generated: 2026-07-24 06:43:03Z
+- Generated: 2026-07-28 05:22:25Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e6511758c24d24ef0c4c1d27e589f3853a3666004d1b2113aa6025bf4c58c8a2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

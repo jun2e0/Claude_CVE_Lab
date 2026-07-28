@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `genesis-custom-blocks` v1.7.3
 
-- Generated: 2026-07-23 13:02:53Z
+- Generated: 2026-07-28 05:15:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7ad4ce1081386a5fb6c17d8db42703e8700f2f7c3216748d84e1b85f120d86ab`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

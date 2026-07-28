@@ -1,0 +1,64 @@
+{
+  "id": "b1708ba2e0836b14",
+  "target": "simple-ajax-chat",
+  "version": "20260717",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "simple-ajax-chat.php",
+  "line": 194,
+  "code": "$query = $wpdb->get_results(\"SELECT * FROM \". $table_prefix .\"ajax_chat WHERE id > \". $sac_lastID .\" ORDER BY id DESC\", ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/simple-ajax-chat.php\n+++ b/simple-ajax-chat.php\n@@ -194 +194 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $query )   /* never interpolate raw */\n \t\t\t$query = $wpdb->get_results(\"SELECT * FROM \". $table_prefix .\"ajax_chat WHERE id > \". $sac_lastID .\" ORDER BY id DESC\", ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b4a1c8a8b518ef7274516ac15fbb1cb02482d5274ccb7c0fde87f2febfc7e7a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T05:21:32.459950+00:00",
+  "updated_at": "2026-07-28T05:31:07.940870+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T05:31:07.940870+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$sac_lastID is validated by is_numeric() at :192 before being interpolated into the SQL. is_numeric accepts only numeric literals (integers, floats, scientific notation) — no SQL injection payload passes this check."
+    }
+  ],
+  "manual_review": "$sac_lastID is validated by is_numeric() at :192 before being interpolated into the SQL. is_numeric accepts only numeric literals (integers, floats, scientific notation) — no SQL injection payload passes this check."
+}

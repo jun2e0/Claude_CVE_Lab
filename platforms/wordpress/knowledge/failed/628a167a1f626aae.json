@@ -1,0 +1,66 @@
+{
+  "id": "628a167a1f626aae",
+  "target": "interactive-world-map",
+  "version": "3.5.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "mapslist.php",
+  "line": 74,
+  "code": "<input type=\"hidden\" name=\"map_id\" value=\"<?php echo implode(',', $map_id) ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/mapslist.php\n+++ b/mapslist.php\n@@ -74 +74 @@\n+// FIX: esc_html( $map_id )   /* or esc_attr / wp_kses_post depending on context */\n <input type=\"hidden\" name=\"map_id\" value=\"<?php echo implode(',', $map_id) ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c231436e5618a9e4e9f7be3b9a94923ed467b69d8b67148d3630fcfd8b360a52",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T05:22:51.031829+00:00",
+  "updated_at": "2026-07-28T05:31:01.166285+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T05:31:01.166285+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "<input type='hidden' name='map_id' value='<?php echo implode(',', $map_id) ?>'> — map_id from admin delete confirmation. Admin page + nonce gated."
+    }
+  ],
+  "manual_review": "<input type='hidden' name='map_id' value='<?php echo implode(',', $map_id) ?>'> — map_id from admin delete confirmation. Admin page + nonce gated."
+}

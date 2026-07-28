@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `index-wp-mysql-for-speed` v1.5.7
 
-- Generated: 2026-07-24 08:50:55Z
+- Generated: 2026-07-28 05:21:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dfeee0b61d68b4af97324bc4c977ba6fe313915fb959c8784f44d8829b051844`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
