@@ -18,7 +18,7 @@ except Exception:
 
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_dataflow", "test_bac", "test_versiondiff", "test_precision", "test_authz",
-          "test_triage", "test_kb", "test_cvecheck"]
+          "test_triage", "test_kb", "test_cvecheck", "test_chain_gate"]
 
 
 def main() -> int:

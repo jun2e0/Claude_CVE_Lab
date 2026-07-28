@@ -74,6 +74,20 @@ python scripts/cve_check.py --fetch <slug> <version>    # 그 CVE 의 취약버�
 python scripts/cve_check.py --resolve <finding_id> --verdict new|probably_new|incomplete_fix|duplicate        [--cve CVE-YYYY-NNNNN] [--depth source|search] --evidence "실제로 확인한 것"
 #   ⚠ --verdict new 는 --depth source 를 강제한다 (검색만으로 '신규'를 단정하지 않는다 — R46)
 
+# --- 체이닝 게이트 (사용자 지시 2026-07-28) — 확정건은 이것도 통과해야 라운드가 닫힌다 ---
+# "찾고 끝"이 아니라 "이 프리미티브로 뭘 더 할 수 있나"를 시도하고 결론을 남겼는지 강제한다.
+# coverage_reconcile.py 안에 들어 있어 별도 실행이 필요 없다:
+python scripts/coverage_reconcile.py --slugs-file scripts/_slugs_<ts>.txt
+#   GATE: PASS (UNREAD=0, CVE-DD=0, CHAIN=0)      <- 셋 다 0이어야 닫힌다
+#   GATE: FAIL (..., CHAIN-MISSING=2)             <- 확정건 2개에 체이닝 결론이 없다
+#
+# 기록 위치(둘 중 하나면 통과):
+#   findings/<id>.json  ->  dynamic.escalation_attempted: "무엇을 시도했고 어떻게 됐는지"
+#   findings/<id>.json  ->  verification[].method 에 'escalation' 또는 'chain' 포함
+# ⚠ "안 올랐다"도 유효한 결론이다 — 게이트는 '시도하고 적었는가'만 본다, '올랐는가'가 아니라.
+# ⚠ CHAIN_GATE_SINCE(2026-07-28) 이전 확정건은 면제(소급하면 게이트가 무의미해진다).
+python scripts/tests/test_chain_gate.py   # 회귀 — '반드시 막아야 하는' 3케이스 포함
+
 # --- n-day 버전 diff (engine 5) ---
 # 최신 vs 직전 버전 diff로 '조용한' 보안패치(인가가드/정제 추가, 위험 sink 제거) 탐지
 python scripts/version_diff.py wordpress-seo

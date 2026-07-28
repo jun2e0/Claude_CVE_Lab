@@ -37,6 +37,57 @@ MANUAL_ENGINES = {
     "engine1-manual+reachability",
 }
 
+# ── 체이닝 게이트 (사용자 지시 2026-07-28: "항상 체이닝을 통해 더 심각한 취약점으로
+#    이어질 수 있는지 확인해 달라") ────────────────────────────────────────────────
+#
+# 왜 게이트인가: 나는 이 라운드에서 확정 3건에 대해 건별 에스컬레이션은 했지만
+# 프로토콜 §I-2(프리미티브를 read 지점으로 추적)를 최고가치 건(paytpv)에 적용하지 않았다.
+# 사용자가 물어서야 돌렸고, 돌리니 A:N→A:L 로 점수가 바뀌고 "주문 1건"이 "전 고객"이 됐다.
+# 즉 체이닝은 **하면 좋은 것이 아니라 안 하면 임팩트를 틀리게 적는 것**이다.
+# 산문 규칙은 세션이 바뀌면 사라지므로 CVE 실사와 똑같이 기계로 강제한다.
+#
+# 기계가 강제하는 건 "체이닝을 시도하고 결론을 적었는가"이지 "결론이 옳은가"가 아니다.
+# **"안 올랐다"도 유효한 결론이다** — 무엇을 시도해서 왜 안 됐는지만 적혀 있으면 통과다.
+CHAIN_GATE_SINCE = "2026-07-28"   # 이 날짜 이후 확정건부터 적용(소급 안 함 — 과거 382건은 기록이 없다)
+CHAIN_METHOD_HINTS = ("escalation", "chain")
+
+
+def _confirmed_at(entry: dict) -> str:
+    """이 레코드가 '확정'된 시점. history 의 confirmed 항목 우선, 없으면 updated_at."""
+    for h in entry.get("history", []):
+        if (h.get("verdict") or "").lower() == "confirmed" and h.get("at"):
+            return str(h["at"])
+    return str(entry.get("updated_at") or "")
+
+
+def _has_chain_record(entry: dict) -> bool:
+    """체이닝/에스컬레이션을 시도하고 결론을 남겼나."""
+    dyn = entry.get("dynamic") or {}
+    if str(dyn.get("escalation_attempted") or "").strip():
+        return True
+    for v in entry.get("verification", []):
+        m = (v.get("method") or "").lower()
+        if any(h in m for h in CHAIN_METHOD_HINTS):
+            return True
+    return False
+
+
+def _chain_gate(confirmed: list[dict]) -> tuple[list[dict], int]:
+    """(막아야 할 확정건, 컷오버 이전이라 면제된 건수).
+
+    이미 reconcile() 이 로드해 둔 확정건 리스트를 받는다 — KB 를 두 번 스캔하면
+    라운드마다 수십 초가 더 든다(샤드 1.3만 개).
+    """
+    todo, grandfathered = [], 0
+    for e in confirmed:
+        if _has_chain_record(e):
+            continue
+        if _confirmed_at(e) < CHAIN_GATE_SINCE:
+            grandfathered += 1
+            continue
+        todo.append(e)
+    return todo, grandfathered
+
 
 def _has_manual_touch(entry: dict) -> bool:
     """이 레코드에 수동 리뷰/동적확정 흔적이 있나."""
@@ -81,6 +132,7 @@ def reconcile(slugs: list[str]) -> int:
     total_spotcheck = 0
     rows = []
     unread_detail = []
+    all_confirmed = []          # 체이닝 게이트가 재사용한다 (KB 재스캔 방지)
 
     for slug in slugs:
         prior = kb.prior_for_plugin(slug)  # findings/ + failed/ for this target
@@ -99,6 +151,7 @@ def reconcile(slugs: list[str]) -> int:
         # auto-FP 중 authz/dataflow 단독(스팟체크 권고 대상)
         spotcheck = [e for e in auto_fp if _is_authz_or_dataflow_single(e)]
 
+        all_confirmed.extend(confirmed)
         total_open += len(open_cands)
         total_unread += len(unread)
         total_confirmed += len(confirmed)
@@ -151,10 +204,29 @@ def reconcile(slugs: list[str]) -> int:
     elif total_confirmed:
         print(f"\n(CVE 실사) 확정 {total_confirmed}건 전부 결론 기록됨.")
 
-    ok = total_unread == 0 and not cve_todo
+    # ---- 체이닝 게이트 (확정건 전용) ----
+    chain_todo, grandfathered = _chain_gate(all_confirmed)
+    if chain_todo:
+        print(f"\n### 체이닝 패스 미기록 {len(chain_todo)}건 — 확정건은 "
+              f"'이 프리미티브로 뭘 더 할 수 있나'를 시도하고 결론을 남겨야 닫힌다 ###")
+        for e in chain_todo:
+            print(f"  {e.get('id')}  {e.get('target')} {e.get('version')}  "
+                  f"{e.get('file')}:{e.get('line')}  [{e.get('vuln_class')}]")
+        print("  >>> 프로토콜 §I-1 다섯 단계 + §I-2b(순차 ID면 N명 심고 전수 워크)")
+        print("  >>> 결론을 KB 에 남긴다: dynamic.escalation_attempted, 또는")
+        print("      verification[].method 에 'escalation'/'chain' 을 포함한 항목")
+        print("  >>> \"안 올랐다\"도 유효한 결론이다 — 무엇을 시도해서 왜 안 됐는지 적으면 통과한다")
+    elif total_confirmed:
+        print(f"(체이닝) 확정 {total_confirmed}건 전부 시도·결론 기록됨.")
+    if grandfathered:
+        print(f"(체이닝) 컷오버({CHAIN_GATE_SINCE}) 이전 확정 {grandfathered}건은 면제 — "
+              f"소급 적용하지 않는다.")
+
+    ok = total_unread == 0 and not cve_todo and not chain_todo
     parts = []
     parts.append("UNREAD=0" if total_unread == 0 else f"UNREAD={total_unread}")
     parts.append("CVE-DD=0" if not cve_todo else f"CVE-DD-MISSING={len(cve_todo)}")
+    parts.append("CHAIN=0" if not chain_todo else f"CHAIN-MISSING={len(chain_todo)}")
     print("\nGATE:", ("PASS (" if ok else "FAIL (") + ", ".join(parts) + ")")
     return 0 if ok else 1
 
