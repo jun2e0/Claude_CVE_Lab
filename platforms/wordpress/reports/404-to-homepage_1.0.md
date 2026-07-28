@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `404-to-homepage` v1.0
 
-- Generated: 2026-07-27 06:55:21Z
+- Generated: 2026-07-28 12:37:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `05885eff90e419dfbeb5ead74100777f1de2132ae85e25c7905b5388eaedd728`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
