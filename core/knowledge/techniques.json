@@ -1,366 +1,398 @@
 {
-  "schema_version": "1.0",
-  "description": "Reusable attack/bypass techniques by vulnerability class.",
-  "entries": [
-    {
-      "name": "ssrf-via-nonce-gated-url-proxy",
-      "vuln_class": "ssrf",
-      "pattern": "Plugin exposes a URL proxy: $_GET[url] -> wp_remote_get() -> echo body. Gated only by wp_verify_nonce, no capability check, no wp_http_validate_url/wp_safe_remote_get, no host allowlist.",
-      "why_engines_miss": "Source enters via a function parameter (get_proxy_data($_GET[href])) so file-local/regex taint flags the echo (XSS) at the call site, not the wp_remote_get sink one method away. Manual review reveals the SSRF is the primary issue.",
-      "detection_hint": "Flag wp_remote_get/wp_safe_remote_get/curl where the URL arg derives from a request param OR a function param named url/href/src, and wp_http_validate_url is absent.",
-      "example": "lastudio-element-kit 1.6.2 includes/modules/screenshots/module.php"
-    },
-    {
-      "name": "engine4-broken-access-control-audit",
-      "vuln_class": "broken_access_control",
-      "pattern": "Enumerate entry points by auth posture (wp_ajax_nopriv_*, register_ajax_action(...,false), permission_callback=>__return_true / permission_callback(){return true;}, admin_post_nopriv_*). Resolve handler body; if it performs a SENSITIVE read (get_post_meta/print_element/->widget_callback/_elementor_data/WP_Query) or write (update_option/update_post_meta/wp_insert_post/set_role...) with NO guard (current_user_can/nonce/post_password_required/is_user_logged_in) -> broken access control.",
-      "why_taint_misses": "Taint scanners find input->dangerous-sink. Access-control bugs are the ABSENCE of a required check across the entry-registration + handler; there is no dangerous sink and no tainted flow, so engines 1-2 are blind. Implemented as engine 4 (rt/authz.py).",
-      "detection_hint": "Flag unauth/low-priv-reachable handlers that touch post content/meta or write state but contain no authorization guard.",
-      "example": "lastudio-element-kit 1.6.2: ajax_get_elementor_widget (register_ajax_action elementor_widget protected=false) -> widget_callback renders any published post widget with no post_password_required() -> unauth password-protection bypass (CONFIRMED)."
-    },
-    {
-      "name": "unauth-ajax-password-protection-bypass",
-      "vuln_class": "broken_access_control",
-      "pattern": "An unauthenticated AJAX/REST endpoint renders/returns post content or _elementor_data by post ID, checking only post_status===publish. Password-protected posts stay status=publish, so post_password_required() must be checked; if absent, protected content leaks unauthenticated.",
-      "detection_hint": "Any renderer that reads _elementor_data / calls print_element / get_builder_content_for_display by arbitrary post id, reachable unauth, without post_password_required().",
-      "example": "lastudio-element-kit 1.6.2 template-helper.php widget_callback (line ~487)."
-    },
-    {
-      "name": "object-injection-fp-server-reserialized-db-column",
-      "vuln_class": "deserialize",
-      "pattern": "unserialize($row->col) on a DB column that the plugin itself only ever writes via serialize(server_array). Taint engines flag it (unserialize=sink, arg=variable) but it is NOT object injection: serialize() stores user strings as length-prefixed s:LEN:\"...\", so unserialize returns strings, not attacker objects.",
-      "verify": "Trace ALL writes to the column. Exploitable ONLY if (a) unserialize() runs on raw request input (unserialize($_POST/_GET/_REQUEST)), or (b) the column is ever written with un-re-serialized user input. If every write is serialize(server-built array), it is a false positive.",
-      "example": "appointment-booking-calendar 1.4.04 cpabc_apps_go.inc.php:819 (buffered_date) -> FP."
-    },
-    {
-      "name": "authz-engine-fp-cross-file-handler",
-      "vuln_class": "broken_access_control",
-      "pattern": "AJAX/REST handler registered in one file but DEFINED in another (e.g. includes/ file). Guard (nonce/capability) lives in the handler body in the other file.",
-      "fix": "Engine 4 now builds a plugin-wide function map so cross-file handlers resolve and their guards are seen. Example FP fixed: cryptocurrency-widgets-for-elementor ccew_getData."
-    },
-    {
-      "name": "authz-engine-fp-guard-via-helper",
-      "vuln_class": "broken_access_control",
-      "pattern": "Handler calls a shared helper (verify_and_get_params()/verify()/check_permission()) that performs check_ajax_referer+current_user_can, instead of inlining the guard.",
-      "fix": "Engine 4 now resolves $this->method() callees 1 level deep and treats the handler as guarded if any callee contains a guard. FPs fixed: media-library-tools, booking-and-rental-manager."
-    },
-    {
-      "name": "authz-engine-fp-commented-registration",
-      "vuln_class": "broken_access_control",
-      "pattern": "add_action(wp_ajax_nopriv_X, handler) inside a /* */ block (or after //) — dead code the devs disabled.",
-      "fix": "Engine 4 now strips PHP comments (preserving line count) before matching entry points. Example FP fixed: sunshine-photo-cart paypal approve (commented out)."
-    },
-    {
-      "name": "sqli-fp-magic-quotes-quoted-context",
-      "vuln_class": "sqli",
-      "pattern": "$_GET/$_POST value, only sanitize_text_field()'d (quotes preserved), interpolated into a QUOTED SQL string literal (LIKE '%..%') WITHOUT wp_unslash(). Taint engines flag SQLi.",
-      "verify": "WP wp_magic_quotes() auto-addslashes $_GET every request. Without wp_unslash(), the quote stays escaped inside the string literal and cannot break out -> NOT exploitable in default utf8mb4 WP. Confirm dynamically (single-quote error / SLEEP time / boolean diff). Exploitable IF wp_unslash() applied first, numeric/unquoted context, or vulnerable multibyte charset (GBK).",
-      "example": "widget-detector-elementor 1.3.0 Wde_used_images.php:42 -> dynamically NOT injectable (admin-only, magic-quotes-protected)."
-    },
-    {
-      "name": "xss-request-uri-browser-encoding-limited",
-      "vuln_class": "xss",
-      "pattern": "$_SERVER['REQUEST_URI'] (or SERVER_NAME/QUERY_STRING) echoed unescaped into HTML. Taint/semgrep flag reflected XSS.",
-      "verify": "Server-side reflection is real (send raw \"<> via curl/http.client -> unescaped). BUT modern browsers percent-encode \"<> in the URL on navigation, so a victim-clicked link delivers %22%3E%3C... (inert). Practically exploitable only via non-browser clients / proxies that pass raw chars, or if the reflected value comes from a header a browser doesn't encode. Confirm both raw AND encoded delivery before rating severity.",
-      "example": "share-this-image 2.16 sharer.php:120-122 -> raw reflects, browser-encoded does not fire -> low severity."
-    },
-    {
-      "name": "object-injection-fp-magic-quotes-no-unslash",
-      "vuln_class": "deserialize",
-      "pattern": "maybe_unserialize($_POST/$_GET[x]) on raw request input WITHOUT wp_unslash().",
-      "verify": "A serialized OBJECT contains double-quotes (O:len:\"Class\"). WP magic-quotes addslashes()es $_POST/$_GET, turning them into \\\" which makes unserialize() FAIL. Verified in-container: unserialize(raw)->object, unserialize(addslashes(raw))->false. So object injection is blocked UNLESS the code wp_unslash()es first (then it IS exploitable). Always check for wp_unslash before the sink.",
-      "example": "share-button 5.x class-collections.php:281 -> magic-quotes-blocked (no wp_unslash) -> FP."
-    },
-    {
-      "name": "object-injection-fp-maybe-unserialize-get-option",
-      "vuln_class": "deserialize",
-      "pattern": "maybe_unserialize(get_option(...)) or maybe_unserialize(get_post_meta(...)) — semgrep/taint flag unserialize on a variable.",
-      "verify": "Input is a WP option/meta value that WP itself stores serialized and auto-unserializes; the attacker does not control the raw serialized bytes unless they can write that option/meta (usually admin). Not object injection. Confirm the source is a WP-managed store, not raw request input.",
-      "example": "woocommerce-multilingual class-wcml-payment-method-filter.php:33 -> FP (WC gateway settings option)."
-    },
-    {
-      "name": "ssrf-fp-fixed-host-api-integration",
-      "vuln_class": "ssrf",
-      "pattern": "wp_remote_get/post($url) where $url is a hardcoded vendor endpoint or class constant, with request data merged only into query/body params.",
-      "verify": "Check the URL HOST. If host is fixed and user input only reaches path/query/body, it is NOT SSRF (no host redirect). Real SSRF needs attacker control of the host/scheme. Common FP: feedback forms, license/update checks, captcha verify, newsletter submit, plugin installers.",
-      "example": "24 plugins in this corpus (dwbooster/cloudflare/postmansmtp/... feedback+captcha+update endpoints) -> all FP."
-    },
-    {
-      "name": "xss-fp-and-tp-cookie-echo-add_query_arg-jsstring",
-      "vuln_class": "xss",
-      "pattern": "$_COOKIE[x] (or request value) passed to add_query_arg('k', value, home_url(...)) then echoed unescaped into `var u = \"<?php echo $uri ?>\";` inside a <script> block, or into data-url=\"...\". add_query_arg does NOT HTML/URL-encode the value.",
-      "breakout": "Inside <script>, you do NOT need a quote to break the JS string: `</script><script>PAYLOAD</script>` closes the plugin's script and opens a new executing one. WP magic-quotes addslashes only escapes \"'\\ and NUL - it does NOT touch <>/ - so a QUOTE-FREE JS payload (e.g. window.x=document.domain, or String.fromCharCode / <script src=//host/x> with unquoted attr) survives intact and executes. In a data-url=\"...\" HTML attribute, `\">` still breaks out because HTML attributes treat the magic-quotes backslash as a literal char and the \" still closes the attr.",
-      "severity_gate": "CRITICAL for honest rating: identify how the injected value reaches the VICTIM. If the channel is a cookie/option/meta that the server never sets from request input, it is self-XSS (low) unless chained with cookie-injection/fixation/subdomain. If the same sink is fed by $_GET/$_POST reflected in the initial response, it is a real reflected XSS (higher). Test both the sink (does it execute?) AND the delivery (can an attacker plant the value in a victim?).",
-      "example": "products-compare-for-woocommerce 1.x main.php:458/471 -> cookie-fed <script> XSS, confirmed EXECUTING unauth in-browser but delivery=cookie(JS-set) -> low practical severity."
-    },
-    {
-      "name": "file-upload-fp-wp_check_filetype-extension-whitelist",
-      "vuln_class": "file_upload",
-      "pattern": "Unauth/frontend file upload (wp_ajax_nopriv upload handler) flagged as file_upload/RCE.",
-      "verify": "Follow to the actual save. If the handler runs sanitize_file_name() then wp_check_filetype(basename, $allowedMimes) with an EXPLICIT image/media whitelist and dies on empty ext/type, then .php (and any non-whitelisted ext) is rejected => no webshell/RCE. getimagesize() gates image types too. Only a real vuln if the whitelist is missing, includes executable exts, or the file is saved to a path where the last extension isn't what executes. Double-ext shell.php.jpg saves as .jpg (inert).",
-      "example": "contest-gallery 30.0.6 functions/general/sanitize/cg-sanitize-files.php:234-259 -> upload hardened, FP."
-    },
-    {
-      "name": "otp-login-bypass-review-checklist",
-      "vuln_class": "broken_access_control",
-      "pattern": "SMS/OTP login plugin: unauth handler validates an OTP then wp_set_auth_cookie(user_by_phone). Account-takeover surface.",
-      "verify": "Check: (a) OTP length + RNG (4-digit/rand() is weak but usually rate-limited); (b) WHERE is the OTP+phone stored and is it attacker-readable/settable (cookie/transient/option key)? global-option-keyed-by-IP is spoofable via X-Forwarded-For; (c) is the incorrect-counter in the SAME bucket as the OTP (then IP rotation loses the OTP => no brute force) or separate (then rotate to reset)? (d) any independent setter of verified=true or phone_no decoupled from OTP generation? (e) loose == vs strict === on the OTP compare. Confirmed takeover needs a way to know/guess the OTP within the limit OR to set verified without it.",
-      "example": "mobile-login-woocommerce 2.7.2 -> weaknesses (spoofable-IP bucket, 4-digit rand OTP) but OTP & counter share the IP bucket => no clean bypass. needs-review, not confirmed."
-    },
-    {
-      "name": "sqli-fp-upstream-boundary-quote-entity-encoding",
-      "vuln_class": "sqli",
-      "pattern": "Raw $_POST/$_GET concatenated into quoted SQL in a deep processing file (taint/semgrep flag SQLi), but a shared FORM-BOUNDARY handler earlier in the request already transformed every input.",
-      "verify": "Trace the request from its entry (shortcode/handler) to the sink. Look for an upstream loop over $_POST that (a) converts quotes to HTML entities (str_replace(\"'\\\",'\\\"' -> &apos;/&quot;)), (b) applies mysqli_real_escape_string/esc_sql, or (c) whitelists specific fields (e.g. email via preg_replace('/[^a-z0-9_@.-]/','')). If quotes can't reach the sink as literal ', the concat is safe. Distinguish paths: the SAME plugin may unslash/skip-encoding on an ADMIN/AJAX router (index.php) that is separately gated by md5(DB_PASSWORD/AUTH_KEY) secret keys or current_user_can.",
-      "example": "contact-manager 9.1.1: processing.php:5 & add-message.php:28 look like unauth SQLi but forms.php:46 kleor_quotes_entities + :60 kleor_format_email_address whitelist neutralize them; the stripslashes path in index.php is secret-key gated. All FP."
-    },
-    {
-      "name": "sqli-tp-sanitize_text_field-wp_unslash-into-quoted-sql",
-      "vuln_class": "sqli",
-      "pattern": "$var = sanitize_text_field(wp_unslash($_POST/$_GET[x])) then interpolated into a quoted SQL string (\"... '$var' ...\") passed to $wpdb->query/get_col/get_var WITHOUT prepare.",
-      "why_real": "This is a TRUE POSITIVE class (opposite of the magic-quotes FP): wp_unslash() removes the slashes WP added, and sanitize_text_field() does NOT escape quotes -> the raw ' reaches the quoted SQL and breaks out. Confirm with a time-based payload (' AND SLEEP(n)-- -). Contrast with sqli-fp-magic-quotes-quoted-context where NO wp_unslash is applied (then the slash stays and it's safe).",
-      "detection_hint": "Flag sanitize_text_field/sanitize_textarea_field(wp_unslash(...)) (or plain wp_unslash) whose result lands in a $wpdb string query. The presence of wp_unslash is the tell that magic-quotes protection was removed.",
-      "reachability": "Watch for handlers gated only by a nonce (check_ajax_referer/wp_verify_nonce) with NO capability check: for logged-out users the nonce is a public CSRF token rendered on the shortcode/widget page and identical for all anon users, so the endpoint is effectively unauthenticated. Also check how the handler is registered (custom action param like mipl_action=... gating an init hook).",
-      "example": "mipl-stockist-store-locator 1.3.4 mipl_get_stores_html (class-mipl-stockist-stores.php:318-320,352) -> CONFIRMED unauth time-based blind SQLi via mipl_sl_distance/latitude/longitude."
-    },
-    {
-      "name": "bac-authz-keyed-on-post-status-not-capability",
-      "vuln_class": "broken_access_control",
-      "pattern": "A block/shortcode render callback (or endpoint) that exposes sensitive data (form submissions, private/members content, tokens) decides authorization by POST STATUS or a design-intent flag ('publish' == public) instead of the acting user's capability. A capability check may exist but is gated to a narrow branch (draft/preview / non-published). Any low-privileged role that can PUBLISH posts (Author) can then trigger the 'make it public' path that only an admin should be able to choose.",
-      "why_engines_miss": "No tainted input->dangerous-sink, so taint engines (1/2) are blind. Engine 4 hunts for MISSING guards on unauth/low-priv handlers, but here a guard EXISTS — it just has the wrong CONDITION (post_status!=publish), so the handler looks guarded. The bug is the guard's predicate leaving the author-publish branch un-checked, which needs reading the branch logic, not just presence/absence of a guard.",
-      "detection_hint": "When a renderer/endpoint exposes private data and its capability check is wrapped in `if ($post->post_status !== 'publish')` / draft / preview, ask: can a low-priv author reach the UN-gated (published) branch by simply publishing a post with this block/shortcode? Treat any 'publicly display private data' toggle reachable via author-can-publish as broken access control. Also flag authorization decided by content state (post_status/visibility) rather than by current_user_can.",
-      "example": "ninja-forms 3.14.8 blocks/bootstrap.php:59-77 submissions-table render_callback -> Author publishes a post with the block -> unauthenticated visitors get a form-scoped token and read stored submissions (CVE-2026-65050, CWE-862)."
-    },
-    {
-      "name": "idor-unvalidated-object-id-in-request",
-      "vuln_class": "idor",
-      "pattern": "An AUTHENTICATED handler (AJAX / admin-post / export-download / REST) performs a per-object READ or WRITE using an object id taken straight from the request (form_id, activity_id, order_id, post_id, user_id, key), with NO check that the current user owns or may access that object. The only gate is usually login (+ a nonce), which any Subscriber has. Result: cross-user data disclosure (download other users' submissions/PII, read private records) or cross-user state change (alter others' records).",
-      "why_engines_miss": "There is no tainted-input -> dangerous-sink flow (the read/write DB calls are legitimate), so taint engines (1/2) are blind. Engine 4 catches missing guards, but a login/nonce gate LOOKS like a guard, so an IDOR (guard present but NOT object-scoped) slips past presence/absence checks. Detecting it requires reading whether the handler compares the object's owner to current_user (or checks a per-object capability), not just whether some guard exists.",
-      "detection_hint": "For any authenticated handler that reads/writes by an id pulled from $_POST/$_GET/$_REQUEST/filter_input, ask: is there an OWNERSHIP or per-object capability check on that id? If the only gate is login+nonce and the id is trusted, it is IDOR. Prime suspects: export/download/view/update/delete handlers taking form_id/order_id/activity_id/booking_id/key.",
-      "example": "READ: ninja-forms-excel-export 3.3.6 spreadsheet_export_form_id -> Subscriber downloads any form's stored submissions/PII as XLSX (CVE-2026-15159, CWE-639). WRITE: buddypress-media 4.7.11 rtm_change_activity_privacy -> Subscriber changes ANY activity's privacy by activity_id with no ownership check (CWE-639, dynamically confirmed in lab)."
-    },
-    {
-      "name": "multisite-site-scoped-cap-for-network-action",
-      "vuln_class": "broken_access_control",
-      "pattern": "On WordPress Multisite a handler performs a NETWORK-WIDE effect (delete/migrate all sites' data, drop shared tables, write a network option, loop get_sites/switch_to_blog) but its authorization is a SITE-SCOPED current_user_can. A subsite Administrator legitimately holds that per-site capability and can therefore trigger the network-wide action. Unsafe multisite defaults amplify the blast radius.",
-      "why_engines_miss": "The guard EXISTS (current_user_can), so presence/absence audits pass; the defect is a SCOPE mismatch — a site-level capability authorizing a network-level effect. Requires understanding multisite capability scoping and the action's blast radius, not just guard presence.",
-      "detection_hint": "On multisite-aware plugins, flag handlers whose effect spans all sites (get_sites/switch_to_blog loops, network option writes, shared-table drops, 'migration' routines) but whose guard is a per-site current_user_can rather than is_super_admin()/manage_network. Ask: what is the blast radius vs the scope of the checked capability?",
-      "example": "ninja-forms 3.14.8 (Multisite): a subsite Administrator triggers network-wide deletion of ALL Ninja Forms data via a site-scoped capability check + unsafe migration defaults (CVE-2026-65049, CWE-862)."
-    },
-    {
-      "name": "predictable-or-public-value-used-as-security-token",
-      "vuln_class": "auth_bypass",
-      "pattern": "A security-critical token (password-reset token, email/verify token, workflow token) is set to a PREDICTABLE or PUBLICLY-VISIBLE value instead of a secret random one — e.g. the reset token IS the session id ('sid')/user id/email/timestamp/sequential id, rendered in the page or URL. Anyone who can observe or guess the value completes the protected step -> account takeover / privilege escalation.",
-      "why_engines_miss": "No injection sink; it is a logic/crypto flaw in token GENERATION or COMPARISON (non-secret source, guessable value, loose == compare). Needs tracing where the token value originates and whether an attacker can see or brute-force it — invisible to taint and to guard-presence audits.",
-      "detection_hint": "Trace every security token to its SOURCE. Red flags: reset/verify token == session id / user id / email / timestamp / sequential id; token stored in a client-visible place (URL, hidden field, cookie the server also trusts); loose == compare; short OTP with no rate limit + plaintext storage. A token must be secret, random, single-use, and rate-limited.",
-      "example": "easy-form-builder 4.0.11: password recovery uses the publicly-visible 'sid' as the reset token (wp_emsfb_temp_links) -> unauthenticated privesc to Administrator (CVE-2026-13439, CWE-640). (Related OTP-brute variant: social-login 1.4.1 CVE-2026-13142 -> see otp-login-bypass-review-checklist.)"
-    },
-    {
-      "name": "oauth-bearer-token-not-bound-to-identity",
-      "vuln_class": "auth_bypass",
-      "pattern": "An integration (OAuth / API / MCP / SSO) accepts a bearer/access token as an authenticated session but does NOT bind the token to a specific WordPress user or privilege level -- any valid token is treated as a fixed high-priv identity (often admin). An attacker who obtains ANY valid token (e.g. by completing a public OAuth flow, or reusing a token minted for a low-priv purpose) acts with that privilege.",
-      "why_engines_miss": "The token IS validated so the endpoint looks authenticated and guard-presence audits pass; the defect is the MISSING binding token->specific-user/role. Detecting it means tracing what identity/capabilities a validated token resolves to, not whether a check exists.",
-      "detection_hint": "For any bearer/OAuth/API-token/MCP auth, check: does the token map to a SPECIFIC user id and THEIR capabilities, or does 'any valid token' grant a fixed (admin) identity? Flag 'accept any valid token as admin', tokens not scoped to a user, and public OAuth/SSO flows that yield privileged sessions.",
-      "example": "ai-copilot 1.5.4: OAuth access tokens not bound to a WP user; any valid token accepted as an administrator session -> unauth completes the public OAuth flow and executes privileged MCP tools as admin (CVE-2026-9810, CWE-287)."
-    },
-    {
-      "name": "self-assigned-role-or-tier-from-registration-input",
-      "vuln_class": "privilege_escalation",
-      "pattern": "A public registration/profile handler assigns a user ROLE or membership TIER from a request parameter WITHOUT validating it against an allowlist of form-permitted values. The attacker submits an arbitrary or high-privilege role/tier and self-escalates.",
-      "why_engines_miss": "No dangerous sink; a user-controlled value (role/tier/plan/level/user_type) flows to wp_insert_user(['role'=>..])/set_role/add_role/update_user_meta with no allowlist check. Requires recognizing that a request param determines the assigned privilege.",
-      "detection_hint": "On registration/profile-update handlers, flag any request param named role/tier/membership/level/plan/user_type that reaches set_role/add_role/wp_insert_user(role=)/update_user_meta without being validated against the form's allowed set. 'User picks their own role/tier.'",
-      "example": "user-registration 5.2.3: public registration does not validate the submitted membership tier against the form's allowed tiers before assigning that tier's role -> unauth registers into an arbitrary privileged tier (CVE-2026-11961, CWE-269)."
-    },
-    {
-      "name": "arbitrary-option-update-via-unvalidated-settings-endpoint",
-      "vuln_class": "privilege_escalation",
-      "pattern": "A settings/save endpoint (REST/AJAX) calls update_option()/update_site_option()/update_user_meta() with an option NAME and/or a bulk settings array taken from the request WITHOUT allowlisting which keys may be written (and often with a weak/absent capability check). An attacker writes a security-critical option -- default_role, users_can_register, wp_user_roles, admin_email, siteurl, active_plugins -- to escalate privilege or take over the site.",
-      "why_engines_miss": "update_option is a legitimate call so taint sees no dangerous sink; engine4 may see SOME guard and pass it. The defect is the missing ALLOWLIST on the option key/value (attacker controls WHICH option) combined with insufficient capability. Requires recognizing the blast radius of an arbitrary option write.",
-      "detection_hint": "Flag settings/save endpoints where the option NAME or a bulk settings array originates from the request and reaches update_option/update_site_option without an allowlist, especially if reachable by low-priv/unauth. Then ask which security options become writable (default_role, users_can_register, user_roles, admin_email, siteurl). Arbitrary option write == site takeover.",
-      "example": "wpfunnels 3.12.8: update_settings() REST callback fails to validate the settings written -> arbitrary option update -> privilege escalation (CVE-2026-15103, CWE-269)."
-    },
-    {
-      "name": "trust-client-supplied-identity-header-fail-open",
-      "vuln_class": "auth_bypass",
-      "pattern": "An authentication integration (SSO / reverse-proxy / header-identity mode: Shibboleth, X-Remote-User, X-Forwarded-User, mail/eppn/uid headers) trusts a CLIENT-SUPPLIED HTTP header as the authenticated identity, and/or FAILS OPEN when a required anti-spoofing key/shared secret is missing or misconfigured -- treating any request that carries identity headers as an authenticated session. An attacker sends the header directly and is logged in as any user.",
-      "why_engines_miss": "An auth check exists, but it trusts spoofable input (a request header) and/or the misconfiguration path fails OPEN instead of closed. Detecting it needs trust-boundary reasoning (HTTP headers are attacker-controlled unless a trusted proxy strips/sets them) and spotting fail-open defaults, not sink/guard presence.",
-      "detection_hint": "Flag any auth path that derives identity from $_SERVER['HTTP_*']/getallheaders() (X-Remote-User, X-Forwarded-User, mail, eppn, uid) to establish a session. Verify (a) the header is trusted ONLY when a shared secret / anti-spoofing key is present, and (b) the code FAILS CLOSED (denies) when that key is absent/misconfigured. Also flag IP/identity from X-Forwarded-For used for auth decisions.",
-      "example": "shibboleth 2.5.4: HTTP header identity mode enabled without an anti-spoofing key does not fail closed -> any request carrying identity headers is treated as authenticated (CVE-2026-12281, CWE-287)."
-    },
-    {
-      "name": "sqli-order-by-column-injection-not-parameterizable",
-      "vuln_class": "sqli",
-      "pattern": "A request parameter naming a SORT COLUMN or DIRECTION (orderby, order_by, sort, sort_field, order, dir, column) is interpolated into the ORDER BY clause / a column position of a SQL query. $wpdb->prepare()'s %s/%d CANNOT parameterize a column name or ASC/DESC, so developers interpolate it raw -> SQLi. Commonly on list/search/export/admin-table endpoints, sometimes low/no auth.",
-      "why_engines_miss": "prepare() is often present elsewhere in the query so it 'looks parameterized', but the orderby/column slot is raw -- a place prepare fundamentally cannot cover. Requires spotting that a column/direction (not a value) comes from input.",
-      "detection_hint": "Flag any orderby/order_by/sort/sort_field/order/dir/column request param reaching ORDER BY or a column/table-name slot without an ALLOWLIST of permitted columns + a fixed ASC/DESC map. The only safe fix is allowlisting; prepare does not help. Confirm with time-based (SLEEP) or boolean/UNION.",
-      "example": "seo-booster 7.3.1 sort_field (CVE-2026-15458) & orderby (CVE-2026-15445); dc-woocommerce-multi-vendor 5.0.9 order_by (CVE-2026-12941) -- all ORDER BY column injection."
-    },
-    {
-      "name": "wp-query-arg-sqli-untrusted-param",
-      "vuln_class": "sqli",
-      "pattern": "A plugin/theme passes UNTRUSTED request input into a WP_Query / get_posts / WP_User_Query argument that core builds into SQL assuming it was pre-sanitized -- notably author__not_in / author__in / post__in / post__not_in / post_parent__in (expected to be arrays of ints) or a raw orderby / meta_query key. A crafted string in place of the int-array injects SQL.",
-      "why_engines_miss": "The sink is WP_Query (a normal high-level API), not a $wpdb string, so $wpdb-focused taint/semgrep miss it. The bug is handing raw request input to an arg core assumes is a sanitized int array.",
-      "detection_hint": "Flag WP_Query/get_posts/WP_User_Query calls whose author__not_in/author__in/post__in/post__not_in/post_parent__in/orderby/meta_query args derive from request input without absint / array_map('intval') / allowlist. Core hardened author__not_in in 6.8.6/6.9.5/7.0.2 but plugins passing raw input remain the trigger.",
-      "example": "WordPress core 6.8.x<6.8.6: author__not_in of WP_Query not properly sanitised -> SQLi when a plugin/theme passes untrusted input (CVE-2026-60137, CWE-89)."
-    },
-    {
-      "name": "file-upload-tp-missing-extension-mime-allowlist",
-      "vuln_class": "file_upload",
-      "pattern": "An upload handler saves a request-supplied file WITHOUT an extension/MIME ALLOWLIST (no wp_check_filetype_and_ext against an image/media whitelist; a blocklist that misses .phtml/.php5/.pht/.phar; or the save path lets the attacker choose the final extension). Result: webshell / arbitrary PHP upload -> RCE. Frequently reachable unauth (wp_ajax_nopriv upload) or by low-priv.",
-      "why_engines_miss": "Inverse of file-upload-fp-wp_check_filetype-extension-whitelist. TRUE positive when there is NO allowlist, a blocklist-only check, an attacker-chosen final extension, or double-extension not neutralized. Requires following to the ACTUAL save and the executable path, not just seeing an upload call.",
-      "detection_hint": "For upload handlers, confirm: sanitize_file_name + wp_check_filetype_and_ext against an explicit media allowlist + die on empty/other ext, and a save dir where the final extension can't be attacker-controlled. Missing any -> likely real upload->RCE. Check auth level (nopriv?).",
-      "example": "profilepress/wp-user-avatar 4.16.18 arbitrary file upload (CVE-2026-13352); customer-reviews-woocommerce 5.113.0 unauth media upload, no auth/cap/nonce (CVE-2026-12684)."
-    },
-    {
-      "name": "object-injection-tp-untrusted-input-with-pop-chain",
-      "vuln_class": "deserialize",
-      "pattern": "unserialize()/maybe_unserialize() runs on ATTACKER-CONTROLLABLE bytes -- raw request input, OR data an attacker can store via a public endpoint (public form field, settable user meta) that is later re-deserialized -- and a POP gadget chain exists (plugin/dependency/core). Unauth PHP Object Injection -> file write/delete, SQLi, or RCE via the chain.",
-      "why_engines_miss": "TRUE-positive counterpart to the object-injection-fp-* patterns. Real (not magic-quotes/get_option FP) ONLY when the deserialized bytes are attacker-controlled: unserialize(wp_unslash($_POST)), or a value stored via a public endpoint and re-deserialized without re-serialization. Verify the write-path of the stored value AND a usable gadget (__destruct/__wakeup).",
-      "example": "newsletters 4.15: deserializes untrusted input stored through a public form -> unauth PHP object injection via a POP chain (CVE-2026-12583, CWE-502)."
-    },
-    {
-      "name": "path-traversal-unvalidated-path-file-op",
-      "vuln_class": "path_traversal",
-      "pattern": "A request-supplied value (filename, path, 'family'/'file'/'tmp_name'/'path' param, form file-field value) is used to build a filesystem path for a file operation -- READ (file_get_contents/fopen/readfile/attach-to-email), WRITE/APPEND (fwrite/file_put_contents/move_uploaded_file), or DELETE (unlink) -- WITHOUT confining it to a safe base dir (no realpath()+prefix check, no basename/sanitize_file_name, ../ and absolute paths and null bytes not stripped).",
-      "why_engines_miss": "The file-op functions are legitimate; the flaw is the missing base-dir containment on a request-derived path. Regex taint may miss cross-function path building. Rate severity by OPERATION: read=source/secret disclosure, write/append=webshell/log staging, delete=integrity/DoS; and by auth level.",
-      "detection_hint": "Flag any file op whose path derives from request input without realpath()-startswith-allowed-base AND basename()/sanitize_file_name(). ../, leading /, and %00 must be neutralized. Follow request param -> path build -> file op across functions.",
-      "example": "bit-form 3.1.0 form file-field -> unauth arbitrary READ to email (CVE-2026-13693); gravityforms 2.10.4 gform_uploaded_files unauth (CVE-2026-12997); uncanny-automator 7.3.1.4 fr_token -> arbitrary DELETE (CVE-2026-15008); ninja-forms-excel-export 3.3.6 spreadsheet_export_tmp_name -> arbitrary WRITE (CVE-2026-15160)."
-    },
-    {
-      "name": "stored-xss-gutenberg-block-attribute-render",
-      "vuln_class": "xss",
-      "pattern": "A Gutenberg block's render_callback (or dynamic save output) echoes a block ATTRIBUTE (url, alt, caption, style, className, custom text) into HTML/attributes WITHOUT esc_attr/esc_url/wp_kses_post. Block attributes live in post_content and are editable by anyone who can edit that post (Contributor+), and server-side render often skips the kses applied to classic content -> stored XSS.",
-      "why_engines_miss": "The value flows attributes[...] -> render_callback echo across the block API; file-local regex taint may not connect the block attribute source to the echo. The tell is $attributes[...] reaching output unescaped inside a register_block_type render_callback.",
-      "detection_hint": "In register_block_type render_callback / block render.php, flag any $attributes[...] / $block['attrs'][...] echoed into HTML or an attribute without esc_attr/esc_url/wp_kses_post. Contributor-editable => stored XSS.",
-      "example": "spectra / ultimate-addons-for-gutenberg uagb/image block -> stored XSS via block attribute (CVE-2026-12900)."
-    },
-    {
-      "name": "stored-xss-visitor-data-echoed-in-admin-dashboard",
-      "vuln_class": "xss",
-      "pattern": "UNAUTHENTICATED visitor-controlled data (User-Agent, Referer, geolocation, IP / X-Forwarded-For, search term, tracked event, form entry, log line) is stored and later echoed UNESCAPED in a wp-admin screen (analytics, logs, entries, list tables). The attacker never authenticates; the payload fires when an ADMIN views the report -> stored XSS executing in admin context (often full compromise).",
-      "why_engines_miss": "Source is an unauth request (header/IP/search) and the sink is a separate admin-side render, a second-order flow across store+read that file-local taint misses. High impact because it runs in wp-admin.",
-      "detection_hint": "Trace unauth-plantable data (request headers, IP, search, tracked events, public form fields) to any wp-admin render (analytics/logs/entries/list-tables) and check for esc_html/esc_attr. Unauth-plant + admin-view = high-severity stored XSS.",
-      "example": "slimstat-analytics 5.5.0: visitor-controlled geolocation value echoed unescaped in the admin analytics reports (CVE-2026-12592)."
-    },
-    {
-      "name": "rce-arbitrary-callable-or-method-from-request",
-      "vuln_class": "rce",
-      "pattern": "A handler invokes a function or object METHOD whose NAME comes from the request -- call_user_func($_REQUEST[..]), $obj->{$_POST['method']}(), [$obj,$var](), a router mapping a request 'action'/'method' key to an arbitrary callable, or user keys mapped into an internal placeholder/dispatch -- WITHOUT an allowlist of permitted callables. An attacker calls arbitrary plugin/WP/PHP functions -> RCE / privileged actions.",
-      "why_engines_miss": "call_user_func / dynamic dispatch is a legitimate pattern; the flaw is the callable NAME being attacker-controlled. This is the TRUE-positive opposite of the common FP where the callable is a HARDCODED map value and only the DATA arg is tainted (e.g. buddypress call_user_func($fixed_cb,$data)). Here the name/key itself is request input.",
-      "detection_hint": "Flag call_user_func/call_user_func_array / $obj->$var() / [$obj,$var]() / variable-variables where the function/method name derives from request input without an allowlist. Suspect routers with action=>method maps that accept arbitrary method names, and 'key -> placeholder' mappers.",
-      "example": "reviewx 2.2.12 arbitrary method calls in a REST controller (CVE-2025-10679); kali-forms 2.4.9 form_process maps user keys into internal placeholders -> code exec (CVE-2026-3584)."
-    },
-    {
-      "name": "rce-do_shortcode-on-user-input",
-      "vuln_class": "rce",
-      "pattern": "do_shortcode() / apply_shortcodes() (or a shortcode-rendering helper) is called on ATTACKER-CONTROLLED input, letting the attacker execute ARBITRARY registered shortcodes with chosen attributes. Depending on installed plugins, shortcodes become gadgets (file include, DB/form actions, privileged operations, code-exec). Often reachable unauth/low-priv via an AJAX/search endpoint with no capability check.",
-      "why_engines_miss": "do_shortcode is legitimate for rendering trusted content; the vuln is feeding it RAW request input. Any registered shortcode across all active plugins becomes an attacker-usable gadget, so impact depends on the installed set.",
-      "detection_hint": "Flag do_shortcode()/apply_shortcodes() whose argument derives from request input (search term, message, field) reachable by low/no auth. Enumerate installed shortcodes as potential gadgets; missing capability check on the endpoint raises severity.",
-      "example": "task-manager 3.0.2 arbitrary shortcode execution via 'search' AJAX, missing capability check in callback_search() (CVE-2026-4004); ARForms 1.7.2 arbitrary shortcode execution (CVE-2024-13785)."
-    },
-    {
-      "name": "ssrf-user-controlled-url-to-outbound-request",
-      "vuln_class": "ssrf",
-      "pattern": "A request parameter (url, endpoint, callback, target, host) flows into an outbound request -- wp_remote_get/post, curl_exec, file_get_contents('http..'), WP_Http -- WITHOUT host/scheme validation (no wp_http_validate_url, no host allowlist, no loopback/link-local/private-range block). Reachable via AJAX/REST, sometimes unauth. Attacker reaches internal services (169.254.169.254 metadata, localhost admin, internal APIs), scans the internal network, or exfiltrates.",
-      "why_engines_miss": "Generalized TRUE-positive counterpart to ssrf-fp-fixed-host-api-integration (fixed host = FP) and broader than ssrf-via-nonce-gated-url-proxy (a proxy that echoes the body). Real whenever the attacker controls the HOST/scheme and there is no allowlist/validation. Rate by auth level and whether the response is reflected (blind vs full-read SSRF).",
-      "detection_hint": "Flag wp_remote_*/curl_exec/file_get_contents where the URL HOST derives from request input without wp_http_validate_url + a host allowlist + private-range blocking. Admin-only SSRF is lower severity than unauth; a reflected body is worse than blind.",
-      "example": "performance-monitor 1.0.6 /curl_data 'url' param (CVE-2026-1648); mimetypes-link-icons 3.2.20 (CVE-2026-1313); wowoptin/optin 1.4.29 unauth REST integration-action (CVE-2026-4302). Proxy-echo variant: content-syndication-toolkit redux_p (CVE-2026-3478) -> ssrf-via-nonce-gated-url-proxy."
-    },
-    {
-      "name": "csrf-missing-nonce-on-state-changing-handler",
-      "vuln_class": "csrf",
-      "pattern": "A state-changing admin handler -- a settings/options SAVE, a delete/reset action, or a central request dispatcher's action -- runs on a browser-driven request (admin_init, admin-post.php, admin-ajax, a REST route, or an options-page form POST) WITHOUT verifying a nonce (no check_admin_referer / wp_verify_nonce / check_ajax_referer, or a REST route with no nonce-backed permission_callback). Because the victim admin's auth cookies are sent automatically, an attacker page auto-submits a form/request and performs the action as the admin (change settings, delete data, connect/disconnect integrations). If the handler also echoes the saved value unescaped later, the CSRF ESCALATES to persistent STORED XSS in admin context.",
-      "why_engines_miss": "This is a MISSING-check bug, not a tainted-data flow, so source->sink taint (engine0/1b/2) sees nothing. The tell is a write/delete/settings action with no check_admin_referer/wp_verify_nonce on its reachable path -- exactly engine4's 'absent guard' territory but for CSRF specifically. admin_init and options.php handlers are the classic blind spots.",
-      "detection_hint": "For every settings-save / delete / reset / dispatcher action hooked to admin_init, admin_post_*, wp_ajax_*, or a register_rest_route callback, confirm a nonce is verified (check_admin_referer('action','field') / wp_verify_nonce($_REQUEST['_wpnonce'],'action') / check_ajax_referer) BEFORE the state change. Missing => CSRF. Then check if the saved value is later output unescaped => upgrade to stored XSS. A capability check alone does NOT count (see csrf-capability-check-without-nonce).",
-      "example": "Appointment Booking 5.6.3 dispatcher validates no nonce on several actions (CVE-2026-11866); Loco Translate execTemplate (CVE-2026-15005); dozens of settings-save handlers (Optimole, GiveWP give_set_notification_status_handler, Salon Booking setCustomText...); CSRF->stored XSS: Word 2 Cash w2c_admin (CVE-2026-6395), Anomify AI (CVE-2026-6405), jQuery Hover Footnotes (CVE-2026-10553)."
-    },
-    {
-      "name": "csrf-capability-check-without-nonce",
-      "vuln_class": "csrf",
-      "pattern": "A handler DOES call current_user_can()/is_admin() and developers assume that makes it safe, but performs NO nonce verification. A capability check proves the victim IS a privileged user -- it does NOT prove the request was intentional. Since the privileged admin's cookies ride along on a cross-site request, the attacker's forged request passes the capability check and executes. Capability != CSRF defense; you need BOTH.",
-      "why_engines_miss": "The presence of current_user_can() makes the endpoint 'look protected' to a reviewer skimming for auth, and taint engines see no data flow. The subtle insight is that authZ and CSRF are orthogonal controls -- one gates WHO, the other gates INTENT.",
-      "detection_hint": "Flag any state-changing handler that has current_user_can/manage_options/is_admin but NO check_admin_referer/wp_verify_nonce/check_ajax_referer on the same path. 'Has a cap check' is not an exemption -- confirm a nonce too. Impact = whatever the privileged action does (here: wipe config + deactivate plugin).",
-      "example": "MailerSend 1.0.8: config-delete verifies manage_options but ignores the nonce -> admin tricked into wiping SMTP config and deactivating the plugin (CVE-2026-13156, CWE-352)."
-    },
-    {
-      "name": "csrf-broken-or-ignored-nonce-verification",
-      "vuln_class": "csrf",
-      "pattern": "A nonce IS referenced but the verification is ineffective: (a) the return of wp_verify_nonce/check_admin_referer is ignored (called for side effect only, execution continues regardless); (b) INVERTED logic -- `if (wp_verify_nonce(...)) { return; }` proceeds exactly when the nonce is VALID (or bails only on valid, runs on invalid); (c) the required $action argument to wp_verify_nonce is omitted/wrong so it never matches the intended action; (d) only `isset($_POST['nonce'])` is checked, never verified. Net effect: an attacker with no valid nonce still passes.",
-      "why_engines_miss": "Grep for 'wp_verify_nonce'/'nonce' shows the token IS present, so automated 'has nonce?' checks and quick reviews mark it protected. The bug is in the CONTROL FLOW around the check, which requires reading how the boolean result is used.",
-      "detection_hint": "Wherever a nonce is verified, read the branch: is the boolean actually gating the action? Watch for inverted if/return, `wp_verify_nonce($x)` missing the second $action arg, results assigned-but-unused, and isset()-without-verify. A present-but-ineffective nonce is still CSRF.",
-      "example": "MP Customize Login Page 1.0: enter_mpclp_login_options() has `if (wp_verify_nonce(...)) return false;` (inverted) AND omits the $action arg -> verification never blocks (CVE-2026-6292)."
-    },
-    {
-      "name": "rest-permission-callback-return-true",
-      "vuln_class": "csrf",
-      "pattern": "A register_rest_route() is declared with permission_callback => '__return_true' (or a callback that unconditionally returns true) on an endpoint that performs a privileged/state-changing action (install/activate plugin, change settings, run SQL, drop/rename/import tables, read private data). __return_true makes the route PUBLIC (unauth) and disables WordPress's built-in REST nonce enforcement. Cross-cutting: unauth broken-access-control, CSRF, and/or info disclosure depending on the callback.",
-      "why_engines_miss": "It is a one-line configuration smell, not a data flow. Taint engines don't inspect permission_callback values; a reviewer must connect 'permission_callback => __return_true' to the sensitivity of the route's callback. Trivially grep-able once you know to look.",
-      "detection_hint": "grep register_rest_route for permission_callback\\s*=>\\s*('__return_true'|function.*return true). CRITICAL FP CHECK: __return_true is often COMPENSATED by an internal capability check at the TOP of the handler (e.g. `if(!current_user_can_access()) return $this->unauthorized();`, current_user_is_admin(), a custom wrapper). ALWAYS read the handler body before concluding it is exploitable -- only real when NO internal cap/nonce check gates the sensitive action. Bad practice either way, but exploitable only without the internal guard.",
-      "example": "TP: Divi Torque Lite 4.2.3 /install_plugin & /activate_plugin __return_true with no internal check -> unauth install (CVE-2026-4275). FP: wp-data-access 5.5.77 registers action/drop, action/truncate, ai/hints etc with __return_true, but EVERY handler starts with current_user_can_access()=current_user_is_admin() -> admin-only, not exploitable (permission_callback should still be fixed)."
-    },
-    {
-      "name": "info-disclosure-secrets-via-wp_localize_script-or-inline-js",
-      "vuln_class": "info_disclosure",
-      "pattern": "Sensitive server-side data -- API keys/secrets, internal plugin options, private post data, user PII, tokens, or a valid backend AJAX nonce -- is passed to wp_localize_script(), wp_add_inline_script(), or emitted into block-editor asset variables / an enqueued settings script, and that script is enqueued on a surface reachable by low-privilege users (contributor/subscriber) or unauthenticated visitors. The data lands in the rendered page source (window.<obj>=...), readable by View-Source with no further request.",
-      "why_engines_miss": "wp_localize_script is a legitimate, ubiquitous API; the flaw is WHAT is localized and WHERE it is enqueued (privilege level of the surface). No source->sink taint: the 'sink' is page HTML the framework writes, and the reviewer must judge sensitivity + audience. A leaked backend nonce here also de-gates otherwise nonce-protected actions.",
-      "detection_hint": "Enumerate wp_localize_script/wp_add_inline_script/enqueue_block_assets/editor asset payloads; for each, check the enqueue hook's audience (front-end? block editor = contributor+? admin only?) and whether the payload contains secrets/keys/nonces/private data. Sensitive payload on a low-priv/public surface = disclosure. A leaked nonce -> pair with nonce-gated actions.",
-      "example": "HubSpot 11.3.62 window.leadinConfig via wp_localize_script (CVE-2026-9656); All in One SEO internalOptions localized data (CVE-2026-5075); Kadence Blocks editor_assets_variables (CVE-2026-11357); Slider Revolution leaks a valid backend AJAX nonce (CVE-2026-7542); Mux Video muxvideo_enqueue_settings_script (CVE-2026-7544)."
-    },
-    {
-      "name": "info-disclosure-read-side-missing-authz-rest-ajax",
-      "vuln_class": "info_disclosure",
-      "pattern": "A READ endpoint (REST route or admin-ajax action, often a nopriv/datatables/search/get_* handler) returns data WITHOUT enforcing the read-side authorization the data requires: no capability check, OR it ignores post_status (returns draft/pending/private/trashed content), OR it omits per-object OWNERSHIP checks (returns other users' bookings/orders/entries/records), OR it skips an approval/visibility filter that the UI normally applies. Result: unauth or low-priv actors read private/pending/other-users' data.",
-      "why_engines_miss": "Read-side broken access control is a MISSING check, invisible to taint. It differs from write-side BAC (engine4 leans to state-changing actions) -- here the sink is a JSON/HTML response of data the caller shouldn't see. Requires reasoning about which rows/statuses/owners the query should have been constrained to.",
-      "detection_hint": "For every REST/AJAX read handler, ask: does it enforce capability for the data class, filter post_status to published/visible, and constrain to the current user's own objects? Missing any -> disclosure. Watch admin-ajax 'fallback' paths that skip filters the main path applies, and object-id params with no ownership check (read-side IDOR).",
-      "example": "Elementor 4.1.4 REST returns post data without permission check (Contributor+) (CVE-2026-8825); Royal Addons ignores post status -> unauth rendered HTML (CVE-2026-13402); WP Go Maps datatables ajax fallback skips marker-approval filter -> unauth marker records (CVE-2026-8385); Appointment Booking Calendar missing per-calendar ownership (CVE-2026-12111)."
-    },
-    {
-      "name": "weak-prng-for-security-token",
-      "vuln_class": "weak_randomness",
-      "pattern": "A security-sensitive value -- authentication/login token, password-reset key, session id, API key, email-verification/OTP code, or nonce -- is generated from a NON-cryptographic PRNG: mt_rand()/rand()/uniqid()/lcg_value()/microtime(), or a Mersenne Twister explicitly seeded from a low-entropy/predictable source (mt_srand((double)microtime()*N), mt_srand(time()), mt_srand(getmypid())). The output space is small or predictable, so an attacker brute-forces or predicts the token -> authentication bypass / account takeover / token forgery.",
-      "why_engines_miss": "mt_rand/uniqid are legitimate for non-security use, so the flaw is the SECURITY PURPOSE of the value, not the call itself. Taint doesn't model entropy. The tell is a token/key/reset-secret whose generator is mt_rand/rand/uniqid/microtime-seeded rather than random_bytes/random_int/wp_generate_password/wp_rand.",
-      "detection_hint": "Trace generation of any auth token, reset key, session id, OTP, or API secret back to its RNG. Flag mt_rand/rand/uniqid/lcg_value/microtime and any mt_srand()/srand() seeded from time/pid/microtime. Require random_bytes()/random_int()/wp_generate_password()/wp_rand() (WP's CSPRNG-backed). Predictable seed = brute-forceable token.",
-      "example": "DoLogin Security 4.3: dologin::rrand() does mt_srand((double)microtime()*1000000) (discards integer seconds -> ~10^6 seed space) to build a security token -> authentication bypass by brute force (CVE-2026-14495, CWE-330)."
-    },
-    {
-      "name": "toctou-race-check-then-act",
-      "vuln_class": "race_condition",
-      "pattern": "A check and the action that depends on it are performed as SEPARATE, non-atomic steps, so a concurrent request can change the state in the gap (Time-Of-Check to Time-Of-Use). Classic WP shapes: file-exists check then write/move (attacker overwrites another user's file / plants a colliding name), 'is this username/email/slug free?' then insert (duplicate/hijack), one-time-token 'unused?' check then mark-used (token replay / double redemption), balance/quota check then decrement (double spend). Filesystem ops and DB read-then-write without locking/atomic primitives are the usual culprits.",
-      "why_engines_miss": "Single-request static analysis sees a valid check preceding the action and reports nothing -- the bug only manifests under CONCURRENCY, which taint/engine0-4 don't model. Requires spotting a check and its dependent mutation that aren't atomic (no lock, no unique constraint, no atomic rename/O_EXCL, no transaction).",
-      "detection_hint": "Look for check-then-act pairs on shared state: file_exists()->fopen/move_uploaded_file, SELECT-then-INSERT for uniqueness, token 'unused?'->use, quota/balance read->write. Ask if two overlapping requests could both pass the check. Safe fixes: atomic create (O_EXCL / rename), DB UNIQUE constraint + INSERT..ON DUPLICATE, SELECT..FOR UPDATE / transactions, or a lock.",
-      "example": "Iptanus File Upload 5.1.7 (duplicatepolicy='maintain both'): TOCTOU between the file-existence check and the write lets an authenticated attacker overwrite files uploaded by other users (CVE-2025-15546, CWE-367)."
-    },
-    {
-      "name": "xxe-user-xml-parsed-with-external-entities-enabled",
-      "vuln_class": "xxe",
-      "pattern": "User-supplied XML -- a direct XML body, an uploaded .xml/.svg/.docx/.xlsx (OOXML is zipped XML), an RSS/SOAP/sitemap import -- is parsed with libxml WITHOUT disabling external-entity resolution: simplexml_load_string/file, DOMDocument::loadXML/load, XMLReader, or xml_parse on attacker input where external/parameter entities are still resolved. An attacker defines a DOCTYPE with an external entity (file:///etc/passwd, http://internal, or php://filter / expect:// in some builds) -> arbitrary file read, SSRF into the internal network, DoS (billion laughs), and occasionally RCE.",
-      "why_engines_miss": "The parse call looks benign and the danger depends on libxml runtime state + PHP version: on PHP<8.0 external entity loading is NOT disabled by default (libxml_disable_entity_loader(true) was the required guard), so the same code is safe on PHP>=8.0 and vulnerable below. Taint sees 'string -> parser', not the entity-expansion side channel. SVG/OOXML uploads hide the XML behind a media/file feature.",
-      "detection_hint": "Flag simplexml_load_*/DOMDocument::loadXML/load/XMLReader/xml_parse on request-derived bytes (including uploaded SVG/XML/OOXML). Require libxml_disable_entity_loader(true) (PHP<8) and/or LIBXML_NONET and NO LIBXML_NOENT, or a hardened parser. Rate by PHP version support and whether the response reflects parsed content (in-band file read vs blind/OOB).",
-      "example": "Demo Importer Plus 2.0.9: XXE via SVG upload parsed with external entities enabled -> file read/code execution on PHP<8.0, Author+ (CVE-2025-14478, CWE-611)."
-    },
-    {
-      "name": "ssti-user-input-rendered-as-twig-template-no-sandbox",
-      "vuln_class": "ssti",
-      "pattern": "Attacker-influenced input is compiled/rendered AS a template rather than passed as template DATA: Twig\\Environment::render/createTemplate($userString), Twig_Template on user input, Timber::compile of a user-authored template, or a plugin feature (Model/views panel, shortcode template attr, template import) that lets a low-privilege user author or import the template body. Without Twig's SandboxExtension (or an equivalent allowlist of tags/filters/functions), Twig exposes object access and PHP callables -> {{ _self.env.registerUndefinedFilterCallback('system') }} style gadgets -> RCE and arbitrary file read. Every WP-plugin case observed used Twig.",
-      "why_engines_miss": "render()/compile() is the normal, intended API for templates; the flaw is that the TEMPLATE STRING (not just the variables) is attacker-controlled and the environment is unsandboxed. No $wpdb/echo taint sink -- the sink is the template engine itself. The privilege gate (Contributor/Author who can author a view/shortcode/import) is what makes it reachable.",
-      "detection_hint": "Find the template engine (grep Twig, Environment, createTemplate, ->render(, Timber::compile, loadTemplate). Ask: can a low-priv user control the TEMPLATE BODY (views/model panel, shortcode 'template' attr, import), and is a SandboxExtension / SecurityPolicy applied? Unsandboxed Twig + low-priv-authored template = SSTI->RCE. Confirm with {{7*7}}=49 then object-access gadgets.",
-      "example": "Advanced Views/acf-views 3.7.19 Twig in Model panel, Author+ (CVE-2025-10380); Dynamics 365 Integration 1.3.23 Twig render() Contributor+ (CVE-2024-12583); WPML 4.6.12 Twig render RCE (CVE-2024-6386); Unlimited Elements 1.5.89 template-import RCE (CVE-2023-6743)."
-    },
-    {
-      "name": "loose-or-incorrect-comparison-in-security-gate",
-      "vuln_class": "type_juggling",
-      "pattern": "A security decision -- verifying a secret/API key/token/nonce/password-hash, or a filter that is supposed to block something -- uses a LOOSE or INCORRECT comparison instead of a strict, constant-time, correctly-anchored one. Variants: (a) '=='/'!=' on a secret so PHP type juggling matches (true == 'nonempty', 0 == 'abc' on PHP<8, '0e123..' == '0e456..' magic-hash collision); (b) a MISSING empty/null check so an unconfigured/empty stored secret compares-equal to an empty or crafted input; (c) strcmp/comparison whose return is misused; (d) an INCORRECT/unanchored regex in a security filter that fails OPEN. Result: authentication/authorization bypass, secret bypass, or filter bypass.",
-      "why_engines_miss": "The comparison is one operator or one regex; there is no tainted data FLOW to a dangerous sink -- the bug is the LOGIC of the check. Automated tools see a comparison present and move on; the reviewer must recognize the operand is security-sensitive and the operator/pattern is too permissive (or the empty case unguarded).",
-      "detection_hint": "Grep for ==/!= near key/secret/token/nonce/hash/password/signature/hmac and require === + hash_equals() (constant-time) + an explicit empty()/'' reject on BOTH operands. For every security-filter regex, test it fails CLOSED (anchored ^...$, no catastrophic/optional bypass). Unconfigured-plugin state (empty stored secret) is a prime bypass -- check it explicitly.",
-      "example": "Events Calendar 6.15.9 sysinfo REST loose '==' -> send boolean true to read full system report (CVE-2025-12192); SureTriggers 1.0.78 missing empty-check on secret_key -> unauth admin creation when unconfigured (CVE-2025-3102); WP Hardening 1.2.6 incorrect regex fails open -> user-enumeration bypass (CVE-2024-6641). All CWE-697."
-    },
-    {
-      "name": "bac-csrf-early-priority-hook-runs-before-main-handler-auth",
-      "vuln_class": "broken_access_control",
-      "pattern": "Two callbacks are attached to the SAME wp_ajax_ (or admin_post_/init) action: a MAIN handler that correctly checks a nonce + capability, and a SECOND handler added at a LOWER priority number (e.g. add_action(..., 5) vs the default 10). WordPress runs hooks in ascending priority, so the low-priority callback executes FIRST and, if it performs a state change (update_option/delete_option/user or post write) without its OWN nonce+capability check, it commits BEFORE the main handler's check ever runs. The main handler then returns 'Invalid nonce'/'Insufficient permissions', but the damage is already done. Net: any logged-in user (subscriber+) bypasses the capability check (BAC, CWE-862) AND no nonce is needed (CSRF, CWE-352). Common when a bolt-on module 'hooks into' another module's save action to piggyback its own fields.",
-      "why_engines_miss": "engine4/authz sees the low-priority handler has guards=none and flags it, but a reviewer skimming the action assumes 'the main save handler checks auth' and dismisses it. The bug is the PRIORITY ORDERING + that the pre-hook self-commits — a control-flow/registration fact, not a data flow. Taint sees no source->sink. You must (1) enumerate ALL callbacks on the action and their priorities, (2) confirm the earliest one that mutates state has its own check.",
-      "detection_hint": "For any state-changing wp_ajax_/admin_post_ action, grep add_action for EVERY callback on that action name and note priorities. Any callback at priority < the authed main handler that writes state (option/user/post/meta) without its own check_ajax_referer + current_user_can is exploitable by subscriber+ and via CSRF. Also watch priority-5 hooks onto CORE actions (e.g. wp_ajax_sample-permalink) that run before core's own cap check.",
-      "example": "metasync 2.6.18: Google_Index_Admin::process_google_index_settings hooked at priority 5 to wp_ajax_meta_sync_save_settings/seo_controls runs before the priority-10 handler's nonce+cap check -> subscriber (or CSRF on admin) can clear/overwrite the Google Index service-account config (delete_option/update_option). Dynamically confirmed. Same plugin also hooks check_slug_change at priority 5 onto core wp_ajax_sample-permalink."
-    }
-  ]
+ "schema_version": "1.0",
+ "description": "Reusable attack/bypass techniques by vulnerability class.",
+ "entries": [
+  {
+   "name": "ssrf-via-nonce-gated-url-proxy",
+   "vuln_class": "ssrf",
+   "pattern": "Plugin exposes a URL proxy: $_GET[url] -> wp_remote_get() -> echo body. Gated only by wp_verify_nonce, no capability check, no wp_http_validate_url/wp_safe_remote_get, no host allowlist.",
+   "why_engines_miss": "Source enters via a function parameter (get_proxy_data($_GET[href])) so file-local/regex taint flags the echo (XSS) at the call site, not the wp_remote_get sink one method away. Manual review reveals the SSRF is the primary issue.",
+   "detection_hint": "Flag wp_remote_get/wp_safe_remote_get/curl where the URL arg derives from a request param OR a function param named url/href/src, and wp_http_validate_url is absent.",
+   "example": "lastudio-element-kit 1.6.2 includes/modules/screenshots/module.php"
+  },
+  {
+   "name": "engine4-broken-access-control-audit",
+   "vuln_class": "broken_access_control",
+   "pattern": "Enumerate entry points by auth posture (wp_ajax_nopriv_*, register_ajax_action(...,false), permission_callback=>__return_true / permission_callback(){return true;}, admin_post_nopriv_*). Resolve handler body; if it performs a SENSITIVE read (get_post_meta/print_element/->widget_callback/_elementor_data/WP_Query) or write (update_option/update_post_meta/wp_insert_post/set_role...) with NO guard (current_user_can/nonce/post_password_required/is_user_logged_in) -> broken access control.",
+   "why_taint_misses": "Taint scanners find input->dangerous-sink. Access-control bugs are the ABSENCE of a required check across the entry-registration + handler; there is no dangerous sink and no tainted flow, so engines 1-2 are blind. Implemented as engine 4 (rt/authz.py).",
+   "detection_hint": "Flag unauth/low-priv-reachable handlers that touch post content/meta or write state but contain no authorization guard.",
+   "example": "lastudio-element-kit 1.6.2: ajax_get_elementor_widget (register_ajax_action elementor_widget protected=false) -> widget_callback renders any published post widget with no post_password_required() -> unauth password-protection bypass (CONFIRMED)."
+  },
+  {
+   "name": "unauth-ajax-password-protection-bypass",
+   "vuln_class": "broken_access_control",
+   "pattern": "An unauthenticated AJAX/REST endpoint renders/returns post content or _elementor_data by post ID, checking only post_status===publish. Password-protected posts stay status=publish, so post_password_required() must be checked; if absent, protected content leaks unauthenticated.",
+   "detection_hint": "Any renderer that reads _elementor_data / calls print_element / get_builder_content_for_display by arbitrary post id, reachable unauth, without post_password_required().",
+   "example": "lastudio-element-kit 1.6.2 template-helper.php widget_callback (line ~487)."
+  },
+  {
+   "name": "object-injection-fp-server-reserialized-db-column",
+   "vuln_class": "deserialize",
+   "pattern": "unserialize($row->col) on a DB column that the plugin itself only ever writes via serialize(server_array). Taint engines flag it (unserialize=sink, arg=variable) but it is NOT object injection: serialize() stores user strings as length-prefixed s:LEN:\"...\", so unserialize returns strings, not attacker objects.",
+   "verify": "Trace ALL writes to the column. Exploitable ONLY if (a) unserialize() runs on raw request input (unserialize($_POST/_GET/_REQUEST)), or (b) the column is ever written with un-re-serialized user input. If every write is serialize(server-built array), it is a false positive.",
+   "example": "appointment-booking-calendar 1.4.04 cpabc_apps_go.inc.php:819 (buffered_date) -> FP."
+  },
+  {
+   "name": "authz-engine-fp-cross-file-handler",
+   "vuln_class": "broken_access_control",
+   "pattern": "AJAX/REST handler registered in one file but DEFINED in another (e.g. includes/ file). Guard (nonce/capability) lives in the handler body in the other file.",
+   "fix": "Engine 4 now builds a plugin-wide function map so cross-file handlers resolve and their guards are seen. Example FP fixed: cryptocurrency-widgets-for-elementor ccew_getData."
+  },
+  {
+   "name": "authz-engine-fp-guard-via-helper",
+   "vuln_class": "broken_access_control",
+   "pattern": "Handler calls a shared helper (verify_and_get_params()/verify()/check_permission()) that performs check_ajax_referer+current_user_can, instead of inlining the guard.",
+   "fix": "Engine 4 now resolves $this->method() callees 1 level deep and treats the handler as guarded if any callee contains a guard. FPs fixed: media-library-tools, booking-and-rental-manager."
+  },
+  {
+   "name": "authz-engine-fp-commented-registration",
+   "vuln_class": "broken_access_control",
+   "pattern": "add_action(wp_ajax_nopriv_X, handler) inside a /* */ block (or after //) — dead code the devs disabled.",
+   "fix": "Engine 4 now strips PHP comments (preserving line count) before matching entry points. Example FP fixed: sunshine-photo-cart paypal approve (commented out)."
+  },
+  {
+   "name": "sqli-fp-magic-quotes-quoted-context",
+   "vuln_class": "sqli",
+   "pattern": "$_GET/$_POST value, only sanitize_text_field()'d (quotes preserved), interpolated into a QUOTED SQL string literal (LIKE '%..%') WITHOUT wp_unslash(). Taint engines flag SQLi.",
+   "verify": "WP wp_magic_quotes() auto-addslashes $_GET every request. Without wp_unslash(), the quote stays escaped inside the string literal and cannot break out -> NOT exploitable in default utf8mb4 WP. Confirm dynamically (single-quote error / SLEEP time / boolean diff). Exploitable IF wp_unslash() applied first, numeric/unquoted context, or vulnerable multibyte charset (GBK).",
+   "example": "widget-detector-elementor 1.3.0 Wde_used_images.php:42 -> dynamically NOT injectable (admin-only, magic-quotes-protected)."
+  },
+  {
+   "name": "xss-request-uri-browser-encoding-limited",
+   "vuln_class": "xss",
+   "pattern": "$_SERVER['REQUEST_URI'] (or SERVER_NAME/QUERY_STRING) echoed unescaped into HTML. Taint/semgrep flag reflected XSS.",
+   "verify": "Server-side reflection is real (send raw \"<> via curl/http.client -> unescaped). BUT modern browsers percent-encode \"<> in the URL on navigation, so a victim-clicked link delivers %22%3E%3C... (inert). Practically exploitable only via non-browser clients / proxies that pass raw chars, or if the reflected value comes from a header a browser doesn't encode. Confirm both raw AND encoded delivery before rating severity.",
+   "example": "share-this-image 2.16 sharer.php:120-122 -> raw reflects, browser-encoded does not fire -> low severity."
+  },
+  {
+   "name": "object-injection-fp-magic-quotes-no-unslash",
+   "vuln_class": "deserialize",
+   "pattern": "maybe_unserialize($_POST/$_GET[x]) on raw request input WITHOUT wp_unslash().",
+   "verify": "A serialized OBJECT contains double-quotes (O:len:\"Class\"). WP magic-quotes addslashes()es $_POST/$_GET, turning them into \\\" which makes unserialize() FAIL. Verified in-container: unserialize(raw)->object, unserialize(addslashes(raw))->false. So object injection is blocked UNLESS the code wp_unslash()es first (then it IS exploitable). Always check for wp_unslash before the sink.",
+   "example": "share-button 5.x class-collections.php:281 -> magic-quotes-blocked (no wp_unslash) -> FP."
+  },
+  {
+   "name": "object-injection-fp-maybe-unserialize-get-option",
+   "vuln_class": "deserialize",
+   "pattern": "maybe_unserialize(get_option(...)) or maybe_unserialize(get_post_meta(...)) — semgrep/taint flag unserialize on a variable.",
+   "verify": "Input is a WP option/meta value that WP itself stores serialized and auto-unserializes; the attacker does not control the raw serialized bytes unless they can write that option/meta (usually admin). Not object injection. Confirm the source is a WP-managed store, not raw request input.",
+   "example": "woocommerce-multilingual class-wcml-payment-method-filter.php:33 -> FP (WC gateway settings option)."
+  },
+  {
+   "name": "ssrf-fp-fixed-host-api-integration",
+   "vuln_class": "ssrf",
+   "pattern": "wp_remote_get/post($url) where $url is a hardcoded vendor endpoint or class constant, with request data merged only into query/body params.",
+   "verify": "Check the URL HOST. If host is fixed and user input only reaches path/query/body, it is NOT SSRF (no host redirect). Real SSRF needs attacker control of the host/scheme. Common FP: feedback forms, license/update checks, captcha verify, newsletter submit, plugin installers.",
+   "example": "24 plugins in this corpus (dwbooster/cloudflare/postmansmtp/... feedback+captcha+update endpoints) -> all FP."
+  },
+  {
+   "name": "xss-fp-and-tp-cookie-echo-add_query_arg-jsstring",
+   "vuln_class": "xss",
+   "pattern": "$_COOKIE[x] (or request value) passed to add_query_arg('k', value, home_url(...)) then echoed unescaped into `var u = \"<?php echo $uri ?>\";` inside a <script> block, or into data-url=\"...\". add_query_arg does NOT HTML/URL-encode the value.",
+   "breakout": "Inside <script>, you do NOT need a quote to break the JS string: `</script><script>PAYLOAD</script>` closes the plugin's script and opens a new executing one. WP magic-quotes addslashes only escapes \"'\\ and NUL - it does NOT touch <>/ - so a QUOTE-FREE JS payload (e.g. window.x=document.domain, or String.fromCharCode / <script src=//host/x> with unquoted attr) survives intact and executes. In a data-url=\"...\" HTML attribute, `\">` still breaks out because HTML attributes treat the magic-quotes backslash as a literal char and the \" still closes the attr.",
+   "severity_gate": "CRITICAL for honest rating: identify how the injected value reaches the VICTIM. If the channel is a cookie/option/meta that the server never sets from request input, it is self-XSS (low) unless chained with cookie-injection/fixation/subdomain. If the same sink is fed by $_GET/$_POST reflected in the initial response, it is a real reflected XSS (higher). Test both the sink (does it execute?) AND the delivery (can an attacker plant the value in a victim?).",
+   "example": "products-compare-for-woocommerce 1.x main.php:458/471 -> cookie-fed <script> XSS, confirmed EXECUTING unauth in-browser but delivery=cookie(JS-set) -> low practical severity."
+  },
+  {
+   "name": "file-upload-fp-wp_check_filetype-extension-whitelist",
+   "vuln_class": "file_upload",
+   "pattern": "Unauth/frontend file upload (wp_ajax_nopriv upload handler) flagged as file_upload/RCE.",
+   "verify": "Follow to the actual save. If the handler runs sanitize_file_name() then wp_check_filetype(basename, $allowedMimes) with an EXPLICIT image/media whitelist and dies on empty ext/type, then .php (and any non-whitelisted ext) is rejected => no webshell/RCE. getimagesize() gates image types too. Only a real vuln if the whitelist is missing, includes executable exts, or the file is saved to a path where the last extension isn't what executes. Double-ext shell.php.jpg saves as .jpg (inert).",
+   "example": "contest-gallery 30.0.6 functions/general/sanitize/cg-sanitize-files.php:234-259 -> upload hardened, FP."
+  },
+  {
+   "name": "otp-login-bypass-review-checklist",
+   "vuln_class": "broken_access_control",
+   "pattern": "SMS/OTP login plugin: unauth handler validates an OTP then wp_set_auth_cookie(user_by_phone). Account-takeover surface.",
+   "verify": "Check: (a) OTP length + RNG (4-digit/rand() is weak but usually rate-limited); (b) WHERE is the OTP+phone stored and is it attacker-readable/settable (cookie/transient/option key)? global-option-keyed-by-IP is spoofable via X-Forwarded-For; (c) is the incorrect-counter in the SAME bucket as the OTP (then IP rotation loses the OTP => no brute force) or separate (then rotate to reset)? (d) any independent setter of verified=true or phone_no decoupled from OTP generation? (e) loose == vs strict === on the OTP compare. Confirmed takeover needs a way to know/guess the OTP within the limit OR to set verified without it.",
+   "example": "mobile-login-woocommerce 2.7.2 -> weaknesses (spoofable-IP bucket, 4-digit rand OTP) but OTP & counter share the IP bucket => no clean bypass. needs-review, not confirmed."
+  },
+  {
+   "name": "sqli-fp-upstream-boundary-quote-entity-encoding",
+   "vuln_class": "sqli",
+   "pattern": "Raw $_POST/$_GET concatenated into quoted SQL in a deep processing file (taint/semgrep flag SQLi), but a shared FORM-BOUNDARY handler earlier in the request already transformed every input.",
+   "verify": "Trace the request from its entry (shortcode/handler) to the sink. Look for an upstream loop over $_POST that (a) converts quotes to HTML entities (str_replace(\"'\\\",'\\\"' -> &apos;/&quot;)), (b) applies mysqli_real_escape_string/esc_sql, or (c) whitelists specific fields (e.g. email via preg_replace('/[^a-z0-9_@.-]/','')). If quotes can't reach the sink as literal ', the concat is safe. Distinguish paths: the SAME plugin may unslash/skip-encoding on an ADMIN/AJAX router (index.php) that is separately gated by md5(DB_PASSWORD/AUTH_KEY) secret keys or current_user_can.",
+   "example": "contact-manager 9.1.1: processing.php:5 & add-message.php:28 look like unauth SQLi but forms.php:46 kleor_quotes_entities + :60 kleor_format_email_address whitelist neutralize them; the stripslashes path in index.php is secret-key gated. All FP."
+  },
+  {
+   "name": "sqli-tp-sanitize_text_field-wp_unslash-into-quoted-sql",
+   "vuln_class": "sqli",
+   "pattern": "$var = sanitize_text_field(wp_unslash($_POST/$_GET[x])) then interpolated into a quoted SQL string (\"... '$var' ...\") passed to $wpdb->query/get_col/get_var WITHOUT prepare.",
+   "why_real": "This is a TRUE POSITIVE class (opposite of the magic-quotes FP): wp_unslash() removes the slashes WP added, and sanitize_text_field() does NOT escape quotes -> the raw ' reaches the quoted SQL and breaks out. Confirm with a time-based payload (' AND SLEEP(n)-- -). Contrast with sqli-fp-magic-quotes-quoted-context where NO wp_unslash is applied (then the slash stays and it's safe).",
+   "detection_hint": "Flag sanitize_text_field/sanitize_textarea_field(wp_unslash(...)) (or plain wp_unslash) whose result lands in a $wpdb string query. The presence of wp_unslash is the tell that magic-quotes protection was removed.",
+   "reachability": "Watch for handlers gated only by a nonce (check_ajax_referer/wp_verify_nonce) with NO capability check: for logged-out users the nonce is a public CSRF token rendered on the shortcode/widget page and identical for all anon users, so the endpoint is effectively unauthenticated. Also check how the handler is registered (custom action param like mipl_action=... gating an init hook).",
+   "example": "mipl-stockist-store-locator 1.3.4 mipl_get_stores_html (class-mipl-stockist-stores.php:318-320,352) -> CONFIRMED unauth time-based blind SQLi via mipl_sl_distance/latitude/longitude."
+  },
+  {
+   "name": "bac-authz-keyed-on-post-status-not-capability",
+   "vuln_class": "broken_access_control",
+   "pattern": "A block/shortcode render callback (or endpoint) that exposes sensitive data (form submissions, private/members content, tokens) decides authorization by POST STATUS or a design-intent flag ('publish' == public) instead of the acting user's capability. A capability check may exist but is gated to a narrow branch (draft/preview / non-published). Any low-privileged role that can PUBLISH posts (Author) can then trigger the 'make it public' path that only an admin should be able to choose.",
+   "why_engines_miss": "No tainted input->dangerous-sink, so taint engines (1/2) are blind. Engine 4 hunts for MISSING guards on unauth/low-priv handlers, but here a guard EXISTS — it just has the wrong CONDITION (post_status!=publish), so the handler looks guarded. The bug is the guard's predicate leaving the author-publish branch un-checked, which needs reading the branch logic, not just presence/absence of a guard.",
+   "detection_hint": "When a renderer/endpoint exposes private data and its capability check is wrapped in `if ($post->post_status !== 'publish')` / draft / preview, ask: can a low-priv author reach the UN-gated (published) branch by simply publishing a post with this block/shortcode? Treat any 'publicly display private data' toggle reachable via author-can-publish as broken access control. Also flag authorization decided by content state (post_status/visibility) rather than by current_user_can.",
+   "example": "ninja-forms 3.14.8 blocks/bootstrap.php:59-77 submissions-table render_callback -> Author publishes a post with the block -> unauthenticated visitors get a form-scoped token and read stored submissions (CVE-2026-65050, CWE-862)."
+  },
+  {
+   "name": "idor-unvalidated-object-id-in-request",
+   "vuln_class": "idor",
+   "pattern": "An AUTHENTICATED handler (AJAX / admin-post / export-download / REST) performs a per-object READ or WRITE using an object id taken straight from the request (form_id, activity_id, order_id, post_id, user_id, key), with NO check that the current user owns or may access that object. The only gate is usually login (+ a nonce), which any Subscriber has. Result: cross-user data disclosure (download other users' submissions/PII, read private records) or cross-user state change (alter others' records).",
+   "why_engines_miss": "There is no tainted-input -> dangerous-sink flow (the read/write DB calls are legitimate), so taint engines (1/2) are blind. Engine 4 catches missing guards, but a login/nonce gate LOOKS like a guard, so an IDOR (guard present but NOT object-scoped) slips past presence/absence checks. Detecting it requires reading whether the handler compares the object's owner to current_user (or checks a per-object capability), not just whether some guard exists.",
+   "detection_hint": "For any authenticated handler that reads/writes by an id pulled from $_POST/$_GET/$_REQUEST/filter_input, ask: is there an OWNERSHIP or per-object capability check on that id? If the only gate is login+nonce and the id is trusted, it is IDOR. Prime suspects: export/download/view/update/delete handlers taking form_id/order_id/activity_id/booking_id/key.",
+   "example": "READ: ninja-forms-excel-export 3.3.6 spreadsheet_export_form_id -> Subscriber downloads any form's stored submissions/PII as XLSX (CVE-2026-15159, CWE-639). WRITE: buddypress-media 4.7.11 rtm_change_activity_privacy -> Subscriber changes ANY activity's privacy by activity_id with no ownership check (CWE-639, dynamically confirmed in lab)."
+  },
+  {
+   "name": "multisite-site-scoped-cap-for-network-action",
+   "vuln_class": "broken_access_control",
+   "pattern": "On WordPress Multisite a handler performs a NETWORK-WIDE effect (delete/migrate all sites' data, drop shared tables, write a network option, loop get_sites/switch_to_blog) but its authorization is a SITE-SCOPED current_user_can. A subsite Administrator legitimately holds that per-site capability and can therefore trigger the network-wide action. Unsafe multisite defaults amplify the blast radius.",
+   "why_engines_miss": "The guard EXISTS (current_user_can), so presence/absence audits pass; the defect is a SCOPE mismatch — a site-level capability authorizing a network-level effect. Requires understanding multisite capability scoping and the action's blast radius, not just guard presence.",
+   "detection_hint": "On multisite-aware plugins, flag handlers whose effect spans all sites (get_sites/switch_to_blog loops, network option writes, shared-table drops, 'migration' routines) but whose guard is a per-site current_user_can rather than is_super_admin()/manage_network. Ask: what is the blast radius vs the scope of the checked capability?",
+   "example": "ninja-forms 3.14.8 (Multisite): a subsite Administrator triggers network-wide deletion of ALL Ninja Forms data via a site-scoped capability check + unsafe migration defaults (CVE-2026-65049, CWE-862)."
+  },
+  {
+   "name": "predictable-or-public-value-used-as-security-token",
+   "vuln_class": "auth_bypass",
+   "pattern": "A security-critical token (password-reset token, email/verify token, workflow token) is set to a PREDICTABLE or PUBLICLY-VISIBLE value instead of a secret random one — e.g. the reset token IS the session id ('sid')/user id/email/timestamp/sequential id, rendered in the page or URL. Anyone who can observe or guess the value completes the protected step -> account takeover / privilege escalation.",
+   "why_engines_miss": "No injection sink; it is a logic/crypto flaw in token GENERATION or COMPARISON (non-secret source, guessable value, loose == compare). Needs tracing where the token value originates and whether an attacker can see or brute-force it — invisible to taint and to guard-presence audits.",
+   "detection_hint": "Trace every security token to its SOURCE. Red flags: reset/verify token == session id / user id / email / timestamp / sequential id; token stored in a client-visible place (URL, hidden field, cookie the server also trusts); loose == compare; short OTP with no rate limit + plaintext storage. A token must be secret, random, single-use, and rate-limited.",
+   "example": "easy-form-builder 4.0.11: password recovery uses the publicly-visible 'sid' as the reset token (wp_emsfb_temp_links) -> unauthenticated privesc to Administrator (CVE-2026-13439, CWE-640). (Related OTP-brute variant: social-login 1.4.1 CVE-2026-13142 -> see otp-login-bypass-review-checklist.)"
+  },
+  {
+   "name": "oauth-bearer-token-not-bound-to-identity",
+   "vuln_class": "auth_bypass",
+   "pattern": "An integration (OAuth / API / MCP / SSO) accepts a bearer/access token as an authenticated session but does NOT bind the token to a specific WordPress user or privilege level -- any valid token is treated as a fixed high-priv identity (often admin). An attacker who obtains ANY valid token (e.g. by completing a public OAuth flow, or reusing a token minted for a low-priv purpose) acts with that privilege.",
+   "why_engines_miss": "The token IS validated so the endpoint looks authenticated and guard-presence audits pass; the defect is the MISSING binding token->specific-user/role. Detecting it means tracing what identity/capabilities a validated token resolves to, not whether a check exists.",
+   "detection_hint": "For any bearer/OAuth/API-token/MCP auth, check: does the token map to a SPECIFIC user id and THEIR capabilities, or does 'any valid token' grant a fixed (admin) identity? Flag 'accept any valid token as admin', tokens not scoped to a user, and public OAuth/SSO flows that yield privileged sessions.",
+   "example": "ai-copilot 1.5.4: OAuth access tokens not bound to a WP user; any valid token accepted as an administrator session -> unauth completes the public OAuth flow and executes privileged MCP tools as admin (CVE-2026-9810, CWE-287)."
+  },
+  {
+   "name": "self-assigned-role-or-tier-from-registration-input",
+   "vuln_class": "privilege_escalation",
+   "pattern": "A public registration/profile handler assigns a user ROLE or membership TIER from a request parameter WITHOUT validating it against an allowlist of form-permitted values. The attacker submits an arbitrary or high-privilege role/tier and self-escalates.",
+   "why_engines_miss": "No dangerous sink; a user-controlled value (role/tier/plan/level/user_type) flows to wp_insert_user(['role'=>..])/set_role/add_role/update_user_meta with no allowlist check. Requires recognizing that a request param determines the assigned privilege.",
+   "detection_hint": "On registration/profile-update handlers, flag any request param named role/tier/membership/level/plan/user_type that reaches set_role/add_role/wp_insert_user(role=)/update_user_meta without being validated against the form's allowed set. 'User picks their own role/tier.'",
+   "example": "user-registration 5.2.3: public registration does not validate the submitted membership tier against the form's allowed tiers before assigning that tier's role -> unauth registers into an arbitrary privileged tier (CVE-2026-11961, CWE-269)."
+  },
+  {
+   "name": "arbitrary-option-update-via-unvalidated-settings-endpoint",
+   "vuln_class": "privilege_escalation",
+   "pattern": "A settings/save endpoint (REST/AJAX) calls update_option()/update_site_option()/update_user_meta() with an option NAME and/or a bulk settings array taken from the request WITHOUT allowlisting which keys may be written (and often with a weak/absent capability check). An attacker writes a security-critical option -- default_role, users_can_register, wp_user_roles, admin_email, siteurl, active_plugins -- to escalate privilege or take over the site.",
+   "why_engines_miss": "update_option is a legitimate call so taint sees no dangerous sink; engine4 may see SOME guard and pass it. The defect is the missing ALLOWLIST on the option key/value (attacker controls WHICH option) combined with insufficient capability. Requires recognizing the blast radius of an arbitrary option write.",
+   "detection_hint": "Flag settings/save endpoints where the option NAME or a bulk settings array originates from the request and reaches update_option/update_site_option without an allowlist, especially if reachable by low-priv/unauth. Then ask which security options become writable (default_role, users_can_register, user_roles, admin_email, siteurl). Arbitrary option write == site takeover.",
+   "example": "wpfunnels 3.12.8: update_settings() REST callback fails to validate the settings written -> arbitrary option update -> privilege escalation (CVE-2026-15103, CWE-269)."
+  },
+  {
+   "name": "trust-client-supplied-identity-header-fail-open",
+   "vuln_class": "auth_bypass",
+   "pattern": "An authentication integration (SSO / reverse-proxy / header-identity mode: Shibboleth, X-Remote-User, X-Forwarded-User, mail/eppn/uid headers) trusts a CLIENT-SUPPLIED HTTP header as the authenticated identity, and/or FAILS OPEN when a required anti-spoofing key/shared secret is missing or misconfigured -- treating any request that carries identity headers as an authenticated session. An attacker sends the header directly and is logged in as any user.",
+   "why_engines_miss": "An auth check exists, but it trusts spoofable input (a request header) and/or the misconfiguration path fails OPEN instead of closed. Detecting it needs trust-boundary reasoning (HTTP headers are attacker-controlled unless a trusted proxy strips/sets them) and spotting fail-open defaults, not sink/guard presence.",
+   "detection_hint": "Flag any auth path that derives identity from $_SERVER['HTTP_*']/getallheaders() (X-Remote-User, X-Forwarded-User, mail, eppn, uid) to establish a session. Verify (a) the header is trusted ONLY when a shared secret / anti-spoofing key is present, and (b) the code FAILS CLOSED (denies) when that key is absent/misconfigured. Also flag IP/identity from X-Forwarded-For used for auth decisions.",
+   "example": "shibboleth 2.5.4: HTTP header identity mode enabled without an anti-spoofing key does not fail closed -> any request carrying identity headers is treated as authenticated (CVE-2026-12281, CWE-287)."
+  },
+  {
+   "name": "sqli-order-by-column-injection-not-parameterizable",
+   "vuln_class": "sqli",
+   "pattern": "A request parameter naming a SORT COLUMN or DIRECTION (orderby, order_by, sort, sort_field, order, dir, column) is interpolated into the ORDER BY clause / a column position of a SQL query. $wpdb->prepare()'s %s/%d CANNOT parameterize a column name or ASC/DESC, so developers interpolate it raw -> SQLi. Commonly on list/search/export/admin-table endpoints, sometimes low/no auth.",
+   "why_engines_miss": "prepare() is often present elsewhere in the query so it 'looks parameterized', but the orderby/column slot is raw -- a place prepare fundamentally cannot cover. Requires spotting that a column/direction (not a value) comes from input.",
+   "detection_hint": "Flag any orderby/order_by/sort/sort_field/order/dir/column request param reaching ORDER BY or a column/table-name slot without an ALLOWLIST of permitted columns + a fixed ASC/DESC map. The only safe fix is allowlisting; prepare does not help. Confirm with time-based (SLEEP) or boolean/UNION.",
+   "example": "seo-booster 7.3.1 sort_field (CVE-2026-15458) & orderby (CVE-2026-15445); dc-woocommerce-multi-vendor 5.0.9 order_by (CVE-2026-12941) -- all ORDER BY column injection."
+  },
+  {
+   "name": "wp-query-arg-sqli-untrusted-param",
+   "vuln_class": "sqli",
+   "pattern": "A plugin/theme passes UNTRUSTED request input into a WP_Query / get_posts / WP_User_Query argument that core builds into SQL assuming it was pre-sanitized -- notably author__not_in / author__in / post__in / post__not_in / post_parent__in (expected to be arrays of ints) or a raw orderby / meta_query key. A crafted string in place of the int-array injects SQL.",
+   "why_engines_miss": "The sink is WP_Query (a normal high-level API), not a $wpdb string, so $wpdb-focused taint/semgrep miss it. The bug is handing raw request input to an arg core assumes is a sanitized int array.",
+   "detection_hint": "Flag WP_Query/get_posts/WP_User_Query calls whose author__not_in/author__in/post__in/post__not_in/post_parent__in/orderby/meta_query args derive from request input without absint / array_map('intval') / allowlist. Core hardened author__not_in in 6.8.6/6.9.5/7.0.2 but plugins passing raw input remain the trigger.",
+   "example": "WordPress core 6.8.x<6.8.6: author__not_in of WP_Query not properly sanitised -> SQLi when a plugin/theme passes untrusted input (CVE-2026-60137, CWE-89)."
+  },
+  {
+   "name": "file-upload-tp-missing-extension-mime-allowlist",
+   "vuln_class": "file_upload",
+   "pattern": "An upload handler saves a request-supplied file WITHOUT an extension/MIME ALLOWLIST (no wp_check_filetype_and_ext against an image/media whitelist; a blocklist that misses .phtml/.php5/.pht/.phar; or the save path lets the attacker choose the final extension). Result: webshell / arbitrary PHP upload -> RCE. Frequently reachable unauth (wp_ajax_nopriv upload) or by low-priv.",
+   "why_engines_miss": "Inverse of file-upload-fp-wp_check_filetype-extension-whitelist. TRUE positive when there is NO allowlist, a blocklist-only check, an attacker-chosen final extension, or double-extension not neutralized. Requires following to the ACTUAL save and the executable path, not just seeing an upload call.",
+   "detection_hint": "For upload handlers, confirm: sanitize_file_name + wp_check_filetype_and_ext against an explicit media allowlist + die on empty/other ext, and a save dir where the final extension can't be attacker-controlled. Missing any -> likely real upload->RCE. Check auth level (nopriv?).",
+   "example": "profilepress/wp-user-avatar 4.16.18 arbitrary file upload (CVE-2026-13352); customer-reviews-woocommerce 5.113.0 unauth media upload, no auth/cap/nonce (CVE-2026-12684)."
+  },
+  {
+   "name": "object-injection-tp-untrusted-input-with-pop-chain",
+   "vuln_class": "deserialize",
+   "pattern": "unserialize()/maybe_unserialize() runs on ATTACKER-CONTROLLABLE bytes -- raw request input, OR data an attacker can store via a public endpoint (public form field, settable user meta) that is later re-deserialized -- and a POP gadget chain exists (plugin/dependency/core). Unauth PHP Object Injection -> file write/delete, SQLi, or RCE via the chain.",
+   "why_engines_miss": "TRUE-positive counterpart to the object-injection-fp-* patterns. Real (not magic-quotes/get_option FP) ONLY when the deserialized bytes are attacker-controlled: unserialize(wp_unslash($_POST)), or a value stored via a public endpoint and re-deserialized without re-serialization. Verify the write-path of the stored value AND a usable gadget (__destruct/__wakeup).",
+   "example": "newsletters 4.15: deserializes untrusted input stored through a public form -> unauth PHP object injection via a POP chain (CVE-2026-12583, CWE-502)."
+  },
+  {
+   "name": "path-traversal-unvalidated-path-file-op",
+   "vuln_class": "path_traversal",
+   "pattern": "A request-supplied value (filename, path, 'family'/'file'/'tmp_name'/'path' param, form file-field value) is used to build a filesystem path for a file operation -- READ (file_get_contents/fopen/readfile/attach-to-email), WRITE/APPEND (fwrite/file_put_contents/move_uploaded_file), or DELETE (unlink) -- WITHOUT confining it to a safe base dir (no realpath()+prefix check, no basename/sanitize_file_name, ../ and absolute paths and null bytes not stripped).",
+   "why_engines_miss": "The file-op functions are legitimate; the flaw is the missing base-dir containment on a request-derived path. Regex taint may miss cross-function path building. Rate severity by OPERATION: read=source/secret disclosure, write/append=webshell/log staging, delete=integrity/DoS; and by auth level.",
+   "detection_hint": "Flag any file op whose path derives from request input without realpath()-startswith-allowed-base AND basename()/sanitize_file_name(). ../, leading /, and %00 must be neutralized. Follow request param -> path build -> file op across functions.",
+   "example": "bit-form 3.1.0 form file-field -> unauth arbitrary READ to email (CVE-2026-13693); gravityforms 2.10.4 gform_uploaded_files unauth (CVE-2026-12997); uncanny-automator 7.3.1.4 fr_token -> arbitrary DELETE (CVE-2026-15008); ninja-forms-excel-export 3.3.6 spreadsheet_export_tmp_name -> arbitrary WRITE (CVE-2026-15160)."
+  },
+  {
+   "name": "stored-xss-gutenberg-block-attribute-render",
+   "vuln_class": "xss",
+   "pattern": "A Gutenberg block's render_callback (or dynamic save output) echoes a block ATTRIBUTE (url, alt, caption, style, className, custom text) into HTML/attributes WITHOUT esc_attr/esc_url/wp_kses_post. Block attributes live in post_content and are editable by anyone who can edit that post (Contributor+), and server-side render often skips the kses applied to classic content -> stored XSS.",
+   "why_engines_miss": "The value flows attributes[...] -> render_callback echo across the block API; file-local regex taint may not connect the block attribute source to the echo. The tell is $attributes[...] reaching output unescaped inside a register_block_type render_callback.",
+   "detection_hint": "In register_block_type render_callback / block render.php, flag any $attributes[...] / $block['attrs'][...] echoed into HTML or an attribute without esc_attr/esc_url/wp_kses_post. Contributor-editable => stored XSS.",
+   "example": "spectra / ultimate-addons-for-gutenberg uagb/image block -> stored XSS via block attribute (CVE-2026-12900)."
+  },
+  {
+   "name": "stored-xss-visitor-data-echoed-in-admin-dashboard",
+   "vuln_class": "xss",
+   "pattern": "UNAUTHENTICATED visitor-controlled data (User-Agent, Referer, geolocation, IP / X-Forwarded-For, search term, tracked event, form entry, log line) is stored and later echoed UNESCAPED in a wp-admin screen (analytics, logs, entries, list tables). The attacker never authenticates; the payload fires when an ADMIN views the report -> stored XSS executing in admin context (often full compromise).",
+   "why_engines_miss": "Source is an unauth request (header/IP/search) and the sink is a separate admin-side render, a second-order flow across store+read that file-local taint misses. High impact because it runs in wp-admin.",
+   "detection_hint": "Trace unauth-plantable data (request headers, IP, search, tracked events, public form fields) to any wp-admin render (analytics/logs/entries/list-tables) and check for esc_html/esc_attr. Unauth-plant + admin-view = high-severity stored XSS.",
+   "example": "slimstat-analytics 5.5.0: visitor-controlled geolocation value echoed unescaped in the admin analytics reports (CVE-2026-12592)."
+  },
+  {
+   "name": "rce-arbitrary-callable-or-method-from-request",
+   "vuln_class": "rce",
+   "pattern": "A handler invokes a function or object METHOD whose NAME comes from the request -- call_user_func($_REQUEST[..]), $obj->{$_POST['method']}(), [$obj,$var](), a router mapping a request 'action'/'method' key to an arbitrary callable, or user keys mapped into an internal placeholder/dispatch -- WITHOUT an allowlist of permitted callables. An attacker calls arbitrary plugin/WP/PHP functions -> RCE / privileged actions.",
+   "why_engines_miss": "call_user_func / dynamic dispatch is a legitimate pattern; the flaw is the callable NAME being attacker-controlled. This is the TRUE-positive opposite of the common FP where the callable is a HARDCODED map value and only the DATA arg is tainted (e.g. buddypress call_user_func($fixed_cb,$data)). Here the name/key itself is request input.",
+   "detection_hint": "Flag call_user_func/call_user_func_array / $obj->$var() / [$obj,$var]() / variable-variables where the function/method name derives from request input without an allowlist. Suspect routers with action=>method maps that accept arbitrary method names, and 'key -> placeholder' mappers.",
+   "example": "reviewx 2.2.12 arbitrary method calls in a REST controller (CVE-2025-10679); kali-forms 2.4.9 form_process maps user keys into internal placeholders -> code exec (CVE-2026-3584)."
+  },
+  {
+   "name": "rce-do_shortcode-on-user-input",
+   "vuln_class": "rce",
+   "pattern": "do_shortcode() / apply_shortcodes() (or a shortcode-rendering helper) is called on ATTACKER-CONTROLLED input, letting the attacker execute ARBITRARY registered shortcodes with chosen attributes. Depending on installed plugins, shortcodes become gadgets (file include, DB/form actions, privileged operations, code-exec). Often reachable unauth/low-priv via an AJAX/search endpoint with no capability check.",
+   "why_engines_miss": "do_shortcode is legitimate for rendering trusted content; the vuln is feeding it RAW request input. Any registered shortcode across all active plugins becomes an attacker-usable gadget, so impact depends on the installed set.",
+   "detection_hint": "Flag do_shortcode()/apply_shortcodes() whose argument derives from request input (search term, message, field) reachable by low/no auth. Enumerate installed shortcodes as potential gadgets; missing capability check on the endpoint raises severity.",
+   "example": "task-manager 3.0.2 arbitrary shortcode execution via 'search' AJAX, missing capability check in callback_search() (CVE-2026-4004); ARForms 1.7.2 arbitrary shortcode execution (CVE-2024-13785)."
+  },
+  {
+   "name": "ssrf-user-controlled-url-to-outbound-request",
+   "vuln_class": "ssrf",
+   "pattern": "A request parameter (url, endpoint, callback, target, host) flows into an outbound request -- wp_remote_get/post, curl_exec, file_get_contents('http..'), WP_Http -- WITHOUT host/scheme validation (no wp_http_validate_url, no host allowlist, no loopback/link-local/private-range block). Reachable via AJAX/REST, sometimes unauth. Attacker reaches internal services (169.254.169.254 metadata, localhost admin, internal APIs), scans the internal network, or exfiltrates.",
+   "why_engines_miss": "Generalized TRUE-positive counterpart to ssrf-fp-fixed-host-api-integration (fixed host = FP) and broader than ssrf-via-nonce-gated-url-proxy (a proxy that echoes the body). Real whenever the attacker controls the HOST/scheme and there is no allowlist/validation. Rate by auth level and whether the response is reflected (blind vs full-read SSRF).",
+   "detection_hint": "Flag wp_remote_*/curl_exec/file_get_contents where the URL HOST derives from request input without wp_http_validate_url + a host allowlist + private-range blocking. Admin-only SSRF is lower severity than unauth; a reflected body is worse than blind.",
+   "example": "performance-monitor 1.0.6 /curl_data 'url' param (CVE-2026-1648); mimetypes-link-icons 3.2.20 (CVE-2026-1313); wowoptin/optin 1.4.29 unauth REST integration-action (CVE-2026-4302). Proxy-echo variant: content-syndication-toolkit redux_p (CVE-2026-3478) -> ssrf-via-nonce-gated-url-proxy."
+  },
+  {
+   "name": "csrf-missing-nonce-on-state-changing-handler",
+   "vuln_class": "csrf",
+   "pattern": "A state-changing admin handler -- a settings/options SAVE, a delete/reset action, or a central request dispatcher's action -- runs on a browser-driven request (admin_init, admin-post.php, admin-ajax, a REST route, or an options-page form POST) WITHOUT verifying a nonce (no check_admin_referer / wp_verify_nonce / check_ajax_referer, or a REST route with no nonce-backed permission_callback). Because the victim admin's auth cookies are sent automatically, an attacker page auto-submits a form/request and performs the action as the admin (change settings, delete data, connect/disconnect integrations). If the handler also echoes the saved value unescaped later, the CSRF ESCALATES to persistent STORED XSS in admin context.",
+   "why_engines_miss": "This is a MISSING-check bug, not a tainted-data flow, so source->sink taint (engine0/1b/2) sees nothing. The tell is a write/delete/settings action with no check_admin_referer/wp_verify_nonce on its reachable path -- exactly engine4's 'absent guard' territory but for CSRF specifically. admin_init and options.php handlers are the classic blind spots.",
+   "detection_hint": "For every settings-save / delete / reset / dispatcher action hooked to admin_init, admin_post_*, wp_ajax_*, or a register_rest_route callback, confirm a nonce is verified (check_admin_referer('action','field') / wp_verify_nonce($_REQUEST['_wpnonce'],'action') / check_ajax_referer) BEFORE the state change. Missing => CSRF. Then check if the saved value is later output unescaped => upgrade to stored XSS. A capability check alone does NOT count (see csrf-capability-check-without-nonce).",
+   "example": "Appointment Booking 5.6.3 dispatcher validates no nonce on several actions (CVE-2026-11866); Loco Translate execTemplate (CVE-2026-15005); dozens of settings-save handlers (Optimole, GiveWP give_set_notification_status_handler, Salon Booking setCustomText...); CSRF->stored XSS: Word 2 Cash w2c_admin (CVE-2026-6395), Anomify AI (CVE-2026-6405), jQuery Hover Footnotes (CVE-2026-10553)."
+  },
+  {
+   "name": "csrf-capability-check-without-nonce",
+   "vuln_class": "csrf",
+   "pattern": "A handler DOES call current_user_can()/is_admin() and developers assume that makes it safe, but performs NO nonce verification. A capability check proves the victim IS a privileged user -- it does NOT prove the request was intentional. Since the privileged admin's cookies ride along on a cross-site request, the attacker's forged request passes the capability check and executes. Capability != CSRF defense; you need BOTH.",
+   "why_engines_miss": "The presence of current_user_can() makes the endpoint 'look protected' to a reviewer skimming for auth, and taint engines see no data flow. The subtle insight is that authZ and CSRF are orthogonal controls -- one gates WHO, the other gates INTENT.",
+   "detection_hint": "Flag any state-changing handler that has current_user_can/manage_options/is_admin but NO check_admin_referer/wp_verify_nonce/check_ajax_referer on the same path. 'Has a cap check' is not an exemption -- confirm a nonce too. Impact = whatever the privileged action does (here: wipe config + deactivate plugin).",
+   "example": "MailerSend 1.0.8: config-delete verifies manage_options but ignores the nonce -> admin tricked into wiping SMTP config and deactivating the plugin (CVE-2026-13156, CWE-352)."
+  },
+  {
+   "name": "csrf-broken-or-ignored-nonce-verification",
+   "vuln_class": "csrf",
+   "pattern": "A nonce IS referenced but the verification is ineffective: (a) the return of wp_verify_nonce/check_admin_referer is ignored (called for side effect only, execution continues regardless); (b) INVERTED logic -- `if (wp_verify_nonce(...)) { return; }` proceeds exactly when the nonce is VALID (or bails only on valid, runs on invalid); (c) the required $action argument to wp_verify_nonce is omitted/wrong so it never matches the intended action; (d) only `isset($_POST['nonce'])` is checked, never verified. Net effect: an attacker with no valid nonce still passes.",
+   "why_engines_miss": "Grep for 'wp_verify_nonce'/'nonce' shows the token IS present, so automated 'has nonce?' checks and quick reviews mark it protected. The bug is in the CONTROL FLOW around the check, which requires reading how the boolean result is used.",
+   "detection_hint": "Wherever a nonce is verified, read the branch: is the boolean actually gating the action? Watch for inverted if/return, `wp_verify_nonce($x)` missing the second $action arg, results assigned-but-unused, and isset()-without-verify. A present-but-ineffective nonce is still CSRF.",
+   "example": "MP Customize Login Page 1.0: enter_mpclp_login_options() has `if (wp_verify_nonce(...)) return false;` (inverted) AND omits the $action arg -> verification never blocks (CVE-2026-6292)."
+  },
+  {
+   "name": "rest-permission-callback-return-true",
+   "vuln_class": "csrf",
+   "pattern": "A register_rest_route() is declared with permission_callback => '__return_true' (or a callback that unconditionally returns true) on an endpoint that performs a privileged/state-changing action (install/activate plugin, change settings, run SQL, drop/rename/import tables, read private data). __return_true makes the route PUBLIC (unauth) and disables WordPress's built-in REST nonce enforcement. Cross-cutting: unauth broken-access-control, CSRF, and/or info disclosure depending on the callback.",
+   "why_engines_miss": "It is a one-line configuration smell, not a data flow. Taint engines don't inspect permission_callback values; a reviewer must connect 'permission_callback => __return_true' to the sensitivity of the route's callback. Trivially grep-able once you know to look.",
+   "detection_hint": "grep register_rest_route for permission_callback\\s*=>\\s*('__return_true'|function.*return true). CRITICAL FP CHECK: __return_true is often COMPENSATED by an internal capability check at the TOP of the handler (e.g. `if(!current_user_can_access()) return $this->unauthorized();`, current_user_is_admin(), a custom wrapper). ALWAYS read the handler body before concluding it is exploitable -- only real when NO internal cap/nonce check gates the sensitive action. Bad practice either way, but exploitable only without the internal guard.",
+   "example": "TP: Divi Torque Lite 4.2.3 /install_plugin & /activate_plugin __return_true with no internal check -> unauth install (CVE-2026-4275). FP: wp-data-access 5.5.77 registers action/drop, action/truncate, ai/hints etc with __return_true, but EVERY handler starts with current_user_can_access()=current_user_is_admin() -> admin-only, not exploitable (permission_callback should still be fixed)."
+  },
+  {
+   "name": "info-disclosure-secrets-via-wp_localize_script-or-inline-js",
+   "vuln_class": "info_disclosure",
+   "pattern": "Sensitive server-side data -- API keys/secrets, internal plugin options, private post data, user PII, tokens, or a valid backend AJAX nonce -- is passed to wp_localize_script(), wp_add_inline_script(), or emitted into block-editor asset variables / an enqueued settings script, and that script is enqueued on a surface reachable by low-privilege users (contributor/subscriber) or unauthenticated visitors. The data lands in the rendered page source (window.<obj>=...), readable by View-Source with no further request.",
+   "why_engines_miss": "wp_localize_script is a legitimate, ubiquitous API; the flaw is WHAT is localized and WHERE it is enqueued (privilege level of the surface). No source->sink taint: the 'sink' is page HTML the framework writes, and the reviewer must judge sensitivity + audience. A leaked backend nonce here also de-gates otherwise nonce-protected actions.",
+   "detection_hint": "Enumerate wp_localize_script/wp_add_inline_script/enqueue_block_assets/editor asset payloads; for each, check the enqueue hook's audience (front-end? block editor = contributor+? admin only?) and whether the payload contains secrets/keys/nonces/private data. Sensitive payload on a low-priv/public surface = disclosure. A leaked nonce -> pair with nonce-gated actions.",
+   "example": "HubSpot 11.3.62 window.leadinConfig via wp_localize_script (CVE-2026-9656); All in One SEO internalOptions localized data (CVE-2026-5075); Kadence Blocks editor_assets_variables (CVE-2026-11357); Slider Revolution leaks a valid backend AJAX nonce (CVE-2026-7542); Mux Video muxvideo_enqueue_settings_script (CVE-2026-7544)."
+  },
+  {
+   "name": "info-disclosure-read-side-missing-authz-rest-ajax",
+   "vuln_class": "info_disclosure",
+   "pattern": "A READ endpoint (REST route or admin-ajax action, often a nopriv/datatables/search/get_* handler) returns data WITHOUT enforcing the read-side authorization the data requires: no capability check, OR it ignores post_status (returns draft/pending/private/trashed content), OR it omits per-object OWNERSHIP checks (returns other users' bookings/orders/entries/records), OR it skips an approval/visibility filter that the UI normally applies. Result: unauth or low-priv actors read private/pending/other-users' data.",
+   "why_engines_miss": "Read-side broken access control is a MISSING check, invisible to taint. It differs from write-side BAC (engine4 leans to state-changing actions) -- here the sink is a JSON/HTML response of data the caller shouldn't see. Requires reasoning about which rows/statuses/owners the query should have been constrained to.",
+   "detection_hint": "For every REST/AJAX read handler, ask: does it enforce capability for the data class, filter post_status to published/visible, and constrain to the current user's own objects? Missing any -> disclosure. Watch admin-ajax 'fallback' paths that skip filters the main path applies, and object-id params with no ownership check (read-side IDOR).",
+   "example": "Elementor 4.1.4 REST returns post data without permission check (Contributor+) (CVE-2026-8825); Royal Addons ignores post status -> unauth rendered HTML (CVE-2026-13402); WP Go Maps datatables ajax fallback skips marker-approval filter -> unauth marker records (CVE-2026-8385); Appointment Booking Calendar missing per-calendar ownership (CVE-2026-12111)."
+  },
+  {
+   "name": "weak-prng-for-security-token",
+   "vuln_class": "weak_randomness",
+   "pattern": "A security-sensitive value -- authentication/login token, password-reset key, session id, API key, email-verification/OTP code, or nonce -- is generated from a NON-cryptographic PRNG: mt_rand()/rand()/uniqid()/lcg_value()/microtime(), or a Mersenne Twister explicitly seeded from a low-entropy/predictable source (mt_srand((double)microtime()*N), mt_srand(time()), mt_srand(getmypid())). The output space is small or predictable, so an attacker brute-forces or predicts the token -> authentication bypass / account takeover / token forgery.",
+   "why_engines_miss": "mt_rand/uniqid are legitimate for non-security use, so the flaw is the SECURITY PURPOSE of the value, not the call itself. Taint doesn't model entropy. The tell is a token/key/reset-secret whose generator is mt_rand/rand/uniqid/microtime-seeded rather than random_bytes/random_int/wp_generate_password/wp_rand.",
+   "detection_hint": "Trace generation of any auth token, reset key, session id, OTP, or API secret back to its RNG. Flag mt_rand/rand/uniqid/lcg_value/microtime and any mt_srand()/srand() seeded from time/pid/microtime. Require random_bytes()/random_int()/wp_generate_password()/wp_rand() (WP's CSPRNG-backed). Predictable seed = brute-forceable token.",
+   "example": "DoLogin Security 4.3: dologin::rrand() does mt_srand((double)microtime()*1000000) (discards integer seconds -> ~10^6 seed space) to build a security token -> authentication bypass by brute force (CVE-2026-14495, CWE-330)."
+  },
+  {
+   "name": "toctou-race-check-then-act",
+   "vuln_class": "race_condition",
+   "pattern": "A check and the action that depends on it are performed as SEPARATE, non-atomic steps, so a concurrent request can change the state in the gap (Time-Of-Check to Time-Of-Use). Classic WP shapes: file-exists check then write/move (attacker overwrites another user's file / plants a colliding name), 'is this username/email/slug free?' then insert (duplicate/hijack), one-time-token 'unused?' check then mark-used (token replay / double redemption), balance/quota check then decrement (double spend). Filesystem ops and DB read-then-write without locking/atomic primitives are the usual culprits.",
+   "why_engines_miss": "Single-request static analysis sees a valid check preceding the action and reports nothing -- the bug only manifests under CONCURRENCY, which taint/engine0-4 don't model. Requires spotting a check and its dependent mutation that aren't atomic (no lock, no unique constraint, no atomic rename/O_EXCL, no transaction).",
+   "detection_hint": "Look for check-then-act pairs on shared state: file_exists()->fopen/move_uploaded_file, SELECT-then-INSERT for uniqueness, token 'unused?'->use, quota/balance read->write. Ask if two overlapping requests could both pass the check. Safe fixes: atomic create (O_EXCL / rename), DB UNIQUE constraint + INSERT..ON DUPLICATE, SELECT..FOR UPDATE / transactions, or a lock.",
+   "example": "Iptanus File Upload 5.1.7 (duplicatepolicy='maintain both'): TOCTOU between the file-existence check and the write lets an authenticated attacker overwrite files uploaded by other users (CVE-2025-15546, CWE-367)."
+  },
+  {
+   "name": "xxe-user-xml-parsed-with-external-entities-enabled",
+   "vuln_class": "xxe",
+   "pattern": "User-supplied XML -- a direct XML body, an uploaded .xml/.svg/.docx/.xlsx (OOXML is zipped XML), an RSS/SOAP/sitemap import -- is parsed with libxml WITHOUT disabling external-entity resolution: simplexml_load_string/file, DOMDocument::loadXML/load, XMLReader, or xml_parse on attacker input where external/parameter entities are still resolved. An attacker defines a DOCTYPE with an external entity (file:///etc/passwd, http://internal, or php://filter / expect:// in some builds) -> arbitrary file read, SSRF into the internal network, DoS (billion laughs), and occasionally RCE.",
+   "why_engines_miss": "The parse call looks benign and the danger depends on libxml runtime state + PHP version: on PHP<8.0 external entity loading is NOT disabled by default (libxml_disable_entity_loader(true) was the required guard), so the same code is safe on PHP>=8.0 and vulnerable below. Taint sees 'string -> parser', not the entity-expansion side channel. SVG/OOXML uploads hide the XML behind a media/file feature.",
+   "detection_hint": "Flag simplexml_load_*/DOMDocument::loadXML/load/XMLReader/xml_parse on request-derived bytes (including uploaded SVG/XML/OOXML). Require libxml_disable_entity_loader(true) (PHP<8) and/or LIBXML_NONET and NO LIBXML_NOENT, or a hardened parser. Rate by PHP version support and whether the response reflects parsed content (in-band file read vs blind/OOB).",
+   "example": "Demo Importer Plus 2.0.9: XXE via SVG upload parsed with external entities enabled -> file read/code execution on PHP<8.0, Author+ (CVE-2025-14478, CWE-611)."
+  },
+  {
+   "name": "ssti-user-input-rendered-as-twig-template-no-sandbox",
+   "vuln_class": "ssti",
+   "pattern": "Attacker-influenced input is compiled/rendered AS a template rather than passed as template DATA: Twig\\Environment::render/createTemplate($userString), Twig_Template on user input, Timber::compile of a user-authored template, or a plugin feature (Model/views panel, shortcode template attr, template import) that lets a low-privilege user author or import the template body. Without Twig's SandboxExtension (or an equivalent allowlist of tags/filters/functions), Twig exposes object access and PHP callables -> {{ _self.env.registerUndefinedFilterCallback('system') }} style gadgets -> RCE and arbitrary file read. Every WP-plugin case observed used Twig.",
+   "why_engines_miss": "render()/compile() is the normal, intended API for templates; the flaw is that the TEMPLATE STRING (not just the variables) is attacker-controlled and the environment is unsandboxed. No $wpdb/echo taint sink -- the sink is the template engine itself. The privilege gate (Contributor/Author who can author a view/shortcode/import) is what makes it reachable.",
+   "detection_hint": "Find the template engine (grep Twig, Environment, createTemplate, ->render(, Timber::compile, loadTemplate). Ask: can a low-priv user control the TEMPLATE BODY (views/model panel, shortcode 'template' attr, import), and is a SandboxExtension / SecurityPolicy applied? Unsandboxed Twig + low-priv-authored template = SSTI->RCE. Confirm with {{7*7}}=49 then object-access gadgets.",
+   "example": "Advanced Views/acf-views 3.7.19 Twig in Model panel, Author+ (CVE-2025-10380); Dynamics 365 Integration 1.3.23 Twig render() Contributor+ (CVE-2024-12583); WPML 4.6.12 Twig render RCE (CVE-2024-6386); Unlimited Elements 1.5.89 template-import RCE (CVE-2023-6743)."
+  },
+  {
+   "name": "loose-or-incorrect-comparison-in-security-gate",
+   "vuln_class": "type_juggling",
+   "pattern": "A security decision -- verifying a secret/API key/token/nonce/password-hash, or a filter that is supposed to block something -- uses a LOOSE or INCORRECT comparison instead of a strict, constant-time, correctly-anchored one. Variants: (a) '=='/'!=' on a secret so PHP type juggling matches (true == 'nonempty', 0 == 'abc' on PHP<8, '0e123..' == '0e456..' magic-hash collision); (b) a MISSING empty/null check so an unconfigured/empty stored secret compares-equal to an empty or crafted input; (c) strcmp/comparison whose return is misused; (d) an INCORRECT/unanchored regex in a security filter that fails OPEN. Result: authentication/authorization bypass, secret bypass, or filter bypass.",
+   "why_engines_miss": "The comparison is one operator or one regex; there is no tainted data FLOW to a dangerous sink -- the bug is the LOGIC of the check. Automated tools see a comparison present and move on; the reviewer must recognize the operand is security-sensitive and the operator/pattern is too permissive (or the empty case unguarded).",
+   "detection_hint": "Grep for ==/!= near key/secret/token/nonce/hash/password/signature/hmac and require === + hash_equals() (constant-time) + an explicit empty()/'' reject on BOTH operands. For every security-filter regex, test it fails CLOSED (anchored ^...$, no catastrophic/optional bypass). Unconfigured-plugin state (empty stored secret) is a prime bypass -- check it explicitly.",
+   "example": "Events Calendar 6.15.9 sysinfo REST loose '==' -> send boolean true to read full system report (CVE-2025-12192); SureTriggers 1.0.78 missing empty-check on secret_key -> unauth admin creation when unconfigured (CVE-2025-3102); WP Hardening 1.2.6 incorrect regex fails open -> user-enumeration bypass (CVE-2024-6641). All CWE-697."
+  },
+  {
+   "name": "bac-csrf-early-priority-hook-runs-before-main-handler-auth",
+   "vuln_class": "broken_access_control",
+   "pattern": "Two callbacks are attached to the SAME wp_ajax_ (or admin_post_/init) action: a MAIN handler that correctly checks a nonce + capability, and a SECOND handler added at a LOWER priority number (e.g. add_action(..., 5) vs the default 10). WordPress runs hooks in ascending priority, so the low-priority callback executes FIRST and, if it performs a state change (update_option/delete_option/user or post write) without its OWN nonce+capability check, it commits BEFORE the main handler's check ever runs. The main handler then returns 'Invalid nonce'/'Insufficient permissions', but the damage is already done. Net: any logged-in user (subscriber+) bypasses the capability check (BAC, CWE-862) AND no nonce is needed (CSRF, CWE-352). Common when a bolt-on module 'hooks into' another module's save action to piggyback its own fields.",
+   "why_engines_miss": "engine4/authz sees the low-priority handler has guards=none and flags it, but a reviewer skimming the action assumes 'the main save handler checks auth' and dismisses it. The bug is the PRIORITY ORDERING + that the pre-hook self-commits — a control-flow/registration fact, not a data flow. Taint sees no source->sink. You must (1) enumerate ALL callbacks on the action and their priorities, (2) confirm the earliest one that mutates state has its own check.",
+   "detection_hint": "For any state-changing wp_ajax_/admin_post_ action, grep add_action for EVERY callback on that action name and note priorities. Any callback at priority < the authed main handler that writes state (option/user/post/meta) without its own check_ajax_referer + current_user_can is exploitable by subscriber+ and via CSRF. Also watch priority-5 hooks onto CORE actions (e.g. wp_ajax_sample-permalink) that run before core's own cap check.",
+   "example": "metasync 2.6.18: Google_Index_Admin::process_google_index_settings hooked at priority 5 to wp_ajax_meta_sync_save_settings/seo_controls runs before the priority-10 handler's nonce+cap check -> subscriber (or CSRF on admin) can clear/overwrite the Google Index service-account config (delete_option/update_option). Dynamically confirmed. Same plugin also hooks check_slug_change at priority 5 onto core wp_ajax_sample-permalink."
+  },
+  {
+   "name": "not-a-vuln-class_exists-user-input-is-not-lfi",
+   "vuln_class": "lfi",
+   "pattern": "A plugin builds a class name from request input and calls class_exists()/new $cls, while its spl_autoload_register callback maps the class name onto a file path and require()s it. This LOOKS like unauthenticated LFI because esc_attr()/sanitize_text_field() do not strip '/' or '.', so '../../..' survives into the computed path. It is NOT exploitable: PHP only invokes autoloaders when the class name is a valid identifier. Measured character-by-character in the lab (PHP 8.3): '.', '-', '/' and space all make class_exists() return false WITHOUT calling any autoloader; only '\\' (namespace separator) still triggers it. So the traversal never reaches require().",
+   "why_engines_miss": "No engine flags it in the first place -- it is a FALSE LEAD that a careful human reviewer generates while doing the escalation pass (protocol S I-1 step 1). Recording it stops the next round from re-deriving and re-testing the same dead end.",
+   "detection_hint": "If you see class_exists()/new with request-derived input, do NOT spend a dynamic test on traversal. The only live variant is a PSR-4 style autoloader that turns the '\\' namespace separator into a directory separator, because '\\' is the one character that still reaches the autoloader.",
+   "example": "meow-gallery 5.5.1 classes/core.php: $layoutClass='Meow_MGL_Builders_'.ucfirst($atts['layout']); class_exists($layoutClass) with classes/init.php autoloader doing require(MGL_PATH.'/classes/builders/'.strtolower($name).'.php'). Hypothesis raised then rejected by measurement 2026-07-28."
+  },
+  {
+   "name": "shortcode-injection-via-esc_attr-does-not-escape-bracket",
+   "vuln_class": "shortcode_injection",
+   "pattern": "Code concatenates user input into a shortcode string and runs it: do_shortcode('[foo id=\"'.esc_attr($user).'\"]'). esc_attr() encodes & < > \" ' but NOT ']', so a payload of '1] [bar attr=x' closes [foo] early and everything after it is parsed as further shortcodes. Because esc_attr kills quotes, quoted attributes do not survive -- but UNQUOTED shortcode attributes parse fine, which is enough to drive essentially any registered shortcode. Multiple shortcodes per request work. The rendered output is returned to the caller.",
+   "why_engines_miss": "do_shortcode is not in any taint sink list (it is not 'dangerous' on its own) and the sink is a string literal concatenation, so neither the regex engine nor semgrep's WP rules model it. Found only by reading the function during the escalation pass.",
+   "detection_hint": "grep -n \"do_shortcode( *'\\[\" and check whether any concatenated variable comes from a request. Then ask (a) is the enclosing entry point unauthenticated, (b) does the response carry the rendered output back. Impact must be split honestly: state the core-only ceiling ([gallery]/[playlist] render attachments; [embed] is __return_false under plain do_shortcode so it is NOT an oEmbed SSRF) separately from 'depends on which plugins the site has'.",
+   "example": "meow-gallery 5.5.1 classes/core.php:132 reached unauthenticated through the permission_callback=>__return_true REST route /meow-gallery/v1/load_gallery_collection. Confirmed 2026-07-28."
+  },
+  {
+   "name": "fail-open-empty-api-key-comparison",
+   "vuln_class": "broken_access_control",
+   "pattern": "A webhook/IPN/REST guard compares a request-supplied credential against a stored option: if ($key != get_option('x_api_key')) { reject; }. When the integration was never configured the option is '' and an absent header makes $key '' too, so '' != '' is false and the request is ACCEPTED. Sending any value at all fails. This is the empty-value twin of the G-6 fail-open guard, and unlike the usual 'unsupported configuration' trap the vulnerable state is the DEFAULT for every site that does not use that particular integration.",
+   "why_engines_miss": "guard_sweep and engine4 both see a comparison against a credential option and count it as a guard; the emptiness of the expected value is a runtime property, not a syntactic one.",
+   "detection_hint": "Whenever a guard compares against get_option()/get_transient(), ask what happens when that option is unset. Prove it with the G-6 control pair: omit the header -> 200, send a wrong value -> 401. Fix must reject an empty expected value explicitly before hash_equals().",
+   "example": "hungarian-pickup-points-for-woocommerce 4.2.5 includes/providers/class-kvikk.php:1397 (init-hook IPN) and :1475 (validate_api_endpoint for the open REST routes). Confirmed 2026-07-28."
+  },
+  {
+   "name": "fp-add_query_arg-empty-base-does-not-use-request-uri",
+   "vuln_class": "xss",
+   "pattern": "add_query_arg(array(...), '') is NOT tainted by REQUEST_URI. WordPress only falls back to $_SERVER['REQUEST_URI'] when the second argument is absent or === false; '' is neither (strict comparison), so the call returns a constant '?a=b&c=d'. Echoing that result into an href is therefore not a reflected XSS.",
+   "why_engines_miss": "engine1b (dataflow) models add_query_arg as REQUEST_URI-tainted regardless of arity, so any echo of its result becomes an XSS candidate.",
+   "detection_hint": "Check the arity. One argument, or an explicit false, means tainted; a literal '' or a real URL string means constant. One wp eval-file line settles it.",
+   "example": "bookingcom-official-searchbox 3.0.6 inc/helpers/searchbox.php:34 -- flagged likely_true_positive_dataflow, disproved in-lab 2026-07-28."
+  }
+ ]
 }

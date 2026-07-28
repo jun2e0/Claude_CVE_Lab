@@ -1,0 +1,60 @@
+{
+  "id": "ef7c50fbca970d39",
+  "target": "woofunnels-woocommerce-nmi-gateway",
+  "version": "2.5.0",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-nmi-gateway-woocommerce-payment-method-handler.php",
+  "line": 427,
+  "code": "NMI_Gateway_Woocommerce_Logger::log( \"Created customer vault id for order id: $order_id is: \" . print_r( $customer_vault_id, true ) );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/class-nmi-gateway-woocommerce-payment-method-handler.php\n+++ b/includes/class-nmi-gateway-woocommerce-payment-method-handler.php\n@@ -427 +427 @@\n+// FIX: esc_html( $order_id )   /* or esc_attr / wp_kses_post depending on context */\n NMI_Gateway_Woocommerce_Logger::log( \"Created customer vault id for order id: $order_id is: \" . print_r( $customer_vault_id, true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "47cf20a8cb152f0ab8b3acb887f7df95fc4e24a5fe220a346475647a43451fb4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:46:57.796191+00:00",
+  "updated_at": "2026-07-28T06:14:00.302494+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:14:00.302510+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "print_r(..., true) into the logger."
+    }
+  ],
+  "manual_review": "print_r(..., true) into the logger."
+}

@@ -1,0 +1,87 @@
+{
+  "id": "9dc07198ecf02669",
+  "target": "hungarian-pickup-points-for-woocommerce",
+  "version": "4.2.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via init-hook:vp_woo_pont_kvikk_ipn",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/providers/class-kvikk.php",
+  "line": 1397,
+  "code": "if ($api_key != VP_Woo_Pont_Helpers::get_option('kvikk_api_key')) { wp_send_json_error(); }",
+  "source": "$normalized_headers['x-api-key'] (defaults to '')",
+  "sink": "init-hook:vp_woo_pont_kvikk_ipn",
+  "guards": [
+    "fail-open api key"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "G-6 fail-open guard. $api_key defaults to '' when the header is absent and VP_Woo_Pont_Helpers::get_option('kvikk_api_key') returns '' when the Kvikk carrier was never configured -- which is the default for every install that uses another carrier. '' != '' is false, so the check passes. The handler then deletes all _vp_woo_pont_parcel_* meta from the order.",
+  "diff": "--- a/includes/providers/class-kvikk.php\n+++ b/includes/providers/class-kvikk.php\n@@\n-\t\t\tif ($api_key != VP_Woo_Pont_Helpers::get_option('kvikk_api_key')) {\n+\t\t\t$expected = (string) VP_Woo_Pont_Helpers::get_option('kvikk_api_key');\n+\t\t\tif ($expected === '' || ! hash_equals($expected, (string) $api_key)) {\n\t\t\t\twp_send_json_error();\n",
+  "verification": [
+    {
+      "method": "engine1-manual",
+      "evidence": "G-6 fail-open guard. $api_key defaults to '' when the header is absent and VP_Woo_Pont_Helpers::get_option('kvikk_api_key') returns '' when the Kvikk carrier was never configured -- which is the default for every install that uses another carrier. '' != '' is false, so the check passes. The handler then deletes all _vp_woo_pont_parcel_* meta from the order."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+escalation",
+      "evidence": "POST /?vp_woo_pont_kvikk_ipn=1 with NO X-API-Key header, body {\"orderID\":\"266\",\"trackingNumber\":\"RTTRACK1000\"} -> {\"success\":true}; order 266 lost _vp_woo_pont_parcel_number/_parcel_id/_parcel_pdf/_kvikk_accounting (verified via wc_get_order()->get_meta(), not by HTTP status) and gained the plugin's own note 'Shipping label removed...'. A/B CONTROL: the same request WITH 'X-API-Key: totally-wrong' against order 267 -> {\"success\":false} and order 267 untouched. Omitting the header authenticates you; sending a value does not. Option vp_woo_pont_kvikk_api_key did not exist (default install).",
+      "escalation_attempted": "S I-1/I-2b pass on the primitive. Target selector is orderID + trackingNumber, so I tested whether either can be dropped or type-juggled: (a) orderID=true -> esc_html() stringifies it to '1', so the != comparison still fails; NOT bypassable. (b) trackingNumber omitted -> wc_get_orders(meta_value=null) matched nothing (the hoped-for 'match every order' walk does NOT happen under HPOS). (c) trackingNumber '' and '0' -> no match. (d) Oracle check: wrong tracking number and right tracking/wrong order both return an identical {\"success\":false}, so there is no brute-force oracle. Conclusion: the vendor's authentication is void, but acting on a specific order still needs that order's parcel number (printed on the label / mailed to the customer / shared with the carrier -- not an authentication secret). Impact NOT inflated to 'wipe every order'; that walk was tried and failed."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+escalation",
+    "evidence": "POST /?vp_woo_pont_kvikk_ipn=1 with NO X-API-Key header, body {\"orderID\":\"266\",\"trackingNumber\":\"RTTRACK1000\"} -> {\"success\":true}; order 266 lost _vp_woo_pont_parcel_number/_parcel_id/_parcel_pdf/_kvikk_accounting (verified via wc_get_order()->get_meta(), not by HTTP status) and gained the plugin's own note 'Shipping label removed...'. A/B CONTROL: the same request WITH 'X-API-Key: totally-wrong' against order 267 -> {\"success\":false} and order 267 untouched. Omitting the header authenticates you; sending a value does not. Option vp_woo_pont_kvikk_api_key did not exist (default install).",
+    "escalation_attempted": "S I-1/I-2b pass on the primitive. Target selector is orderID + trackingNumber, so I tested whether either can be dropped or type-juggled: (a) orderID=true -> esc_html() stringifies it to '1', so the != comparison still fails; NOT bypassable. (b) trackingNumber omitted -> wc_get_orders(meta_value=null) matched nothing (the hoped-for 'match every order' walk does NOT happen under HPOS). (c) trackingNumber '' and '0' -> no match. (d) Oracle check: wrong tracking number and right tracking/wrong order both return an identical {\"success\":false}, so there is no brute-force oracle. Conclusion: the vendor's authentication is void, but acting on a specific order still needs that order's parcel number (printed on the label / mailed to the customer / shared with the carrier -- not an authentication secret). Impact NOT inflated to 'wipe every order'; that walk was tried and failed."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux/docker (host: win32)",
+  "first_seen": "2026-07-28T06:10:14.682129+00:00",
+  "updated_at": "2026-07-28T06:18:18.226139+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T06:10:14.702833+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "POST /?vp_woo_pont_kvikk_ipn=1 with NO X-API-Key header, body {\"orderID\":\"266\",\"trackingNumber\":\"RTTRACK1000\"} -> {\"success\":true}; order 266 lost _vp_woo_pont_parcel_number/_parcel_id/_parcel_pdf/_kvikk_accounting (verified via wc_get_order()->get_meta(), not by HTTP status) and gained the plugin's own note 'Shipping label removed...'. A/B CONTROL: the same request WITH 'X-API-Key: totally-wrong' against order 267 -> {\"success\":false} and order 267 untouched. Omitting the header authenticates you; sending a value does not. Option vp_woo_pont_kvikk_api_key did not exist (default install)."
+    },
+    {
+      "at": "2026-07-28T06:14:45.071852+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'hungarian-pickup-points-for-woocommerce' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2022-41685. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-28T06:18:18.226142+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Only NVD conflict is CVE-2022-41685 (2022-11-18, CWE-352 CSRF, UI:R) which is a multi-product advisory for Viszt Peter plugins capped at <=5.6.3.2 -- a version this plugin never reached (its newest is 4.2.5), so that range belongs to the sibling 'Integration for Szamlazz.hu' product. Fetched and read 3.7.5.1: ipn_process() already contained the identical fail-open compare ($api_key defaults to '' and is compared with loose != against an unset option). Different CWE (authentication bypass, no user interaction) and untouched by any published fix."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N = 6.5 (parcel number is not a secret); 4.8 if a reviewer models it as AC:H",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T06:18:18.226124+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Only NVD conflict is CVE-2022-41685 (2022-11-18, CWE-352 CSRF, UI:R) which is a multi-product advisory for Viszt Peter plugins capped at <=5.6.3.2 -- a version this plugin never reached (its newest is 4.2.5), so that range belongs to the sibling 'Integration for Szamlazz.hu' product. Fetched and read 3.7.5.1: ipn_process() already contained the identical fail-open compare ($api_key defaults to '' and is compared with loose != against an unset option). Different CWE (authentication bypass, no user interaction) and untouched by any published fix.",
+    "candidates": []
+  }
+}

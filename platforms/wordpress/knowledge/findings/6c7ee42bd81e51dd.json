@@ -1,0 +1,79 @@
+{
+  "id": "6c7ee42bd81e51dd",
+  "target": "default-featured-image",
+  "version": "1.8.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_dfi_change_preview -> wp_get_attachment_image",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "app/class-dfi.php",
+  "line": 219,
+  "code": "public function ajax_wrapper() { if ( ! empty( $_POST['image_id'] ) && absint( $_POST['image_id'] ) ) { echo $this->preview_image( absint( $_POST['image_id'] ) ); }",
+  "source": "$_POST['image_id']",
+  "sink": "wp_ajax_dfi_change_preview -> wp_get_attachment_image",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "wp_ajax_dfi_change_preview has neither a nonce nor a capability check (the code comments say 'This is only a preview, don't bother verifying'). Any authenticated user, including Subscriber, can render the <img> for an arbitrary attachment id and read back its URL, alt text and dimensions.",
+  "diff": "--- a/app/class-dfi.php\n+++ b/app/class-dfi.php\n@@\n \tpublic function ajax_wrapper() {\n+\t\tcheck_ajax_referer( 'dfi_change_preview' );\n+\t\tif ( ! current_user_can( 'upload_files' ) ) { wp_die( '', '', 403 ); }\n",
+  "verification": [
+    {
+      "method": "engine1-manual",
+      "evidence": "wp_ajax_dfi_change_preview has neither a nonce nor a capability check (the code comments say 'This is only a preview, don't bother verifying'). Any authenticated user, including Subscriber, can render the <img> for an arbitrary attachment id and read back its URL, alt text and dimensions."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+chain",
+      "evidence": "As Subscriber 'rtsub': POST admin-ajax.php action=dfi_change_preview&image_id=260 -> 200 with '<img ... src=\"http://localhost:8080/wp-content/uploads/2026/07/rt2_private.png\" ... alt=\"RT-ALT-private\">' for an attachment whose parent is a private post. CONTROL: the same subscriber cookie against /wp/v2/media/260 -> 401 and /wp/v2/posts/259 -> 401. Fully unauthenticated the handler returns '0' (wp_ajax_ only), so this is Subscriber+, not anonymous.",
+      "escalation_attempted": "S I-1 pass. (1) Handler read to the end -- it only echoes; there is no write path to escalate into. (2) Followed the primitive: absint() pins it to an attachment id and preview_image() only calls wp_get_attachment_image(), so no traversal, no meta beyond alt/size, no EXIF. (3) Tried unauthenticated -> refused ('0'), so it cannot be merged into the anonymous meow-gallery finding. (4) The disclosed URL is under wp-content/uploads and therefore publicly fetchable once known, so the impact is enumeration of otherwise-undiscoverable media, not a confidentiality break of the file contents. NOT raised: stays 4.3."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+chain",
+    "evidence": "As Subscriber 'rtsub': POST admin-ajax.php action=dfi_change_preview&image_id=260 -> 200 with '<img ... src=\"http://localhost:8080/wp-content/uploads/2026/07/rt2_private.png\" ... alt=\"RT-ALT-private\">' for an attachment whose parent is a private post. CONTROL: the same subscriber cookie against /wp/v2/media/260 -> 401 and /wp/v2/posts/259 -> 401. Fully unauthenticated the handler returns '0' (wp_ajax_ only), so this is Subscriber+, not anonymous.",
+    "escalation_attempted": "S I-1 pass. (1) Handler read to the end -- it only echoes; there is no write path to escalate into. (2) Followed the primitive: absint() pins it to an attachment id and preview_image() only calls wp_get_attachment_image(), so no traversal, no meta beyond alt/size, no EXIF. (3) Tried unauthenticated -> refused ('0'), so it cannot be merged into the anonymous meow-gallery finding. (4) The disclosed URL is under wp-content/uploads and therefore publicly fetchable once known, so the impact is enumeration of otherwise-undiscoverable media, not a confidentiality break of the file contents. NOT raised: stays 4.3."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux/docker (host: win32)",
+  "first_seen": "2026-07-28T06:10:14.795570+00:00",
+  "updated_at": "2026-07-28T06:18:16.921154+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T06:10:14.817486+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "As Subscriber 'rtsub': POST admin-ajax.php action=dfi_change_preview&image_id=260 -> 200 with '<img ... src=\"http://localhost:8080/wp-content/uploads/2026/07/rt2_private.png\" ... alt=\"RT-ALT-private\">' for an attachment whose parent is a private post. CONTROL: the same subscriber cookie against /wp/v2/media/260 -> 401 and /wp/v2/posts/259 -> 401. Fully unauthenticated the handler returns '0' (wp_ajax_ only), so this is Subscriber+, not anonymous."
+    },
+    {
+      "at": "2026-07-28T06:18:16.921157+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "The only NVD conflict, CVE-2025-24642, is for a DIFFERENT plugin: 'theme funda Setup Default Featured Image', slug setup-default-feature-image. The target here is 'Default featured image' by Jan Willem Oostendorp, slug default-featured-image (verified in the plugin header). Also fetched and read default-featured-image 1.2: ajax_wrapper() was already registered on wp_ajax_dfi_change_preview with no nonce and no capability check (and without even the absint()), so the handler has never had a guard and was never patched."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T06:18:16.921140+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "The only NVD conflict, CVE-2025-24642, is for a DIFFERENT plugin: 'theme funda Setup Default Featured Image', slug setup-default-feature-image. The target here is 'Default featured image' by Jan Willem Oostendorp, slug default-featured-image (verified in the plugin header). Also fetched and read default-featured-image 1.2: ajax_wrapper() was already registered on wp_ajax_dfi_change_preview with no nonce and no capability check (and without even the absint()), so the handler has never had a guard and was never patched.",
+    "candidates": []
+  }
+}

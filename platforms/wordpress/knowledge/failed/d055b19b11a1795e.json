@@ -1,0 +1,60 @@
+{
+  "id": "d055b19b11a1795e",
+  "target": "cf7-email-add-on",
+  "version": "2.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "include/class-cf7-email.php",
+  "line": 152,
+  "code": "include_once $file_path;",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/include/class-cf7-email.php\n+++ b/include/class-cf7-email.php\n@@ -152 +152 @@\n+// FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir\n include_once $file_path;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a3da5fa61c164217fc186f2279223accb4c0c899dc9411bd107dd04ab4caebb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:39:30.411611+00:00",
+  "updated_at": "2026-07-28T06:13:39.306126+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:13:39.306138+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "include_once $file_path where $file_path comes from cf7_email_add_on_get_template_path(), which rejects anything not in an explicit allowlist of 5 admin / 8 user bundled template names (the code comments cite CVE-2024-10898, i.e. this is the patched version). Handler is also check_ajax_referer + current_user_can('wpcf7_edit_contact_forms')."
+    }
+  ],
+  "manual_review": "include_once $file_path where $file_path comes from cf7_email_add_on_get_template_path(), which rejects anything not in an explicit allowlist of 5 admin / 8 user bundled template names (the code comments cite CVE-2024-10898, i.e. this is the patched version). Handler is also check_ajax_referer + current_user_can('wpcf7_edit_contact_forms')."
+}

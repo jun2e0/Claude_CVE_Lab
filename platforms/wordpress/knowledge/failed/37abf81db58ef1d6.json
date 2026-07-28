@@ -1,0 +1,60 @@
+{
+  "id": "37abf81db58ef1d6",
+  "target": "wposs",
+  "version": "5.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "sdk/aliyun-oss-php-sdk/src/OSS/Http/RequestCore.php",
+  "line": 588,
+  "code": "call_user_func($this->registered_streaming_read_callback, $curl_handle, $file_handle, $out);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $this)]: taint reaches call_user_func",
+  "diff": "--- a/sdk/aliyun-oss-php-sdk/src/OSS/Http/RequestCore.php\n+++ b/sdk/aliyun-oss-php-sdk/src/OSS/Http/RequestCore.php\n@@ -588 +588 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n call_user_func($this->registered_streaming_read_callback, $curl_handle, $file_handle, $out);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $this)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "55719cf117725177962d37cd08d2a9e7909672e375bac4c530d279c8b9ff38d8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:41:00.231540+00:00",
+  "updated_at": "2026-07-28T06:13:40.070566+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:13:40.070585+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Vendored Aliyun OSS SDK. call_user_func($this->registered_streaming_read_callback, ...) -- the CALLBACK is an internally registered property, only the arguments are data (G-3). Not reachable from any plugin entry point: wposs registers no ajax/REST/shortcode at all; its only writer is a manage_options+nonce settings page."
+    }
+  ],
+  "manual_review": "Vendored Aliyun OSS SDK. call_user_func($this->registered_streaming_read_callback, ...) -- the CALLBACK is an internally registered property, only the arguments are data (G-3). Not reachable from any plugin entry point: wposs registers no ajax/REST/shortcode at all; its only writer is a manage_options+nonce settings page."
+}

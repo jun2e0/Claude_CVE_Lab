@@ -1,0 +1,61 @@
+{
+  "id": "27a47732dce2055e",
+  "target": "domain-mapping-system",
+  "version": "2.2.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/api/v1/controllers/class-dms-mappings-controller.php",
+  "line": 183,
+  "code": "$include = $request->get_param('include');",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/api/v1/controllers/class-dms-mappings-controller.php\n+++ b/includes/api/v1/controllers/class-dms-mappings-controller.php\n@@ -183 +183 @@\n+\t\t\t// FIX: use an allowlist; validate_file($include) and restrict to a known base dir\n \t\t\t$include = $request->get_param('include');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a678452e1ab4d9a83db67eed84015439542f9ad7d16cb280da31d517ed340ba",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:39:11.440491+00:00",
+  "updated_at": "2026-07-28T06:13:31.408191+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:13:31.408215+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-3 engine artifact: the flagged token is a VARIABLE/ARRAY-KEY NAME that matches the sink name, not a call to the sink. $include = $request->get_param('include') in Mappings_Controller::get_items(); it is only ever used in in_array() checks. No include/require statement exists in the file."
+    }
+  ],
+  "manual_review": "G-3 engine artifact: the flagged token is a VARIABLE/ARRAY-KEY NAME that matches the sink name, not a call to the sink. $include = $request->get_param('include') in Mappings_Controller::get_items(); it is only ever used in in_array() checks. No include/require statement exists in the file."
+}

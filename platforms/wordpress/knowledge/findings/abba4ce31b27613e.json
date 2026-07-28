@@ -1,0 +1,85 @@
+{
+  "id": "abba4ce31b27613e",
+  "target": "meow-gallery",
+  "version": "5.5.1",
+  "vuln_class": "shortcode_injection",
+  "finding": "SHORTCODE_INJECTION via do_shortcode",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/core.php",
+  "line": 132,
+  "code": "return do_shortcode( '[meow-collection id=\"' . $atts['collection'] . '\"]' );",
+  "source": "$request->get_json_params()['gallery_atts']['collection']",
+  "sink": "do_shortcode",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The collection attribute is concatenated into a shortcode string and executed. esc_attr() encodes quotes but NOT ']', so a ']' closes the [meow-collection] tag early and everything after it is parsed as further shortcodes. Reached unauthenticated through the __return_true /load_gallery_collection route.",
+  "diff": "--- a/classes/core.php\n+++ b/classes/core.php\n@@\n-\t\t\treturn do_shortcode( '[meow-collection id=\"' . $atts['collection'] . '\"]' );\n+\t\t\t$collection_id = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $atts['collection'] );\n+\t\t\treturn do_shortcode( '[meow-collection id=\"' . $collection_id . '\"]' );\n",
+  "verification": [
+    {
+      "method": "engine1-manual",
+      "evidence": "The collection attribute is concatenated into a shortcode string and executed. esc_attr() encodes quotes but NOT ']', so a ']' closes the [meow-collection] tag early and everything after it is parsed as further shortcodes. Reached unauthenticated through the __return_true /load_gallery_collection route."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+escalation",
+      "evidence": "Unauthenticated POST /?rest_route=/meow-gallery/v1/load_gallery_collection with gallery_atts.collection = '1] [caption]RT-CAPTION-RAN[/caption' returned '... RT-CAPTION-RAN' -- the injected shortcode was parsed and executed. With '1] [gallery ids=256,258,260 size=full link=file' the response contained the fully rendered core gallery (URLs + captions of attachments belonging to non-public posts). Two shortcodes in one request also work.",
+      "escalation_attempted": "Escalation pass: (a) quoted attributes are blocked by esc_attr (\" -> &quot;) but UNQUOTED attributes parse fine, which is enough for essentially every shortcode -- so the primitive is 'any registered shortcode with attacker-chosen attributes, output returned to the caller'. (b) core-only ceiling measured: [gallery]/[playlist] render arbitrary attachments; [embed] is add_shortcode('embed','__return_false') under plain do_shortcode(), so no oEmbed SSRF. (c) No write/state-changing core shortcode exists, so I:N stands on a core-only site; on a real site the impact is whatever the installed plugins' shortcodes do -- NOT claimed as proven. Score kept as a range rather than inflated to RCE."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+escalation",
+    "evidence": "Unauthenticated POST /?rest_route=/meow-gallery/v1/load_gallery_collection with gallery_atts.collection = '1] [caption]RT-CAPTION-RAN[/caption' returned '... RT-CAPTION-RAN' -- the injected shortcode was parsed and executed. With '1] [gallery ids=256,258,260 size=full link=file' the response contained the fully rendered core gallery (URLs + captions of attachments belonging to non-public posts). Two shortcodes in one request also work.",
+    "escalation_attempted": "Escalation pass: (a) quoted attributes are blocked by esc_attr (\" -> &quot;) but UNQUOTED attributes parse fine, which is enough for essentially every shortcode -- so the primitive is 'any registered shortcode with attacker-chosen attributes, output returned to the caller'. (b) core-only ceiling measured: [gallery]/[playlist] render arbitrary attachments; [embed] is add_shortcode('embed','__return_false') under plain do_shortcode(), so no oEmbed SSRF. (c) No write/state-changing core shortcode exists, so I:N stands on a core-only site; on a real site the impact is whatever the installed plugins' shortcodes do -- NOT claimed as proven. Score kept as a range rather than inflated to RCE."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux/docker (host: win32)",
+  "first_seen": "2026-07-28T06:10:14.659042+00:00",
+  "updated_at": "2026-07-28T06:18:19.417385+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T06:10:14.671405+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated POST /?rest_route=/meow-gallery/v1/load_gallery_collection with gallery_atts.collection = '1] [caption]RT-CAPTION-RAN[/caption' returned '... RT-CAPTION-RAN' -- the injected shortcode was parsed and executed. With '1] [gallery ids=256,258,260 size=full link=file' the response contained the fully rendered core gallery (URLs + captions of attachments belonging to non-public posts). Two shortcodes in one request also work."
+    },
+    {
+      "at": "2026-07-28T06:14:45.082963+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'meow-gallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-28T06:18:19.417388+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD knows 6 CVEs for meow-gallery, none matching CWE-94/shortcode injection. Fetched and read meow-gallery 5.0.0: neither the collection-attribute branch that builds do_shortcode('[meow-collection id=\"'...) nor the /load_gallery_collection route that reaches it unauthenticated exists in that version, so both are post-5.0.0 additions and are not covered by any earlier advisory."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3 (core-only, confirmed); up to 7.5 (C:H) on sites whose shortcodes render sensitive data",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T06:18:19.417369+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD knows 6 CVEs for meow-gallery, none matching CWE-94/shortcode injection. Fetched and read meow-gallery 5.0.0: neither the collection-attribute branch that builds do_shortcode('[meow-collection id=\"'...) nor the /load_gallery_collection route that reaches it unauthenticated exists in that version, so both are post-5.0.0 additions and are not covered by any earlier advisory.",
+    "candidates": []
+  }
+}

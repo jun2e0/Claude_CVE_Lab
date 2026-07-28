@@ -1,0 +1,60 @@
+{
+  "id": "c15fdaea79d488c9",
+  "target": "hungarian-pickup-points-for-woocommerce",
+  "version": "4.2.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "index.php",
+  "line": 232,
+  "code": "if ( $file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' ) ) {",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -232 +232 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($file_handle) and restrict to a known base dir\n \t\t\t\tif ( $file_handle = @fopen( trailingslashit( $file['base'] ) . $file['file'], 'w' ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d4de9ed13d63cb908b393818a60d520a724db210496a1fcb971026f63f77e401",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:46:11.922724+00:00",
+  "updated_at": "2026-07-28T06:13:52.559091+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:13:52.559105+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fopen()/fwrite() over a hard-coded $files array that drops index.php guard files into the plugin's own upload directories at activation. No request input on the path."
+    }
+  ],
+  "manual_review": "fopen()/fwrite() over a hard-coded $files array that drops index.php guard files into the plugin's own upload directories at activation. No request input on the path."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `page-animations-and-transitions` v2.4.8
 
-- Generated: 2026-07-27 02:52:17Z
+- Generated: 2026-07-28 05:41:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d5d4dfc6d02191784cf97ee3fb1ea39743bfe85bb16387b5bf4cbde649ea12d3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

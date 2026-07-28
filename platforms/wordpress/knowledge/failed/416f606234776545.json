@@ -1,0 +1,52 @@
+{
+  "id": "416f606234776545",
+  "target": "wp-coupons-and-deals",
+  "version": "3.2.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpcd_process_import",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/functions/admin/actions/wpcd-admin-actions.php",
+  "line": 37,
+  "code": "wp_ajax_wpcd_process_import -> wpcd_import_process_php()",
+  "source": "",
+  "sink": "authed-ajax:wpcd_process_import",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpcd_import_process_php() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpcd_import_process_php() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "db0340042312b4d6c78eebdd71e021c1379979420a91eabe3b29faf71364f6d4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T05:42:48.430399+00:00",
+  "updated_at": "2026-07-28T06:13:42.407132+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T06:13:42.407145+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wpcd_import_process_php() really has no current_user_can(), but its only gate -- the 'wpcd-script-nonce' -- is minted exclusively in WPCD_Assets::wpcd_admin_scripts() behind `$screen->post_type == 'wpcd_coupons'`, and that CPT's capabilities are all mapped to the custom cap 'wpcd_allowed_cap', which WPCD_Plugin::filter_user_caps() grants only to administrators in the free build. A subscriber/contributor cannot load the screen, so cannot obtain the token. Defence-in-depth gap, not exploitable. (The exploitable sibling in this plugin is the wpcd_vote nopriv handler, recorded separately as Confirmed.)"
+    }
+  ],
+  "manual_review": "wpcd_import_process_php() really has no current_user_can(), but its only gate -- the 'wpcd-script-nonce' -- is minted exclusively in WPCD_Assets::wpcd_admin_scripts() behind `$screen->post_type == 'wpcd_coupons'`, and that CPT's capabilities are all mapped to the custom cap 'wpcd_allowed_cap', which WPCD_Plugin::filter_user_caps() grants only to administrators in the free build. A subscriber/contributor cannot load the screen, so cannot obtain the token. Defence-in-depth gap, not exploitable. (The exploitable sibling in this plugin is the wpcd_vote nopriv handler, recorded separately as Confirmed.)"
+}

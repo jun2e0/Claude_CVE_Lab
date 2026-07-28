@@ -1,0 +1,85 @@
+{
+  "id": "1a82781407ac839c",
+  "target": "meow-gallery",
+  "version": "5.5.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via rest-open:meow-gallery/v1/images",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/rest.php",
+  "line": 117,
+  "code": "register_rest_route( $this->namespace, '/images/', array( 'methods' => 'POST', 'permission_callback' => '__return_true', ...",
+  "source": "$request->get_json_params()['imageIds']",
+  "sink": "rest-open:meow-gallery/v1/images",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "permission_callback => '__return_true'; rest_images() hands the raw id list to Meow_MGL_Core::get_gallery_images(), which SELECTs attachment title/content/excerpt/alt and the full _wp_attachment_metadata straight from the DB with no post_status or capability check.",
+  "diff": "--- a/classes/rest.php\n+++ b/classes/rest.php\n@@\n-\t\t\t'permission_callback' => '__return_true',\n+\t\t\t'permission_callback' => function () { return current_user_can( 'read' ); },\n@@ classes/core.php get_gallery_images()\n+\t\t$ids = array_values( array_filter( $ids, function ( $id ) { return current_user_can( 'read_post', $id ); } ) );\n",
+  "verification": [
+    {
+      "method": "engine1-manual",
+      "evidence": "permission_callback => '__return_true'; rest_images() hands the raw id list to Meow_MGL_Core::get_gallery_images(), which SELECTs attachment title/content/excerpt/alt and the full _wp_attachment_metadata straight from the DB with no post_status or capability check."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+chain",
+      "evidence": "POST /?rest_route=/meow-gallery/v1/images/ body {\"imageIds\":[256,258,260,262,264],\"atts\":{},\"layout\":\"tiles\",\"size\":\"large\"} -> 200 with caption, alt, uploads path, full URL and the whole image_meta EXIF block for attachments whose post_parent is a draft/pending/private/future/trashed post. Control: anonymous GET /?rest_route=/wp/v2/media/<same ids> -> 401 for all five.",
+      "escalation_attempted": "Same primitive as classes/rest.php:103 but a narrower one (attachments only). Chained INTO the other finding rather than out of it: the shortcode injection there reaches [gallery ids=...] and renders the same attachments, so this route adds enumeration convenience, not new impact. Tried to reach credential-bearing options through get_gallery_images() -> no, the query is pinned to post_type='attachment' and the ids are intval()'d (no SQLi). No escalation."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+chain",
+    "evidence": "POST /?rest_route=/meow-gallery/v1/images/ body {\"imageIds\":[256,258,260,262,264],\"atts\":{},\"layout\":\"tiles\",\"size\":\"large\"} -> 200 with caption, alt, uploads path, full URL and the whole image_meta EXIF block for attachments whose post_parent is a draft/pending/private/future/trashed post. Control: anonymous GET /?rest_route=/wp/v2/media/<same ids> -> 401 for all five.",
+    "escalation_attempted": "Same primitive as classes/rest.php:103 but a narrower one (attachments only). Chained INTO the other finding rather than out of it: the shortcode injection there reaches [gallery ids=...] and renders the same attachments, so this route adds enumeration convenience, not new impact. Tried to reach credential-bearing options through get_gallery_images() -> no, the query is pinned to post_type='attachment' and the ids are intval()'d (no SQLi). No escalation."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux/docker (host: win32)",
+  "first_seen": "2026-07-28T06:10:14.626980+00:00",
+  "updated_at": "2026-07-28T06:18:18.822329+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-28T06:10:14.646312+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "POST /?rest_route=/meow-gallery/v1/images/ body {\"imageIds\":[256,258,260,262,264],\"atts\":{},\"layout\":\"tiles\",\"size\":\"large\"} -> 200 with caption, alt, uploads path, full URL and the whole image_meta EXIF block for attachments whose post_parent is a draft/pending/private/future/trashed post. Control: anonymous GET /?rest_route=/wp/v2/media/<same ids> -> 401 for all five."
+    },
+    {
+      "at": "2026-07-28T06:14:20.352569+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'meow-gallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-28T06:18:18.822333+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD knows 6 CVEs for meow-gallery (positive control: the search does resolve this slug) and none match CWE-862/unauthenticated REST. Fetched and read meow-gallery 5.0.0: /images/ was ALREADY registered with permission_callback => '__return_true' (as GET; it is POST in 5.5.1), so this missing-authorization route is long-standing and has never been patched."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T06:18:18.822312+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD knows 6 CVEs for meow-gallery (positive control: the search does resolve this slug) and none match CWE-862/unauthenticated REST. Fetched and read meow-gallery 5.0.0: /images/ was ALREADY registered with permission_callback => '__return_true' (as GET; it is POST in 5.5.1), so this missing-authorization route is long-standing and has never been patched.",
+    "candidates": []
+  }
+}
