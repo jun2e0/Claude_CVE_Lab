@@ -1,0 +1,88 @@
+{
+  "id": "fdea0bb6f8dacf67",
+  "target": "ooohboi-steroids-for-elementor",
+  "version": "2.1.28",
+  "vuln_class": "info_disclosure",
+  "finding": "INFO_DISCLOSURE via authed-ajax:btl_library_direct_actions -> btl_export_template -> btl_prepare_template_export(arbitrary post id)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controls/ooohboi-better-templates-library.php",
+  "line": 456,
+  "code": "$action = sanitize_key($_REQUEST['the_action']); $result = self::$action($_REQUEST); ... private static function btl_prepare_template_export($template_id) { $document = Plugin::$instance->documents->get($template_id); $template_data = $document->get_export_data(); ... }",
+  "source": "$_REQUEST['the_action'] / $_REQUEST['template_id']",
+  "sink": "authed-ajax:btl_library_direct_actions -> btl_export_template -> btl_prepare_template_export(arbitrary post id)",
+  "guards": [
+    "Elementor Ajax::verify_request_nonce() = wp_verify_nonce($_REQUEST['_nonce'],'elementor_ajax') -- a token Elementor prints on EVERY wp-admin page for every logged-in user, so it is not a privilege boundary"
+  ],
+  "engines": [
+    "manual_engine1",
+    "guard_sweep",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "controls/ooohboi-better-templates-library.php:110 registers add_action('wp_ajax_btl_library_direct_actions', [__CLASS__,'btl_handle_direct_actions']) -- authenticated but with no capability requirement. The handler (:337) verifies only Elementor's 'elementor_ajax' nonce, then dispatches to an arbitrary static method of its own class: $action = sanitize_key($_REQUEST['the_action']); $result = self::$action($_REQUEST). The nonce is not an authorization boundary: Elementor's Common App hooks register_scripts() to admin_enqueue_scripts at priority 9 with no capability or screen condition (elementor/core/common/app.php:40), and that method calls print_config(), which emits elementorCommonConfig including ajax.nonce. Measured: a Subscriber's /wp-admin/ dashboard contains the token. Reaching btl_export_template -> btl_prepare_template_export (:456) then calls Plugin::$instance->documents->get($template_id) on an attacker-supplied post id with NO capability check, NO ownership check and NO post-type or post-status check, and echoes the document's full export data. So any logged-in user, down to Subscriber, can read the complete Elementor content and the title of any post or page on the site regardless of its status.",
+  "diff": "--- a/controls/ooohboi-better-templates-library.php\n+++ b/controls/ooohboi-better-templates-library.php\n@@ btl_handle_direct_actions()\n \tif ( ! $ajax->verify_request_nonce() ) {\n \t\tself::btl_handle_direct_action_error( 'Access Denied' );\n \t}\n+\t// The elementor_ajax nonce is printed to every logged-in user on every admin page,\n+\t// so it cannot stand in for authorization.\n+\tif ( ! current_user_can( 'edit_posts' ) ) {\n+\t\tself::btl_handle_direct_action_error( 'Access Denied' );\n+\t}\n-\t$action = sanitize_key( $_REQUEST[ 'the_action' ] );\n-\t$result = self::$action( $_REQUEST );\n+\t// Never dispatch to a method name taken from the request.\n+\t$allowed = array( 'btl_export_template' );\n+\t$action  = sanitize_key( $_REQUEST['the_action'] ?? '' );\n+\tif ( ! in_array( $action, $allowed, true ) ) {\n+\t\tself::btl_handle_direct_action_error( 'Unknown action' );\n+\t}\n+\t$result = self::$action( $_REQUEST );\n@@ btl_prepare_template_export( $template_id )\n+\t$template_id = absint( $template_id );\n+\t// Only export what the caller is actually allowed to read.\n+\tif ( ! current_user_can( 'edit_post', $template_id ) ) {\n+\t\treturn new \\WP_Error( 'forbidden', 'Access denied' );\n+\t}\n \t$document = Plugin::$instance->documents->get( $template_id );\n",
+  "verification": [
+    {
+      "method": "manual_code_review",
+      "result": "hit",
+      "detail": "registration :110 (wp_ajax_ only, no nopriv, no capability); dispatcher :337 nonce-only then self::$action($_REQUEST); export path :404 -> :428 -> :456 with no capability/ownership/status check. Nonce origin traced to elementor/core/common/app.php:40 + print_config()."
+    },
+    {
+      "method": "engine3_dynamic_lowpriv_probe",
+      "result": "confirmed",
+      "detail": "Four actors against /wp-admin/admin-ajax.php. (A) baseline non-existent action with the Subscriber cookie -> HTTP 400 '0'. (B) real action as Subscriber WITHOUT the nonce -> HTTP 500 'Access Denied' (the nonce gate does fire). (C) real action LOGGED OUT carrying the Subscriber's nonce -> HTTP 400 '0' (no nopriv registration), which pins the requirement at exactly 'any logged-in user'. (D) Subscriber 'rtsub_obs' + the elementor_ajax nonce scraped from that Subscriber's own /wp-admin/ dashboard -> HTTP 200 returning the full Elementor JSON of private page 198 including the planted marker RT-SECRET-BOARD-MINUTES-9137 and the post title."
+    },
+    {
+      "method": "engine3_reach_matrix",
+      "result": "confirmed",
+      "detail": "Seeded one object per status/type and replayed the same request: private page 198 LEAKED, draft page 199 LEAKED, pending page 200 LEAKED, private post 201 LEAKED. A private page with no _elementor_data (202) returns no body content but still discloses its title ('RT Plain Private'), so title disclosure covers every post id while full content disclosure covers every Elementor-built one."
+    },
+    {
+      "method": "engine3_dispatch_surface",
+      "result": "partial",
+      "detail": "Characterised the arbitrary self::$action() dispatch by calling each static method of the class: btl_export_template -> 200 with content (the headline); btl_download_template -> 200, degenerate; ele_btl_mazed -> 200 markup, harmless; ele_btl_set_featured_image -> blocked by its OWN nonce and current_user_can('publish_post',$id) check, so the siblings are guarded and this one is the omission; btl_export_multiple / btl_on_template_save / a non-existent name -> HTTP 500 PHP fatal. No write primitive was reachable."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "info_disclosure",
+    "target": "http://localhost:8080/wp-admin/admin-ajax.php?action=btl_library_direct_actions&the_action=btl_export_template&source=local&template_id=<any>",
+    "evidence": "Subscriber read the full Elementor content of private/draft/pending posts and pages, plus the title of any post id",
+    "baseline": "bogus action -> 400 '0'; no nonce -> 500 'Access Denied'; logged out -> 400 '0'",
+    "preconditions": "Elementor active AND the plugin's 'Better Templates Library' module enabled (ob_use_btl=yes in option steroids_for_elementor) -- it is in $disabled_by_default at ooohboi-steroids.php:499, so a default install is NOT affected",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N = 6.5 (claimed: all non-public Elementor content of the site); floor CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N = 4.3 if a scorer treats it as limited disclosure",
+    "escalation_attempted": "btl_export_multiple(array) accepts $_REQUEST and would have zipped many posts in one request, but $_REQUEST always carries the non-numeric 'action'/'the_action'/'_nonce' keys and documents->get() on those returns false, so it fatals (HTTP 500) before any archive is produced -- mass export NOT achieved, single-id export only"
+  },
+  "patch": "",
+  "rule_id": "manual-engine1-2026-07-28",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-28T01:03:16.201674+00:00",
+  "updated_at": "2026-07-28T01:03:30.988027+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:03:30.988030+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 3 CVE(s) for 'ooohboi-steroids-for-elementor' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-28T01:03:30.988015+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 3 CVE(s) for 'ooohboi-steroids-for-elementor' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

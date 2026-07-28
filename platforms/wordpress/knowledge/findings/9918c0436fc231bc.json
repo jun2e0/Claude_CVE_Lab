@@ -1,0 +1,52 @@
+{
+  "id": "9918c0436fc231bc",
+  "target": "wp-time-capsule",
+  "version": "1.22.27",
+  "vuln_class": "rce",
+  "finding": "RCE via shell_exec",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "S3/awswptc/aws-sdk-php/src/Credentials/CredentialProvider.php",
+  "line": 630,
+  "code": "$json = shell_exec($credentialProcess);",
+  "source": "",
+  "sink": "shell_exec",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches shell_exec",
+  "diff": "--- a/S3/awswptc/aws-sdk-php/src/Credentials/CredentialProvider.php\n+++ b/S3/awswptc/aws-sdk-php/src/Credentials/CredentialProvider.php\n@@ -630 +630 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $json ) + allowlist\n $json = shell_exec($credentialProcess);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches shell_exec"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b9106c7e54a4252d096a0b56ade448f926143976a5b42bcf2344dffa669cda7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T00:59:02.353510+00:00",
+  "updated_at": "2026-07-28T00:59:02.353519+00:00",
+  "attempts": 1,
+  "history": []
+}
