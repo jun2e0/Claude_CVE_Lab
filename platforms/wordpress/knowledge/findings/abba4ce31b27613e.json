@@ -31,13 +31,17 @@
       "method": "engine3-dynamic+escalation",
       "evidence": "Unauthenticated POST /?rest_route=/meow-gallery/v1/load_gallery_collection with gallery_atts.collection = '1] [caption]RT-CAPTION-RAN[/caption' returned '... RT-CAPTION-RAN' -- the injected shortcode was parsed and executed. With '1] [gallery ids=256,258,260 size=full link=file' the response contained the fully rendered core gallery (URLs + captions of attachments belonging to non-public posts). Two shortcodes in one request also work.",
       "escalation_attempted": "Escalation pass: (a) quoted attributes are blocked by esc_attr (\" -> &quot;) but UNQUOTED attributes parse fine, which is enough for essentially every shortcode -- so the primitive is 'any registered shortcode with attacker-chosen attributes, output returned to the caller'. (b) core-only ceiling measured: [gallery]/[playlist] render arbitrary attachments; [embed] is add_shortcode('embed','__return_false') under plain do_shortcode(), so no oEmbed SSRF. (c) No write/state-changing core shortcode exists, so I:N stands on a core-only site; on a real site the impact is whatever the installed plugins' shortcodes do -- NOT claimed as proven. Score kept as a range rather than inflated to RCE."
+    },
+    {
+      "method": "engine3-dynamic+escalation",
+      "evidence": "Chain measured in-lab: meow-gallery unauth shortcode injection -> Code Snippets [code_snippet]. Source disclosure of a stored snippet (planted API key + DB password) and eval() of an active content-scope snippet with uid=0. WooCommerce catalogue shortcodes checked and do NOT leak draft/private objects."
     }
   ],
   "dynamic": {
     "verdict": "confirmed",
     "method": "engine3-dynamic+escalation",
     "evidence": "Unauthenticated POST /?rest_route=/meow-gallery/v1/load_gallery_collection with gallery_atts.collection = '1] [caption]RT-CAPTION-RAN[/caption' returned '... RT-CAPTION-RAN' -- the injected shortcode was parsed and executed. With '1] [gallery ids=256,258,260 size=full link=file' the response contained the fully rendered core gallery (URLs + captions of attachments belonging to non-public posts). Two shortcodes in one request also work.",
-    "escalation_attempted": "Escalation pass: (a) quoted attributes are blocked by esc_attr (\" -> &quot;) but UNQUOTED attributes parse fine, which is enough for essentially every shortcode -- so the primitive is 'any registered shortcode with attacker-chosen attributes, output returned to the caller'. (b) core-only ceiling measured: [gallery]/[playlist] render arbitrary attachments; [embed] is add_shortcode('embed','__return_false') under plain do_shortcode(), so no oEmbed SSRF. (c) No write/state-changing core shortcode exists, so I:N stands on a core-only site; on a real site the impact is whatever the installed plugins' shortcodes do -- NOT claimed as proven. Score kept as a range rather than inflated to RCE."
+    "escalation_attempted": "Escalation pass: (a) quoted attributes are blocked by esc_attr (\" -> &quot;) but UNQUOTED attributes parse fine, which is enough for essentially every shortcode -- so the primitive is 'any registered shortcode with attacker-chosen attributes, output returned to the caller'. (b) core-only ceiling measured: [gallery]/[playlist] render arbitrary attachments; [embed] is add_shortcode('embed','__return_false') under plain do_shortcode(), so no oEmbed SSRF. (c) No write/state-changing core shortcode exists, so I:N stands on a core-only site; on a real site the impact is whatever the installed plugins' shortcodes do -- NOT claimed as proven. Score kept as a range rather than inflated to RCE. || FOLLOW-UP ESCALATION (measured, after the round closed): the primitive reaches ANY registered shortcode, not just the ones with attributes - an attribute-less tag needs one junk attribute so the injected trailing quote lands in the attribute string instead of the tag name ([woocommerce_my_account] comes back as literal text, [woocommerce_my_account x=1] renders the login form). Measured ceilings: (a) BARE WORDPRESS registers exactly 7 shortcodes and [embed] is __return_false, so the core-only ceiling stands at [gallery]/[playlist] over arbitrary attachment ids. (b) WOOCOMMERCE (26 shortcodes) does NOT leak unpublished catalogue data - [product_page id=N], [products ids=..] and [wpcd_coupon id=N] all returned empty for draft and private objects, so the 'leaks unreleased products' hypothesis is REJECTED by measurement. (c) CODE SNIPPETS (1M+ installs) turns it into a secrets leak and a code-execution trigger: [code_snippet id=N x=1] returned the full PHP SOURCE of a stored snippet including a planted API key and DB password (RT-SNIPPET-SECRET-APIKEY-9f2a / RT-SNIPPET-SECRET-DBPW), and [code_snippet php=1 id=N z=1] eval()'d an active content-scope snippet and returned its output with uid=0, i.e. executed during the anonymous request. Code Snippets also extract()s the shortcode attributes into the snippet's scope, so the attacker seeds variables inside code they did not write. Honest limit: the code executed is ADMIN-AUTHORED, not attacker-authored - this is not arbitrary RCE and is not claimed as such. Consequence for venue: on a site with a snippet plugin this does reach 'API keys or secrets with demonstrated impact', which is Patchstack's BAC criterion; the core-only floor of 5.3 is unchanged."
   },
   "patch": "",
   "rule_id": "",
@@ -47,7 +51,7 @@
   "plugin_sha256": "",
   "os": "linux/docker (host: win32)",
   "first_seen": "2026-07-28T06:10:14.659042+00:00",
-  "updated_at": "2026-07-28T06:18:19.417385+00:00",
+  "updated_at": "2026-07-28T07:45:56.977490+00:00",
   "attempts": 2,
   "history": [
     {
@@ -67,10 +71,16 @@
       "engine": "engine6-cve",
       "verdict": "new",
       "evidence": "NVD knows 6 CVEs for meow-gallery, none matching CWE-94/shortcode injection. Fetched and read meow-gallery 5.0.0: neither the collection-attribute branch that builds do_shortcode('[meow-collection id=\"'...) nor the /load_gallery_collection route that reaches it unauthenticated exists in that version, so both are post-5.0.0 additions and are not covered by any earlier advisory."
+    },
+    {
+      "at": "2026-07-28T07:45:56.977510+00:00",
+      "engine": "engine1-manual",
+      "verdict": "confirmed",
+      "evidence": "follow-up escalation pass: measured co-installed-plugin ceilings"
     }
   ],
   "dynamic_verdict": "confirmed",
-  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3 (core-only, confirmed); up to 7.5 (C:H) on sites whose shortcodes render sensitive data",
+  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3 (core-only, confirmed floor); AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N = 7.5 where a snippet plugin (e.g. Code Snippets, 1M+ installs) is present - measured, not assumed",
   "cve_due_diligence": {
     "checked_at": "2026-07-28T06:18:19.417369+00:00",
     "sources": [
