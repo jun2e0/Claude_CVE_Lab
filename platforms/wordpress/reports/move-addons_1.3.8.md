@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `move-addons` v1.3.8
 
-- Generated: 2026-07-27 13:16:14Z
+- Generated: 2026-07-28 04:40:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `00baabe890b44c1358897c0da8dd98aed9238f08e641039bc3292227f29a9433`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

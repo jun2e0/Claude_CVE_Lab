@@ -1,0 +1,60 @@
+{
+  "id": "7b99bfe20cce75e2",
+  "target": "seo-engine",
+  "version": "0.8.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/modules/suggestions.php",
+  "line": 116,
+  "code": "$prompt = sprintf( \"Given the original title: \\\"%s\\\" and a sample from the post content : \\\"%s\\\", create a new, SEO-friendly paragraph \\\"Check out our other articles\\\" that will add a few internal links to related posts on the website. The format should be natural, very human, something along \\\"We are also talking about [keyword] on %s\\\". Do NOT include links  that are not provided, only use the one provided here. The Excerpt is just for you to have context about these posts, do NOT include it in the paragraphe. Include the links using the <a> element as provided.\", $post->post_title, $originalContent, implode( ', ', $posts_list ) );",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $field/$post)]: taint reaches include/require",
+  "diff": "--- a/classes/modules/suggestions.php\n+++ b/classes/modules/suggestions.php\n@@ -116 +116 @@\n+// FIX: use an allowlist; validate_file($prompt) and restrict to a known base dir\n $prompt = sprintf( \"Given the original title: \\\"%s\\\" and a sample from the post content : \\\"%s\\\", create a new, SEO-friendly paragraph \\\"Check out our other articles\\\" that will add a few internal links to related posts on the website. The format should be natural, very human, something along \\\"We are also talking about [keyword] on %s\\\". Do NOT include links  that are not provided, only use the one provided here. The Excerpt is just for you to have context about these posts, do NOT include it in the paragraphe. Include the links using the <a> element as provided.\", $post->post_title, $originalContent, implode( ', ', $posts_list ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $field/$post)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8366241a297bbbdc61aa873e6dd4384f94ff63f320c6ffcb1f700454e950f7dc",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T04:41:49.481093+00:00",
+  "updated_at": "2026-07-28T04:52:03.319648+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T04:52:03.319648+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sprintf() prompt string for OpenAI containing the English word 'Include'. Not PHP include(). Scanner sink-name confusion with prompt text."
+    }
+  ],
+  "manual_review": "sprintf() prompt string for OpenAI containing the English word 'Include'. Not PHP include(). Scanner sink-name confusion with prompt text."
+}
