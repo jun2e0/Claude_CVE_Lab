@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `gutentor` v4.0.5
 
-- Generated: 2026-07-28 01:33:17Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:49:00Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `a645d0e1b55aafbcc3b566e5e58925b03d0ca0a47dc9f39c3706f04a75f1e82e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

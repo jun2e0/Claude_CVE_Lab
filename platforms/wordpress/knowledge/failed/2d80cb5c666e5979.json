@@ -1,0 +1,87 @@
+{
+  "id": "2d80cb5c666e5979",
+  "target": "easy-woocommerce-discounts",
+  "version": "9.2.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-wccs-admin-ajax.php",
+  "line": 601,
+  "code": "$items = WCCS_Admin_Select_Data_Provider::get_products( array( 'include' => is_array( $_POST['options'] ) ? array_map( 'WCCS_Helpers::maybe_get_exact_item_id', $_POST['options'] ) : array( WCCS_Helpers::maybe_get_exact_item_id( $_POST['options'] ) ) ) );",
+  "source": "$_POST",
+  "sink": "include/require",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/class-wccs-admin-ajax.php\n+++ b/admin/class-wccs-admin-ajax.php\n@@ -601 +601 @@\n+\t\t\t// FIX: use an allowlist; validate_file($items) and restrict to a known base dir\n \t\t\t$items = WCCS_Admin_Select_Data_Provider::get_products( array( 'include' => is_array( $_POST['options'] ) ? array_map( 'WCCS_Helpers::maybe_get_exact_item_id', $_POST['options'] ) : array( WCCS_Helpers::maybe_get_exact_item_id( $_POST['options'] ) ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "745254e9da78df613767025c0589835eb2d34050e93af5e3d38742acda3c55e1",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T01:27:36.963705+00:00",
+  "updated_at": "2026-07-28T02:13:56.940289+00:00",
+  "attempts": 5,
+  "history": [
+    {
+      "at": "2026-07-28T01:35:26.324494+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T01:41:13.946290+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T01:50:20.824595+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T01:51:26.714339+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-28T02:13:56.940289+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "include of a plugin template path; admin-only (capability+nonce). Path not attacker-controlled beyond allowlisted names."
+    }
+  ],
+  "manual_review": "include of a plugin template path; admin-only (capability+nonce). Path not attacker-controlled beyond allowlisted names."
+}

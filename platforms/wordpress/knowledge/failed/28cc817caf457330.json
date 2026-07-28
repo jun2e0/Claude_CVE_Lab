@@ -1,0 +1,81 @@
+{
+  "id": "28cc817caf457330",
+  "target": "imagekit",
+  "version": "5.0.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "php/ui/component/class-toggle.php",
+  "line": 226,
+  "code": "return true === $this->setting->get_param( 'readonly', false ) || ( is_callable( $this->setting->get_param( 'readonly', false ) ) && call_user_func( $this->setting->get_param( 'readonly' ) ) );",
+  "source": "->get_param(",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/php/ui/component/class-toggle.php\n+++ b/php/ui/component/class-toggle.php\n@@ -226 +226 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n \t\treturn true === $this->setting->get_param( 'readonly', false ) || ( is_callable( $this->setting->get_param( 'readonly', false ) ) && call_user_func( $this->setting->get_param( 'readonly' ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d6148500f320e6b3450fa3893d7698cd828c7f4d2906a4856e7a8e7680e054d4",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T01:25:12.888199+00:00",
+  "updated_at": "2026-07-28T02:13:50.925241+00:00",
+  "attempts": 5,
+  "history": [
+    {
+      "at": "2026-07-28T01:33:28.650100+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-28T01:39:22.173955+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-28T01:48:20.493911+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-28T01:49:11.769649+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-28T02:13:50.925241+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func on $setting->get_param('readonly') - internal setting-definition callback, not user input."
+    }
+  ],
+  "manual_review": "call_user_func on $setting->get_param('readonly') - internal setting-definition callback, not user input."
+}

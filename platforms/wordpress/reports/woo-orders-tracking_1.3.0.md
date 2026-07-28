@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `woo-orders-tracking` v1.3.0
 
-- Generated: 2026-07-28 01:31:42Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:47:00Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `ce0a2a7b18fcfe09ccf7fd1043e5764aa0bb8113ef90e816fef107e371062ae9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

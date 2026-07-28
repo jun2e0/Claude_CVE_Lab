@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `thumbnails` v1.1.9
 
-- Generated: 2026-07-28 01:32:56Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:48:38Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `8c9fc5a875f4cce3e00c44f04580b15129d3701efc6d4704bec0666ec7e7a50e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

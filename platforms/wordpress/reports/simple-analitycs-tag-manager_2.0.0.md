@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `simple-analitycs-tag-manager` v2.0.0
 
-- Generated: 2026-07-28 01:34:17Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:50:15Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `af303899e9f7f7be2e3a4a3cb3f174df6a3f55e44ab4e1924fb22b798c393ada`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

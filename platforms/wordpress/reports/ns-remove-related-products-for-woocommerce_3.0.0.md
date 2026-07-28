@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `ns-remove-related-products-for-woocommerce` v3.0.0
 
-- Generated: 2026-07-28 01:31:28Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:46:18Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `9900c75a3299eb5036958475cc3908e96932b727256b83b9c1f1bdea925730b1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

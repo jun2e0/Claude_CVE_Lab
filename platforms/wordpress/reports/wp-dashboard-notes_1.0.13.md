@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `wp-dashboard-notes` v1.0.13
 
-- Generated: 2026-07-28 01:34:36Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-07-28 01:50:35Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `8cd02f0bda714003639fc439ee2a0b423d4e60fa62f5dd815d3751333eb3c4a9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
