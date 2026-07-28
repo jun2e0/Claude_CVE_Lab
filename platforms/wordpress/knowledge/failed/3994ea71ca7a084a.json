@@ -1,0 +1,60 @@
+{
+  "id": "3994ea71ca7a084a",
+  "target": "easy-google-adsense",
+  "version": "1.0.13",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "main.php",
+  "line": 232,
+  "code": "echo $ads_txt_content;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/main.php\n+++ b/main.php\n@@ -232 +232 @@\n+// FIX: esc_html( $ads_txt_content )   /* or esc_attr / wp_kses_post depending on context */\n echo $ads_txt_content;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "16d652007ded8c81e7e9f03b4a894928364b547fe31c16b2917dc914b197e4fb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:56:16.694199+00:00",
+  "updated_at": "2026-07-28T02:27:22.090400+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:27:22.090414+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo of the generated ads.txt body in init_handler(). Two reasons this is not XSS: the response is sent with header('Content-Type: text/plain') immediately above, and the only interpolated value is $options['publisher_id'] from the plugin's settings, writable only through the admin settings screen. Content-injection into a site's own ads.txt by an administrator is not a vulnerability."
+    }
+  ],
+  "manual_review": "echo of the generated ads.txt body in init_handler(). Two reasons this is not XSS: the response is sent with header('Content-Type: text/plain') immediately above, and the only interpolated value is $options['publisher_id'] from the plugin's settings, writable only through the admin settings screen. Content-injection into a site's own ads.txt by an administrator is not a vulnerability."
+}

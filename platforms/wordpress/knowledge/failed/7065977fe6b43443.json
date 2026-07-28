@@ -1,0 +1,60 @@
+{
+  "id": "7065977fe6b43443",
+  "target": "testimonial-free",
+  "version": "3.1.16",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via rt-wp-file-upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "src/Frontend/Views/partials/submit-form.php",
+  "line": 93,
+  "code": "$attach_id = media_handle_upload( $file, $pid );",
+  "source": "",
+  "sink": "rt-wp-file-upload",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Frontend/Views/partials/submit-form.php\n+++ b/src/Frontend/Views/partials/submit-form.php\n@@ -93 +93 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $attach_id = media_handle_upload( $file, $pid );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "203f8411b9e482524a10674dbc925ad22ab1f8c94bc7308ce71b4d290c43c499",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:51:49.650118+00:00",
+  "updated_at": "2026-07-28T02:20:41.161479+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:20:41.161492+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "media_handle_upload() on the public testimonial submission form. The plugin's own MIME test at :92 is on $_FILES[...]['type'], which the client controls - but that is not what decides the outcome: media_handle_upload() runs core's wp_handle_upload() with test_type left at its default true, so wp_check_filetype_and_ext() validates the real extension against get_allowed_mime_types() and rejects .php/.phtml regardless of the claimed type. Measured against H-7's upload condition the attacker has neither path control (uploads land in the standard uploads dir) nor extension control, so this is not the accepted 'arbitrary file upload' shape - it is the form doing what it is for, behind wp_verify_nonce(...,'testimonial_form') at :18."
+    }
+  ],
+  "manual_review": "media_handle_upload() on the public testimonial submission form. The plugin's own MIME test at :92 is on $_FILES[...]['type'], which the client controls - but that is not what decides the outcome: media_handle_upload() runs core's wp_handle_upload() with test_type left at its default true, so wp_check_filetype_and_ext() validates the real extension against get_allowed_mime_types() and rejects .php/.phtml regardless of the claimed type. Measured against H-7's upload condition the attacker has neither path control (uploads land in the standard uploads dir) nor extension control, so this is not the accepted 'arbitrary file upload' shape - it is the form doing what it is for, behind wp_verify_nonce(...,'testimonial_form') at :18."
+}

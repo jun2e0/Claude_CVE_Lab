@@ -1,0 +1,65 @@
+{
+  "id": "4ebbcf7aab4a62e1",
+  "target": "woocommerce-eu-vat-compliance",
+  "version": "1.36.6",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "control-centre.php",
+  "line": 159,
+  "code": "if (empty($_POST) || empty($_POST['subaction']) || !isset($_POST['_wpnonce']) || !wp_verify_nonce($_POST['_wpnonce'], 'wc_eu_vat_nonce')) die('Security check');",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/control-centre.php\n+++ b/control-centre.php\n@@ -159 +159 @@\n+\t\t// FIX: esc_html( $_POST )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif (empty($_POST) || empty($_POST['subaction']) || !isset($_POST['_wpnonce']) || !wp_verify_nonce($_POST['_wpnonce'], 'wc_eu_vat_nonce')) die('Security check');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "accccace68d65aa6ec9751708b0e67a561f67bc7726967b207df2106964cc90e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:00:16.190965+00:00",
+  "updated_at": "2026-07-28T01:25:46.475967+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:25:46.475982+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read: representative includes/reports-ui.php] woocommerce-eu-vat-compliance renders these strings on its own WooCommerce > Reports / settings screens, which WooCommerce registers behind view_woocommerce_reports / manage_woocommerce. The values come from the plugin's own settings and from order records, not from an unauthenticated request, and the two 'inconclusive_authgated' hits are already tagged by precision.py as sitting behind a guard. Administrator/shop-manager-only output is VDP-ineligible per protocol F and no lower-privilege path reaches it."
+    }
+  ],
+  "manual_review": "[read: representative includes/reports-ui.php] woocommerce-eu-vat-compliance renders these strings on its own WooCommerce > Reports / settings screens, which WooCommerce registers behind view_woocommerce_reports / manage_woocommerce. The values come from the plugin's own settings and from order records, not from an unauthenticated request, and the two 'inconclusive_authgated' hits are already tagged by precision.py as sitting behind a guard. Administrator/shop-manager-only output is VDP-ineligible per protocol F and no lower-privilege path reaches it."
+}

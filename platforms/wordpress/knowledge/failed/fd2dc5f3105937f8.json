@@ -1,0 +1,52 @@
+{
+  "id": "fd2dc5f3105937f8",
+  "target": "colibri-page-builder",
+  "version": "1.0.378",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:colibriwp-page-builder-maybe-install-pro",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/License/ActivationForm.php",
+  "line": 14,
+  "code": "wp_ajax_colibriwp-page-builder-maybe-install-pro -> maybeInstallPRO()",
+  "source": "",
+  "sink": "authed-ajax:colibriwp-page-builder-maybe-install-pro",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax maybeInstallPRO() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax maybeInstallPRO() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b32361f0700837c5bf2806feeb47c9a237e0f41a7bc6c5ad1f3643340ba68c5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:52:28.084928+00:00",
+  "updated_at": "2026-07-28T02:19:12.685273+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:19:12.685287+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same PRO-only reachability, and worth writing down because two of these handlers do look serious on their own. callActivateLicenseEndpoint() (:360) would let any nonce holder overwrite the site licence key via License::setLicenseKey() -> update_option, and maybeInstallPRO() (:382) runs Plugin_Upgrader::install($url) with no capability check of its own - contrary to what one might assume, the install_plugins capability is enforced by WordPress's admin SCREENS, not by the Upgrader class, so there is no implicit guard here. What actually stops both is reachability plus source: the '-activate-nonce' and '-maybe-install-pro-nonce' values are printed only at ActivationForm.php:157/242/250 inside printForm()/makeUpgradeView(), which run only under License::init()'s isPRO() gate, and $url is not request-derived - it is package_url from Updater::isUpdateAvailable(), i.e. the vendor's own response, so even a nonce holder cannot choose the package. Not exploitable in the free build; flagged here as the thing to re-check first if this plugin's PRO edition is ever in scope."
+    }
+  ],
+  "manual_review": "Same PRO-only reachability, and worth writing down because two of these handlers do look serious on their own. callActivateLicenseEndpoint() (:360) would let any nonce holder overwrite the site licence key via License::setLicenseKey() -> update_option, and maybeInstallPRO() (:382) runs Plugin_Upgrader::install($url) with no capability check of its own - contrary to what one might assume, the install_plugins capability is enforced by WordPress's admin SCREENS, not by the Upgrader class, so there is no implicit guard here. What actually stops both is reachability plus source: the '-activate-nonce' and '-maybe-install-pro-nonce' values are printed only at ActivationForm.php:157/242/250 inside printForm()/makeUpgradeView(), which run only under License::init()'s isPRO() gate, and $url is not request-derived - it is package_url from Updater::isUpdateAvailable(), i.e. the vendor's own response, so even a nonce holder cannot choose the package. Not exploitable in the free build; flagged here as the thing to re-check first if this plugin's PRO edition is ever in scope."
+}

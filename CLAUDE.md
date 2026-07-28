@@ -158,6 +158,21 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   **결과가 0/없음으로 보이면 먼저 `pwd` 를 의심할 것**(규칙 0-b 의 조용한 0 변종). 배치·백그라운드 명령은
   `cd /c/Users/.../Claude_CVE_Lab && ...` 처럼 **매번 절대경로로 시작**한다.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
+- **⛔ `pre_http_request` 인터셉터는 raw cURL 을 못 막는다 — 2026-07-28 에 이걸로 실제 스코프 위반을 냈다.**
+  `wp-time-capsule` 의 무가드 핸들러 `wptc_sync_purchase` 를 구독자로 찔렀는데, 그 플러그인의 `doCall()` 은
+  `wp_remote_post` 가 아니라 **`curl_init`/`curl_exec` 직접 호출**이라 `pre_http_request` 필터를 그냥 지나쳤다.
+  인터셉터 로그는 비어 있었고 나는 "아무것도 안 나갔다" 고 읽었지만, 컨테이너에서 벤더 호스트가 정상 DNS
+  해석되는 것을 보면 **요청은 나갔다고 봐야 한다**(가짜 계정값 1건).
+  **⇒ 아웃바운드를 유발할 수 있는 핸들러를 동적으로 찌르기 전에 반드시 두 가지를 한다:**
+  1. **그 경로가 어떤 HTTP 스택을 쓰는지 먼저 읽는다** — `wp_remote_*`(필터로 막힘) vs `curl_*` / `fsockopen` /
+     `file_get_contents('http…')`(**필터로 안 막힘**). `grep -n "curl_init\|curl_exec\|fsockopen" <plugin>` 한 줄이면 된다.
+  2. **필터가 아니라 이름 해석 수준에서 막는다** — 컨테이너 `/etc/hosts` 에 벤더 호스트를 `127.0.0.1` 로 박는다:
+     ```powershell
+     docker exec -u 0 rt_wordpress_wp sh -c "printf '127.0.0.1 <vendor-host>\n' >> /etc/hosts"
+     docker exec rt_wordpress_wp sh -c "getent hosts <vendor-host>"   # 127.0.0.1 인지 확인하고 나서 찌른다
+     ```
+     `pre_http_request` 는 그 위에 얹는 **로깅 수단**으로만 쓴다(무엇을 보내려 했는지 보려고).
+  **인터셉터의 침묵을 "안 나갔다" 로 읽지 말 것** — 규칙 0-b(조용한 0)의 가장 비싼 변종이다.
 - **제3자 인프라를 건드리지 않고 아웃바운드를 검증하는 법 (R52):** 플러그인이 벤더 릴레이/PayPal/Stripe로 `wp_remote_post` 하는 흐름은 **`pre_http_request` 필터를 거는 임시 mu-plugin**으로 가로채 요청 본문만 로컬 파일에 기록하고 가짜 200을 돌려준다. 그러면 "무엇을 보내려 했는가"를 실증하면서도 타인의 운영 시스템에는 **한 번도 접속하지 않는다**. 검증 후 mu-plugin과 로그는 반드시 삭제.
 
 ## 탐지 한계와 사람 검증 (Human-in-the-loop)

@@ -1,0 +1,52 @@
+{
+ "id": "9f0d337d9358444d",
+ "target": "colibri-page-builder",
+ "version": "1.0.378",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cp_open_in_customizer",
+ "status": "Candidate",
+ "verdict": "authz_review",
+ "confidence": "medium",
+ "severity_hint": "medium",
+ "file": "src/PageBuilder.php",
+ "line": 292,
+ "code": "wp_ajax_cp_open_in_customizer -> openPageInCustomizer()",
+ "source": "",
+ "sink": "authed-ajax:cp_open_in_customizer",
+ "guards": [
+  "nonce"
+ ],
+ "engines": [
+  "authz"
+ ],
+ "agreement": false,
+ "rationale": "Authenticated ajax openPageInCustomizer() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+ "diff": "",
+ "verification": [
+  {
+   "method": "engine4_authz",
+   "result": "hit",
+   "detail": "Authenticated ajax openPageInCustomizer() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+  }
+ ],
+ "dynamic": null,
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "",
+ "wordpress": "7.0.1",
+ "php": "8.3.32",
+ "docker_image": "wordpress:latest",
+ "plugin_sha256": "0b32361f0700837c5bf2806feeb47c9a237e0f41a7bc6c5ad1f3643340ba68c5",
+ "os": "Windows 11",
+ "first_seen": "2026-07-28T01:52:28.061845+00:00",
+ "updated_at": "2026-07-28T02:19:11.116732+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-28T02:19:11.116732+00:00",
+   "engine": "manual",
+   "verdict": "reviewed_kept_open",
+   "evidence": "Same shape and same conclusion as :305. wp_ajax_cp_open_in_customizer -> openPageInCustomizer() (:1356) verifies cp_open_in_customizer_nonce and no capability, then does delete_post_meta($post_id, '<theme>-show-default-editor') on an attacker-chosen id. Its nonce comes from addAdminScripts() (:1137), which gates only on canEditInCustomizer() - and I read that helper (:992): it checks post_type and WooCommerce pages, NO capability at all. So the nonce is weakly held too. The primitive is still just deleting the same display-preference meta key. Real omission, negligible impact."
+  }
+ ],
+ "manual_review": "Same shape and same conclusion as :305. wp_ajax_cp_open_in_customizer -> openPageInCustomizer() (:1356) verifies cp_open_in_customizer_nonce and no capability, then does delete_post_meta($post_id, '<theme>-show-default-editor') on an attacker-chosen id. Its nonce comes from addAdminScripts() (:1137), which gates only on canEditInCustomizer() - and I read that helper (:992): it checks post_type and WooCommerce pages, NO capability at all. So the nonce is weakly held too. The primitive is still just deleting the same display-preference meta key. Real omission, negligible impact."
+}

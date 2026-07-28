@@ -1,0 +1,52 @@
+{
+  "id": "259a49f3b2901ced",
+  "target": "themehigh-multiple-addresses",
+  "version": "2.3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:delete_address_with_id",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "public/class-thmaf-public.php",
+  "line": 157,
+  "code": "delete_address_with_id -> delete_address_from_checkout()",
+  "source": "",
+  "sink": "unauth-ajax:delete_address_with_id",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler delete_address_from_checkout() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['delete-address-with-id'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler delete_address_from_checkout() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['delete-address-with-id'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "95b39ff6a8f6a5100824652ef6eb3d79929fd55a3673a1697466e051bf33d2e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:57:04.283214+00:00",
+  "updated_at": "2026-07-28T02:27:12.388731+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:27:12.388756+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The wp_ajax_nopriv_ registration is what the scanner saw, but the handler never takes an owner id from the request - it calls get_current_user_id() and uses that as the customer id. An anonymous caller is therefore user 0 and reads/writes nothing belonging to anyone else; there is no id parameter to tamper with, so this is not IDOR. get_address_with_id -> get_addresses_by_id() (:1436): check_ajax_referer('get-address-with-id') then $customer_id = get_current_user_id() at :1441, and every branch (get_default_section_address / THMAF_Utils::get_default_address / get_custom_addresses) is passed that session-derived id. $_POST['selected_address_id'] only picks WHICH of the caller's own saved addresses to return."
+    }
+  ],
+  "manual_review": "The wp_ajax_nopriv_ registration is what the scanner saw, but the handler never takes an owner id from the request - it calls get_current_user_id() and uses that as the customer id. An anonymous caller is therefore user 0 and reads/writes nothing belonging to anyone else; there is no id parameter to tamper with, so this is not IDOR. get_address_with_id -> get_addresses_by_id() (:1436): check_ajax_referer('get-address-with-id') then $customer_id = get_current_user_id() at :1441, and every branch (get_default_section_address / THMAF_Utils::get_default_address / get_custom_addresses) is passed that session-derived id. $_POST['selected_address_id'] only picks WHICH of the caller's own saved addresses to return."
+}

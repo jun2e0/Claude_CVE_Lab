@@ -1,0 +1,52 @@
+{
+ "id": "5687babe51d3e09d",
+ "target": "colibri-page-builder",
+ "version": "1.0.378",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cp_open_in_default_editor",
+ "status": "Candidate",
+ "verdict": "authz_review",
+ "confidence": "medium",
+ "severity_hint": "medium",
+ "file": "src/PageBuilder.php",
+ "line": 305,
+ "code": "wp_ajax_cp_open_in_default_editor -> openPageInDefaultEditor()",
+ "source": "",
+ "sink": "authed-ajax:cp_open_in_default_editor",
+ "guards": [
+  "nonce"
+ ],
+ "engines": [
+  "authz"
+ ],
+ "agreement": false,
+ "rationale": "Authenticated ajax openPageInDefaultEditor() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+ "diff": "",
+ "verification": [
+  {
+   "method": "engine4_authz",
+   "result": "hit",
+   "detail": "Authenticated ajax openPageInDefaultEditor() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+  }
+ ],
+ "dynamic": null,
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "",
+ "wordpress": "7.0.1",
+ "php": "8.3.32",
+ "docker_image": "wordpress:latest",
+ "plugin_sha256": "0b32361f0700837c5bf2806feeb47c9a237e0f41a7bc6c5ad1f3643340ba68c5",
+ "os": "Windows 11",
+ "first_seen": "2026-07-28T01:52:28.073870+00:00",
+ "updated_at": "2026-07-28T02:19:10.631265+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-28T02:19:10.631265+00:00",
+   "engine": "manual",
+   "verdict": "reviewed_kept_open",
+   "evidence": "Genuine missing capability check, but the impact does not justify a report - recording the analysis so a later round does not re-derive it. wp_ajax_cp_open_in_default_editor -> openPageInDefaultEditor() (:813) does check_ajax_referer('cp_open_in_default_editor_nonce') and then NO current_user_can, so any logged-in holder of that nonce can act on an arbitrary $_REQUEST['page']. And the nonce IS reachable low: it is printed by utils/editor-overlay.php:128, which PageBuilder.php:908 requires from the 'the_editor' filter on post.php/post-new.php - screens a Contributor can open (G-2a). What the primitive actually does, though, is one line: update_post_meta($post_id, '<theme>-show-default-editor', '1'). It sets a plugin-owned display preference deciding which editor UI renders. No content change, no disclosure, no capability change, and the meta is not read anywhere security-relevant. Not submittable."
+  }
+ ],
+ "manual_review": "Genuine missing capability check, but the impact does not justify a report - recording the analysis so a later round does not re-derive it. wp_ajax_cp_open_in_default_editor -> openPageInDefaultEditor() (:813) does check_ajax_referer('cp_open_in_default_editor_nonce') and then NO current_user_can, so any logged-in holder of that nonce can act on an arbitrary $_REQUEST['page']. And the nonce IS reachable low: it is printed by utils/editor-overlay.php:128, which PageBuilder.php:908 requires from the 'the_editor' filter on post.php/post-new.php - screens a Contributor can open (G-2a). What the primitive actually does, though, is one line: update_post_meta($post_id, '<theme>-show-default-editor', '1'). It sets a plugin-owned display preference deciding which editor UI renders. No content change, no disclosure, no capability change, and the meta is not read anywhere security-relevant. Not submittable."
+}

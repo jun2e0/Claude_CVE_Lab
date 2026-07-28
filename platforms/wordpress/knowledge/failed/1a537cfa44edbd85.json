@@ -1,0 +1,52 @@
+{
+  "id": "1a537cfa44edbd85",
+  "target": "colibri-page-builder",
+  "version": "1.0.378",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:colibriwp-page-builder-check-license",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/License/CheckForm.php",
+  "line": 10,
+  "code": "wp_ajax_colibriwp-page-builder-check-license -> callCheckLicenseEndpoint()",
+  "source": "",
+  "sink": "authed-ajax:colibriwp-page-builder-check-license",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax callCheckLicenseEndpoint() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax callCheckLicenseEndpoint() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b32361f0700837c5bf2806feeb47c9a237e0f41a7bc6c5ad1f3643340ba68c5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T01:52:28.095714+00:00",
+  "updated_at": "2026-07-28T02:19:11.908831+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T02:19:11.908847+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_colibriwp-page-builder-check-license -> callCheckLicenseEndpoint() (:92). It has check_ajax_referer('colibriwp-page-builder-check-license-nonce') and NO current_user_can, and past the gate it can delete_option('colibriwp_builder_license_key') when the vendor answers 403 (:107). But the nonce is minted in exactly one place - CheckForm::getInlineJS() at :78 - which is only emitted by printForm(), reached from License::init() (src/License/License.php:123), and init() returns immediately unless PageBuilder::instance()->isPRO(). isPRO() (src/PageBuilder.php:392) is true only when the plugin directory is literally 'colibri-page-builder-pro'. In the free wordpress.org build that is the scanned artifact, the constructor at License.php:52 still registers the AJAX action but the nonce is never printed, so check_ajax_referer can never pass. Unreachable in the distributed package."
+    }
+  ],
+  "manual_review": "wp_ajax_colibriwp-page-builder-check-license -> callCheckLicenseEndpoint() (:92). It has check_ajax_referer('colibriwp-page-builder-check-license-nonce') and NO current_user_can, and past the gate it can delete_option('colibriwp_builder_license_key') when the vendor answers 403 (:107). But the nonce is minted in exactly one place - CheckForm::getInlineJS() at :78 - which is only emitted by printForm(), reached from License::init() (src/License/License.php:123), and init() returns immediately unless PageBuilder::instance()->isPRO(). isPRO() (src/PageBuilder.php:392) is true only when the plugin directory is literally 'colibri-page-builder-pro'. In the free wordpress.org build that is the scanned artifact, the constructor at License.php:52 still registers the AJAX action but the nonce is never printed, so check_ajax_referer can never pass. Unreachable in the distributed package."
+}

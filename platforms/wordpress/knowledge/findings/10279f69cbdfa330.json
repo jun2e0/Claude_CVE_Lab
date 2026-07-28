@@ -1,0 +1,52 @@
+{
+ "id": "10279f69cbdfa330",
+ "target": "testimonial-free",
+ "version": "3.1.16",
+ "vuln_class": "broken_access_control",
+ "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:spftestimonial-import",
+ "status": "Candidate",
+ "verdict": "authz_review",
+ "confidence": "medium",
+ "severity_hint": "medium",
+ "file": "src/Admin/Views/Framework/functions/actions.php",
+ "line": 127,
+ "code": "wp_ajax_spftestimonial-import -> spftestimonial_import_ajax()",
+ "source": "",
+ "sink": "authed-ajax:spftestimonial-import",
+ "guards": [
+  "nonce"
+ ],
+ "engines": [
+  "authz"
+ ],
+ "agreement": false,
+ "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax spftestimonial_import_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+ "diff": "",
+ "verification": [
+  {
+   "method": "engine4_authz",
+   "result": "hit",
+   "detail": "Authenticated ajax spftestimonial_import_ajax() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+  }
+ ],
+ "dynamic": null,
+ "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+ "rule_id": "",
+ "wordpress": "7.0.1",
+ "php": "8.3.32",
+ "docker_image": "wordpress:latest",
+ "plugin_sha256": "203f8411b9e482524a10674dbc925ad22ab1f8c94bc7308ce71b4d290c43c499",
+ "os": "Windows 11",
+ "first_seen": "2026-07-28T01:51:49.787413+00:00",
+ "updated_at": "2026-07-28T02:20:38.456371+00:00",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-07-28T02:20:38.456371+00:00",
+   "engine": "manual",
+   "verdict": "reviewed_kept_open",
+   "evidence": "Worth keeping on the record: spftestimonial_import_ajax (registered wp_ajax_spftestimonial-import at :128) does update_option($unique, $data) where BOTH the option name ($_POST['unique']) and the value ($_POST['data'], json_decoded) are attacker-chosen, and the ONLY gate is wp_verify_nonce($nonce,'spftestimonial_backup_nonce') - no current_user_can anywhere. Arbitrary option write is privilege escalation (default_role, users_can_register, wp_user_roles). What stops it is reachability, and I checked this specifically rather than assuming: the string 'spftestimonial_backup_nonce' appears exactly three times in the whole plugin (actions.php:75, :110, :141) and all three are wp_verify_nonce - there is NO wp_create_nonce for it anywhere in the PHP or the JS, so no legitimate client can ever produce a passing value and WordPress nonces are not forgeable without NONCE_SALT. Dead handler in this build. Flagging rather than calling it a false positive, because the day the vendor ships the backup UI this becomes an unauthenticated-adjacent privilege escalation with a one-line diff."
+  }
+ ],
+ "manual_review": "Worth keeping on the record: spftestimonial_import_ajax (registered wp_ajax_spftestimonial-import at :128) does update_option($unique, $data) where BOTH the option name ($_POST['unique']) and the value ($_POST['data'], json_decoded) are attacker-chosen, and the ONLY gate is wp_verify_nonce($nonce,'spftestimonial_backup_nonce') - no current_user_can anywhere. Arbitrary option write is privilege escalation (default_role, users_can_register, wp_user_roles). What stops it is reachability, and I checked this specifically rather than assuming: the string 'spftestimonial_backup_nonce' appears exactly three times in the whole plugin (actions.php:75, :110, :141) and all three are wp_verify_nonce - there is NO wp_create_nonce for it anywhere in the PHP or the JS, so no legitimate client can ever produce a passing value and WordPress nonces are not forgeable without NONCE_SALT. Dead handler in this build. Flagging rather than calling it a false positive, because the day the vendor ships the backup UI this becomes an unauthenticated-adjacent privilege escalation with a one-line diff."
+}

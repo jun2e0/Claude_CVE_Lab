@@ -1,0 +1,60 @@
+{
+  "id": "4968952fc97d890d",
+  "target": "woocommerce-currency-switcher",
+  "version": "1.5.1",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/storage.php",
+  "line": 139,
+  "code": "setcookie( $key, $value, time() + 1 * 24 * 3600 ); // 1 day",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/classes/storage.php\n+++ b/classes/storage.php\n@@ -139 +139 @@\n+\t\t\t\t// FIX: strip CR/LF and sanitize before header( $key )\n \t\t\t\tsetcookie( $key, $value, time() + 1 * 24 * 3600 ); // 1 day\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "622b1c6df0969fabcb7d07dea060685ed4320dd7b54de11870d658469b9e27a6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T00:51:14.462625+00:00",
+  "updated_at": "2026-07-28T01:25:55.371258+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T01:25:55.371273+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[read] setcookie($key, $value, ...) inside WOOCS's own storage abstraction. $key is one of the plugin's literal storage keys and $value is its own state (currency code); no request data reaches the cookie NAME, so there is no header injection. PHP's setcookie() also rejects CR/LF in the name."
+    }
+  ],
+  "manual_review": "[read] setcookie($key, $value, ...) inside WOOCS's own storage abstraction. $key is one of the plugin's literal storage keys and $value is its own state (currency code); no request data reaches the cookie NAME, so there is no header injection. PHP's setcookie() also rejects CR/LF in the name."
+}
