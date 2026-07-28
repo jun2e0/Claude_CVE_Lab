@@ -1,0 +1,60 @@
+{
+  "id": "080a92e14237d823",
+  "target": "smtp-sendgrid",
+  "version": "1.5.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/Functions.php",
+  "line": 215,
+  "code": "$emailTo         = maybe_unserialize( $result->email_to );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/Functions.php\n+++ b/includes/Functions.php\n@@ -215 +215 @@\n+// FIX: json_decode($emailTo) OR unserialize($emailTo, ['allowed_classes' => false])\n $emailTo         = maybe_unserialize( $result->email_to );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b4b85b10e77804b25f72fa4253eb0ab14cc44094070b4cc912f7b6dfab76083",
+  "os": "Windows 10",
+  "first_seen": "2026-07-28T05:07:26.103572+00:00",
+  "updated_at": "2026-07-28T05:11:23.441896+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T05:11:23.441896+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "maybe_unserialize on $result->email_to from plugin's own yay_smtp_sendgrid_email_logs table. Write path insertEmailLogs() Utils.php:210 always calls maybe_serialize($data['email_to']) with an array (validated is_array at :215). Attacker cannot inject raw serialized POP bytes into DB via any surfaced write path. No object injection."
+    }
+  ],
+  "manual_review": "maybe_unserialize on $result->email_to from plugin's own yay_smtp_sendgrid_email_logs table. Write path insertEmailLogs() Utils.php:210 always calls maybe_serialize($data['email_to']) with an array (validated is_array at :215). Attacker cannot inject raw serialized POP bytes into DB via any surfaced write path. No object injection."
+}
