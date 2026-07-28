@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `elex-discount-per-payment-method` v1.3.2
 
-- Generated: 2026-07-26 23:57:01Z
+- Generated: 2026-07-28 11:19:55Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dbce21758f7bf76968880ed5e0750b73aa6621a8c944d2a13441fef47535dfd1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,52 @@
+{
+  "id": "170a71f63779a945",
+  "target": "bolt-cta-button",
+  "version": "2.0.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:cncb_track_click",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bolt-cta-button.php",
+  "line": 266,
+  "code": "cncb_track_click -> cncb_ajax_track_click()",
+  "source": "",
+  "sink": "unauth-ajax:cncb_track_click",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler cncb_ajax_track_click() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cncb_click_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler cncb_ajax_track_click() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cncb_click_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "759214fafdef7fe427a34a983f16fbc156acb10ea9343c8612b4ad2935e0185a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T11:23:55.226729+00:00",
+  "updated_at": "2026-07-28T12:00:49.428308+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T12:00:49.428324+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_195615] cncb_track_click is nopriv but nonce-checked, IP rate-limited to one write per 3 seconds, absint()s the index and validates it against the configured button count before incrementing a counter. cncb_reset_options requires nonce + current_user_can('manage_options')."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_195615] cncb_track_click is nopriv but nonce-checked, IP rate-limited to one write per 3 seconds, absint()s the index and validates it against the configured button count before incrementing a counter. cncb_reset_options requires nonce + current_user_can('manage_options')."
+}

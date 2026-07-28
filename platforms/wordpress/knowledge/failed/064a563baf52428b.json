@@ -1,0 +1,60 @@
+{
+  "id": "064a563baf52428b",
+  "target": "woocommerce-germanized",
+  "version": "4.0.10",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "packages/eu-order-withdrawal-button-for-woocommerce/src/Ajax.php",
+  "line": 156,
+  "code": "$ids = $wpdb->get_col(",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col",
+  "diff": "--- a/packages/eu-order-withdrawal-button-for-woocommerce/src/Ajax.php\n+++ b/packages/eu-order-withdrawal-button-for-woocommerce/src/Ajax.php\n@@ -156 +156 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $ids )   /* never interpolate raw */\n $ids = $wpdb->get_col(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7ad0ad0b2adc43088796fd8cf667edab1c0d41ae3f31bae2c4084644f2add3aa",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T11:07:17.909049+00:00",
+  "updated_at": "2026-07-28T11:59:59.332815+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T11:59:59.332850+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_195615] The order-search query is built with $wpdb->prepare('... p1.ID LIKE %s ...', $wpdb->esc_like(...)) - parameterised, and the term is wc_clean()'d first."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_195615] The order-search query is built with $wpdb->prepare('... p1.ID LIKE %s ...', $wpdb->esc_like(...)) - parameterised, and the term is wc_clean()'d first."
+}

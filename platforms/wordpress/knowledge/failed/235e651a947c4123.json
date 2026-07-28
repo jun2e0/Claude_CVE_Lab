@@ -1,0 +1,61 @@
+{
+  "id": "235e651a947c4123",
+  "target": "flexmls-idx",
+  "version": "3.18.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/oauth-api.php",
+  "line": 532,
+  "code": "return $this->Grant(unserialize( $spark_oauth[ 'refresh_token' ] ), 'refresh_token');",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize",
+  "diff": "--- a/lib/oauth-api.php\n+++ b/lib/oauth-api.php\n@@ -532 +532 @@\n+      // FIX: json_decode($this) OR unserialize($this, ['allowed_classes' => false])\n       return $this->Grant(unserialize( $spark_oauth[ 'refresh_token' ] ), 'refresh_token');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fdef6e80b76cb5faaab48d610aa4f7d97a1f7958b92aa84366834f61b0e72b65",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T11:20:29.316564+00:00",
+  "updated_at": "2026-07-28T12:00:09.379933+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T12:00:09.379946+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_195615] The unserialize() at :532 reads $spark_oauth['refresh_token'], which looks cookie-derived and therefore like POI - but one line above, ReAuthenticate() does $spark_oauth['refresh_token'] = $token where $token is an UNDEFINED variable in that function (no parameter, no prior assignment). The cookie value is overwritten with null, !empty(null) is false, and the unserialize() is unreachable dead code. The setcookie()/header hits are ordinary cookie writes, not raw header injection."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_195615] The unserialize() at :532 reads $spark_oauth['refresh_token'], which looks cookie-derived and therefore like POI - but one line above, ReAuthenticate() does $spark_oauth['refresh_token'] = $token where $token is an UNDEFINED variable in that function (no parameter, no prior assignment). The cookie value is overwritten with null, !empty(null) is false, and the unserialize() is unreachable dead code. The setcookie()/header hits are ordinary cookie writes, not raw header injection."
+}

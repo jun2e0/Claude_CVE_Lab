@@ -516,7 +516,7 @@ for s in $(tr -d '\r' < scripts/_slugs_<round>.txt); do
 cd platforms/wordpress/plugins
 grep -rIn --include=*.php "function " $DIRS | wc -l                       # 양성 대조군
 grep -rIn --include=*.php "unserialize *(" $DIRS | grep -v maybe_unserialize   # POI
-grep -rIn --include=*.php "extract *( *\$\|call_user_func[_a-z]* *( *\$_" $DIRS # RCE
+grep -rIn --include=*.php -e 'extract *( *\$' -e 'call_user_func[_a-z]* *( *\$_' $DIRS # RCE  ← ⚠ H-7d 참조
 grep -rIn --include=*.php '\$wpdb->\(query\|get_\)' $DIRS | grep '\$' | grep -v prepare   # SQLi
 grep -rIn --include=*.php -i 'order by *\$\|limit *\$' $DIRS              # SQLi: quote-free 문맥
 grep -rIn --include=*.php "update_option *( *['\"]\(users_can_register\|default_role\|admin_email\|siteurl\|home\|blogname\)['\"]" $DIRS  # settings change
@@ -530,6 +530,30 @@ grep -rIn --include=*.php "\->add_cap *(\|\->set_role *(\|wp_update_user" $DIRS 
 - **2차 POI 는 writer 를 봐야 판정된다.** `unserialize(get_option(X))` 를 미인증 핸들러에서 봤다면
   거기서 멈추지 말고 **X 를 쓰는 코드**를 찾아라. (`paytium` 이 그 형태였는데 writer 가 키를
   `sanitize_key()`, 값을 `(int)` 로 넣어 gadget 주입이 불가능했다 → FP.)
+
+**⛔ H-7d. 이 스윕의 RCE 패턴이 여러 라운드 동안 조용히 0 을 뱉고 있었다 (2026-07-28 발견, 자기 도구 실패).**
+위 RCE 줄은 원래 **큰따옴표**로 감싸여 있었다:
+```bash
+grep ... "extract *( *\$\|call_user_func[_a-z]* *( *\$_" $DIRS      # ← 망가진 원본
+```
+bash 가 큰따옴표 안의 `\$` 를 **`$` 로 바꿔서** 넘기고, GNU grep 은 `\|`(교대) 바로 앞의 `$` 를
+**행끝 앵커로 해석**한다. 즉 grep 이 실제로 찾은 것은 "`extract(` 로 **끝나는 줄**"이라 **영원히 0** 이었다.
+- **실측 대조 (2026-07-28 라운드, 같은 30개 대상):** 망가진 패턴 **0건** vs 고친 패턴 **45건**.
+  그 45건 안에 이 라운드의 최고가치 표면인 `blog-designer-pack` 의
+  **미인증 핸들러 안 `extract($atts)`**(`$atts = json_decode($_POST['shrt_param'])`)가 들어 있었다.
+- ⇒ **과거 라운드 요약에 적힌 "RCE 0" 은 근거가 아니다.** 엔진이 조용했던 게 아니라 **질문이 잘못**됐다.
+  규칙 0-b(조용한 0)의 가장 값비싼 형태이고, 하필 그 규칙을 강제하려고 만든 스윕 자신이 범인이었다.
+- **고친 형태 — 패턴마다 `-e` 와 홑따옴표를 쓴다**(`\|` 교대를 아예 없애면 앵커 오해가 구조적으로 불가능):
+  ```bash
+  grep -rIn --include=*.php -e 'extract *( *\$' -e 'call_user_func[_a-z]* *( *\$_' $DIRS
+  ```
+- **일반 규칙 두 개:**
+  1. **grep 패턴은 홑따옴표로 쓴다.** 큰따옴표 안의 `\$`·`\\` 는 bash 가 먼저 먹는다.
+  2. **`\|` 로 교대를 엮지 말고 `-e` 를 여러 번 준다.** BRE 에서 `$`·`^` 는 교대 경계에서 앵커로 승격되어
+     조용히 아무것도 안 맞는다.
+- **양성 대조군만으로는 이걸 못 잡는다.** `function ` 대조군은 24,794 로 정상이었다 — 스윕이 파일을
+  읽고는 있었으니까. **대조군은 "읽었는가"를 증명하지 "패턴이 맞는가"를 증명하지 않는다.**
+  ⇒ 새 패턴을 추가하거나 고칠 땐 **반드시 맞아야 하는 알려진 샘플 하나**로 먼저 때려 보고 넣는다.
 
 ---
 

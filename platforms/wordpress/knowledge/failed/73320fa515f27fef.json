@@ -1,0 +1,60 @@
+{
+  "id": "73320fa515f27fef",
+  "target": "captcha-bws",
+  "version": "5.2.8",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "bws_menu/deactivation-form.php",
+  "line": 411,
+  "code": "$response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/bws_menu/deactivation-form.php\n+++ b/bws_menu/deactivation-form.php\n@@ -411 +411 @@\n+// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])\n $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf673b0478864358fce957821173438f74ff1b7546f6d8e5315d100fab9cdad7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-28T11:22:27.564591+00:00",
+  "updated_at": "2026-07-28T12:00:40.900588+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-28T12:00:40.900606+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[engine1 manual review, round 20260728_195615] The three maybe_unserialize() sites all decode the body of an HTTPS response from the vendor's own host (https://bestwebsoft.com/...), reached only from admin screens - the remote end is not attacker-controlled, so there is no POI. The paired 'SSRF' hits are those same fixed vendor URLs, not request-derived."
+    }
+  ],
+  "manual_review": "[engine1 manual review, round 20260728_195615] The three maybe_unserialize() sites all decode the body of an HTTPS response from the vendor's own host (https://bestwebsoft.com/...), reached only from admin screens - the remote end is not attacker-controlled, so there is no POI. The paired 'SSRF' hits are those same fixed vendor URLs, not request-derived."
+}
