@@ -1,0 +1,81 @@
+{
+  "id": "81948b5ec14862c5",
+  "target": "netgsm",
+  "version": "2.9.75",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:netgsm_netasistanticket",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "index.php",
+  "line": 1479,
+  "code": "netgsm_netasistanticket -> netgsm_netasistanticket()",
+  "source": "",
+  "sink": "unauth-ajax:netgsm_netasistanticket",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. unauth-ajax handler netgsm_netasistanticket() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler netgsm_netasistanticket() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "manual_code_review_F1 (missing-authorization; third-party API not triggered per scope)",
+      "evidence": "index.php:1479 registers wp_ajax_nopriv_netgsm_netasistanticket -> netgsm_netasistanticket() with NO nonce and NO capability check. Unauthenticated POST reaches Netgsmsms::netasistan_ticket(...) creating a support ticket with attacker content via the site's netasistan API tokens. Same missing-auth root cause as sendtf2SMS. Source-confirmed; third-party API not triggered (scope).",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L (6.5)",
+      "escalation_attempted": "Escalation pass (§I): tried to raise above resource-abuse. Ceiling is MEDIUM: the SMS message templates, Netgsm credentials, and netasistan API tokens are all server-side options (not request-controlled), so no arbitrary-message SMS relay and no credential disclosure. OTP is not returned in the response (only refno) so no direct 2FA-code leak; resend is throttled 180s per phone. No auth-boundary escalation to account takeover found. Realized impact stays: unauthenticated consumption of the site's Netgsm account (SMS credit drain + OTP-SMS spam to arbitrary numbers; unauth support-ticket creation) + minor integrity (overwrite a victim phone's pending 2fa post_meta after the 180s window)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "manual_code_review_F1 (missing-authorization; third-party API not triggered per scope)",
+    "evidence": "index.php:1479 registers wp_ajax_nopriv_netgsm_netasistanticket -> netgsm_netasistanticket() with NO nonce and NO capability check. Unauthenticated POST reaches Netgsmsms::netasistan_ticket(...) creating a support ticket with attacker content via the site's netasistan API tokens. Same missing-auth root cause as sendtf2SMS. Source-confirmed; third-party API not triggered (scope).",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L (6.5)",
+    "escalation_attempted": "Escalation pass (§I): tried to raise above resource-abuse. Ceiling is MEDIUM: the SMS message templates, Netgsm credentials, and netasistan API tokens are all server-side options (not request-controlled), so no arbitrary-message SMS relay and no credential disclosure. OTP is not returned in the response (only refno) so no direct 2FA-code leak; resend is throttled 180s per phone. No auth-boundary escalation to account takeover found. Realized impact stays: unauthenticated consumption of the site's Netgsm account (SMS credit drain + OTP-SMS spam to arbitrary numbers; unauth support-ticket creation) + minor integrity (overwrite a victim phone's pending 2fa post_meta after the 180s window)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "417b12a6c8c4909d100b3010686a4c7f30ea3933f1b7c2cacf1067bfcef30a3f",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T05:42:50.802992+00:00",
+  "updated_at": "2026-07-29T05:58:51.724606+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T05:57:43.079467+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "index.php:1479 registers wp_ajax_nopriv_netgsm_netasistanticket -> netgsm_netasistanticket() with NO nonce and NO capability check. Unauthenticated POST reaches Netgsmsms::netasistan_ticket(...) creating a support ticket with attacker content via the site's netasistan API tokens. Same missing-auth root cause as sendtf2SMS. Source-confirmed; third-party API not triggered (scope)."
+    },
+    {
+      "at": "2026-07-29T05:58:51.724606+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Same CWE-862 Missing Authorization class as CVE-2025-60143 (netgsm <=2.9.69, generic Patchstack advisory with no function named). netgsm has 5 CVEs total. These nopriv AJAX handlers (netgsm_sendtf2SMS, netgsm_netasistanticket) are still unguarded in 2.9.75, but without reading 2.9.69 source I cannot definitively distinguish 'these exact handlers = the CVE, incomplete fix' from 'covered by the existing netgsm missing-auth CVE cluster'. Treated as duplicate for venue purposes; medium severity (unauth SMS/ticket resource abuse), below submission priority. Confirmed real via source review regardless of venue."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T05:58:51.724606+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "search",
+    "cve": "CVE-2025-60143",
+    "evidence": "Same CWE-862 Missing Authorization class as CVE-2025-60143 (netgsm <=2.9.69, generic Patchstack advisory with no function named). netgsm has 5 CVEs total. These nopriv AJAX handlers (netgsm_sendtf2SMS, netgsm_netasistanticket) are still unguarded in 2.9.75, but without reading 2.9.69 source I cannot definitively distinguish 'these exact handlers = the CVE, incomplete fix' from 'covered by the existing netgsm missing-auth CVE cluster'. Treated as duplicate for venue purposes; medium severity (unauth SMS/ticket resource abuse), below submission priority. Confirmed real via source review regardless of venue.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-60143"
+}

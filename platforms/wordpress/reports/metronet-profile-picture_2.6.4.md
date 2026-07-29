@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `metronet-profile-picture` v2.6.4
 
-- Generated: 2026-07-24 01:55:21Z
+- Generated: 2026-07-29 05:45:57Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a64e9a5da099703a0b91b6ac32a5b8f8b7dcc31ba9733e9b67ea8c5140881629`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

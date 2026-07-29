@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `add-tiktok-advertising-pixel` v1.2.10
 
-- Generated: 2026-07-27 00:24:52Z
+- Generated: 2026-07-29 05:43:16Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9ebd2fb270a66efc80d12d50c7a58114355306db3790c3ce0b80a2e41238e3ca`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

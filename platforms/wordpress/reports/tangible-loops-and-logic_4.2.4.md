@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `tangible-loops-and-logic` v4.2.4
 
-- Generated: 2026-07-28 11:19:40Z
+- Generated: 2026-07-29 05:48:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2fe5a03648f86973ea599c80ddeed4b28b0f08ae8283a404446b69846845654e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,60 @@
+{
+  "id": "a77b3490aa661142",
+  "target": "wp-forecast",
+  "version": "9.9",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "wp-forecast.php",
+  "line": 480,
+  "code": "$weather = maybe_unserialize( wpf_get_option( 'wp-forecast-cache' . $wpfcid ) );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-forecast.php\n+++ b/wp-forecast.php\n@@ -480 +480 @@\n+// FIX: json_decode($weather) OR unserialize($weather, ['allowed_classes' => false])\n $weather = maybe_unserialize( wpf_get_option( 'wp-forecast-cache' . $wpfcid ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "efb4139449fdd8fe3bccc25105ca5f6d66cba8e7167ccc089ef19abadbb896b7",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T05:45:43.557737+00:00",
+  "updated_at": "2026-07-29T06:00:22.780597+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T06:00:22.780597+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "maybe_unserialize(wp-forecast-cache option): cache content is the server-fetched weather API response serialized by the plugin, not attacker-controlled -> no object injection."
+    }
+  ],
+  "manual_review": "maybe_unserialize(wp-forecast-cache option): cache content is the server-fetched weather API response serialized by the plugin, not attacker-controlled -> no object injection."
+}
