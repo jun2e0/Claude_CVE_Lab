@@ -1,0 +1,60 @@
+{
+  "id": "b7488b411aaae4fa",
+  "target": "add-from-server",
+  "version": "3.4.5",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "class.add-from-server.php",
+  "line": 145,
+  "code": "echo '<div class=\"updated error\"><p>' . sprintf( __( '<em>%s</em> was <strong>not</strong> imported due to an error: %s', 'add-from-server' ), esc_html( basename( $file ) ), $id->get_error_message() ) . '</p></div>';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/class.add-from-server.php\n+++ b/class.add-from-server.php\n@@ -145 +145 @@\n+// FIX: esc_html( $file )   /* or esc_attr / wp_kses_post depending on context */\n echo '<div class=\"updated error\"><p>' . sprintf( __( '<em>%s</em> was <strong>not</strong> imported due to an error: %s', 'add-from-server' ), esc_html( basename( $file ) ), $id->get_error_message() ) . '</p></div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c64ee9ad320fe40cf03768760c416f2960a855d0417eb1f42f2ffa36019dd8dd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:08:38.202510+00:00",
+  "updated_at": "2026-07-29T14:36:02.765358+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T14:36:02.765383+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Worth reading closely since the plugin's whole purpose is importing files from server paths, but the gates are there: the media page is registered with add_media_page(), the request handler at :101 requires current_user_can('upload_files'), :92 requires unfiltered_html before allowing raw output, and :173/:463 require unfiltered_upload before accepting a file whose type wp_check_filetype() does not recognise. The :145 XSS hit is the breadcrumb of the currently browsed path on that same capability-gated screen."
+    }
+  ],
+  "manual_review": "Worth reading closely since the plugin's whole purpose is importing files from server paths, but the gates are there: the media page is registered with add_media_page(), the request handler at :101 requires current_user_can('upload_files'), :92 requires unfiltered_html before allowing raw output, and :173/:463 require unfiltered_upload before accepting a file whose type wp_check_filetype() does not recognise. The :145 XSS hit is the breadcrumb of the currently browsed path on that same capability-gated screen."
+}

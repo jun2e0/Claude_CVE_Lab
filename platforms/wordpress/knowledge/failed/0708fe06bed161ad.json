@@ -1,0 +1,65 @@
+{
+  "id": "0708fe06bed161ad",
+  "target": "wp-phpmyadmin-extension",
+  "version": "5.2.2.01",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "library_wp.php",
+  "line": 417,
+  "code": "return ( wp_verify_nonce($_POST[$name], $action_name)  ?  true : die(\"not allowed, refresh page!\") );",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches die/exit, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/library_wp.php\n+++ b/library_wp.php\n@@ -417 +417 @@\n+\t\t// FIX: esc_html( $_POST[$name] )   /* or esc_attr / wp_kses_post depending on context */\n \t\treturn ( wp_verify_nonce($_POST[$name], $action_name)  ?  true : die(\"not allowed, refresh page!\") );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "18f2d0f43cdb26dc49a3abe7e62beedf40e1ac1ac7b5560844458ee3ecb6e276",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:12:33.994099+00:00",
+  "updated_at": "2026-07-29T14:36:13.506937+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T14:36:13.506949+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The XSS hit at :417 is the library's nonce_field() helper, which emits wp_create_nonce() output into a hidden input. SEPARATE OBSERVATION recorded here rather than dropped, because it is real but small: register_backend_call_actions() (:428) registers wp_ajax_<slug>_all -> ajax_backend_call(), guarded ONLY by the nonce 'Puvox_BackendCallJS', and admin_head_func() (:3133, hooked to admin_head unconditionally at :1743) prints that nonce on EVERY wp-admin page - so a Subscriber who loads profile.php can read it. What that buys is small: the reachable branches are PRO_check_key -> license_status() (an outbound POST to Puvox's fixed licensing endpoint plus an update_site_option on the license key), and do_action() on an action name prefixed 'puvox_backend_call_<slug>_' for which this plugin registers NO listeners (add_action_backend_call has zero call sites). The nopriv twin, ajax_backend_call_nopriv() (:455), has an EMPTY body. So: a Subscriber-level site-option write on a license record that the free build does not use, plus a forced outbound request - a resource-consumption shape both venues exclude. Not inflated into a claim."
+    }
+  ],
+  "manual_review": "The XSS hit at :417 is the library's nonce_field() helper, which emits wp_create_nonce() output into a hidden input. SEPARATE OBSERVATION recorded here rather than dropped, because it is real but small: register_backend_call_actions() (:428) registers wp_ajax_<slug>_all -> ajax_backend_call(), guarded ONLY by the nonce 'Puvox_BackendCallJS', and admin_head_func() (:3133, hooked to admin_head unconditionally at :1743) prints that nonce on EVERY wp-admin page - so a Subscriber who loads profile.php can read it. What that buys is small: the reachable branches are PRO_check_key -> license_status() (an outbound POST to Puvox's fixed licensing endpoint plus an update_site_option on the license key), and do_action() on an action name prefixed 'puvox_backend_call_<slug>_' for which this plugin registers NO listeners (add_action_backend_call has zero call sites). The nopriv twin, ajax_backend_call_nopriv() (:455), has an EMPTY body. So: a Subscriber-level site-option write on a license record that the free build does not use, plus a forced outbound request - a resource-consumption shape both venues exclude. Not inflated into a claim."
+}

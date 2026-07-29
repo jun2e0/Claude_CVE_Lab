@@ -1,0 +1,64 @@
+{
+  "id": "e5279a8c8935636f",
+  "target": "wp-phpmyadmin-extension",
+  "version": "5.2.2.01",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "index.php",
+  "line": 244,
+  "code": "$this->file_put_contents($this->path_to_pma_config, $content);",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -244 +244 @@\n+                            // FIX: sanitize_file_name( basename( $this ) ) + base-dir containment check\n                             $this->file_put_contents($this->path_to_pma_config, $content);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "18f2d0f43cdb26dc49a3abe7e62beedf40e1ac1ac7b5560844458ee3ecb6e276",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:12:34.056411+00:00",
+  "updated_at": "2026-07-29T14:37:02.162374+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T14:37:02.162389+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read the whole access path, because 'phpMyAdmin inside WordPress' is worth being sure about. Entry is if_needs_redirect_to_pma() on admin_init: the ?goto_wp_phpmyadmin branch requires current_user_can('install_plugins') AND current_user_can('manage_options') before it will create the session/signon and redirect. phpMyAdmin itself is then gated a second time by WP_PHPMYADMIN_CONFIG_ADDITION(), injected into the bundled Common.php: it requires a cookie whose NAME and VALUE are 16/23-char random strings freshly generated per login into _session_temp.php, plus an IP match and a 1-hour expiry, and the whole tree lives under a 23-char random folder suffix. I checked whether a low-privilege user could learn any of those: the suffix is persisted in lib/name.php (a .php file, not served as text), the vestigial randomCookieName/randomCookieValue options are never echoed outside the capability-gated settings page, and the live gate values are not the option values at all. The path_traversal/lfi hits at :197/:201/:244/:692/:699 are the installer's own unzip/rename/delete of the bundled archive, running behind that same admin gate."
+    }
+  ],
+  "manual_review": "Read the whole access path, because 'phpMyAdmin inside WordPress' is worth being sure about. Entry is if_needs_redirect_to_pma() on admin_init: the ?goto_wp_phpmyadmin branch requires current_user_can('install_plugins') AND current_user_can('manage_options') before it will create the session/signon and redirect. phpMyAdmin itself is then gated a second time by WP_PHPMYADMIN_CONFIG_ADDITION(), injected into the bundled Common.php: it requires a cookie whose NAME and VALUE are 16/23-char random strings freshly generated per login into _session_temp.php, plus an IP match and a 1-hour expiry, and the whole tree lives under a 23-char random folder suffix. I checked whether a low-privilege user could learn any of those: the suffix is persisted in lib/name.php (a .php file, not served as text), the vestigial randomCookieName/randomCookieValue options are never echoed outside the capability-gated settings page, and the live gate values are not the option values at all. The path_traversal/lfi hits at :197/:201/:244/:692/:699 are the installer's own unzip/rename/delete of the bundled archive, running behind that same admin gate."
+}

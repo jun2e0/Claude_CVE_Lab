@@ -1,0 +1,60 @@
+{
+  "id": "7201147e323441c6",
+  "target": "wp-phpmyadmin-extension",
+  "version": "5.2.2.01",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "default_common_inc_code.php",
+  "line": 51,
+  "code": "exit($notice .\"<br/> Go back and click <b>Enter phpMyAdmin</b> button again. If you still experience issue, try to open a ticket at <a href=\\\"https://wordpress.org/support/plugin/wp-phpmyadmin-extension/\\\">Support pages</a> and provide some details.\");",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/default_common_inc_code.php\n+++ b/default_common_inc_code.php\n@@ -51 +51 @@\n+// FIX: esc_html( $notice )   /* or esc_attr / wp_kses_post depending on context */\n exit($notice .\"<br/> Go back and click <b>Enter phpMyAdmin</b> button again. If you still experience issue, try to open a ticket at <a href=\\\"https://wordpress.org/support/plugin/wp-phpmyadmin-extension/\\\">Support pages</a> and provide some details.\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "18f2d0f43cdb26dc49a3abe7e62beedf40e1ac1ac7b5560844458ee3ecb6e276",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:12:33.757562+00:00",
+  "updated_at": "2026-07-29T14:36:34.296161+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T14:36:34.296174+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The flagged echo is the gate's own refusal message, which interpolates $your_ip = $_SERVER['REMOTE_ADDR']. REMOTE_ADDR is set by the web server from the TCP peer, not from a request header, so it is not attacker-controlled here (the plugin does not read X-Forwarded-For). Worth escaping anyway, but not a vulnerability as shipped."
+    }
+  ],
+  "manual_review": "The flagged echo is the gate's own refusal message, which interpolates $your_ip = $_SERVER['REMOTE_ADDR']. REMOTE_ADDR is set by the web server from the TCP peer, not from a request header, so it is not attacker-controlled here (the plugin does not read X-Forwarded-For). Worth escaping anyway, but not a vulnerability as shipped."
+}

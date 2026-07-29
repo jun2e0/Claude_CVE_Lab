@@ -1,0 +1,50 @@
+{
+  "id": "7000a386d5676594",
+  "target": "iubenda-cookie-law-solution",
+  "version": "3.13.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:synchronize_products",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-iubenda-settings.php",
+  "line": 100,
+  "code": "wp_ajax_synchronize_products -> synchronize_products()",
+  "source": "",
+  "sink": "authed-ajax:synchronize_products",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax synchronize_products() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax synchronize_products() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c7d708b34cd7127cb1fef1b11d76394b855a53006ec76b36d13ab57b06a70e75",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:09:51.879019+00:00",
+  "updated_at": "2026-07-29T14:36:08.908237+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T14:36:08.908251+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The authz hits at :100/:103 are the wp_ajax_ registrations for quick_generator_api and synchronize_products. Both callbacks open with iub_verify_ajax_request(), this plugin's guard wrapper (includes/functions.php:105), which does check_ajax_referer AND current_user_can('manage_options') and wp_die(403)s otherwise - a G-4 wrapper. I checked all 17 ajax handlers this way; 16 use it. The one that does not is force_reload_radar_config, recorded separately as finding 41c98f3e65bc6d26."
+    }
+  ],
+  "manual_review": "The authz hits at :100/:103 are the wp_ajax_ registrations for quick_generator_api and synchronize_products. Both callbacks open with iub_verify_ajax_request(), this plugin's guard wrapper (includes/functions.php:105), which does check_ajax_referer AND current_user_can('manage_options') and wp_die(403)s otherwise - a G-4 wrapper. I checked all 17 ajax handlers this way; 16 use it. The one that does not is force_reload_radar_config, recorded separately as finding 41c98f3e65bc6d26."
+}

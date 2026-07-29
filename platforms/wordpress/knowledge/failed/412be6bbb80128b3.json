@@ -1,0 +1,60 @@
+{
+  "id": "412be6bbb80128b3",
+  "target": "health-check",
+  "version": "1.7.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "HealthCheck/Tools/class-health-check-files-integrity.php",
+  "line": 255,
+  "code": "$remote_file      = wp_remote_get( 'https://core.svn.wordpress.org/tags/' . $wpversion . '/' . $file );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/HealthCheck/Tools/class-health-check-files-integrity.php\n+++ b/HealthCheck/Tools/class-health-check-files-integrity.php\n@@ -255 +255 @@\n+\t\t// FIX: wp_http_validate_url( $remote_file ) + host allowlist before the request\n \t\t$remote_file      = wp_remote_get( 'https://core.svn.wordpress.org/tags/' . $wpversion . '/' . $file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2291b36a03cdf2ade14797f75169c1931bc07eb6fc0f2cd629833fdd6e1b0607",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T14:17:11.285164+00:00",
+  "updated_at": "2026-07-29T14:17:11.285173+00:00",
+  "attempts": 1,
+  "history": []
+}
