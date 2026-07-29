@@ -1,0 +1,61 @@
+{
+  "id": "2d84d6d39745b3de",
+  "target": "bbp-private-groups",
+  "version": "3.9.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/settings.php",
+  "line": 39,
+  "code": "<a href=\"?page=bbp-private-group-settings&tab=topic_permissions\"  class=\"nav-tab <?php echo $active_tab == 'topic_permissions' ? 'nav-tab-active' : ''; ?>\"><?php _e('Topic Permissions' , 'bbp-private-groups' ) ; ?></a>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/settings.php\n+++ b/includes/settings.php\n@@ -39 +39 @@\n+\t// FIX: esc_html( $active_tab )   /* or esc_attr / wp_kses_post depending on context */\n \t<a href=\"?page=bbp-private-group-settings&tab=topic_permissions\"  class=\"nav-tab <?php echo $active_tab == 'topic_permissions' ? 'nav-tab-active' : ''; ?>\"><?php _e('Topic Permissions' , 'bbp-private-groups' ) ; ?></a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "92dadb716b51fa1abac4291a433e21494f6b7e0665cad4f8f8acf7e25f7595e2",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T23:18:40.735899+00:00",
+  "updated_at": "2026-07-29T23:44:16.949749+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T23:44:16.949749+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: settings.php echoes only ternary literals (compares $_GET[tab], echoes 'nav-tab-active' not the value); management_info/plugin-info/user_management render inside the manage_options-gated settings page (rpg_plugin_settings_capability default manage_options); open_redirect behind auth. Admin-context self-XSS at most."
+    }
+  ],
+  "manual_review": "engine1 manual: settings.php echoes only ternary literals (compares $_GET[tab], echoes 'nav-tab-active' not the value); management_info/plugin-info/user_management render inside the manage_options-gated settings page (rpg_plugin_settings_capability default manage_options); open_redirect behind auth. Admin-context self-XSS at most."
+}

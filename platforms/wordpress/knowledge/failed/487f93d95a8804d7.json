@@ -1,0 +1,60 @@
+{
+  "id": "487f93d95a8804d7",
+  "target": "strifebridge-mcp",
+  "version": "2.3.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "mcp/mcp.php",
+  "line": 310,
+  "code": "if (in_array('author', (array) $include, true)) {",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $id/$params)]: taint reaches include/require",
+  "diff": "--- a/mcp/mcp.php\n+++ b/mcp/mcp.php\n@@ -310 +310 @@\n+// FIX: use an allowlist; validate_file($include) and restrict to a known base dir\n if (in_array('author', (array) $include, true)) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $id/$params)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9bc605c51904f174aaadc872749c9beb275260bb56081f01b2432fdb2afa26a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T23:16:12.854838+00:00",
+  "updated_at": "2026-07-29T23:44:03.922725+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T23:44:03.922725+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: every REST route + MCP handler gated by strong token (bin2hex(random_bytes(32))) via hash_equals, fail-closed when unset; token-in-path route uses show_in_index=false + hash_equals; token access == admin-equivalent so no privilege boundary is crossed."
+    }
+  ],
+  "manual_review": "engine1 manual: every REST route + MCP handler gated by strong token (bin2hex(random_bytes(32))) via hash_equals, fail-closed when unset; token-in-path route uses show_in_index=false + hash_equals; token access == admin-equivalent so no privilege boundary is crossed."
+}

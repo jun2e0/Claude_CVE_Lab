@@ -1,0 +1,64 @@
+{
+  "id": "1809435a26c429c0",
+  "target": "eventadmin-volunteer-management",
+  "version": "1.7.1",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/registration.php",
+  "line": 204,
+  "code": "setcookie('eventadmin_register_token', $token, time() + 3600, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true);",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/registration.php\n+++ b/includes/registration.php\n@@ -204 +204 @@\n+    // FIX: strip CR/LF and sanitize before header( $token )\n     setcookie('eventadmin_register_token', $token, time() + 3600, COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fec862c5227bfd03da1255af3858159071729f0f2f54faca7765d97136cd1b51",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T23:15:59.656936+00:00",
+  "updated_at": "2026-07-29T23:44:01.286683+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T23:44:01.286683+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: SSRF is wp_remote_post to hardcoded google/hcaptcha verify URL (provider is admin option); unassign ajax meta key bound to get_current_user_id() so a user can only remove their OWN assignment (no IDOR); setcookie behind auth."
+    }
+  ],
+  "manual_review": "engine1 manual: SSRF is wp_remote_post to hardcoded google/hcaptcha verify URL (provider is admin option); unassign ajax meta key bound to get_current_user_id() so a user can only remove their OWN assignment (no IDOR); setcookie behind auth."
+}

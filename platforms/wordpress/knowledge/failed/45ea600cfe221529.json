@@ -1,0 +1,60 @@
+{
+  "id": "45ea600cfe221529",
+  "target": "secure-owl-firewall",
+  "version": "2.0.8",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "sswaf.php",
+  "line": 654,
+  "code": "@file_put_contents( $log_file, $entry, FILE_APPEND | LOCK_EX );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/sswaf.php\n+++ b/sswaf.php\n@@ -654 +654 @@\n+// FIX: sanitize_file_name( basename( $log_file ) ) + base-dir containment check\n @file_put_contents( $log_file, $entry, FILE_APPEND | LOCK_EX );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e0d2b69c1aa13186e93010f88693a08ab9a627a51709bd58ec36396d448763c8",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T23:17:33.864722+00:00",
+  "updated_at": "2026-07-29T23:44:11.115751+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T23:44:11.115751+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: file_put_contents target is an internal generated log path (sswaf_get_log_path, random filename option), not user-controlled; log entry has CR/LF sanitization."
+    }
+  ],
+  "manual_review": "engine1 manual: file_put_contents target is an internal generated log path (sswaf_get_log_path, random filename option), not user-controlled; log entry has CR/LF sanitization."
+}
