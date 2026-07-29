@@ -1,12 +1,13 @@
 # Submission Pack — <Plugin Name> ≤ <version> · <one-line summary>
-### Patchstack + WPScan · English & 한국어 (one document)
+### Patchstack + WPScan + Wordfence · English & 한국어 (one document)
 
 <!--
-  ⚠ POC_FORMAT.md §3-3 의 골격이다. 섹션 순서는 **A = PATCHSTACK, B = WPSCAN 으로 고정**이다(뒤집지 말 것).
-  ⚠ 두 섹션 모두 폼의 모든 필드를 빠짐없이 채운다. venue 판단(어디로 낼지)은 위의 VENUE 노트에만 적고,
+  ⚠ POC_FORMAT.md §3-3 의 골격이다. 섹션 순서는 **A = PATCHSTACK, B = WPSCAN, C = WORDFENCE 로 고정**이다.
+  ⚠ 세 섹션 모두 폼의 모든 필드를 빠짐없이 채운다. venue 판단(어디로 낼지)은 위의 VENUE 노트에만 적고,
     그 판단을 이유로 어느 한 섹션의 필수 필드를 비우지 않는다.
   ⚠ 드롭다운 값은 상상해서 쓰지 말고 POC_FORMAT.md §3-3 의 enum 에서 그대로 고른다.
     특히 `Missing Authorization` 은 Patchstack 목록에 **없다** → 일반 미인가는 `Broken Access Control`.
+    Wordfence 는 반대로 임팩트 축까지 라벨에 박혀 있다 → `Missing Authorization with <C|I|A> Impact`.
   ⚠ 공개원칙 경고문·"제출 전 체크리스트" 섹션은 넣지 않는다.
 -->
 
@@ -15,9 +16,10 @@
 >  `probably_new` 는 "이 검색으로는 충돌이 안 걸렸다"는 뜻이지 신규 증명이 아니다 — 그렇게 적는다.>
 > **Verdict: `<new | probably_new | incomplete_fix | duplicate>`**
 >
-> ⚠ **VENUE / 제출처: <WPScan | Patchstack>.** <왜 그쪽인지. Patchstack 스코프 조건(민감객체 BAC /
+> ⚠ **VENUE / 제출처: <WPScan | Patchstack | Wordfence>.** <왜 그쪽인지. Patchstack 스코프 조건(민감객체 BAC /
 >  경로+확장자 완전제어 업로드 / 사이트 전역 stored XSS 등)에 **맞지 않으면 맞지 않는다고** 쓴다.
->  **부풀려 끼워맞추지 말 것.** 아래 두 섹션은 그래도 완전히 채워 둔다.>
+>  Wordfence 는 **Contributor·Author 를 명시 제외**하고 **CVSS 4.0 미만**을 받지 않는다 — 해당되면 그렇게 쓴다.
+>  **부풀려 끼워맞추지 말 것.** 아래 세 섹션은 그래도 완전히 채워 둔다.>
 
 ---
 
@@ -251,3 +253,82 @@ Checkboxes
 **PoC.** ① <기준선> ② <공격> ③ **상태로 판정**
 
 **임팩트(부풀리지 않음).** <C/I/A 와 한계>
+
+---
+
+# C. WORDFENCE — English
+
+```
+Type of Software
+WordPress Plugin
+```
+```
+Description of Vulnerability
+<What is registered, what guard is missing, what the attacker of role X achieves, and what the
+ terminal write/read actually is. Lead with the HEAVIEST consequence — Wordfence treats
+ "missing authorization without a consequential C/I/A impact" and "dismissing notices" as false
+ positives, so a trivial write must not be the headline.>
+```
+```
+Vulnerability Type
+<one of the Wordfence enum in POC_FORMAT.md §3-3-7. The impact axis is part of the label:
+ e.g. Missing Authorization with Integrity Impact / Stored Cross-Site Scripting (XSS)>
+```
+```
+Impact Statement
+<ONE sentence, 200 characters max, "<who> can <do what>". No rationale, no CVSS.>
+```
+```
+Common Weakness (CWE) Type
+CWE-### <name>
+```
+```
+Authentication Level Required
+<administrator | editor | author | contributor | shop_manager | subscriber | custom | none>
+```
+```
+References to Affected Code
+https://plugins.trac.wordpress.org/browser/<slug>/tags/<version>/<file>#L<line>
+```
+```
+References
+https://wordpress.org/plugins/<slug>/
+```
+```
+Contributing Researchers
+(only others who contributed — you are already the submitter)
+```
+```
+Proof of Concept  [type: script:python | script:php | url | text]
+<paste poc.py, or the exact curl/steps. Same content as the WPScan PoC block.>
+```
+```
+Have you requested a CVE from another CNA for this vulnerability?
+<Yes | No>
+```
+```
+Have you reported this to another vendor, other than the software vendor?
+<Yes | No — answer honestly if it has already gone to Patchstack/WPScan>
+```
+
+# C′. WORDFENCE — 한국어 설명
+
+| 폼 필드 | 제출할 값 (영어로 제출) |
+|---|---|
+| Type of Software | `WordPress Plugin` |
+| Vulnerability Type | `<...>` |
+| Impact Statement | `<한 문장, 200자 이내>` |
+| CWE | `CWE-###` |
+| Authentication Level Required | `<...>` |
+| PoC 타입 | `<script:python 등>` |
+| CVE from another CNA? | `<Yes/No>` |
+| Reported to another vendor? | `<Yes/No>` |
+
+**스코프 확인 (제출 전 필수).**
+- Contributor·Author 필요 → **Wordfence 접수 불가**(mid-level auth 명시 제외).
+- CVSS 3.1 **4.0 미만** → 접수 불가.
+- 미인가 건이면: nonce 가 저권한자에게 **노출되는지**를 앞에 쓴다. 노출되면 Wordfence 의 대표 오탐
+  조항("valid nonce protects the action **and** the nonce is not exposed to lower-privileged users")에
+  **걸리지 않는다** — 그 한 줄이 리포트의 승부처다.
+
+**설명 요약.** <한글 요약 + file:line + 가장 무거운 결과부터>

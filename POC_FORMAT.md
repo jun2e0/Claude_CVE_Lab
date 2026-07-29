@@ -106,9 +106,9 @@ poc/
   **적기 전에 그 명령을 실제로 실행해 볼 것** — 리뷰어가 첫 줄에서 막히면 리포트 신뢰도가 통째로 깎인다.
 - **테스트는 "눈에 보이게" 만든다 (2026-07-23 피드백).** XSS PoC 페이로드는 조용한 표식(`<script>MARKER</script>`)이 아니라 **`<script>alert(document.domain)</script>` 처럼 로드 시 팝업이 뜨는 것**을 쓴다 — 확인하는 사람이 성공을 즉시 시각적으로 안다. (helper 뿐 아니라 poc.py 도 같은 페이로드로 통일; poc.py 는 그 문자열이 응답에 미이스케이프로 있는지로 판정.) 저장형 XSS 는 "① 심기 버튼을 다시 누르면 페이로드가 덮어써짐"을 헬퍼 안내문에 명시. XSS 외 취약점도 상태표(🟢/🔴)로 결과를 한눈에 보이게.
 
-### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan 제출양식, 영문 값 + 한글 병기)
-일반 advisory가 아니라 **두 플랫폼 제출 폼에 그대로 옮겨 담도록** 필드별로 맞춘 문서. 아래 순서 고정:
-1. 제목 `# Submission Pack — <plugin> ≤ <ver> · <요약>` + `### Patchstack + WPScan · English & 한국어 (one document)`
+### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan + Wordfence 제출양식, 영문 값 + 한글 병기)
+일반 advisory가 아니라 **세 플랫폼 제출 폼에 그대로 옮겨 담도록** 필드별로 맞춘 문서. 아래 순서 고정:
+1. 제목 `# Submission Pack — <plugin> ≤ <ver> · <요약>` + `### Patchstack + WPScan + Wordfence · English & 한국어 (one document)`
 2. `## 0. Shared facts / 공통 정보` 표 — Component/Slug/WordPress.org/Affected/Class(CWE)/Access(권한요건)/Precondition/**CVSS 3.1 벡터+점수**/File(:line)/Researcher + One-line 요약(EN+KO)
 3. `# A. PATCHSTACK — English` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix) · Checkboxes
    - **patchstack.com/database/report 실제 드롭다운 값 (2026-07-24 폼 직접 열어 DOM 에서 추출 — OWASP 표준 명칭을 상상해서 쓰지 말 것):**
@@ -123,8 +123,34 @@ poc/
      - **Min Required Access\***: `Unauthenticated · Subscriber · Contributor · Author · Editor · Admin · Custom` (Patchstack과 달리 **Contributor·Author 있음** → Contributor XSS 는 여기로).
      - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
+7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
+8. `# C′. WORDFENCE — 한국어 설명` — 표 + 한글 설명
+
+   - **wordfence.com/threat-intel/vulnerabilities/submit 실제 폼 값 (2026-07-29 사용자가 폼 DOM 을 그대로 제공 — 임의 라벨 쓰지 말 것):**
+     - **Type of Software** (radio): `WordPress Core · WordPress Plugin · WordPress Theme`
+     - **Vulnerability Type** (그룹형 단일선택. Patchstack/WPScan 과 달리 **임팩트 축(C/I/A)이 라벨에 박혀 있다** — 임팩트를 먼저 정하고 고른다):
+       - *Authentication & Authorization*: `Account Takeover (Admin)` · `Account Takeover (Limited/User)` · `Authentication Bypass (Admin)` · `Authentication Bypass (Non-Admin)` · `Insecure Direct Object Reference (IDOR) with Availability Impact` · `… with Confidentiality Impact` · `… with Integrity Impact` · `Missing Authorization with Availability Impact` · `Missing Authorization with Confidentiality Impact` · `Missing Authorization with Integrity Impact` · `Privilege Escalation (Admin)` · `Privilege Escalation (Non-Admin)`
+       - *Business Logic & Financial Abuse*: `Business Logic Abuse (Non-Payment)` · `Payment / Checkout Manipulation`
+       - *Content & Configuration Manipulation*: `Arbitrary Content Deletion` · `Arbitrary Content Modification` · `Plugin / Theme Installation or Activation` · `Settings / Configuration Changes`
+       - *Cross-Site Vulnerabilities*: `Cross-Site Request Forgery (CSRF) with Availability Impact` · `… with Confidentiality Impact` · `… with Integrity Impact` · `Reflected Cross-Site Scripting (XSS)` · `Stored Cross-Site Scripting (XSS)`
+       - *Data Exposure & Information Disclosure*: `Content Disclosure (Private Content)` · `Credential / Secret Disclosure` · `General Information Disclosure` · `Unauthorized Data Access (PII / User Data)`
+       - *File System Access*: `Arbitrary File Deletion (Non-PHP)` · `Arbitrary File Deletion (PHP Included)` · `Arbitrary File Read / Download (Non-PHP)` · `Arbitrary File Read / Download (PHP Included)` · `Arbitrary File Upload (Leading to RCE)` · `Arbitrary File Write / Overwrite (Non-PHP)` · `Arbitrary File Write / Overwrite (PHP Included)` · `Directory Traversal` · `Limited File Upload (Non-RCE Impact)`
+       - *Injection & Code Execution*: `Arbitrary Shortcode Execution` · `IP Spoofing` · `Local File Inclusion (LFI) - Arbitrary` · `Local File Inclusion (LFI) - PHP Files Only` · `PHP Object Injection` · `Remote Code Execution / Code Injection` · `Remote File Inclusion (RFI)` · `SQL Injection (Full Access - DB Read/Write)` · `SQL Injection (Standard DB Read)`
+       - *Malicious Developer Behavior*: `Intentional Backdoors Accessible by Threat Actors`
+       - *Server & Network Abuse*: `Denial of Service (DoS)` · `Open Redirect / Phishing` · `Server-Side Request Forgery (SSRF)`
+     - **Authentication Level Required**: `administrator · editor · author · contributor · shop_manager · subscriber · custom · none`(=Unauthenticated)
+     - **Proof of Concept** 타입: `script:php · script:python · script:javascript · script:html · url · text`
+     - **Impact Statement 는 200자 하드리밋**이고 예시가 "Unauthenticated users can upload image files." 다 → **한 문장·주어(권한)+동작**으로 쓴다.
+     - **References to Affected Code** 는 공개 저장소의 해당 코드 URL(= `plugins.trac.wordpress.org/browser/<slug>/tags/<ver>/<file>#L<line>`).
+   - **⚠ Wordfence 스코프 — 우리 산출물에 직접 걸리는 것만 (2026-07-29 사용자가 In-Scope / Out-of-Scope / Common False Positive 목록 제공):**
+     - **`Contributor`·`Author` 는 "mid-level authentication" 으로 명시 제외.** → Contributor 건은 Wordfence **불가**(Patchstack 공개폼도 하드블록) → **WPScan 단독**.
+     - **CVSS 3.1 < 4.0 은 접수 불가.**
+     - **미인가(Missing Authorization) 오탐 규칙이 핵심이다:** *"A valid nonce protects the action / **The nonce is not exposed to lower-privileged users**"* 둘 다 맞으면 리젝. 즉 **플러그인이 저권한자에게 nonce 를 내주는 경우는 이 리젝 조항에 걸리지 않는다** — 그 문장을 리포트 맨 앞에 놓는다.
+     - *"Missing authorization **without** a consequential C/I/A impact"* 와 *"Dismissing notices via CSRF or missing authorization"* 는 오탐 처리 → **알림 닫기·정렬순서 저장 같은 사소한 쓰기를 대표 임팩트로 내세우지 말 것.** 가장 무거운 결과를 앞에 두고, 사소한 것은 부수로만 적는다.
+   - **⇒ 3-venue 판단 요약:** Contributor 이상 필요 → WPScan 단독 / Subscriber·Unauth 이면 세 곳 모두 가능(Patchstack 은 여전히 §3-3 의 accepted-type 조건을 따로 통과해야 한다). **어디에도 억지로 끼워맞추지 말 것.**
+   - ⚠ 폼에 *"Have you reported this to another vendor, other than the software vendor?"* 항목이 있다 → **다른 venue 에 이미 냈다면 정직하게 `Yes`.** 제출처를 사람이 고르므로, submit.md 는 세 섹션을 모두 완성해 두고 그 판단만 상단 VENUE 노트에 남긴다.
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
-- **⚠ 두 섹션(A=WPScan, B=Patchstack) 모두 항상 폼의 모든 필드를 빠짐없이 채운다 (2026-07-24 사용자 지시).** venue 판단(WPScan이 맞다/Patchstack 스코프 밖이다)이 **어느 한 섹션을 축약하거나 "reference only"로 비우는 근거가 되어선 안 된다.** 사용자가 제출처를 직접 고르므로, 둘 다 그대로 폼에 옮겨 담을 수 있는 완전한 상태여야 한다. venue 안내는 상단 `VENUE` 노트에만 두고 — 그 판단 때문에 `Vulnerability title`/`How to reproduce`/`Additional information` 같은 **필수 필드를 누락하지 말 것.** (실패 사례: quick-adsense payment bypass submit.md 에서 "Patchstack은 mVDP 참고용"이라 보고 B 섹션의 `How to reproduce`·`Vulnerability title`을 뺐다가 지적받음.) 필수 필드 순서 — WPScan §3-3-5, Patchstack §3-3 하단 참고.
+- **⚠ 세 섹션(A=Patchstack, B=WPScan, C=Wordfence) 모두 항상 폼의 모든 필드를 빠짐없이 채운다 (2026-07-24 사용자 지시, 2026-07-29 Wordfence 추가).** venue 판단(WPScan이 맞다/Patchstack 스코프 밖이다)이 **어느 한 섹션을 축약하거나 "reference only"로 비우는 근거가 되어선 안 된다.** 사용자가 제출처를 직접 고르므로, 둘 다 그대로 폼에 옮겨 담을 수 있는 완전한 상태여야 한다. venue 안내는 상단 `VENUE` 노트에만 두고 — 그 판단 때문에 `Vulnerability title`/`How to reproduce`/`Additional information` 같은 **필수 필드를 누락하지 말 것.** (실패 사례: quick-adsense payment bypass submit.md 에서 "Patchstack은 mVDP 참고용"이라 보고 B 섹션의 `How to reproduce`·`Vulnerability title`을 뺐다가 지적받음.) 필수 필드 순서 — WPScan §3-3-5, Patchstack §3-3 하단 참고.
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
 - **제출처 선택 — Patchstack 바운티 스코프 (2026-06-01 개정, 폼 직접 확인 2026-07-24):** Patchstack **유료 바운티**는 매우 좁다. 우리가 뽑는 "인증된 저임팩트 미인가" 류는 대부분 **스코프 밖**이니 헷갈리지 말 것.
   - **권한(Pre-requisite) — 폼이 직접 하드블록한다 (2026-07-24 DOM 실측, 사용자 지적으로 재확인):** 드롭다운에 항목은 10개가 렌더되지만 **선택 가능한 건 앞 4개뿐**이다.
