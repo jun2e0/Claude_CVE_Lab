@@ -1,0 +1,60 @@
+{
+  "id": "0fbf6dc0918e21a7",
+  "target": "wc-buckaroo-bpe-gateway",
+  "version": "4.9.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via readfile",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Services/LoggerStorage.php",
+  "line": 84,
+  "code": "readfile($file);",
+  "source": "",
+  "sink": "readfile",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $name)]: taint reaches readfile",
+  "diff": "--- a/src/Services/LoggerStorage.php\n+++ b/src/Services/LoggerStorage.php\n@@ -84 +84 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n readfile($file);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $name)]: taint reaches readfile"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "38f9696d84c57f2b3a8a9fede1b1d437bf59ca882264dd380e32afacdec9f5b9",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T06:12:15.797873+00:00",
+  "updated_at": "2026-07-29T06:26:49.230698+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T06:26:49.230698+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "readfile($file): standalone this is not arbitrary LFI (caller preg_replace strips '/'->'-', blocking traversal; scope limited to api/log/). The unauthenticated-disclosure root cause is recorded as CONFIRMED at ReportDownload.php:13 (id bde050b8cedefd06)."
+    }
+  ],
+  "manual_review": "readfile($file): standalone this is not arbitrary LFI (caller preg_replace strips '/'->'-', blocking traversal; scope limited to api/log/). The unauthenticated-disclosure root cause is recorded as CONFIRMED at ReportDownload.php:13 (id bde050b8cedefd06)."
+}

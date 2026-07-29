@@ -1,0 +1,76 @@
+{
+  "id": "bde050b8cedefd06",
+  "target": "wc-buckaroo-bpe-gateway",
+  "version": "4.9.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via readfile via LoggerStorage::downloadFile (unauth GET buckaroo_download_log_file)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Hooks/ReportDownload.php",
+  "line": 13,
+  "code": "if (isset($_GET['buckaroo_download_log_file'])) { $report_name = preg_replace('/[^A-Za-z0-9-.]+/','-',$_GET['buckaroo_download_log_file']); LoggerStorage::downloadFile($report_name); }",
+  "source": "$_GET['buckaroo_download_log_file'] (unauthenticated)",
+  "sink": "readfile via LoggerStorage::downloadFile (unauth GET buckaroo_download_log_file)",
+  "guards": [],
+  "engines": [
+    "manual_F1",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated missing authorization: ReportDownload runs on plugins_loaded(-1) on every request and streams api/log/<DD-MM-YYYY>.log via readfile with no cap/nonce/is_admin check. Predictable filename + always-on logging that records $_SERVER dumps and payment transaction data -> unauthenticated disclosure of the Buckaroo payment log.",
+  "diff": "--- a/src/Hooks/ReportDownload.php\n+++ b/src/Hooks/ReportDownload.php\n@@ __construct @@\n-        if (isset($_GET['buckaroo_download_log_file']) && is_string($_GET['buckaroo_download_log_file'])) {\n+        if (isset($_GET['buckaroo_download_log_file']) && is_string($_GET['buckaroo_download_log_file'])) {\n+            if (!is_admin() || !current_user_can('manage_woocommerce') ||\n+                !isset($_GET['_wpnonce']) || !wp_verify_nonce($_GET['_wpnonce'], 'buckaroo_download_log')) {\n+                return;\n+            }\n             $report_name = preg_replace('/[^A-Za-z0-9-.]+/', '-', $_GET['buckaroo_download_log_file']);\n             LoggerStorage::downloadFile($report_name);\n         }\n // Also: store logs outside the web root or add an .htaccess deny to api/log/, and avoid logging $_SERVER/cookies.",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "unauthenticated cookie-less GET ?buckaroo_download_log_file=<DD-MM-YYYY>.log",
+      "evidence": "Dynamically confirmed on wc-buckaroo-bpe-gateway 4.9.0 in the lab. Unauthenticated (no cookie) GET http://localhost/?buckaroo_download_log_file=29-07-2026.log returned HTTP 200 with the full log content (order_id, brq_amount, brq_customer_email, HTTP_COOKIE marker). Control: ?buckaroo_download_log_file=../../../../wp-config.php -> 'No log file found' (slashes replaced by dash via preg_replace('/[^A-Za-z0-9-.]+/','-') so directory traversal is blocked; scope limited to api/log/). Reachable on EVERY request: index.php hooks plugins_loaded(-1) -> Plugin::init() -> new HookRegistry() -> new ReportDownload() whose constructor calls LoggerStorage::downloadFile($_GET['buckaroo_download_log_file']) with NO capability check, NO nonce, NO is_admin gate. Log filename is predictable: store_in_file() writes date('d-m-Y').'.log'. Logging is unconditional (Logger::log has no enabled/debug flag) and logs include var_export($_SERVER,true) (can contain HTTP_COOKIE session data) plus Buckaroo push payment/transaction data.",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (7.5)",
+      "escalation_attempted": "Escalation pass (§I): (1) Tried arbitrary file read -> BLOCKED: preg_replace strips '/' to '-', so no path traversal; scope stays within wp-content/plugins/wc-buckaroo-bpe-gateway/api/log/ for names matching [A-Za-z0-9-.]. (2) Session-hijack chain: the logs contain var_export($_SERVER) which can include HTTP_COOKIE; if any authenticated (e.g. admin) request ever hit a Logger::log code path, that admin's wordpress_logged_in cookie is in the day's log -> unauth attacker downloads it -> session hijack -> account takeover. This raises the ceiling toward C:H/I:H but is content-dependent (depends on whether an admin request is logged), so NOT claimed in the base score. (3) Header-injection via Content-Disposition filename={$name}: $name is preg_replace'd to [A-Za-z0-9-.] (no CRLF) -> not exploitable. Base stays unauth confidentiality disclosure of payment logs."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "unauthenticated cookie-less GET ?buckaroo_download_log_file=<DD-MM-YYYY>.log",
+    "evidence": "Dynamically confirmed on wc-buckaroo-bpe-gateway 4.9.0 in the lab. Unauthenticated (no cookie) GET http://localhost/?buckaroo_download_log_file=29-07-2026.log returned HTTP 200 with the full log content (order_id, brq_amount, brq_customer_email, HTTP_COOKIE marker). Control: ?buckaroo_download_log_file=../../../../wp-config.php -> 'No log file found' (slashes replaced by dash via preg_replace('/[^A-Za-z0-9-.]+/','-') so directory traversal is blocked; scope limited to api/log/). Reachable on EVERY request: index.php hooks plugins_loaded(-1) -> Plugin::init() -> new HookRegistry() -> new ReportDownload() whose constructor calls LoggerStorage::downloadFile($_GET['buckaroo_download_log_file']) with NO capability check, NO nonce, NO is_admin gate. Log filename is predictable: store_in_file() writes date('d-m-Y').'.log'. Logging is unconditional (Logger::log has no enabled/debug flag) and logs include var_export($_SERVER,true) (can contain HTTP_COOKIE session data) plus Buckaroo push payment/transaction data.",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (7.5)",
+    "escalation_attempted": "Escalation pass (§I): (1) Tried arbitrary file read -> BLOCKED: preg_replace strips '/' to '-', so no path traversal; scope stays within wp-content/plugins/wc-buckaroo-bpe-gateway/api/log/ for names matching [A-Za-z0-9-.]. (2) Session-hijack chain: the logs contain var_export($_SERVER) which can include HTTP_COOKIE; if any authenticated (e.g. admin) request ever hit a Logger::log code path, that admin's wordpress_logged_in cookie is in the day's log -> unauth attacker downloads it -> session hijack -> account takeover. This raises the ceiling toward C:H/I:H but is content-dependent (depends on whether an admin request is logged), so NOT claimed in the base score. (3) Header-injection via Content-Disposition filename={$name}: $name is preg_replace'd to [A-Za-z0-9-.] (no CRLF) -> not exploitable. Base stays unauth confidentiality disclosure of payment logs."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-29T06:24:38.769541+00:00",
+  "updated_at": "2026-07-29T06:24:58.781186+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T06:24:38.790142+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Dynamically confirmed on wc-buckaroo-bpe-gateway 4.9.0 in the lab. Unauthenticated (no cookie) GET http://localhost/?buckaroo_download_log_file=29-07-2026.log returned HTTP 200 with the full log content (order_id, brq_amount, brq_customer_email, HTTP_COOKIE marker). Control: ?buckaroo_download_log_file=../../../../wp-config.php -> 'No log file found' (slashes replaced by dash via preg_replace('/[^A-Za-z0-9-.]+/','-') so directory traversal is blocked; scope limited to api/log/). Reachable on EVERY request: index.php hooks plugins_loaded(-1) -> Plugin::init() -> new HookRegistry() -> new ReportDownload() whose constructor calls LoggerStorage::downloadFile($_GET['buckaroo_download_log_file']) with NO capability check, NO nonce, NO is_admin gate. Log filename is predictable: store_in_file() writes date('d-m-Y').'.log'. Logging is unconditional (Logger::log has no enabled/debug flag) and logs include var_export($_SERVER,true) (can contain HTTP_COOKIE session data) plus Buckaroo push payment/transaction data."
+    },
+    {
+      "at": "2026-07-29T06:24:58.781186+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wc-buckaroo-bpe-gateway' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T06:24:58.781186+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wc-buckaroo-bpe-gateway' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

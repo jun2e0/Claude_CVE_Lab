@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `galleryberg-gallery-block` v1.1.8
 
-- Generated: 2026-07-27 06:48:34Z
+- Generated: 2026-07-29 06:11:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `13b7e74f80e498683d2069f93442e35fd1cb529fd2a9e4923afd4469a1c648d4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
