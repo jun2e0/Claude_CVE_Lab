@@ -123,7 +123,7 @@ poc/
      - **Min Required Access\***: `Unauthenticated · Subscriber · Contributor · Author · Editor · Admin · Custom` (Patchstack과 달리 **Contributor·Author 있음** → Contributor XSS 는 여기로).
      - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
-7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
+7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · **Software Name · Software Slug · Affected Version(s)** · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · **Video Demonstration(필수 첨부)** · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
 8. `# C′. WORDFENCE — 한국어 설명` — 표 + 한글 설명
 
    - **wordfence.com/threat-intel/vulnerabilities/submit 실제 폼 값 (2026-07-29 사용자가 폼 DOM 을 그대로 제공 — 임의 라벨 쓰지 말 것):**
@@ -142,6 +142,28 @@ poc/
      - **Proof of Concept** 타입: `script:php · script:python · script:javascript · script:html · url · text`
      - **Impact Statement 는 200자 하드리밋**이고 예시가 "Unauthenticated users can upload image files." 다 → **한 문장·주어(권한)+동작**으로 쓴다.
      - **References to Affected Code** 는 공개 저장소의 해당 코드 URL(= `plugins.trac.wordpress.org/browser/<slug>/tags/<ver>/<file>#L<line>`).
+     - ⚠ **폼은 Vue 라 필드가 조건부로 렌더된다 — 처음 열었을 때 안 보인다고 "없다"고 단정하지 말 것.**
+       `Type of Software` 를 고르면 그제서야 **`Software Name` · `Software Slug` · `Affected Version(s)`**
+       (셋 다 필수)가 나타난다. (2026-07-29: 내가 첫 DOM 만 보고 "영상 칸이 없다"고 사용자에게 잘못
+       단언했다가 정정당했다. **조건부 렌더 폼은 항목을 실제로 선택해 보고 나서 목록을 확정한다.**)
+   - **🎥 Video Demonstration — 필수 첨부다 (Patchstack·WPScan 에 없는 유일한 추가 산출물).**
+     원문: *"Attach a video demonstrating the exploit. … deleted from our systems once triaged.
+     Maximum file size: 250 MiB."* **파일 업로드는 이 영상 하나뿐이고, Proof of Concept 는 파일 첨부가
+     아니라 폼에 붙여넣는 텍스트다**(타입 `script:python` 등을 고르면 코드 입력칸이 열린다).
+     - **필수 장면 8개** — 하나라도 빠지면 리뷰어가 재현을 못 하거나 주장이 증명되지 않는다:
+       ① 대상 버전(`wp plugin list`) ② 공격자 계정이 **진짜 저권한**임(`manage_options`/`edit_posts` false)
+       ③ **BEFORE 상태** ④ 기준선(없는 action → `400 / 0`) ⑤ **로그아웃 상태 거부**(= `nopriv` 아님)
+       ⑥ **공격**(가드 없이 성공) ⑦ **대조군**(가짜 nonce·잘못된 값은 거절 — 이게 없으면 "그 가드가
+       유일한 자물쇠"는 주장일 뿐이다) ⑧ **AFTER 상태를 ③과 똑같은 명령으로**.
+     - ⚠ **상태 확인은 플러그인의 출력 경로를 타지 않는 방법으로 찍는다.** 출력 필터가 있는 플러그인은
+       공격 전에도 화면에 "고쳐진" 값이 보여 before/after 가 똑같아진다(https-redirection 이 정확히 이
+       경우다). **raw SQL 불리언 두 개**가 카메라에서 제일 명확하다 — 문자열을 쪼개 보여주는 것보다 낫다:
+       `SELECT ID, post_content LIKE '%<before>%' AS a, post_content LIKE '%<after>%' AS b FROM wp_posts WHERE ID=<id>`
+       → 공격 전 `1 / 0`, 공격 후 `0 / 1` 로 숫자가 뒤집히는 게 그대로 보인다.
+     - 실무: 2~3분, 1080p, 터미널 폰트 16~18pt(3분이면 30~60MB 라 250MiB 는 여유). 나레이션 대신 각
+       단계 앞에 `echo "=== [n] ... ==="` 헤더를 찍어 무음이어도 자체 설명이 되게 한다. Windows 는
+       **Win+Shift+R(스니핑 도구)** 이 창 전환에 강해 브라우저+터미널 한 테이크에 적합하고,
+       Win+Alt+R(Game Bar)은 **창 하나만** 찍으므로 터미널 단독일 때만 쓴다.
    - **⚠ Wordfence 스코프 — 우리 산출물에 직접 걸리는 것만 (2026-07-29 사용자가 In-Scope / Out-of-Scope / Common False Positive 목록 제공):**
      - **`Contributor`·`Author` 는 "mid-level authentication" 으로 명시 제외.** → Contributor 건은 Wordfence **불가**(Patchstack 공개폼도 하드블록) → **WPScan 단독**.
      - **CVSS 3.1 < 4.0 은 접수 불가.**
