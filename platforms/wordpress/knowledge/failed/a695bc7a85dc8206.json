@@ -1,0 +1,60 @@
+{
+  "id": "a695bc7a85dc8206",
+  "target": "bookit",
+  "version": "2.6.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/classes/database/Staff.php",
+  "line": 185,
+  "code": "$notes                 = unserialize( $appointment->notes );",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $id)]: taint reaches unserialize",
+  "diff": "--- a/includes/classes/database/Staff.php\n+++ b/includes/classes/database/Staff.php\n@@ -185 +185 @@\n+// FIX: json_decode($notes) OR unserialize($notes, ['allowed_classes' => false])\n $notes                 = unserialize( $appointment->notes );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $id)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10abe18a052867f4f1c22fa966bd33be2c9736dd002fe9a1567cf9db7c35c749",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:00:30.761368+00:00",
+  "updated_at": "2026-07-29T04:15:42.170563+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T04:15:42.170563+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize of server-serialized notes (strings); no object injection; admin delete path."
+    }
+  ],
+  "manual_review": "unserialize of server-serialized notes (strings); no object injection; admin delete path."
+}

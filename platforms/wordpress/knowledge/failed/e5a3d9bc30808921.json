@@ -1,0 +1,53 @@
+{
+  "id": "e5a3d9bc30808921",
+  "target": "bookit",
+  "version": "2.6.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/classes/admin/AppointmentsController.php",
+  "line": 562,
+  "code": "$notes       = unserialize( $appointment['notes'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize",
+  "diff": "--- a/includes/classes/admin/AppointmentsController.php\n+++ b/includes/classes/admin/AppointmentsController.php\n@@ -562 +562 @@\n+// FIX: json_decode($notes) OR unserialize($notes, ['allowed_classes' => false])\n $notes       = unserialize( $appointment['notes'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $data)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10abe18a052867f4f1c22fa966bd33be2c9736dd002fe9a1567cf9db7c35c749",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:00:30.374793+00:00",
+  "updated_at": "2026-07-29T04:00:30.374793+00:00",
+  "attempts": 1,
+  "history": []
+}
