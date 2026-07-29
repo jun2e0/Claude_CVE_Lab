@@ -1,0 +1,62 @@
+{
+  "id": "b2fe4513c8e3bee7",
+  "target": "string-locator",
+  "version": "2.6.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-save.php",
+  "line": 65,
+  "code": "$original = file_get_contents( $path );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/class-save.php\n+++ b/includes/class-save.php\n@@ -65 +65 @@\n+\t\t\t// FIX: use an allowlist; validate_file($original) and restrict to a known base dir\n \t\t\t$original = file_get_contents( $path );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "24735405175e3b4714d4e872ddf8a699376534c75cd2a75e1f1e6e1c6878ca40",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T11:59:39.130632+00:00",
+  "updated_at": "2026-07-29T12:42:21.669592+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:21.669605+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every REST route in this plugin (search, save, clean, directory-structure, replace) uses permission_callback => current_user_can(String_Locator::$default_capability) via the shared StringLocator\\Base\\REST class, and the one wp_ajax_ action (install_activate_plugin) checks check_ajax_referer('string-locator-activate-instawp') then current_user_can('activate_plugins'). The file writes are the plugin's advertised purpose behind that capability."
+    }
+  ],
+  "manual_review": "Every REST route in this plugin (search, save, clean, directory-structure, replace) uses permission_callback => current_user_can(String_Locator::$default_capability) via the shared StringLocator\\Base\\REST class, and the one wp_ajax_ action (install_activate_plugin) checks check_ajax_referer('string-locator-activate-instawp') then current_user_can('activate_plugins'). The file writes are the plugin's advertised purpose behind that capability."
+}

@@ -106,7 +106,16 @@ SENSITIVE_DISPATCH = re.compile(
 )
 
 # ---------------------------------------------------------------- entry points
-_H = r"(?:\[\s*\$this\s*,\s*['\"](\w+)['\"]\s*\]|array\s*\(\s*\$this\s*,\s*['\"](\w+)['\"]\s*\)|['\"](\w+)['\"])"
+# The last alternative ('Ns\Class::method') was added 2026-07-29: backupwordpress
+# 3.14 registers wp_ajax_nopriv_hm_backdrop_run with the string callback
+# 'HM\Backdrop\Server::spawn', and neither `['\"](\w+)['\"]` (no backslash, no colon)
+# nor the array forms can match it -- so engine 4 saw ZERO unauthenticated entry
+# points in a plugin whose nopriv handler runs call_user_func_array(). It is placed
+# last so every existing capture-group index stays where it was.
+_H = (r"(?:\[\s*\$this\s*,\s*['\"](\w+)['\"]\s*\]"
+      r"|array\s*\(\s*\$this\s*,\s*['\"](\w+)['\"]\s*\)"
+      r"|['\"](\w+)['\"]"
+      r"|['\"][\w\\]*::(\w+)['\"])")
 NOPRIV_AJAX_RE = re.compile(r"add_action\(\s*['\"]wp_ajax_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
 ADMINPOST_NOPRIV_RE = re.compile(r"add_action\(\s*['\"]admin_post_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
 AUTHED_AJAX_RE = re.compile(r"add_action\(\s*['\"]wp_ajax_(?!nopriv_)([\w-]+)['\"]\s*,\s*" + _H)
@@ -119,9 +128,9 @@ PERM_TRUE_METHOD_RE = re.compile(
 
 
 def _handler_name(m: re.Match, start: int) -> str:
-    # the handler capture groups are the 3 alternatives after the action group
+    # the handler capture groups are the 4 alternatives after the action group
     groups = m.groups()
-    for g in groups[start:start + 3]:
+    for g in groups[start:start + 4]:
         if g:
             return g
     return ""

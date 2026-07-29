@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `codepress-admin-columns` v7.0.19
 
-- Generated: 2026-07-28 23:33:31Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-07-29 11:47:44Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9e3f4673a2209fed4878369bb8e40183dedd7b1598b7b63d6a7c8f83661b3399`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

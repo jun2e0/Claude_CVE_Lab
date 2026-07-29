@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `coblocks` v3.1.17
+
+- Generated: 2026-07-29 12:00:35Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `0a1626aa23f094a7da58b8cadf90dd72860371c15aae2c31358a95502f689c0b`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          coblocks
+Version:         3.1.17
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

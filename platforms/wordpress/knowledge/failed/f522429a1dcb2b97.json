@@ -1,0 +1,53 @@
+{
+  "id": "f522429a1dcb2b97",
+  "target": "cmp-coming-soon-maintenance",
+  "version": "4.1.17",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "niteo-cmp.php",
+  "line": 1275,
+  "code": "$request = wp_remote_post(CMP_UPDATE_URL . '?action=get_metadata&slug=' . $theme_slug, array('body' => array('action' => 'version')));",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/niteo-cmp.php\n+++ b/niteo-cmp.php\n@@ -1275 +1275 @@\n+// FIX: wp_http_validate_url( $request ) + host allowlist before the request\n $request = wp_remote_post(CMP_UPDATE_URL . '?action=get_metadata&slug=' . $theme_slug, array('body' => array('action' => 'version')));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5f4c38b55bc8dd3a692e21ab98d26e8f268253ef54895db4292dfd4515f17bcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T12:03:48.681218+00:00",
+  "updated_at": "2026-07-29T12:03:48.681228+00:00",
+  "attempts": 1,
+  "history": []
+}

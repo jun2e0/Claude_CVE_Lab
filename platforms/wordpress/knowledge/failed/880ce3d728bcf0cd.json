@@ -1,0 +1,61 @@
+{
+  "id": "880ce3d728bcf0cd",
+  "target": "child-theme-configurator",
+  "version": "2.6.7",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/Upgrade.php",
+  "line": 61,
+  "code": "if ( isset( $_GET[ 'invalidkey' ] ) ):?><div class=\"notice-error notice is-dismissible\"><p><?php printf( __( 'Sorry, we could not validate your Update Key. Please try again or, if you need assistance, please %s', 'child-theme-configurator' ), sprintf( '<a href=\"%s/contact/\" target=\"_blank\">%s</a>', LILAEAMEDIA_URL, __( 'contact us.', 'child-theme-configurator' ) ) ); ?></p></div><?php endif;",
+  "source": "$_GET",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches printf with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches printf",
+  "diff": "--- a/includes/classes/Upgrade.php\n+++ b/includes/classes/Upgrade.php\n@@ -61 +61 @@\n+            // FIX: esc_html( $_GET[ 'invalidkey' ] )   /* or esc_attr / wp_kses_post depending on context */\n             if ( isset( $_GET[ 'invalidkey' ] ) ):?><div class=\"notice-error notice is-dismissible\"><p><?php printf( __( 'Sorry, we could not validate your Update Key. Please try again or, if you need assistance, please %s', 'child-theme-configurator' ), sprintf( '<a href=\"%s/contact/\" target=\"_blank\">%s</a>', LILAEAMEDIA_URL, __( 'contact us.', 'child-theme-configurator' ) ) ); ?></p></div><?php endif;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches printf"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c52d6bad5e4b2cd0a80762724cb1df5dee0ddbdd42ba47f955ece50a402e2915",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T12:04:12.295504+00:00",
+  "updated_at": "2026-07-29T12:42:50.379490+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:50.379502+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin_notice() runs sanitize_text_field() on ctc_update_key and esc_attr() before it reaches the value attribute, and the notice only renders inside wp-admin. The 'SSRF' at :154 is the plugin's own update check: the host is the constant self::$lilaeaupdateurl and only query args are appended."
+    }
+  ],
+  "manual_review": "admin_notice() runs sanitize_text_field() on ctc_update_key and esc_attr() before it reaches the value attribute, and the notice only renders inside wp-admin. The 'SSRF' at :154 is the plugin's own update check: the host is the constant self::$lilaeaupdateurl and only query args are appended."
+}

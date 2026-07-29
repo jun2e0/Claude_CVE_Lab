@@ -1,0 +1,60 @@
+{
+  "id": "269d68ca81078d87",
+  "target": "jetpack-boost",
+  "version": "4.6.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/lib/minify/functions-service-fallback.php",
+  "line": 208,
+  "code": "$buf = file_get_contents( $fullpath );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/app/lib/minify/functions-service-fallback.php\n+++ b/app/lib/minify/functions-service-fallback.php\n@@ -208 +208 @@\n+// FIX: use an allowlist; validate_file($buf) and restrict to a known base dir\n $buf = file_get_contents( $fullpath );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "669551a5a17eefe02a7c85c36901880ac5e727ab404af57c2273528a122c5f9c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T11:55:31.950088+00:00",
+  "updated_at": "2026-07-29T12:42:10.856090+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:10.856104+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The /_jb_static/ concatenator. jetpack_boost_page_optimize_get_path() rejects any URI containing '..' or a NUL byte before resolving, then maps it through Dependency_Path_Mapping->uri_path_to_fs_path() (or realpath() under PAGE_OPTIMIZE_CONCAT_BASE_DIR), and build_output() additionally requires the resolved file's extension to be css or js. So the 'LFI/path traversal/header injection' hits read only already-public stylesheets and scripts, and the header() calls emit the plugin's own fixed Content-Type/Cache-Control/ETag lines."
+    }
+  ],
+  "manual_review": "The /_jb_static/ concatenator. jetpack_boost_page_optimize_get_path() rejects any URI containing '..' or a NUL byte before resolving, then maps it through Dependency_Path_Mapping->uri_path_to_fs_path() (or realpath() under PAGE_OPTIMIZE_CONCAT_BASE_DIR), and build_output() additionally requires the resolved file's extension to be css or js. So the 'LFI/path traversal/header injection' hits read only already-public stylesheets and scripts, and the header() calls emit the plugin's own fixed Content-Type/Cache-Control/ETag lines."
+}

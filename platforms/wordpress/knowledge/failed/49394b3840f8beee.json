@@ -1,0 +1,60 @@
+{
+  "id": "49394b3840f8beee",
+  "target": "integromat-connector",
+  "version": "1.6.6",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via rt-wp-file-upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "class/class-rest-request.php",
+  "line": 247,
+  "code": "$movefile = wp_handle_upload( $uploaded_file, $upload_overrides );",
+  "source": "",
+  "sink": "rt-wp-file-upload",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/class/class-rest-request.php\n+++ b/class/class-rest-request.php\n@@ -247 +247 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $movefile = wp_handle_upload( $uploaded_file, $upload_overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d51e7b663d8fe830aa6569e49c36aa6951b1f977b357d34cd192441f9e5dc8a5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T12:02:09.374359+00:00",
+  "updated_at": "2026-07-29T12:42:29.509208+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:29.509222+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The upload path is only reached from Rest_Request::dispatch(), which api/authentication.php calls exclusively inside the branch where HTTP_IWC_API_KEY is present, the right length and validated by Api_Token::is_valid(), after rate-limit and payload-size checks and a per-endpoint permission check in User::set_api_user_context(). Without a key the filter either 401s (Guard::is_protected()) or returns control to core untouched."
+    }
+  ],
+  "manual_review": "The upload path is only reached from Rest_Request::dispatch(), which api/authentication.php calls exclusively inside the branch where HTTP_IWC_API_KEY is present, the right length and validated by Api_Token::is_valid(), after rate-limit and payload-size checks and a per-endpoint permission check in User::set_api_user_context(). Without a key the filter either 401s (Guard::is_protected()) or returns control to core untouched."
+}

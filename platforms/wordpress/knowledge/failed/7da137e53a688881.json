@@ -1,0 +1,62 @@
+{
+  "id": "7da137e53a688881",
+  "target": "all-in-one-favicon",
+  "version": "4.8",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/aio-favicon-backend.php",
+  "line": 506,
+  "code": "echo $currentLocation;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/aio-favicon-backend.php\n+++ b/includes/aio-favicon-backend.php\n@@ -506 +506 @@\n+    // FIX: esc_html( $currentLocation )   /* or esc_attr / wp_kses_post depending on context */\n     echo $currentLocation;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "949deba7886e1419df30f5515add3f9f75fb6a3e9a048ac3d01af56ccdd498d7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T11:59:20.507189+00:00",
+  "updated_at": "2026-07-29T12:42:18.303481+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:18.303493+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "getReturnLocation() echoes $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] unescaped into value=\"...\" of the PayPal donate form on the plugin's capability-gated settings page. I could not build a breakout: PHP does not decode REQUEST_URI and browsers percent-encode \" < > in the query string, and SERVER_NAME only follows the Host header on non-canonical vhosts. Ruled FP as not-demonstrably-exploitable, with the residual noted - escaping it is still the right fix."
+    }
+  ],
+  "manual_review": "getReturnLocation() echoes $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'] unescaped into value=\"...\" of the PayPal donate form on the plugin's capability-gated settings page. I could not build a breakout: PHP does not decode REQUEST_URI and browsers percent-encode \" < > in the query string, and SERVER_NAME only follows the Host header on non-canonical vhosts. Ruled FP as not-demonstrably-exploitable, with the residual noted - escaping it is still the right fix."
+}

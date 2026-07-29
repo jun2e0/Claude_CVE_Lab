@@ -76,7 +76,16 @@ REG = re.compile(
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|" + _NS_CALLBACK +
-    r"|['\"](\w+)['\"])"
+    r"|['\"](\w+)['\"]"
+    # 'HM\Backdrop\Server::spawn' / 'HM_Backdrop_Server::spawn' -- a static-method
+    # callback. Added 2026-07-29: backupwordpress 3.14 registers its only nopriv
+    # entry point this way, and because neither the namespaced-function nor the
+    # bare-name alternative can match a string containing '::', the sweep reported
+    # "NO-GUARD hypotheses: 0" for a plugin that has an unauthenticated
+    # call_user_func_array() endpoint. Silent zero (rule 0-b). This alternative is
+    # LAST on purpose: no earlier one can match a '::' string, so appending it keeps
+    # every existing group index stable.
+    r"|['\"][\w\\]*::(\w+)['\"])"
 )
 # REST routes were invisible to this sweep until 2026-07-27, even though the
 # woo-rede confirmed finding of that same day WAS a REST route
@@ -415,8 +424,10 @@ def main() -> int:
                              text[:cm.start()].count("\n") + 1))
         for m in REG.finditer(text):
             hook = m.group(1) + m.group(2)
-            # groups: 3=array(recv,'m')  4=[recv,'m']  5,6=namespaced concat/literal  7=plain
-            fn = m.group(3) or m.group(4) or m.group(5) or m.group(6) or m.group(7)
+            # groups: 3=array(recv,'m')  4=[recv,'m']  5,6=namespaced concat/literal
+            #         7=plain            8='Ns\Class::method' static callback
+            fn = (m.group(3) or m.group(4) or m.group(5) or m.group(6)
+                  or m.group(7) or m.group(8))
             if (hook, fn) in seen_hooks:
                 continue
             seen_hooks.add((hook, fn))

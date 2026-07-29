@@ -75,6 +75,26 @@ function initRoutes() {
 """
 
 
+STATIC_CALLBACK_PLUGIN = """<?php
+if ( version_compare( PHP_VERSION, '5.3', '>=' ) ) {
+    add_action( 'wp_ajax_nopriv_hm_backdrop_run', 'HM\\Backdrop\\Server::spawn' );
+} else {
+    add_action( 'wp_ajax_nopriv_hm_backdrop_run', 'HM_Backdrop_Server::spawn' );
+}
+
+class HM_Backdrop_Server {
+    public function run() {
+        $data = get_transient( 'hm_backdrop-' . $_POST['key'] );
+        $result = call_user_func_array( $data['callback'], $data['params'] );
+    }
+    public static function spawn() {
+        $server = new HM_Backdrop_Server();
+        $server->run();
+    }
+}
+"""
+
+
 def _tree(name: str, src: str) -> Path:
     d = Path(tempfile.mkdtemp(prefix="gs_test_")) / name
     d.mkdir(parents=True)
@@ -116,9 +136,41 @@ def test_return_true_permission_callback_is_open():
     print("ok  return-true permission_callback is treated as no guard")
 
 
+def test_static_method_string_callback_is_seen():
+    """backupwordpress 3.14: `add_action('wp_ajax_nopriv_x', 'Ns\\Class::method')`.
+
+    Before 2026-07-29 this matched nothing, so the sweep printed
+    "NO-GUARD hypotheses: 0" for a plugin whose nopriv handler reaches
+    call_user_func_array() on transient-supplied data. The silent zero is the bug.
+    """
+    root = _tree("backupwordpress", STATIC_CALLBACK_PLUGIN)
+    text = gs.strip_comments((root / "plugin.php").read_text(encoding="utf-8"))
+    hooks = []
+    for m in gs.REG.finditer(text):
+        fn = (m.group(3) or m.group(4) or m.group(5) or m.group(6)
+              or m.group(7) or m.group(8))
+        hooks.append((m.group(1) + m.group(2), fn))
+    assert hooks, "static-method string callback matched nothing (silent zero)"
+    assert ("wp_ajax_nopriv_hm_backdrop_run", "spawn") in hooks, hooks
+    # both branches of the version_compare must resolve to the same bare method
+    assert len([h for h in hooks if h[0] == "wp_ajax_nopriv_hm_backdrop_run"]) == 2, hooks
+
+    # and the captured name has to exist in the function index, or the body is never read
+    funcs = gs.index_functions(root)
+    assert "spawn" in funcs and "run" in funcs, sorted(funcs)
+
+    # engine 4 must see it too -- the same registration is invisible there otherwise
+    from rt import authz  # noqa: PLC0415
+    m4 = authz.NOPRIV_AJAX_RE.search(text)
+    assert m4 is not None, "rt/authz.py NOPRIV_AJAX_RE still blind to 'Ns\\Class::method'"
+    assert authz._handler_name(m4, 1) == "spawn", authz._handler_name(m4, 1)
+    print("ok  static-method string callbacks resolve in guard_sweep AND engine 4")
+
+
 def main() -> int:
     test_namespaced_callbacks_are_seen()
     test_return_true_permission_callback_is_open()
+    test_static_method_string_callback_is_seen()
     print("\nall guard_sweep blind-spot tests passed")
     return 0
 

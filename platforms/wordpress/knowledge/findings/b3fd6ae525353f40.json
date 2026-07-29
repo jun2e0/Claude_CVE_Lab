@@ -1,0 +1,61 @@
+{
+  "id": "b3fd6ae525353f40",
+  "target": "backupwordpress",
+  "version": "3.14",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "backdrop/server.php",
+  "line": 14,
+  "code": "$result = call_user_func_array( $data['callback'], $data['params'] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/backdrop/server.php\n+++ b/backdrop/server.php\n@@ -14 +14 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n \t\t$result = call_user_func_array( $data['callback'], $data['params'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "90bbbc9ab9c77a5932a47f3d07ef3955a4ed913ec668ca407eb8d59964351df3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T12:00:58.713105+00:00",
+  "updated_at": "2026-07-29T12:00:58.713118+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:25.043211+00:00",
+      "engine": "manual",
+      "verdict": "true_positive_documented",
+      "evidence": "TRUE POSITIVE, reported with honest limits. hm-backdrop registers wp_ajax_nopriv_hm_backdrop_run -> HM\\Backdrop\\Server::spawn(), and run() does call_user_func_array($data['callback'], $data['params']) where $data = get_transient('hm_backdrop-' . $_POST['key']) with NO nonce and NO capability. The key is not a secret: Task::get_unique_id() = substr(sha1(serialize($callback).serialize($params)), -28), so any visitor who knows which task is queued can compute it. What keeps this from being submittable is reachability, not the guard: the transient only lives while a task is scheduled (300s) and the only callbacks this plugin ever queues are its own backup / filesize jobs, so the realistic outcome is duplicate or early execution of work the site was already doing - a DoS shape that Patchstack and Wordfence both exclude. Recorded in the escalation notes of finding 340026d0e9133d86 rather than inflated into a second claim. NOTE: guard_sweep and engine 4 both reported ZERO unauthenticated entry points for this plugin until 2026-07-29, because a 'Ns\\Class::method' string callback matched none of the handler alternatives - fixed in scripts/guard_sweep.py and scripts/rt/authz.py with a regression test in scripts/tests/test_guard_sweep_blindspots.py."
+    }
+  ],
+  "manual_review": "TRUE POSITIVE, reported with honest limits. hm-backdrop registers wp_ajax_nopriv_hm_backdrop_run -> HM\\Backdrop\\Server::spawn(), and run() does call_user_func_array($data['callback'], $data['params']) where $data = get_transient('hm_backdrop-' . $_POST['key']) with NO nonce and NO capability. The key is not a secret: Task::get_unique_id() = substr(sha1(serialize($callback).serialize($params)), -28), so any visitor who knows which task is queued can compute it. What keeps this from being submittable is reachability, not the guard: the transient only lives while a task is scheduled (300s) and the only callbacks this plugin ever queues are its own backup / filesize jobs, so the realistic outcome is duplicate or early execution of work the site was already doing - a DoS shape that Patchstack and Wordfence both exclude. Recorded in the escalation notes of finding 340026d0e9133d86 rather than inflated into a second claim. NOTE: guard_sweep and engine 4 both reported ZERO unauthenticated entry points for this plugin until 2026-07-29, because a 'Ns\\Class::method' string callback matched none of the handler alternatives - fixed in scripts/guard_sweep.py and scripts/rt/authz.py with a regression test in scripts/tests/test_guard_sweep_blindspots.py."
+}

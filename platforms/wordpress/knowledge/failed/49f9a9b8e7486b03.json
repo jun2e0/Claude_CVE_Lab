@@ -1,0 +1,61 @@
+{
+  "id": "49f9a9b8e7486b03",
+  "target": "jetpack-boost",
+  "version": "4.6.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/lib/minify/functions-service-fallback.php",
+  "line": 73,
+  "code": "echo file_get_contents( $cache_file ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- We need to trust this unfortunately.",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/app/lib/minify/functions-service-fallback.php\n+++ b/app/lib/minify/functions-service-fallback.php\n@@ -73 +73 @@\n+// FIX: esc_html( $cache_file )   /* or esc_attr / wp_kses_post depending on context */\n echo file_get_contents( $cache_file ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- We need to trust this unfortunately.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "669551a5a17eefe02a7c85c36901880ac5e727ab404af57c2273528a122c5f9c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T11:55:31.615244+00:00",
+  "updated_at": "2026-07-29T12:42:13.694507+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:13.694523+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The /_jb_static/ concatenator. jetpack_boost_page_optimize_get_path() rejects any URI containing '..' or a NUL byte before resolving, then maps it through Dependency_Path_Mapping->uri_path_to_fs_path() (or realpath() under PAGE_OPTIMIZE_CONCAT_BASE_DIR), and build_output() additionally requires the resolved file's extension to be css or js. So the 'LFI/path traversal/header injection' hits read only already-public stylesheets and scripts, and the header() calls emit the plugin's own fixed Content-Type/Cache-Control/ETag lines."
+    }
+  ],
+  "manual_review": "The /_jb_static/ concatenator. jetpack_boost_page_optimize_get_path() rejects any URI containing '..' or a NUL byte before resolving, then maps it through Dependency_Path_Mapping->uri_path_to_fs_path() (or realpath() under PAGE_OPTIMIZE_CONCAT_BASE_DIR), and build_output() additionally requires the resolved file's extension to be css or js. So the 'LFI/path traversal/header injection' hits read only already-public stylesheets and scripts, and the header() calls emit the plugin's own fixed Content-Type/Cache-Control/ETag lines."
+}

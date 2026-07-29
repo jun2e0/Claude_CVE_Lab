@@ -1,0 +1,62 @@
+{
+  "id": "30f8bccff76482aa",
+  "target": "cmp-coming-soon-maintenance",
+  "version": "4.1.17",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "niteo-cmp.php",
+  "line": 830,
+  "code": "require_once($this->cmp_theme_dir($theme) . $theme . '/' . $theme . '-theme.php');",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/niteo-cmp.php\n+++ b/niteo-cmp.php\n@@ -830 +830 @@\n+\t\t\t\t\t// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n \t\t\t\t\trequire_once($this->cmp_theme_dir($theme) . $theme . '/' . $theme . '-theme.php');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5f4c38b55bc8dd3a692e21ab98d26e8f268253ef54895db4292dfd4515f17bcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T12:03:48.633013+00:00",
+  "updated_at": "2026-07-29T12:42:32.675216+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T12:42:32.675229+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read all three nopriv handlers plus the XSS/LFI hits in this file. cmp_get_post_detail: nonce checked, and it returns content only when get_post_status($id)==='publish' && !post_password_required($id), so no draft/private disclosure. niteo_subscribe: the nonce is skipped when $_POST['ajax'] is absent, but this is a deliberately public subscribe form and the only 'credential reach' guard_sweep saw is the Mailchimp key used to subscribe the submitted address to the store's own fixed list - no key disclosure, no attacker-chosen destination. cmp_disable_comingsoon_ajax: the nonce is skipped for builder themes, but it additionally requires niteoCS_countdown_action === 'disable-cmp' AND niteoCS_counter_date < time(), i.e. the countdown the site owner configured has ALREADY expired - the visitor's browser firing it is the intended trigger, so nothing happens earlier than the owner asked for. cmp_ajax_toggle_activation is nonce- AND cmp_user_can_admin_bar_activation()-gated. The LFI hits at :830/:960 require the theme to be in cmp_themes_available(). The XSS hits at :1311/:1328/:1517/:1521/:1536 are inside cmp_check_update()/cmp_theme_update_install(), both of which start with check_ajax_referer + current_user_can('manage_options')."
+    }
+  ],
+  "manual_review": "Read all three nopriv handlers plus the XSS/LFI hits in this file. cmp_get_post_detail: nonce checked, and it returns content only when get_post_status($id)==='publish' && !post_password_required($id), so no draft/private disclosure. niteo_subscribe: the nonce is skipped when $_POST['ajax'] is absent, but this is a deliberately public subscribe form and the only 'credential reach' guard_sweep saw is the Mailchimp key used to subscribe the submitted address to the store's own fixed list - no key disclosure, no attacker-chosen destination. cmp_disable_comingsoon_ajax: the nonce is skipped for builder themes, but it additionally requires niteoCS_countdown_action === 'disable-cmp' AND niteoCS_counter_date < time(), i.e. the countdown the site owner configured has ALREADY expired - the visitor's browser firing it is the intended trigger, so nothing happens earlier than the owner asked for. cmp_ajax_toggle_activation is nonce- AND cmp_user_can_admin_bar_activation()-gated. The LFI hits at :830/:960 require the theme to be in cmp_themes_available(). The XSS hits at :1311/:1328/:1517/:1521/:1536 are inside cmp_check_update()/cmp_theme_update_install(), both of which start with check_ajax_referer + current_user_can('manage_options')."
+}
