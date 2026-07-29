@@ -188,13 +188,79 @@ poc/
      **규칙: venue 의 캐노니컬 목록은 요약하지 말고 원문 그대로 보존한다.** 지금 필요 없어 보이는 줄이
      다음 라운드의 판정 근거다. (§3-3 Patchstack accepted-type 원문을 그대로 박아 둔 것과 같은 이유.)
      ⚠ 아래는 아직 **부분 기록**이다. 전체 목록을 다시 받으면 이 자리에 원문으로 교체할 것.
-   - **⚠ Wordfence 스코프 (2026-07-29 사용자 제공, 현재 부분 기록):**
-     - **Out-of-Scope 확인된 항목:**
-       - `Private/Hidden/Draft/Pending/Password Protected Post Access`
-         → **미공개 글 열람은 그 자체로 Wordfence 스코프 밖이다.** `Content Disclosure (Private Content)`
-           라는 타입이 드롭다운에 있다고 해서 받아준다는 뜻이 아니다 — **타입 목록과 스코프 목록은 별개**이고,
-           스코프가 이긴다. (내가 이걸 혼동해서 틀린 추천을 했다.)
-       - `Contributor`·`Author` = mid-level authentication
+   - **⭐ Wordfence 스코프 원문 (https://www.wordfence.com/threat-intel/bug-bounty-program/#scope,
+     2026-07-29 열람). 요약하지 말 것 — 아래가 캐노니컬이다.**
+
+     **① 설치수 문턱 — 취약점 종류마다 다르다. 이걸 제일 먼저 본다.**
+     - **High Threat (≥ 25 설치)**: `Arbitrary PHP File Upload or Read` · `Arbitrary PHP File Deletion` ·
+       `Arbitrary Options Update` · `Remote Code Execution` · `Authentication Bypass to Admin` ·
+       `Privilege Escalation to Admin` (미인증 또는 Subscriber/Customer 로 악용 가능할 때)
+       ※ 25~999 설치는 **wordpress.org 저장소 등록**이 조건.
+     - **Common and Dangerous (≥ 500 설치)**: `Stored Cross-Site Scripting` · `SQL Injection`
+       ※ 500~999 는 저장소 등록 조건, 프리미엄은 1,000 미만 제외.
+     - **그 외 전부 (All Other Vulnerabilities)** — **연구자 티어별로 문턱이 다르다**:
+       `Standard ≥ 50,000` · `Resourceful ≥ 10,000` · `1337 ≥ 500` 설치.
+       ⇒ **우리 라운드의 1k~100k 밴드 상당수가 Standard 티어에선 문턱 미달이다.** venue 를 적기 전에
+       설치수와 취약점 종류를 대조할 것.
+
+     **② Explicitly In-Scope Vulnerabilities (원문 목록):**
+     ```
+     Stored Cross-Site Scripting · Reflected Cross-Site Scripting · Cross-Site Request Forgery, that
+     has a considerable impact on a site's security · Missing Authorization, that leads to a
+     considerable impact on a site's security · Arbitrary Content Deletion · SQL Injection ·
+     Insecure Direct Object Reference · Arbitrary File Upload · Arbitrary File Download/Read ·
+     Arbitrary File Deletion · Local File Include/Remote File Include · Directory Traversal ·
+     Privilege Escalation to Admin · Privilege Escalation to Non-Admin · Authentication Bypass to
+     Admin · Authentication Bypass to Non-Admin · Remote Code Execution/Code Injection ·
+     Information Disclosure · PHP Object Injection · Intentional Backdoors Added by Developers that
+     are Accessible by Threat Actors
+     ```
+     전제: *"as long as they do not require high level permissions, such as administrator or editor
+     (i.e. CVSSv3.1 PR:H)"*.
+
+     **③ Explicitly Out of Scope Vulnerabilities (원문 목록 — 우리에게 걸리는 것 굵게):**
+     ```
+     Anything listed in 'Common False Positive Reports' · Business Logic Flaws where the demonstrated
+     impact is primarily business-related rather than security-related (payment bypasses, pricing
+     manipulation, discount/coupon abuse, order workflow abuse ...) · All DoS Vulnerabilities ·
+     vulnerable packages/dependencies not verifiably exploitable · Any Vulnerability requiring PR:H
+     (Administrator, Editor, Shop Manager, or any role with unfiltered_html) · Any Vulnerability
+     requiring mid-level authentication (Contributor, Author, or any role granted by an admin) ·
+     Open Redirect · Server-Side Request Forgery · race conditions not easily replicable ·
+     Cache Poisoning without considerable demonstrable impact · SSRF via DNS Rebinding ·
+     **API Key Updates/Overwrites/Reads** · vulns needing an admin to explicitly grant access ·
+     vulns requiring excessive brute force (case-by-case) ·
+     **Private/Hidden/Draft/Pending/Password Protected Post Access**
+     ```
+     - ⛔ **`API Key Updates/Overwrites/Reads` 가 명시 제외다.** 즉 "post meta 에 저장된 API 키를 읽는다"
+       는 각도는 **Wordfence 에선 못 쓴다**(2026-07-29 에 하마터면 이걸로 낼 뻔했다). 같은 결함이라도
+       **고객 PII** 로 가야 `Information Disclosure` 로 산다.
+     - ⛔ **`Private/Hidden/Draft/Pending/Password Protected Post Access`** — 미공개 글 열람 그 자체.
+       `Content Disclosure (Private Content)` 타입이 제출 폼 드롭다운에 **있다는 것과 스코프가 받는다는
+       것은 별개**다. **스코프가 이긴다.**
+     - ⛔ **`Business Logic Flaws`(결제 우회·주문 워크플로 남용 등) 명시 제외** — 우리 주력이던 결제
+       우회·주문 상태 조작 계열은 **Wordfence 불가, WPScan 행**이다.
+     - ⛔ **SSRF·Open Redirect 도 명시 제외** (Patchstack 과 같은 방향).
+
+     **④ Common False Positive Reports (원문에서 우리에게 자주 걸리는 것):**
+     ```
+     Theoretical vulnerabilities · Issues that lead to username enumeration · Full path disclosure ·
+     Coupon code exposure · Endpoints without brute-force or rate limiting protections ·
+     Any vulnerability with a CVSS 3.1 score lower than 4.0 that cannot be leveraged to achieve a
+     higher impact · CSV/CSS/HTML Injection · Self XSS · Reflected XSS via headers · XSS via SVG
+     upload · Double extension file upload (.php.png) · Safe filetype uploads where intentional ·
+     Dismissing notices via CSRF or missing authorization ·
+     Missing authorization where: (a) A valid nonce protects the action AND (b) The nonce is not
+     exposed to lower-privileged users · Arbitrary shortcode execution by Contributor-level or higher ·
+     Missing authorization without a consequential confidentiality, integrity, or availability impact ·
+     Any SQL injection requiring wp_magic_quotes to be disabled ·
+     Secrets stored in plaintext that cannot be exploited through another vulnerability ·
+     Vulnerabilities dependent on an administrator misconfiguring their settings or environment
+     ```
+     - **`Issues that lead to username enumeration` 는 FP** → 사용자 열거를 대표 임팩트로 내세우지 말 것.
+     - 미인가 FP 규칙은 **(a)와 (b)가 모두 참일 때만** 리젝이다. 플러그인이 저권한자/방문자에게 nonce 를
+       내주면 (b)가 거짓이라 **이 조항에 안 걸린다** — 그 문장을 리포트 맨 앞에 놓는다.
+     - `Any SQL injection requiring wp_magic_quotes to be disabled` 가 FP 인 것은 우리 §H-2 와 정확히 같은 얘기다.
      - **`Contributor`·`Author` 는 "mid-level authentication" 으로 명시 제외.** → Contributor 건은 Wordfence **불가**(Patchstack 공개폼도 하드블록) → **WPScan 단독**.
      - ⚠ **스코프 제외 항목이 대표 임팩트면, 다른 타입으로 갈아끼워 우회하지 말 것.** 같은 결함에서
        **스코프 안에 드는 별개의 임팩트**(예: 미공개글 열람 ✗ 이지만 post meta 의 시크릿 유출 ✓)가
