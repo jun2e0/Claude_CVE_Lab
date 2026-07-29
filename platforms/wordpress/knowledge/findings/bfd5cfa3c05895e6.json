@@ -1,0 +1,81 @@
+{
+  "id": "bfd5cfa3c05895e6",
+  "target": "printful-shipping-for-woocommerce",
+  "version": "2.2.12",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via nopriv-ajax:printful_customized_thumb -> Printful_Client->get() (store API credential)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-printful-customizer.php",
+  "line": 128,
+  "code": "add_action('wp_ajax_nopriv_printful_customized_thumb', ...) -> printful_customized_thumb(): $hashes = array_map('sanitize_text_field', $_GET['hashes']); $client = Printful_Integration::instance()->get_client();   // loads the stored API key $response = $client->get('woocommerce/get-hash-images', ['hashes' => implode(',', $hashes)]); ... echo json_encode($response);",
+  "source": "$_GET['hashes']",
+  "sink": "nopriv-ajax:printful_customized_thumb -> Printful_Client->get() (store API credential)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine4-authz",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "printful_customized_thumb() is registered for logged-out callers and performs NO nonce check and NO capability check. It takes an attacker-controlled array of hashes, then calls Printful_Integration::get_client(), which reads the store's Printful API key out of the woocommerce_printful_settings option, issues an authenticated request to https://api.printful.com/woocommerce/get-hash-images with those hashes, and finally echoes the API's answer back to the caller. Any anonymous visitor therefore gets to spend the store's paid API credential on requests of their choosing and read the result - a confused deputy over a credential, which is the shape guard_sweep flags as 'reaches: get_client() -> credential option'. Every call also makes the site perform a blocking outbound HTTP request, so it doubles as a cheap amplifier against both the store's API quota and its own PHP workers.",
+  "diff": "--- a/includes/class-printful-customizer.php\n+++ b/includes/class-printful-customizer.php\n@@\n     public static function printful_customized_thumb() {\n+        // This endpoint spends the store's Printful credential; it must not be open to the world.\n+        check_ajax_referer( 'printful_customizer', 'nonce' );\n+        if ( ! WC()->session || ! WC()->cart ) {\n+            wp_send_json_error( array( 'message' => 'No cart session' ), 400 );\n+        }\n+        // and only look up hashes that actually belong to the caller's own cart:\n+        $own = wp_list_pluck( WC()->cart->get_cart(), 'pfc_hash' );\n         if ( empty( $_GET['hashes'] ) || !is_array($_GET['hashes']) ) {\n             return;\n         }\n         $hashes = array_map('sanitize_text_field', $_GET['hashes']);\n+        $hashes = array_values( array_intersect( $hashes, array_filter( $own ) ) );\n+        if ( ! $hashes ) {\n+            wp_send_json_error( array( 'message' => 'No matching cart items' ), 400 );\n+        }\n",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "nopriv AJAX with no nonce/capability that spends the stored API credential and echoes the reply"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+escalation",
+      "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, WooCommerce 10.9.4, printful-shipping-for-woocommerce 2.2.12. THIRD-PARTY SAFETY FIRST: api.printful.com was pinned to 127.0.0.1 in the container's /etc/hosts (verified with getent) AND a mu-plugin pre_http_request filter intercepted every non-loopback request, logged it and returned a canned reply - the plugin uses wp_remote_get(), so the filter is sufficient; nothing ever reached Printful. The API key configured for the test was the fake string 'RTFAKEKEY000000000000000000000000000000' (the client rejects keys shorter than 32 chars, which is why an earlier fake key produced only a constructor exception). MATRIX: bogus action, no cookies -> HTTP 400. Correct action with NO hashes parameter -> HTTP 200 '0' and NO outbound call (the handler returns early). ATTACK with no login cookie - only the plain guest WooCommerce session any visitor gets from the shop - GET /wp-admin/admin-ajax.php?action=printful_customized_thumb&hashes[]=RTHASH1&hashes[]=RTHASH2 -> HTTP 200 and the body was the API result echoed verbatim: {\"RTHASH1\":\"https://example.test/rt-canned-image-1.png\",\"RTHASH2\":\"...-2.png\"}. The interceptor log shows what the site sent on the attacker's behalf: GET https://api.printful.com/woocommerce/get-hash-images?hashes=RTHASH1%2CRTHASH2 with header Authorization: Basic <base64 of the store's key> - i.e. both hashes passed through and the store's credential was attached. Also measured: with NO WooCommerce session at all the same request still fires the credentialed outbound call (logged) but then dies at WC()->cart->get_cart() with HTTP 500, so an attacker uses a throwaway guest session to also read the reply.",
+      "escalation_attempted": "S I-1/I-2 pass. (1) Same file read to the end: the handler also writes customizer_image into the caller's OWN cart session, which is self-impact only. (2) Followed the primitive to what it can read: the endpoint is fixed (woocommerce/get-hash-images), so this is NOT a general SSRF - the only attacker-controlled part is the hashes list. Reading another customer's design image therefore requires knowing their pfc_hash, which is stored as order-item meta and hidden from the UI by hide_hash_from_meta_data(); I did not find a path that discloses those hashes, so confidentiality is scored N and the 'enumerate other customers' images' reading is explicitly NOT claimed. (3) Checked the plugin's other surface for something bigger: the REST controller routes (/access, /size-chart, /store_data, /version) are permission-callback gated. (4) A stub honesty note per S I-2: my first canned reply was a bare JSON map and the client threw 'Invalid API response', which would have hidden the echo entirely - the stub had to be shaped like the real {code, result} envelope before the true behaviour showed. A lazier stub would have produced a false negative here."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+escalation",
+    "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, WooCommerce 10.9.4, printful-shipping-for-woocommerce 2.2.12. THIRD-PARTY SAFETY FIRST: api.printful.com was pinned to 127.0.0.1 in the container's /etc/hosts (verified with getent) AND a mu-plugin pre_http_request filter intercepted every non-loopback request, logged it and returned a canned reply - the plugin uses wp_remote_get(), so the filter is sufficient; nothing ever reached Printful. The API key configured for the test was the fake string 'RTFAKEKEY000000000000000000000000000000' (the client rejects keys shorter than 32 chars, which is why an earlier fake key produced only a constructor exception). MATRIX: bogus action, no cookies -> HTTP 400. Correct action with NO hashes parameter -> HTTP 200 '0' and NO outbound call (the handler returns early). ATTACK with no login cookie - only the plain guest WooCommerce session any visitor gets from the shop - GET /wp-admin/admin-ajax.php?action=printful_customized_thumb&hashes[]=RTHASH1&hashes[]=RTHASH2 -> HTTP 200 and the body was the API result echoed verbatim: {\"RTHASH1\":\"https://example.test/rt-canned-image-1.png\",\"RTHASH2\":\"...-2.png\"}. The interceptor log shows what the site sent on the attacker's behalf: GET https://api.printful.com/woocommerce/get-hash-images?hashes=RTHASH1%2CRTHASH2 with header Authorization: Basic <base64 of the store's key> - i.e. both hashes passed through and the store's credential was attached. Also measured: with NO WooCommerce session at all the same request still fires the credentialed outbound call (logged) but then dies at WC()->cart->get_cart() with HTTP 500, so an attacker uses a throwaway guest session to also read the reply.",
+    "escalation_attempted": "S I-1/I-2 pass. (1) Same file read to the end: the handler also writes customizer_image into the caller's OWN cart session, which is self-impact only. (2) Followed the primitive to what it can read: the endpoint is fixed (woocommerce/get-hash-images), so this is NOT a general SSRF - the only attacker-controlled part is the hashes list. Reading another customer's design image therefore requires knowing their pfc_hash, which is stored as order-item meta and hidden from the UI by hide_hash_from_meta_data(); I did not find a path that discloses those hashes, so confidentiality is scored N and the 'enumerate other customers' images' reading is explicitly NOT claimed. (3) Checked the plugin's other surface for something bigger: the REST controller routes (/access, /size-chart, /store_data, /version) are permission-callback gated. (4) A stub honesty note per S I-2: my first canned reply was a bare JSON map and the client threw 'Invalid API response', which would have hidden the echo entirely - the stub had to be shaped like the real {code, result} envelope before the true behaviour showed. A lazier stub would have produced a false negative here."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T10:19:32.850386+00:00",
+  "updated_at": "2026-07-29T10:20:55.918568+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T10:19:32.873103+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, WooCommerce 10.9.4, printful-shipping-for-woocommerce 2.2.12. THIRD-PARTY SAFETY FIRST: api.printful.com was pinned to 127.0.0.1 in the container's /etc/hosts (verified with getent) AND a mu-plugin pre_http_request filter intercepted every non-loopback request, logged it and returned a canned reply - the plugin uses wp_remote_get(), so the filter is sufficient; nothing ever reached Printful. The API key configured for the test was the fake string 'RTFAKEKEY000000000000000000000000000000' (the client rejects keys shorter than 32 chars, which is why an earlier fake key produced only a constructor exception). MATRIX: bogus action, no cookies -> HTTP 400. Correct action with NO hashes parameter -> HTTP 200 '0' and NO outbound call (the handler returns early). ATTACK with no login cookie - only the plain guest WooCommerce session any visitor gets from the shop - GET /wp-admin/admin-ajax.php?action=printful_customized_thumb&hashes[]=RTHASH1&hashes[]=RTHASH2 -> HTTP 200 and the body was the API result echoed verbatim: {\"RTHASH1\":\"https://example.test/rt-canned-image-1.png\",\"RTHASH2\":\"...-2.png\"}. The interceptor log shows what the site sent on the attacker's behalf: GET https://api.printful.com/woocommerce/get-hash-images?hashes=RTHASH1%2CRTHASH2 with header Authorization: Basic <base64 of the store's key> - i.e. both hashes passed through and the store's credential was attached. Also measured: with NO WooCommerce session at all the same request still fires the credentialed outbound call (logged) but then dies at WC()->cart->get_cart() with HTTP 500, so an attacker uses a throwaway guest session to also read the reply."
+    },
+    {
+      "at": "2026-07-29T10:20:55.918571+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD quick search flagged CVE-2022-47168 (same plugin, CWE-862, affects <= 2.2.3) as a conflict candidate, so I fetched BOTH 2.2.3 and 2.2.4 and diffed them. The 2.2.4 fix adds check_admin_referer() to the ADMIN dashboard/status/support AJAX actions only - get_printful_stats, get_printful_orders, get_printful_carriers, get_printful_status_checklist, get_printful_status_report and check_connect_status - and the changed-file list is class-printful-admin-dashboard.php, -admin-settings.php, -admin-status.php, -admin-support.php, -integration.php, two templates and the bootstrap. includes/class-printful-customizer.php is NOT among the changed files, and printful_customized_thumb() is the same unguarded nopriv handler in 2.2.4 as in 2.2.12 (later releases only added sanitize_text_field/is_array on the hashes). Different endpoint, untouched by that patch, so this is not the same defect; recorded as probably_new - a diff plus a search is not proof of novelty, human confirm before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L = 5.3 (claimed: measured unauthenticated use of the store's Printful API credential with attacker-chosen parameters, response returned to the caller; scored on the resource/quota abuse that is actually demonstrated) | C:L would apply only if an attacker knows other customers' pfc_hash values, which I could not obtain - deliberately not claimed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T10:20:55.918553+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD quick search flagged CVE-2022-47168 (same plugin, CWE-862, affects <= 2.2.3) as a conflict candidate, so I fetched BOTH 2.2.3 and 2.2.4 and diffed them. The 2.2.4 fix adds check_admin_referer() to the ADMIN dashboard/status/support AJAX actions only - get_printful_stats, get_printful_orders, get_printful_carriers, get_printful_status_checklist, get_printful_status_report and check_connect_status - and the changed-file list is class-printful-admin-dashboard.php, -admin-settings.php, -admin-status.php, -admin-support.php, -integration.php, two templates and the bootstrap. includes/class-printful-customizer.php is NOT among the changed files, and printful_customized_thumb() is the same unguarded nopriv handler in 2.2.4 as in 2.2.12 (later releases only added sanitize_text_field/is_array on the hashes). Different endpoint, untouched by that patch, so this is not the same defect; recorded as probably_new - a diff plus a search is not proof of novelty, human confirm before submission.",
+    "candidates": []
+  }
+}

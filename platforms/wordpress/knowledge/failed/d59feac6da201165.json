@@ -1,0 +1,60 @@
+{
+  "id": "d59feac6da201165",
+  "target": "disable-xml-rpc-api",
+  "version": "2.1.7",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/skelet/classes/admin-options.class.php",
+  "line": 357,
+  "code": "$has_validated = call_user_func( $field['validate'], $field_value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/lib/skelet/classes/admin-options.class.php\n+++ b/lib/skelet/classes/admin-options.class.php\n@@ -357 +357 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $has_validated ) + allowlist\n $has_validated = call_user_func( $field['validate'], $field_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ba8ff4ac9c6d27ecfce05944fa79ac07c7e76ed9bd55c0873717e8593fbd9ef3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T10:12:16.597802+00:00",
+  "updated_at": "2026-07-29T10:23:49.625868+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T10:23:49.625882+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Vendored 'skelet' options framework: the flagged call_user_func targets are callbacks from the plugin's own field registry, and the two authz hits are its admin settings save/reset actions, which run inside the framework's admin screen (capability + nonce enforced by the settings API)."
+    }
+  ],
+  "manual_review": "Vendored 'skelet' options framework: the flagged call_user_func targets are callbacks from the plugin's own field registry, and the two authz hits are its admin settings save/reset actions, which run inside the framework's admin screen (capability + nonce enforced by the settings API)."
+}

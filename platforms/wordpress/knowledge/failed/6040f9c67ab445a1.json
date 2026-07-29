@@ -1,0 +1,60 @@
+{
+  "id": "6040f9c67ab445a1",
+  "target": "depicter",
+  "version": "4.7.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/src/Rules/Condition/Audience/Browser.php",
+  "line": 105,
+  "code": "return $this->selectionMode === 'include' ? $isIncluded : ! $isIncluded;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/app/src/Rules/Condition/Audience/Browser.php\n+++ b/app/src/Rules/Condition/Audience/Browser.php\n@@ -105 +105 @@\n+// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n return $this->selectionMode === 'include' ? $isIncluded : ! $isIncluded;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e813ee9d362b92dd37dbb28272f7d943bccda590312f95e41b84db15cd9b4646",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T10:10:39.864376+00:00",
+  "updated_at": "2026-07-29T10:23:39.370068+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T10:23:39.370082+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Display-condition evaluators reading $_COOKIE / browser data to decide whether a slider shows; the 'include' the scanner matched is an array include-list, not a PHP include of a request path. NOTE on this plugin's three public REST routes (depicter/v1/dynamic/*, permission_callback '__return_true'): their callback classes (Depicter\\Dynamic\\ContentTypes\\*) do not exist in the free build - grepped for both the namespace and the class names, zero hits - so the routes fatal rather than disclose anything."
+    }
+  ],
+  "manual_review": "Display-condition evaluators reading $_COOKIE / browser data to decide whether a slider shows; the 'include' the scanner matched is an array include-list, not a PHP include of a request path. NOTE on this plugin's three public REST routes (depicter/v1/dynamic/*, permission_callback '__return_true'): their callback classes (Depicter\\Dynamic\\ContentTypes\\*) do not exist in the free build - grepped for both the namespace and the class names, zero hits - so the routes fatal rather than disclose anything."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "486e89c5044cae4a",
+  "target": "depicter",
+  "version": "4.7.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/src/Rules/Condition/Advanced/Cookie.php",
+  "line": 60,
+  "code": "return $this->selectionMode === 'include' ? $isIncluded : ! $isIncluded;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/app/src/Rules/Condition/Advanced/Cookie.php\n+++ b/app/src/Rules/Condition/Advanced/Cookie.php\n@@ -60 +60 @@\n+\t\t// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n \t\treturn $this->selectionMode === 'include' ? $isIncluded : ! $isIncluded;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e813ee9d362b92dd37dbb28272f7d943bccda590312f95e41b84db15cd9b4646",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T10:10:39.845521+00:00",
+  "updated_at": "2026-07-29T10:23:38.568210+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T10:23:38.568224+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Display-condition evaluators reading $_COOKIE / browser data to decide whether a slider shows; the 'include' the scanner matched is an array include-list, not a PHP include of a request path. NOTE on this plugin's three public REST routes (depicter/v1/dynamic/*, permission_callback '__return_true'): their callback classes (Depicter\\Dynamic\\ContentTypes\\*) do not exist in the free build - grepped for both the namespace and the class names, zero hits - so the routes fatal rather than disclose anything."
+    }
+  ],
+  "manual_review": "Display-condition evaluators reading $_COOKIE / browser data to decide whether a slider shows; the 'include' the scanner matched is an array include-list, not a PHP include of a request path. NOTE on this plugin's three public REST routes (depicter/v1/dynamic/*, permission_callback '__return_true'): their callback classes (Depicter\\Dynamic\\ContentTypes\\*) do not exist in the free build - grepped for both the namespace and the class names, zero hits - so the routes fatal rather than disclose anything."
+}
