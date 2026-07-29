@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `vk-block-patterns` v1.36.0
 
-- Generated: 2026-07-28 14:34:00Z
+- Generated: 2026-07-29 04:53:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cdcafe31e19d88804a81f5f8473fd40d181c391ab9c202b17011d87552ec008c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

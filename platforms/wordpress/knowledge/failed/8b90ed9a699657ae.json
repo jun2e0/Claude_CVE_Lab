@@ -1,0 +1,60 @@
+{
+  "id": "8b90ed9a699657ae",
+  "target": "conversational-forms",
+  "version": "1.4.7",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/field_processors.php",
+  "line": 147,
+  "code": "$upload = call_user_func( $uploader, $file, $upload_args );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $field/$form)]: taint reaches call_user_func",
+  "diff": "--- a/includes/field_processors.php\n+++ b/includes/field_processors.php\n@@ -147 +147 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $upload ) + allowlist\n $upload = call_user_func( $uploader, $file, $upload_args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $field/$form)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "870edebb37efc08c8e4356d9fec7e45e77b62e9a0342041c2efa863eb67949d0",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:36:51.089009+00:00",
+  "updated_at": "2026-07-29T04:45:32.917727+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T04:45:32.917727+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func(uploader): uploader is a config/hook-derived callable (wp_handle_upload), not attacker-controlled -> no RCE."
+    }
+  ],
+  "manual_review": "call_user_func(uploader): uploader is a config/hook-derived callable (wp_handle_upload), not attacker-controlled -> no RCE."
+}

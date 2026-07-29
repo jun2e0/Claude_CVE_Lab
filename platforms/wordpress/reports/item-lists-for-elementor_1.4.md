@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `item-lists-for-elementor` v1.4
 
-- Generated: 2026-07-27 02:49:35Z
+- Generated: 2026-07-29 04:37:02Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `02d724a94e9699da6c3faaa716302d30315ebc04f4f115074d740105a1c4432b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

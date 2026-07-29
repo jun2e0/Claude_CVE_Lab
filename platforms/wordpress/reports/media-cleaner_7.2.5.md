@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `media-cleaner` v7.2.5
 
-- Generated: 2026-07-26 12:49:29Z
+- Generated: 2026-07-29 04:52:38Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `81dae0ece562c82eb52df20df11d633908bf528d6e9c2edcdfaed47fbf39f0d6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

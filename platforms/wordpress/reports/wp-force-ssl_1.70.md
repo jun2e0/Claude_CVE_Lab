@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-force-ssl` v1.70
 
-- Generated: 2026-07-27 13:23:51Z
+- Generated: 2026-07-29 04:53:20Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `af2da6d551fbeb59676d9be278aa1af6749ef7c8a9d66f232492409cae6d1fca`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

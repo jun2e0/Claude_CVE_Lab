@@ -1,0 +1,61 @@
+{
+  "id": "719006545e9a2d22",
+  "target": "nitropack",
+  "version": "1.19.9",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "classes/WordPress/Settings/PurgeCache.php",
+  "line": 219,
+  "code": "$result = call_user_func( array( ResidualCache::$modules[ $gde ], \"clearCache\" ) ); // This needs to be like this because of compatibility with PHP 5.6",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/classes/WordPress/Settings/PurgeCache.php\n+++ b/classes/WordPress/Settings/PurgeCache.php\n@@ -219 +219 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n \t\t\t$result = call_user_func( array( ResidualCache::$modules[ $gde ], \"clearCache\" ) ); // This needs to be like this because of compatibility with PHP 5.6\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b1a55107caaa9e7685409c8f98284ac59e77723afb7fff0a99773a7b74a35361",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:56:39.878614+00:00",
+  "updated_at": "2026-07-29T05:10:13.345852+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T05:10:13.345852+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func([ResidualCache::modules[gde],'clearCache']): gde must be a key in the modules allowlist (array_key_exists) + fixed method clearCache + nonce -> no arbitrary RCE."
+    }
+  ],
+  "manual_review": "call_user_func([ResidualCache::modules[gde],'clearCache']): gde must be a key in the modules allowlist (array_key_exists) + fixed method clearCache + nonce -> no arbitrary RCE."
+}
