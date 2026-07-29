@@ -262,6 +262,19 @@ Checkboxes
 Type of Software
 WordPress Plugin
 ```
+<!-- ⚠ Type of Software 를 고르면 아래 세 칸이 조건부로 나타난다(셋 다 필수). -->
+```
+Software Name
+<Display name from wordpress.org>
+```
+```
+Software Slug
+<slug>
+```
+```
+Affected Version(s)
+<= <version>
+```
 ```
 Description of Vulnerability
 <What is registered, what guard is missing, what the attacker of role X achieves, and what the
@@ -300,7 +313,38 @@ Contributing Researchers
 ```
 ```
 Proof of Concept  [type: script:python | script:php | url | text]
-<paste poc.py, or the exact curl/steps. Same content as the WPScan PoC block.>
+<PASTED TEXT, not a file attachment. Pick the type, then paste poc.py in full (it already carries
+ the baseline and the control, which is what defeats their false-positive rules), or the exact
+ curl/steps. Same content as the WPScan PoC block.>
+```
+```
+Video Demonstration  [REQUIRED file attachment, <= 250 MiB]
+<filename.mp4 — the 8 beats from POC_FORMAT.md §3-3-7:
+ (1) version  (2) attacker's role really is low  (3) BEFORE state  (4) baseline refusal
+ (5) logged-out refusal  (6) attack succeeds  (7) control fails  (8) AFTER state, same command as (3).
+ Capture state WITHOUT going through the plugin's own output path.>
+```
+```
+Environment / configuration used to replicate  [REQUIRED]
+Stack (READ from the running lab - never guessed; these are checkable claims)
+  WordPress   <wp core version>
+  PHP         <PHP_VERSION>  (<web server -v>)
+  MySQL       <SELECT VERSION()>
+  Theme       <active theme + version>
+  Plugins     <the target ONLY, if that is true - say so explicitly>
+  Host        local Docker lab owned by the reporter; no third-party system was touched.
+
+Accounts
+  <role used for the attack, with the capability check that proves it is low-privileged>
+
+Plugin settings
+  REQUIRED to trigger:      <the honest minimum - "none" if none>
+  Set in the lab, NOT required: <anything you configured for realism; label it so the reviewer
+                                 does not think it is a precondition>
+
+Note for the reviewer
+  <any way the plugin can make its own state LOOK different from what it is - output filters,
+   caches, transients - and the command that bypasses it>
 ```
 ```
 Have you requested a CVE from another CNA for this vulnerability?
@@ -316,11 +360,16 @@ Have you reported this to another vendor, other than the software vendor?
 | 폼 필드 | 제출할 값 (영어로 제출) |
 |---|---|
 | Type of Software | `WordPress Plugin` |
+| Software Name | `<Display name>` |
+| Software Slug | `<slug>` |
+| Affected Version(s) | `<= <version>` |
 | Vulnerability Type | `<...>` |
 | Impact Statement | `<한 문장, 200자 이내>` |
 | CWE | `CWE-###` |
 | Authentication Level Required | `<...>` |
-| PoC 타입 | `<script:python 등>` |
+| PoC 타입 | `<script:python 등>` — **붙여넣기**(첨부 아님) |
+| Video Demonstration | **필수 첨부** `<filename>.mp4` (≤250MiB) |
+| Environment / configuration | **필수** — WP·PHP·MySQL 버전 **실측값** |
 | CVE from another CNA? | `<Yes/No>` |
 | Reported to another vendor? | `<Yes/No>` |
 
