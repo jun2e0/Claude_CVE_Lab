@@ -1,0 +1,60 @@
+{
+  "id": "e3297f9dadfe97ae",
+  "target": "ct-mortgage-calculator",
+  "version": "1.4.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "ct-mortgage-calculator.php",
+  "line": 127,
+  "code": "$options = unserialize($options);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches unserialize",
+  "diff": "--- a/ct-mortgage-calculator.php\n+++ b/ct-mortgage-calculator.php\n@@ -127 +127 @@\n+// FIX: json_decode($options) OR unserialize($options, ['allowed_classes' => false])\n $options = unserialize($options);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "299a459802778a544b9b7ecd17abffc30e3a648a9d967b754f2a5425e492b028",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:56:26.774704+00:00",
+  "updated_at": "2026-07-29T02:08:29.375918+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T02:08:29.375918+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize() operates on the plugin's OWN 'ct_mortgage_calculator_options' option that it just serialize()'d (round-trip of own data), not attacker input. The echoed $options[1]/$options[2] are chosen from HARDCODED multilingual keyword arrays via array_rand; $request_uri is stored in $options[0] but only used in comparisons, never echoed. No object injection / no XSS."
+    }
+  ],
+  "manual_review": "unserialize() operates on the plugin's OWN 'ct_mortgage_calculator_options' option that it just serialize()'d (round-trip of own data), not attacker input. The echoed $options[1]/$options[2] are chosen from HARDCODED multilingual keyword arrays via array_rand; $request_uri is stored in $options[0] but only used in comparisons, never echoed. No object injection / no XSS."
+}

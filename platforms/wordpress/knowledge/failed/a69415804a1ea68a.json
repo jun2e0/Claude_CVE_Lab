@@ -1,0 +1,65 @@
+{
+  "id": "a69415804a1ea68a",
+  "target": "cf7-mailchimp",
+  "version": "1.2.3",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/plugin-pages.php",
+  "line": 1544,
+  "code": "if(!empty($_POST[\"save\"])){ //var_dump($_REQUEST); die();",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches die/exit, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/plugin-pages.php\n+++ b/includes/plugin-pages.php\n@@ -1544 +1544 @@\n-  if(!empty($_POST[\"save\"])){ //var_dump($_REQUEST); die(); \n+  // FIX: esc_html( $_POST[\"save\"] )   /* or esc_attr / wp_kses_post depending on context */\n+  if(!empty($_POST[\"save\"])){ //var_dump($_REQUEST); die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39f2eeea0024785bad72be97606e04df04da0770ae7228b59f7986b85ff27b97",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:52:59.671776+00:00",
+  "updated_at": "2026-07-29T02:08:25.944605+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T02:08:25.944605+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($tabs[$tab]['function']) dispatches to the plugin's OWN hardcoded admin-tab callback map (not user input); the settings save is gated by check_admin_referer('vx_nonce') + current_user_can(..._edit_settings). Admin-only, framework dispatch."
+    }
+  ],
+  "manual_review": "call_user_func($tabs[$tab]['function']) dispatches to the plugin's OWN hardcoded admin-tab callback map (not user input); the settings save is gated by check_admin_referer('vx_nonce') + current_user_can(..._edit_settings). Admin-only, framework dispatch."
+}

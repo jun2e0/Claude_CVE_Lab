@@ -1,0 +1,52 @@
+{
+  "id": "91e04e9f75c04359",
+  "target": "stripe-payments",
+  "version": "2.1.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:asp_next_action_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-asp-process-ipn-ng.php",
+  "line": 31,
+  "code": "asp_next_action_results -> handle_next_action_results()",
+  "source": "",
+  "sink": "unauth-ajax:asp_next_action_results",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler handle_next_action_results() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['asp_payment_form_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler handle_next_action_results() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['asp_payment_form_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "65c735a29c893714f503565087a1cc4f7ac1ba38dfb5c0cf7b22c386332f0c0f",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:59:19.554614+00:00",
+  "updated_at": "2026-07-29T02:08:45.361224+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T02:08:45.361224+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "handle_next_action_results retrieves the PaymentIntent from Stripe (\\Stripe\\PaymentIntent::retrieve / internal API) and only proceeds when intent->status==='succeeded' — the paid state comes from Stripe, not the client. (The client is_live flag selects the test/live secret key, but processing a live product via a test-mode intent would require a succeeded TEST PaymentIntent on the merchant account, not reachable through the normal create flow; noted, not confirmable without merchant test-key access / live Stripe.)"
+    }
+  ],
+  "manual_review": "handle_next_action_results retrieves the PaymentIntent from Stripe (\\Stripe\\PaymentIntent::retrieve / internal API) and only proceeds when intent->status==='succeeded' — the paid state comes from Stripe, not the client. (The client is_live flag selects the test/live secret key, but processing a live product via a test-mode intent would require a succeeded TEST PaymentIntent on the merchant account, not reachable through the normal create flow; noted, not confirmable without merchant test-key access / live Stripe.)"
+}
