@@ -1,0 +1,60 @@
+{
+  "id": "dc1bf8077ee790c2",
+  "target": "use-any-font",
+  "version": "6.4",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/functions/uaf_font_functions.php",
+  "line": 53,
+  "code": "fwrite($fh, $fontFileContent);",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $convertResponse/$font_name/$predefined_font_id)]: taint reaches fwrite",
+  "diff": "--- a/includes/functions/uaf_font_functions.php\n+++ b/includes/functions/uaf_font_functions.php\n@@ -53 +53 @@\n+// FIX: sanitize_file_name( basename( $fh ) ) + base-dir containment check\n fwrite($fh, $fontFileContent);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $convertResponse/$font_name/$predefined_font_id)]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5d7be8a915e6169c93dae2059bb798e55d3bf604d1c992fc52efc184a0fe477e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:20:37.562430+00:00",
+  "updated_at": "2026-07-29T07:39:25.391522+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:39:25.391535+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Administrator-only and the filename is regenerated: the font save routine runs from uaf_trigger_actions(), whose whole body is inside current_user_can('manage_options') plus a per-action wp_verify_nonce. The written name is sanitize_file_name(rand(0,9999).$font_name) with the extension forced to woff/woff2, under the plugin's own uploads dir; the content is fetched with wp_safe_remote_get()."
+    }
+  ],
+  "manual_review": "Administrator-only and the filename is regenerated: the font save routine runs from uaf_trigger_actions(), whose whole body is inside current_user_can('manage_options') plus a per-action wp_verify_nonce. The written name is sanitize_file_name(rand(0,9999).$font_name) with the extension forced to woff/woff2, under the plugin's own uploads dir; the content is fetched with wp_safe_remote_get()."
+}

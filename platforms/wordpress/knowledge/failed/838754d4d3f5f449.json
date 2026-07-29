@@ -1,0 +1,60 @@
+{
+  "id": "838754d4d3f5f449",
+  "target": "page-optimize",
+  "version": "0.6.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "service.php",
+  "line": 74,
+  "code": "file_put_contents( $cache_file, $content );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/service.php\n+++ b/service.php\n@@ -74 +74 @@\n+// FIX: sanitize_file_name( basename( $cache_file ) ) + base-dir containment check\n file_put_contents( $cache_file, $content );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e052a1cf2f86a3fa97c991b16da2da185c0e7551ab428d1a3bdbc18c71703d97",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:17:31.079727+00:00",
+  "updated_at": "2026-07-29T07:39:18.779924+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:39:18.779939+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same path guard as above ('..'/NUL rejected + realpath + extension allowlist); the flagged expression is the loop over the resolved, validated paths."
+    }
+  ],
+  "manual_review": "Same path guard as above ('..'/NUL rejected + realpath + extension allowlist); the flagged expression is the loop over the resolved, validated paths."
+}

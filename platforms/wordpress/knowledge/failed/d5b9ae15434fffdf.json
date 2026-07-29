@@ -1,0 +1,60 @@
+{
+  "id": "d5b9ae15434fffdf",
+  "target": "iwp-client",
+  "version": "1.13.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "core.class.php",
+  "line": 344,
+  "code": "call_user_func($this->iwp_mmb_pre_init_actions[$action], $params);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/core.class.php\n+++ b/core.class.php\n@@ -344 +344 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n \t\t\tcall_user_func($this->iwp_mmb_pre_init_actions[$action], $params);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "768ec5119d9bb2b929c2e7166da5365b407f436b5985165e8e71aef99e053215",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:01:45.395299+00:00",
+  "updated_at": "2026-07-29T07:38:24.475809+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:38:24.475852+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-3 callback from an internal map + post-auth: call_user_func($this->iwp_mmb_pre_init_actions[$action]) resolves $action against the plugin's own hardcoded action->function table (iwp_mmb_init_actions / iwp_mmb_pre_init_actions in core.class.php), and register_action_params() is only reached after iwp_mmb_parse_request() ran authenticate_message() (openssl_verify against the stored panel public key). The two pre-auth actions, add_site and readd_site, return before this point and are themselves gated on a matching iwp_client_activate_key stored by the administrator. NOTE: this is the same file that contains eval($params['code']) via the 'execute_php_code' action - that action lives in the post-authentication table and was checked for a pre-auth path; there is none in 1.13.6."
+    }
+  ],
+  "manual_review": "G-3 callback from an internal map + post-auth: call_user_func($this->iwp_mmb_pre_init_actions[$action]) resolves $action against the plugin's own hardcoded action->function table (iwp_mmb_init_actions / iwp_mmb_pre_init_actions in core.class.php), and register_action_params() is only reached after iwp_mmb_parse_request() ran authenticate_message() (openssl_verify against the stored panel public key). The two pre-auth actions, add_site and readd_site, return before this point and are themselves gated on a matching iwp_client_activate_key stored by the administrator. NOTE: this is the same file that contains eval($params['code']) via the 'execute_php_code' action - that action lives in the post-authentication table and was checked for a pre-auth path; there is none in 1.13.6."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "1e77c6838e69159f",
+  "target": "iwp-client",
+  "version": "1.13.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "init.php",
+  "line": 2880,
+  "code": "$json = @call_user_func_array( 'json_encode', $args );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $data)]: taint reaches call_user_func",
+  "diff": "--- a/init.php\n+++ b/init.php\n@@ -2880 +2880 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $json ) + allowlist\n $json = @call_user_func_array( 'json_encode', $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $data)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "768ec5119d9bb2b929c2e7166da5365b407f436b5985165e8e71aef99e053215",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:01:45.354657+00:00",
+  "updated_at": "2026-07-29T07:38:22.794797+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:38:22.794812+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-3 callback is a literal: call_user_func_array('json_encode', $args) - the callback name is the hardcoded string 'json_encode'; only the data argument varies."
+    }
+  ],
+  "manual_review": "G-3 callback is a literal: call_user_func_array('json_encode', $args) - the callback name is the hardcoded string 'json_encode'; only the data argument varies."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "3d379426e9caffd7",
+  "target": "iwp-client",
+  "version": "1.13.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "backup/backup.core.class.php",
+  "line": 431,
+  "code": "call_user_func($logging_function, $logline);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/backup/backup.core.class.php\n+++ b/backup/backup.core.class.php\n@@ -431 +431 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $logging_function ) + allowlist\n \t\tcall_user_func($logging_function, $logline);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "768ec5119d9bb2b929c2e7166da5365b407f436b5985165e8e71aef99e053215",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:01:45.245734+00:00",
+  "updated_at": "2026-07-29T07:38:25.279676+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:38:25.279692+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-3 callback not tainted: call_user_func($logging_function, $logline) - $logging_function is the internal logger callable chosen by the backup engine, never a request value."
+    }
+  ],
+  "manual_review": "G-3 callback not tainted: call_user_func($logging_function, $logline) - $logging_function is the internal logger callable chosen by the backup engine, never a request value."
+}

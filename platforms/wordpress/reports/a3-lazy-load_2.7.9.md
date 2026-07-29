@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `a3-lazy-load` v2.7.9
 
-- Generated: 2026-07-29 05:19:56Z
+- Generated: 2026-07-29 07:07:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a3ace0dbad9c96156a1f7ee829aaab30198eb07651169c39861fc9b23da72089`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

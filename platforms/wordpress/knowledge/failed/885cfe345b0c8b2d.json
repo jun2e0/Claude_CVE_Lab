@@ -1,0 +1,65 @@
+{
+  "id": "885cfe345b0c8b2d",
+  "target": "widget-importer-exporter",
+  "version": "1.6.1",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/import.php",
+  "line": 143,
+  "code": "$file_data = wp_handle_upload($uploaded_file, array(",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/import.php\n+++ b/includes/import.php\n@@ -143 +143 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$file_data = wp_handle_upload($uploaded_file, array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fed2411c3f7c82a2e09d638d57719209df9cffc711a166282bbef509ee4d5473",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:06:32.217900+00:00",
+  "updated_at": "2026-07-29T07:39:20.482325+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:39:20.482340+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Capability + nonce: wie_upload_import_file() is reached only from the 'load-tools_page_widget-importer-exporter' hook, which WordPress fires after verifying the 'edit_theme_options' capability required by add_management_page(), and the function's first statement is check_admin_referer('wie_import','wie_import_nonce'). The .wie extension is checked with wp_check_filetype_and_ext before wp_handle_upload."
+    }
+  ],
+  "manual_review": "Capability + nonce: wie_upload_import_file() is reached only from the 'load-tools_page_widget-importer-exporter' hook, which WordPress fires after verifying the 'edit_theme_options' capability required by add_management_page(), and the function's first statement is check_admin_referer('wie_import','wie_import_nonce'). The .wie extension is checked with wp_check_filetype_and_ext before wp_handle_upload."
+}

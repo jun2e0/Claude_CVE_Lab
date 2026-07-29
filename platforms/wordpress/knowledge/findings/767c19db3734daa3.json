@@ -1,0 +1,81 @@
+{
+  "id": "767c19db3734daa3",
+  "target": "complianz-terms-conditions",
+  "version": "1.4.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:dismiss_review_notice",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "class-review.php",
+  "line": 288,
+  "code": "add_action('wp_ajax_dismiss_review_notice', [$this,'dismiss_review_notice_callback']) -> update_option()",
+  "source": "$_POST['type']",
+  "sink": "authed-ajax:dismiss_review_notice",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine4-authz",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "cmplz_tc_review::dismiss_review_notice_callback() is registered on wp_ajax_dismiss_review_notice with no nonce check and no capability check. It reads $_POST['type'] and writes site options: type=dismiss -> update_option('cmplz_tc_review_notice_shown', true); type=later -> update_option('cmplz_tc_activation_time', time()). The inline comment in the handler claims 'Nonce is validated via the token field in the JS payload' - it is not: no token is read or verified anywhere in the callback, so the claim in the code is wrong. Registration is conditional (free edition, single site, notice not yet dismissed, activation older than one month), and the class is constructed under is_admin(), which is TRUE on admin-ajax.php, so on any qualifying site the endpoint is live for every logged-in user down to Subscriber - and, having no nonce, is equally CSRF-able against an administrator.",
+  "diff": "--- a/class-review.php\n+++ b/class-review.php\n@@\n         public function dismiss_review_notice_callback() {\n+            check_ajax_referer( 'cmplz_tc_review_notice', 'token' );\n+            if ( ! current_user_can( 'manage_options' ) ) {\n+                wp_send_json_error( array( 'message' => 'Forbidden' ), 403 );\n+            }\n             $type = isset( $_POST['type'] ) ? sanitize_text_field( wp_unslash( $_POST['type'] ) ) : false;\n",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "wp_ajax_ handler with no nonce and no capability writing two site options"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic+escalation",
+      "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, complianz-terms-conditions 1.4.0. Preconditions set to the plugin's own normal state for a month-old free install: cmplz_tc_activation_time=1748000000 (May 2025), cmplz_tc_review_notice_shown deleted. Actor: user 'subscriber_test' (role subscriber), real cookies, NO nonce. POST /wp-admin/admin-ajax.php action=dismiss_review_notice&type=dismiss -> HTTP 200, and cmplz_tc_review_notice_shown read back as '1' via wp-cli (it did not exist before the request). Repeated with type=later after resetting the options -> HTTP 200 and cmplz_tc_activation_time moved from 1748000000 to 1785310428 (now). Control: the identical request with NO cookie returns '0' - the handler is wp_ajax_ only, so the boundary crossed is subscriber -> administrator settings, not anonymous.",
+      "escalation_attempted": "S I-1/I-2 pass; it did NOT raise the score. (1) Read the whole class: the only other writer is the same option pair, and the callback's own input ($_POST['type']) is compared against two literals after sanitize_title(), so no value of the attacker's choosing is ever stored - there is no injection or stored-XSS primitive. (2) Traced both options to every read site in the plugin: cmplz_tc_review_notice_shown and cmplz_tc_activation_time are read only in the constructor's registration condition and in functions.php:463 (seeding on activation). They gate whether an admin_notice prints - nothing else reads them. (3) Looked for a chain: setting activation_time to now makes the registration condition false, which UNREGISTERS this very handler - so the primitive even disables itself; there is no second stage to reach. (4) Checked the neighbouring unauthenticated surface of the same plugin for a bigger target and ruled it out separately: the REST routes complianz_tc/v1 document/ and withdrawal-nonce are public by design (public T&C text and a rate-limited nonce mint), and the nopriv withdrawal form is rate-limited three ways with safe_email() on every address. Ceiling stays 'suppress the vendor's review notice'."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+escalation",
+    "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, complianz-terms-conditions 1.4.0. Preconditions set to the plugin's own normal state for a month-old free install: cmplz_tc_activation_time=1748000000 (May 2025), cmplz_tc_review_notice_shown deleted. Actor: user 'subscriber_test' (role subscriber), real cookies, NO nonce. POST /wp-admin/admin-ajax.php action=dismiss_review_notice&type=dismiss -> HTTP 200, and cmplz_tc_review_notice_shown read back as '1' via wp-cli (it did not exist before the request). Repeated with type=later after resetting the options -> HTTP 200 and cmplz_tc_activation_time moved from 1748000000 to 1785310428 (now). Control: the identical request with NO cookie returns '0' - the handler is wp_ajax_ only, so the boundary crossed is subscriber -> administrator settings, not anonymous.",
+    "escalation_attempted": "S I-1/I-2 pass; it did NOT raise the score. (1) Read the whole class: the only other writer is the same option pair, and the callback's own input ($_POST['type']) is compared against two literals after sanitize_title(), so no value of the attacker's choosing is ever stored - there is no injection or stored-XSS primitive. (2) Traced both options to every read site in the plugin: cmplz_tc_review_notice_shown and cmplz_tc_activation_time are read only in the constructor's registration condition and in functions.php:463 (seeding on activation). They gate whether an admin_notice prints - nothing else reads them. (3) Looked for a chain: setting activation_time to now makes the registration condition false, which UNREGISTERS this very handler - so the primitive even disables itself; there is no second stage to reach. (4) Checked the neighbouring unauthenticated surface of the same plugin for a bigger target and ruled it out separately: the REST routes complianz_tc/v1 document/ and withdrawal-nonce are public by design (public T&C text and a rate-limited nonce mint), and the nopriv withdrawal form is rate-limited three ways with safe_email() on every address. Ceiling stays 'suppress the vendor's review notice'."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T07:34:30.255607+00:00",
+  "updated_at": "2026-07-29T07:34:45.829762+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T07:34:30.293581+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab: WP 7.0.1 / PHP 8.3.32, complianz-terms-conditions 1.4.0. Preconditions set to the plugin's own normal state for a month-old free install: cmplz_tc_activation_time=1748000000 (May 2025), cmplz_tc_review_notice_shown deleted. Actor: user 'subscriber_test' (role subscriber), real cookies, NO nonce. POST /wp-admin/admin-ajax.php action=dismiss_review_notice&type=dismiss -> HTTP 200, and cmplz_tc_review_notice_shown read back as '1' via wp-cli (it did not exist before the request). Repeated with type=later after resetting the options -> HTTP 200 and cmplz_tc_activation_time moved from 1748000000 to 1785310428 (now). Control: the identical request with NO cookie returns '0' - the handler is wp_ajax_ only, so the boundary crossed is subscriber -> administrator settings, not anonymous."
+    },
+    {
+      "at": "2026-07-29T07:34:45.829765+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'complianz-terms-conditions' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cvss": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N = 4.3 (claimed: measured subscriber-level write of two administrator-scoped options with no nonce and no capability check) | no higher branch - both options are read only as notice-display gates, and one of them unregisters the handler",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T07:34:45.829747+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'complianz-terms-conditions' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

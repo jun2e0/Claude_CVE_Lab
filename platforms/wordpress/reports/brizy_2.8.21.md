@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `brizy` v2.8.21
 
-- Generated: 2026-07-29 06:48:00Z
+- Generated: 2026-07-29 07:16:25Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9e949c854614ef04a1074d4809f97b819b5c9f446e80e2c7eaeecee4289e56f6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
