@@ -1,0 +1,52 @@
+{
+  "id": "7e72c5e07af15d3c",
+  "target": "strong-testimonials",
+  "version": "3.3.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:st_uninstall_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/uninstall/class-strong-testimonials-uninstall.php",
+  "line": 24,
+  "code": "wp_ajax_st_uninstall_plugin -> st_uninstall_plugin()",
+  "source": "",
+  "sink": "authed-ajax:st_uninstall_plugin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax st_uninstall_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax st_uninstall_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "619e9b3686a2c631d97397dcbd48bea7e786f1f6a4bd3aa31eb8acc5f3bf8ca9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:17:49.590547+00:00",
+  "updated_at": "2026-07-29T03:36:24.059433+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:24.059449+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "st_uninstall_plugin() has no capability check (hardening gap) but check_ajax_referer('st_uninstall_plugin') is required and that nonce is only localised when get_current_screen()->base === 'plugins' (class-strong-testimonials-uninstall.php:33-47), a screen that needs activate_plugins. A subscriber cannot obtain a valid token, so the data wipe is not reachable at low privilege."
+    }
+  ],
+  "manual_review": "st_uninstall_plugin() has no capability check (hardening gap) but check_ajax_referer('st_uninstall_plugin') is required and that nonce is only localised when get_current_screen()->base === 'plugins' (class-strong-testimonials-uninstall.php:33-47), a screen that needs activate_plugins. A subscriber cannot obtain a valid token, so the data wipe is not reachable at low privilege."
+}

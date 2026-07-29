@@ -1,0 +1,67 @@
+{
+  "id": "fde6875774fb6d08",
+  "target": "google-analytics-dashboard-for-wp",
+  "version": "10.1.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/routes.php",
+  "line": 1106,
+  "code": "$file = file_get_contents( $import_file['tmp_name'] );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/routes.php\n+++ b/includes/admin/routes.php\n@@ -1106 +1106 @@\n+\t\t// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n \t\t$file = file_get_contents( $import_file['tmp_name'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32c3bcd34cbcc2c313cac503f7519547c21f08c5424ccf025fca51ab32167067",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:21:58.475219+00:00",
+  "updated_at": "2026-07-29T03:36:42.039638+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:42.039652+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings-import handler: the path read is PHP's own $_FILES tmp_name, and the route is capability-checked; not an attacker-chosen path."
+    }
+  ],
+  "manual_review": "Settings-import handler: the path read is PHP's own $_FILES tmp_name, and the route is capability-checked; not an attacker-chosen path."
+}

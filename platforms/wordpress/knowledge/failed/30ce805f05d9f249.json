@@ -1,0 +1,61 @@
+{
+  "id": "30ce805f05d9f249",
+  "target": "wpfront-scroll-top",
+  "version": "3.0.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/settings/class-settings-view-model.php",
+  "line": 403,
+  "code": "$data = file_get_contents( $stream ); //phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/settings/class-settings-view-model.php\n+++ b/includes/settings/class-settings-view-model.php\n@@ -403 +403 @@\n+\t\t// FIX: use an allowlist; validate_file($data) and restrict to a known base dir\n \t\t$data = file_get_contents( $stream ); //phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc799e17ad753d323d659b2ac838a94332bd60395487fb5fcdcf2252dd5eb1be",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:15:29.747866+00:00",
+  "updated_at": "2026-07-29T03:36:05.299364+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:05.299377+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_stream_data($stream) is a protected test seam; every production caller passes nothing, so $stream defaults to the literal 'php://input' (A5 literal read = request body, not LFI)."
+    }
+  ],
+  "manual_review": "get_stream_data($stream) is a protected test seam; every production caller passes nothing, so $stream defaults to the literal 'php://input' (A5 literal read = request body, not LFI)."
+}

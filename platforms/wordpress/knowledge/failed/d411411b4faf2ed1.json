@@ -1,0 +1,52 @@
+{
+  "id": "d411411b4faf2ed1",
+  "target": "google-analytics-dashboard-for-wp",
+  "version": "10.1.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:onboarding_exactmetrics_maybe_authenticate",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/api-auth.php",
+  "line": 32,
+  "code": "onboarding_exactmetrics_maybe_authenticate -> onboarding_maybe_authenticate()",
+  "source": "",
+  "sink": "unauth-ajax:onboarding_exactmetrics_maybe_authenticate",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler onboarding_maybe_authenticate() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler onboarding_maybe_authenticate() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32c3bcd34cbcc2c313cac503f7519547c21f08c5424ccf025fca51ab32167067",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:21:58.548323+00:00",
+  "updated_at": "2026-07-29T03:36:42.842970+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:42.842984+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "onboarding_maybe_authenticate() verifies a nonce and the onboarding flow token; rauthenticate/relay endpoints in the same file are gated by validate_tt() (a 512-bit server-generated token) and by an HMAC over the site key, read at api-auth.php:60-210 and :780-820."
+    }
+  ],
+  "manual_review": "onboarding_maybe_authenticate() verifies a nonce and the onboarding flow token; rauthenticate/relay endpoints in the same file are gated by validate_tt() (a 512-bit server-generated token) and by an HMAC over the site key, read at api-auth.php:60-210 and :780-820."
+}

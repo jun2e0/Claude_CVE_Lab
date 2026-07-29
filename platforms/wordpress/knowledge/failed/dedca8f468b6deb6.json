@@ -1,0 +1,60 @@
+{
+  "id": "dedca8f468b6deb6",
+  "target": "wp-accessibility",
+  "version": "2.3.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-accessibility-stats.php",
+  "line": 292,
+  "code": "echo '<div class=\"activity-block\"><div class=\"wpa-stats-heading\"><h3>' . __( 'Pages Viewed', 'wp-accessibility' ) . '</h3><a href=\"' . add_query_arg( 'wpa-stats-type', $type, admin_url( 'edit.php?post_type=wpa-stats' ) ) . '\">' . __( 'Page Stats', 'wp-accessibility' ) . '</a></div><ul>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/wp-accessibility-stats.php\n+++ b/wp-accessibility-stats.php\n@@ -292 +292 @@\n+\t\t// FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n \t\techo '<div class=\"activity-block\"><div class=\"wpa-stats-heading\"><h3>' . __( 'Pages Viewed', 'wp-accessibility' ) . '</h3><a href=\"' . add_query_arg( 'wpa-stats-type', $type, admin_url( 'edit.php?post_type=wpa-stats' ) ) . '\">' . __( 'Page Stats', 'wp-accessibility' ) . '</a></div><ul>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "894af74be617615d3c3604c0b0d3b739ec274a28655ac29e9a9a00030e76f76a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:16:05.555583+00:00",
+  "updated_at": "2026-07-29T03:36:21.012156+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:21.012172+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$type is normalised to the literal 'view' or 'event' by wpa_stats_action() before it reaches add_query_arg."
+    }
+  ],
+  "manual_review": "$type is normalised to the literal 'view' or 'event' by wpa_stats_action() before it reaches add_query_arg."
+}

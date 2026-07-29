@@ -61,10 +61,21 @@ except Exception:
 _RECEIVER = (r"(?:&?\$this(?:->\w+)*|&?\$\w+(?:->\w+)*|self|static|__CLASS__"
              r"|new\s+[\w\\]+\s*\([^()]*\)"
              r"|[\w\\]+::class|'[\w\\]+'|\"[\w\\]+\")")
+# A namespaced plugin registers its callback as a CONCATENATION, not a plain string:
+#   add_action( 'admin_post_adstxt-save', __NAMESPACE__ . '\save' );
+# and sometimes as a fully-qualified literal, 'Adstxt\\save'. Neither matched the
+# plain-string alternative below, so 2026-07-29 the sweep printed
+# "ads-txt: 0 entry point(s) scanned" for a plugin with 3 wp_ajax_ + 2 admin_post_
+# registrations — a silent zero (rule 0-b), the worst failure mode for this tool.
+# index_functions() keys on the BARE function name, so capturing the last segment is
+# exactly what resolves.
+_NS_CALLBACK = (r"(?:__NAMESPACE__|['\"][\w\\]*['\"])\s*\.\s*['\"]\\?(\w+)['\"]"  # __NAMESPACE__ . '\fn'
+                r"|['\"][\w\\]*\\(\w+)['\"]")                                     # 'Ns\fn' / '\Ns\Sub\fn'
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
+    r"|" + _NS_CALLBACK +
     r"|['\"](\w+)['\"])"
 )
 # REST routes were invisible to this sweep until 2026-07-27, even though the
@@ -123,6 +134,29 @@ GUARD_TOKENS = [
 # unauthenticated arbitrary-shortcode primitive. So nopriv + nonce-only gets its own
 # bucket - still not a verdict, but it stops the sweep from saying "nothing here".
 NONCE_TOKENS = {"check_ajax_referer", "check_admin_referer", "wp_verify_nonce"}
+
+
+# A named permission_callback is not automatically a gate. woo-razorpay 4.8.7 registers
+# seven public 1CC REST routes with permission_callback => 'checkAuthCredentials', and that
+# function is, in full, `return true;` (includes/api/auth.php:10-13). Treating the mere
+# PRESENCE of a callback as a guard printed "[guarded] REST .../order create" for a route
+# any anonymous caller can hit — a false negative dressed up as a verdict. Resolve the name
+# and look at the body: an unconditional `return true` is '__return_true' spelled longhand.
+_PERM_NAME = re.compile(r"^(?:array\s*\(|\[)?\s*(?:[^,]+,\s*)?['\"](\w+)['\"]")
+_BODY_RETURNS_TRUE = re.compile(r"\{\s*return\s+\\?true\s*;\s*\}?\s*$", re.S)
+
+
+def perm_callback_is_open(perm_txt: str, funcs: dict) -> bool:
+    """True when the permission_callback provably lets everyone through."""
+    if "__return_true" in perm_txt:
+        return True
+    m = _PERM_NAME.match(perm_txt.strip())
+    if not m:
+        return False
+    for _f, _ln, body in funcs.get(m.group(1), []):
+        if _BODY_RETURNS_TRUE.search(body.strip()):
+            return True
+    return False
 
 
 def _terminal_token(hit: str) -> str:
@@ -346,7 +380,7 @@ def main() -> int:
             route = (ns.group(1).strip() + " " + ns.group(2).strip()) if ns else "?"
             route = re.sub(r"['\"]", "", route)[:46]
             perm_txt = (perm.group(1).strip().rstrip(")").strip() if perm else "(none)")
-            is_open = ("__return_true" in perm_txt) or perm_txt == "(none)"
+            is_open = perm_txt == "(none)" or perm_callback_is_open(perm_txt, funcs)
             hook = f"REST {route}"
             if (hook, fn) in seen_hooks:
                 continue
@@ -381,7 +415,8 @@ def main() -> int:
                              text[:cm.start()].count("\n") + 1))
         for m in REG.finditer(text):
             hook = m.group(1) + m.group(2)
-            fn = m.group(3) or m.group(4) or m.group(5)
+            # groups: 3=array(recv,'m')  4=[recv,'m']  5,6=namespaced concat/literal  7=plain
+            fn = m.group(3) or m.group(4) or m.group(5) or m.group(6) or m.group(7)
             if (hook, fn) in seen_hooks:
                 continue
             seen_hooks.add((hook, fn))

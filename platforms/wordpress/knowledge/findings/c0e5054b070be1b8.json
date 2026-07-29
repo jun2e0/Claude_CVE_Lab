@@ -1,0 +1,96 @@
+{
+  "id": "c0e5054b070be1b8",
+  "target": "auxin-elements",
+  "version": "2.17.21",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:load_more_element",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "public/includes/frontend-ajax.php",
+  "line": 122,
+  "code": "load_more_element -> auxels_ajax_handler_element_load_more()",
+  "source": "",
+  "sink": "unauth-ajax:load_more_element",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler auxels_ajax_handler_element_load_more() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['auxin_front_load_more'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler auxels_ajax_handler_element_load_more() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['auxin_front_load_more'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "engine": "engine3",
+      "verdict": "confirmed",
+      "method": "unauthenticated HTTP POST to admin-ajax.php (no cookies) + escalation/chain pass",
+      "evidence": "engine3 dynamic, local Docker lab (WP + Phlox 2.17.20 + auxin-elements 2.17.21), NO cookies on any request. (1) Anonymous GET of an ordinary public page carrying the element returns the loadmore nonce in the inline ajax_data JSON (nonce=2063fb9321 in this run) - so the only gate is publicly readable. (2) POST /wp-admin/admin-ajax.php action=load_more_element&handler=aux_recent_posts&nonce=<public>&args[wp_query_args][post_status]=private returned HTTP 200 {'success':true} with the private post's title (RT-PRIVATE-SECRET-TITLE) AND body marker (RT_PRIVATE_BODY_MARKER_7391). Repeated with post_status=draft, pending, trash and 'any' - all leaked; post_status=any + wp_query_args[post_type]=any returned a 72KB dump spanning every post type. (3) args[excerpt_len]=100000 lifts the 160-char excerpt cut, returning the FULL body of a long private post (recovered a planted 'aws_key=AKIAI44QH8DHBEXAMPLE' sitting ~600 chars in). (4) wp_query_args[post__in][]=<id> targets one specific unpublished post; wp_query_args[s]=<keyword> searches unpublished content by keyword. NEGATIVE result recorded honestly: a password-protected post leaks its title only - its body did NOT come back.",
+      "escalation_attempted": "Escalation pass (protocol I-1). Step 2 (follow the primitive to its read sites) paid: because the override reaches WP_Query wholesale, meta_query is reachable too, which turns an unpublished-content leak into a blind read of ARBITRARY POST META. Measured in the lab: planted _rt_secret_api_key='sk-live-9F3Q' on a private post, then recovered it character by character, unauthenticated, with wp_query_args[meta_query][0][key]=_rt_secret_api_key&[value]=^<prefix>&[compare]=REGEXP - 411 requests, result 'sk-live-9f3q' (case folded by the column collation, so the oracle recovers the value case-insensitively). That is the concrete-impact bar Patchstack asks of BAC (reaching an API key), reached from an unauthenticated request. compare=LIKE does NOT work for prefix anchoring - WP_Meta_Query wraps and esc_like()s the value, so a literal '%' is escaped; REGEXP is the working operator. Tried and did NOT escalate further: (a) no write primitive exists - WP_Query is read-only and 'custom_wp_query' only lets you hand it a non-object, which fatals rather than executing anything; (b) password-protected post bodies stay protected (title only); (c) usermeta/password hashes are out of reach - meta_query is post meta only; (d) no SQLi - WP_Query prepares meta_query internally, the REGEXP value is parameterised. Same defect, second endpoint, NOT dynamically confirmed: recent-products.php:468 has the identical reversed wp_parse_args and is reachable from wp_ajax_nopriv_aux_the_recent_products, whose nonce ('auxin-security-nonce') is wp_localize_script'd to every visitor by the Phlox theme (auxin-content/include/class-auxin-frontend-assets.php:91). That file is only included when WooCommerce is active (includes/index.php:71), which the lab did not have - admin-ajax returned '0' (no handler) there, so it is reported as static-only.",
+      "cvss": "Claimed (always true on any Phlox site that renders one load-more element): CVSS 3.1 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N = 7.5 - unauthenticated read of all unpublished post content plus blind extraction of arbitrary post meta. Floor if a reviewer counts only the unpublished-post disclosure and rates it Low: AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3. No integrity/availability component is claimed: no write primitive was found.",
+      "root_cause": "includes/elements/recent-posts-grid-carousel.php:945 wp_parse_args($wp_query_args, $args) puts the request-controlled array FIRST, so it overrides the hardcoded 'post_status' => 'publish' set at :928. The five sibling elements use wp_parse_args($args, $wp_query_args) and are not affected.",
+      "patch": "Swap the operands to wp_parse_args($args, $wp_query_args) as the sibling elements already do, or intersect $wp_query_args against an allowlist that excludes post_status/post_type/meta_query/post__in before merging. Same change at includes/elements/recent-products.php:468. A capability check is not the right fix here - the endpoint is meant to be public; the query args are what must be bounded.",
+      "endpoints": [
+        "wp_ajax_nopriv_load_more_element (handler=aux_recent_posts) - confirmed",
+        "wp_ajax_nopriv_aux_the_recent_products - same defect, requires WooCommerce, static only"
+      ]
+    }
+  ],
+  "dynamic": {
+    "engine": "engine3",
+    "verdict": "confirmed",
+    "method": "unauthenticated HTTP POST to admin-ajax.php (no cookies) + escalation/chain pass",
+    "evidence": "engine3 dynamic, local Docker lab (WP + Phlox 2.17.20 + auxin-elements 2.17.21), NO cookies on any request. (1) Anonymous GET of an ordinary public page carrying the element returns the loadmore nonce in the inline ajax_data JSON (nonce=2063fb9321 in this run) - so the only gate is publicly readable. (2) POST /wp-admin/admin-ajax.php action=load_more_element&handler=aux_recent_posts&nonce=<public>&args[wp_query_args][post_status]=private returned HTTP 200 {'success':true} with the private post's title (RT-PRIVATE-SECRET-TITLE) AND body marker (RT_PRIVATE_BODY_MARKER_7391). Repeated with post_status=draft, pending, trash and 'any' - all leaked; post_status=any + wp_query_args[post_type]=any returned a 72KB dump spanning every post type. (3) args[excerpt_len]=100000 lifts the 160-char excerpt cut, returning the FULL body of a long private post (recovered a planted 'aws_key=AKIAI44QH8DHBEXAMPLE' sitting ~600 chars in). (4) wp_query_args[post__in][]=<id> targets one specific unpublished post; wp_query_args[s]=<keyword> searches unpublished content by keyword. NEGATIVE result recorded honestly: a password-protected post leaks its title only - its body did NOT come back.",
+    "escalation_attempted": "Escalation pass (protocol I-1). Step 2 (follow the primitive to its read sites) paid: because the override reaches WP_Query wholesale, meta_query is reachable too, which turns an unpublished-content leak into a blind read of ARBITRARY POST META. Measured in the lab: planted _rt_secret_api_key='sk-live-9F3Q' on a private post, then recovered it character by character, unauthenticated, with wp_query_args[meta_query][0][key]=_rt_secret_api_key&[value]=^<prefix>&[compare]=REGEXP - 411 requests, result 'sk-live-9f3q' (case folded by the column collation, so the oracle recovers the value case-insensitively). That is the concrete-impact bar Patchstack asks of BAC (reaching an API key), reached from an unauthenticated request. compare=LIKE does NOT work for prefix anchoring - WP_Meta_Query wraps and esc_like()s the value, so a literal '%' is escaped; REGEXP is the working operator. Tried and did NOT escalate further: (a) no write primitive exists - WP_Query is read-only and 'custom_wp_query' only lets you hand it a non-object, which fatals rather than executing anything; (b) password-protected post bodies stay protected (title only); (c) usermeta/password hashes are out of reach - meta_query is post meta only; (d) no SQLi - WP_Query prepares meta_query internally, the REGEXP value is parameterised. Same defect, second endpoint, NOT dynamically confirmed: recent-products.php:468 has the identical reversed wp_parse_args and is reachable from wp_ajax_nopriv_aux_the_recent_products, whose nonce ('auxin-security-nonce') is wp_localize_script'd to every visitor by the Phlox theme (auxin-content/include/class-auxin-frontend-assets.php:91). That file is only included when WooCommerce is active (includes/index.php:71), which the lab did not have - admin-ajax returned '0' (no handler) there, so it is reported as static-only.",
+    "cvss": "Claimed (always true on any Phlox site that renders one load-more element): CVSS 3.1 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N = 7.5 - unauthenticated read of all unpublished post content plus blind extraction of arbitrary post meta. Floor if a reviewer counts only the unpublished-post disclosure and rates it Low: AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N = 5.3. No integrity/availability component is claimed: no write primitive was found.",
+    "root_cause": "includes/elements/recent-posts-grid-carousel.php:945 wp_parse_args($wp_query_args, $args) puts the request-controlled array FIRST, so it overrides the hardcoded 'post_status' => 'publish' set at :928. The five sibling elements use wp_parse_args($args, $wp_query_args) and are not affected.",
+    "patch": "Swap the operands to wp_parse_args($args, $wp_query_args) as the sibling elements already do, or intersect $wp_query_args against an allowlist that excludes post_status/post_type/meta_query/post__in before merging. Same change at includes/elements/recent-products.php:468. A capability check is not the right fix here - the endpoint is meant to be public; the query args are what must be bounded.",
+    "endpoints": [
+      "wp_ajax_nopriv_load_more_element (handler=aux_recent_posts) - confirmed",
+      "wp_ajax_nopriv_aux_the_recent_products - same defect, requires WooCommerce, static only"
+    ]
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5acef83111d32ddaeb5bc1814570c282a063259da11af7847b4765b115c1dae6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:13:26.876251+00:00",
+  "updated_at": "2026-07-29T03:40:25.191182+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T03:37:59.809054+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "engine3 dynamic, local Docker lab (WP + Phlox 2.17.20 + auxin-elements 2.17.21), NO cookies on any request. (1) Anonymous GET of an ordinary public page carrying the element returns the loadmore nonce in the inline ajax_data JSON (nonce=2063fb9321 in this run) - so the only gate is publicly readable. (2) POST /wp-admin/admin-ajax.php action=load_more_element&handler=aux_recent_posts&nonce=<public>&args[wp_query_args][post_status]=private returned HTTP 200 {'success':true} with the private post's title (RT-PRIVATE-SECRET-TITLE) AND body marker (RT_PRIVATE_BODY_MARKER_7391). Repeated with post_status=draft, pending, trash and 'any' - all leaked; post_status=any + wp_query_args[post_type]=any returned a 72KB dump spanning every post type. (3) args[excerpt_len]=100000 lifts the 160-char excerpt cut, returning the FULL body of a long private post (recovered a planted 'aws_key=AKIAI44QH8DHBEXAMPLE' sitting ~600 chars in). (4) wp_query_args[post__in][]=<id> targets one specific unpublished post; wp_query_args[s]=<keyword> searches unpublished content by keyword. NEGATIVE result recorded honestly: a password-protected post leaks its title only - its body did NOT come back."
+    },
+    {
+      "at": "2026-07-29T03:40:25.191185+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Full F-3 (old sources read + patch diff), not search-only. Downloaded auxin-elements 2.17.12/.13/.14/.15/.16 from wordpress.org and compared against the scanned 2.17.21.\n(1) CVE-2025-13215 (<=2.17.13, unauth info exposure) is the closest match by CLASS: the Wordfence reference points at 2.17.12 public/includes/frontend-ajax.php#L348, i.e. auxels_ajax_search. The fix landed in 2.17.14, which added post_status => publish at includes/classes/class-auxels-search-post-type.php:85 (absent in 2.17.12/.13, present from 2.17.14 on). That is a DIFFERENT endpoint and a different file from my finding.\n(2) My defect line, includes/elements/recent-posts-grid-carousel.php:945 wp_parse_args($wp_query_args, $args), is byte-identical in 2.17.12, .13, .14, .15, .16 and 2.17.21 - no patch ever touched it.\n(3) CVE-2025-69016 (missing authz <=2.17.15) and CVE-2025-63071 (sensitive data <=2.17.15) were both fixed in 2.17.16; the 2.17.15->2.17.16 diff adds current_user_can(manage_options) to ADMIN ajax handlers only (auxin_dismissed_notice, auxin_purchase_activation, the upgrader handler, theme-options reset, class-auxin-welcome demo import/setup). None of them touch load_more_element, aux_the_recent_products or the wp_query_args merge.\n(4) CVE-2024-50500 (<=2.17.4) and CVE-2024-31099 (<=2.15.7) are both PR:L missing-authz entries and predate all of the above; my endpoint is PR:N.\nConclusion: NEW, but it is the same weakness class as CVE-2025-13215 (unauthenticated caller controls WP_Query post_status) at an endpoint the 2.17.14 remediation did not cover. The report should cite CVE-2025-13215 so the vendor sees the pattern rather than treating this as unrelated."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T03:40:25.191168+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Full F-3 (old sources read + patch diff), not search-only. Downloaded auxin-elements 2.17.12/.13/.14/.15/.16 from wordpress.org and compared against the scanned 2.17.21.\n(1) CVE-2025-13215 (<=2.17.13, unauth info exposure) is the closest match by CLASS: the Wordfence reference points at 2.17.12 public/includes/frontend-ajax.php#L348, i.e. auxels_ajax_search. The fix landed in 2.17.14, which added post_status => publish at includes/classes/class-auxels-search-post-type.php:85 (absent in 2.17.12/.13, present from 2.17.14 on). That is a DIFFERENT endpoint and a different file from my finding.\n(2) My defect line, includes/elements/recent-posts-grid-carousel.php:945 wp_parse_args($wp_query_args, $args), is byte-identical in 2.17.12, .13, .14, .15, .16 and 2.17.21 - no patch ever touched it.\n(3) CVE-2025-69016 (missing authz <=2.17.15) and CVE-2025-63071 (sensitive data <=2.17.15) were both fixed in 2.17.16; the 2.17.15->2.17.16 diff adds current_user_can(manage_options) to ADMIN ajax handlers only (auxin_dismissed_notice, auxin_purchase_activation, the upgrader handler, theme-options reset, class-auxin-welcome demo import/setup). None of them touch load_more_element, aux_the_recent_products or the wp_query_args merge.\n(4) CVE-2024-50500 (<=2.17.4) and CVE-2024-31099 (<=2.15.7) are both PR:L missing-authz entries and predate all of the above; my endpoint is PR:N.\nConclusion: NEW, but it is the same weakness class as CVE-2025-13215 (unauthenticated caller controls WP_Query post_status) at an endpoint the 2.17.14 remediation did not cover. The report should cite CVE-2025-13215 so the vendor sees the pattern rather than treating this as unrelated.",
+    "candidates": []
+  }
+}

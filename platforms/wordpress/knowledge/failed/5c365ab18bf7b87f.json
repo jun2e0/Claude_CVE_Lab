@@ -1,0 +1,52 @@
+{
+  "id": "5c365ab18bf7b87f",
+  "target": "ht-mega-for-elementor",
+  "version": "3.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wcsales_purchased_products",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "extensions/wc-sales-notification/classes/class.sale_notification.php",
+  "line": 20,
+  "code": "wcsales_purchased_products -> purchased_products()",
+  "source": "",
+  "sink": "unauth-ajax:wcsales_purchased_products",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler purchased_products() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wcsales-ajax-request'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler purchased_products() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wcsales-ajax-request'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "692a1cb046f676dcb0b68c79fe63ca1fa2313374c9de883b13bd69b654653f5c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:10:15.365141+00:00",
+  "updated_at": "2026-07-29T03:35:47.101035+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:35:47.101051+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "purchased_products() is the plugin's public social-proof feed. Buyer fields are opt-in (show_buyer_name/show_city/... default 'off') and the last name is reduced to an initial before output; read in full at class.sale_notification.php:27-123."
+    }
+  ],
+  "manual_review": "purchased_products() is the plugin's public social-proof feed. Buyer fields are opt-in (show_buyer_name/show_city/... default 'off') and the last name is reduced to an initial before output; read in full at class.sale_notification.php:27-123."
+}

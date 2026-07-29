@@ -607,6 +607,23 @@ bash 가 큰따옴표 안의 `\$` 를 **`$` 로 바꿔서** 넘기고, GNU grep 
   읽고는 있었으니까. **대조군은 "읽었는가"를 증명하지 "패턴이 맞는가"를 증명하지 않는다.**
   ⇒ 새 패턴을 추가하거나 고칠 땐 **반드시 맞아야 하는 알려진 샘플 하나**로 먼저 때려 보고 넣는다.
 
+**⛔ H-7e. `guard_sweep.py` 자신의 사각 두 개 — 둘 다 "그럴듯하게 틀린 답"이었다 (2026-07-29 라운드에서 발견·수정).**
+규칙 0-b 의 두 얼굴을 한 라운드에서 같이 봤다: **조용한 0** 과 **가짜 초록불**.
+1. **네임스페이스 콜백을 못 봤다 → 진입점 0건.** `ads-txt` 는 전부
+   `add_action('admin_post_adstxt-save', __NAMESPACE__ . '\save')` 로 등록하는데, 등록 정규식의
+   평문 대안이 `'…'` 통짜 문자열만 받아서 **`# ads-txt: 0 entry point(s) scanned`** 가 나왔다
+   (실제로는 wp_ajax 3 + admin_post 2 = 5건). "표면 없음"으로 읽힌다.
+   → `_NS_CALLBACK` 추가(`__NAMESPACE__ . '\fn'` 과 `'Ns\fn'` 리터럴 둘 다). 지금은 5건으로 나온다.
+2. **이름 붙은 `permission_callback` 을 가드로 셌다 → `[guarded]` 오표기.** `woo-razorpay` 는 공개
+   1CC REST 라우트 7개를 `permission_callback => 'checkAuthCredentials'` 로 등록하는데, 그 함수의
+   본문 전체가 `return true;` 다(`includes/api/auth.php:10-13`). 즉 **`__return_true` 를 길게 쓴 것**인데
+   스윕은 "가드 있음"으로 보고했다 — 미인증 라우트를 초록불로 칠한 셈이다.
+   → `perm_callback_is_open()` 이 이름을 함수 인덱스로 해석해 **본문을 읽는다.** 지금은 7개 전부 `[OPEN]`.
+- **규칙:** `permission_callback` 이 **존재한다**는 사실은 가드의 증거가 아니다. **무엇을 반환하는지**를 봐야 한다.
+  등록부만 보고 "가드 있음"이라 적지 말 것.
+- 회귀 테스트: `python scripts/tests/test_guard_sweep_blindspots.py` — 위 두 케이스가 **반드시 잡혀야
+  한다**는 것과, 진짜 `current_user_can` 콜백은 **open 으로 오분류되면 안 된다**는 것을 함께 검사한다.
+
 ---
 
 ## I. ⭐ 확정에서 멈추지 않는다 — 에스컬레이션 패스 (사용자 지시 2026-07-27)

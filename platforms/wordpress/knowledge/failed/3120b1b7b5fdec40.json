@@ -1,0 +1,61 @@
+{
+  "id": "3120b1b7b5fdec40",
+  "target": "query-monitor",
+  "version": "4.0.7",
+  "vuln_class": "rce",
+  "finding": "RCE via exec",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "collectors/environment.php",
+  "line": 301,
+  "code": "$php_u = exec( 'whoami' ); // phpcs:ignore",
+  "source": "",
+  "sink": "exec",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches exec with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches exec",
+  "diff": "--- a/collectors/environment.php\n+++ b/collectors/environment.php\n@@ -301 +301 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $php_u ) + allowlist\n \t\t\t$php_u = exec( 'whoami' ); // phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches exec"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dc13f0826f8ddc21887223845e0e06c18ec1518316f19223fb02ca49508a5cfa",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:15:49.321658+00:00",
+  "updated_at": "2026-07-29T03:36:06.064871+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:06.064887+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "exec('whoami') is a literal command with no interpolation; it only runs when $_SERVER['USER'] is empty."
+    }
+  ],
+  "manual_review": "exec('whoami') is a literal command with no interpolation; it only runs when $_SERVER['USER'] is empty."
+}

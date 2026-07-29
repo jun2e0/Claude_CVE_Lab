@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `call-now-button` v2.0.2
+
+- Generated: 2026-07-29 03:12:33Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `7b868d496dcdab03488180654ea26b72304c25a1af09e288c0fdfdd8da07efda`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          call-now-button
+Version:         2.0.2
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

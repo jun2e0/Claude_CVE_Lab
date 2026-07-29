@@ -1,0 +1,60 @@
+{
+  "id": "26b4074cb05b6375",
+  "target": "nextend-facebook-connect",
+  "version": "3.1.26",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "admin/admin.php",
+  "line": 284,
+  "code": "wp_redirect(NextendSocialLogin::$providers[$providerID]->getAdmin()",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/admin/admin.php\n+++ b/admin/admin.php\n@@ -284 +284 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $providers[$providerID], home_url() ) )\n wp_redirect(NextendSocialLogin::$providers[$providerID]->getAdmin()\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9ebf81cd816c5134477811f8538c2ad35d3747823906bcfc4d4c5db809ec558d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:11:22.134212+00:00",
+  "updated_at": "2026-07-29T03:36:00.606699+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T03:36:00.606717+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Destination is the provider admin object's getUrl(), which likewise builds an admin_url(); $_POST['subview'] only becomes a query-arg value, not the host."
+    }
+  ],
+  "manual_review": "Destination is the provider admin object's getUrl(), which likewise builds an admin_url(); $_POST['subview'] only becomes a query-arg value, not the host."
+}
