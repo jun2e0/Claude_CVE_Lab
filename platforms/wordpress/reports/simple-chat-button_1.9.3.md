@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simple-chat-button` v1.9.3
 
-- Generated: 2026-07-24 05:36:07Z
+- Generated: 2026-07-29 02:21:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `59ffe353a629e23ffc60c1ec4c1a04032f28d8986e0929880abdf5ed6de0151c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

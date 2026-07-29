@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `reddit-for-woocommerce` v1.0.4
 
-- Generated: 2026-07-24 11:06:34Z
+- Generated: 2026-07-29 02:22:09Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `188a768f8f0f4dc59a5854641215761abf093616bc827f832fc863ab0ba2ab2d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

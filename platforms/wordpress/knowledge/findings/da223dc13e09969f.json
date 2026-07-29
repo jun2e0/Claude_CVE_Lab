@@ -1,0 +1,78 @@
+{
+  "id": "da223dc13e09969f",
+  "target": "bluex-for-woocommerce",
+  "version": "3.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via rest:wc-bluex/v1/* permission_callback",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/api/class-wc-correios-api.php",
+  "line": 163,
+  "code": "public function check_permission() { // return current_user_can('manage_woocommerce'); return true; }",
+  "source": "$_REQUEST (REST, unauthenticated)",
+  "sink": "rest:wc-bluex/v1/* permission_callback",
+  "guards": [],
+  "engines": [
+    "manual_F1",
+    "authz",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Entire wc-bluex/v1 REST namespace is unauthenticated: check_permission() returns true (cap check commented out) and two routes use __return_true. Unauth attackers can read settings/logs, tamper settings incl. dev API key & base path, and DROP the autofill DB table.",
+  "diff": "--- a/includes/api/class-wc-correios-api.php\n+++ b/includes/api/class-wc-correios-api.php\n@@ check_permission @@\n-        // return current_user_can('manage_woocommerce');\n-        return true;\n+        return current_user_can('manage_woocommerce');\n // and replace permission_callback=>'__return_true' on /update-credentials & /validate-integration\n // with array($this,'check_permission')",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "unauthenticated cookie-less REST to wc-bluex/v1/*",
+      "evidence": "Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active).",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L (7.3)",
+      "escalation_attempted": "Escalation pass (§I): attempted to pivot save-dev-settings->alternativeBasePath into outbound SSRF (BlueX_API_Client uses get_base_path()). REJECTED in default config: get_dev_mode() requires the PHP constant BLUEX_DEBUG===true (not attacker-controllable) AND devOptions=='yes'; dynamic re-read showed getBasePath UNCHANGED (https://eplin.api.blue.cl) after injecting alternativeBasePath, so the SSRF pivot is only reachable if the site owner defined BLUEX_DEBUG. Realized max impact stays at unauthenticated config disclosure + settings tampering + DROP-TABLE data destruction. empty-autofill-db is repeatable -> recurring availability disruption of checkout postal-autofill. No auth-boundary escalation beyond PR:N found."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "unauthenticated cookie-less REST to wc-bluex/v1/*",
+    "evidence": "Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active).",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L (7.3)",
+    "escalation_attempted": "Escalation pass (§I): attempted to pivot save-dev-settings->alternativeBasePath into outbound SSRF (BlueX_API_Client uses get_base_path()). REJECTED in default config: get_dev_mode() requires the PHP constant BLUEX_DEBUG===true (not attacker-controllable) AND devOptions=='yes'; dynamic re-read showed getBasePath UNCHANGED (https://eplin.api.blue.cl) after injecting alternativeBasePath, so the SSRF pivot is only reachable if the site owner defined BLUEX_DEBUG. Realized max impact stays at unauthenticated config disclosure + settings tampering + DROP-TABLE data destruction. empty-autofill-db is repeatable -> recurring availability disruption of checkout postal-autofill. No auth-boundary escalation beyond PR:N found."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-29T02:35:43.997497+00:00",
+  "updated_at": "2026-07-29T02:37:50.353214+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T02:35:44.029012+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active)."
+    },
+    {
+      "at": "2026-07-29T02:37:50.353214+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "CVE-2025-68022 (CWE-862 Missing Authorization, identical CVSS vector) is scoped 'n/a through <= 3.1.6' with no fixed version listed. Confirmed the SAME missing-authorization root cause persists in the CURRENT/latest release 3.2.2 (released 2026-06-17, 2000+ installs): check_permission() has current_user_can('manage_woocommerce') commented out and returns true, and /update-credentials + /validate-integration use __return_true. Dynamically verified unauth (no cookie/nonce): GET get-settings 200 (leaks tracking_bxkey/base path), POST save-dev-settings persists attacker values, POST empty-autofill-db 200 DROP TABLE. Latest version still vulnerable => unpatched/incomplete fix beyond the CVE's 3.1.6 bound. Report to venue as CVE-2025-68022 still-exploitable in 3.2.2."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T02:37:50.353214+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2025-68022",
+    "evidence": "CVE-2025-68022 (CWE-862 Missing Authorization, identical CVSS vector) is scoped 'n/a through <= 3.1.6' with no fixed version listed. Confirmed the SAME missing-authorization root cause persists in the CURRENT/latest release 3.2.2 (released 2026-06-17, 2000+ installs): check_permission() has current_user_can('manage_woocommerce') commented out and returns true, and /update-credentials + /validate-integration use __return_true. Dynamically verified unauth (no cookie/nonce): GET get-settings 200 (leaks tracking_bxkey/base path), POST save-dev-settings persists attacker values, POST empty-autofill-db 200 DROP TABLE. Latest version still vulnerable => unpatched/incomplete fix beyond the CVE's 3.1.6 bound. Report to venue as CVE-2025-68022 still-exploitable in 3.2.2.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2025-68022"
+}
