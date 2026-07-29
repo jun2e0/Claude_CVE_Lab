@@ -123,7 +123,7 @@ poc/
      - **Min Required Access\***: `Unauthenticated · Subscriber · Contributor · Author · Editor · Admin · Custom` (Patchstack과 달리 **Contributor·Author 있음** → Contributor XSS 는 여기로).
      - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
 6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
-7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · **Software Name · Software Slug · Affected Version(s)** · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · **Video Demonstration(필수 첨부)** · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
+7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · **Software Name · Software Slug · Affected Version(s)** · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · **Video Demonstration(필수 첨부)** · **Environment / configuration(필수)** · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
 8. `# C′. WORDFENCE — 한국어 설명` — 표 + 한글 설명
 
    - **wordfence.com/threat-intel/vulnerabilities/submit 실제 폼 값 (2026-07-29 사용자가 폼 DOM 을 그대로 제공 — 임의 라벨 쓰지 말 것):**
@@ -164,6 +164,21 @@ poc/
        단계 앞에 `echo "=== [n] ... ==="` 헤더를 찍어 무음이어도 자체 설명이 되게 한다. Windows 는
        **Win+Shift+R(스니핑 도구)** 이 창 전환에 강해 브라우저+터미널 한 테이크에 적합하고,
        Win+Alt+R(Game Bar)은 **창 하나만** 찍으므로 터미널 단독일 때만 쓴다.
+   - **🧪 Environment / configuration — 필수 서술형** (*"versions of PHP, WordPress, and MySQL;
+     special plugin settings, etc."*). 우리 랩은 고정이라 매번 같은 값이 나오지만 **버전은 반드시 실측**한다:
+     ```powershell
+     docker exec rt_wordpress_wpcli wp core version --allow-root
+     docker exec rt_wordpress_wp php -r "echo PHP_VERSION, PHP_EOL;"
+     docker exec rt_wordpress_db mysql -uroot -proot_pw_change_me -N -e "SELECT VERSION();"
+     docker exec rt_wordpress_wpcli wp plugin list --status=active --fields=name,version --allow-root
+     ```
+     (2026-07-29 실측 기준값: **WP 7.0.1 · PHP 8.3.32(Apache/2.4.68 Debian) · MySQL 8.0.46 ·
+     Twenty Twenty-Five 1.5**. 버전은 랩을 다시 올리면 바뀔 수 있으니 그때그때 다시 읽는다.)
+     - **"트리거에 필요한 설정"과 "내가 realism 때문에 켜 둔 설정"을 반드시 나눠 쓴다.** 안 나누면
+       리뷰어가 후자를 전제조건으로 읽고 "특수 설정이 필요한 건"으로 격하한다. 반대로 진짜 전제조건을
+       숨기면 재현 실패로 리젝된다. 둘 다 적는 것이 정답이다.
+     - 플러그인이 **자기 상태를 실제와 다르게 보이게 만드는 경로**(출력 필터·캐시·transient)가 있으면
+       그 사실과 우회 명령을 이 칸에 같이 적는다 — 리뷰어가 첫 확인에서 "안 바뀌었는데?" 로 막히면 끝이다.
    - **⚠ Wordfence 스코프 — 우리 산출물에 직접 걸리는 것만 (2026-07-29 사용자가 In-Scope / Out-of-Scope / Common False Positive 목록 제공):**
      - **`Contributor`·`Author` 는 "mid-level authentication" 으로 명시 제외.** → Contributor 건은 Wordfence **불가**(Patchstack 공개폼도 하드블록) → **WPScan 단독**.
      - **CVSS 3.1 < 4.0 은 접수 불가.**
