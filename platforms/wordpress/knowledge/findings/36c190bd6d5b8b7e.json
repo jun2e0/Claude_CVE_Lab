@@ -4,9 +4,9 @@
   "version": "2.17.21",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:aux_the_recent_products",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "includes/elements/recent-products.php",
   "line": 644,
@@ -34,14 +34,21 @@
       "method": "escalation/chain pass - same defect, second endpoint",
       "evidence": "recent-products.php:468 carries the identical reversed wp_parse_args($wp_query_args, $args) and is reachable unauthenticated via wp_ajax_nopriv_aux_the_recent_products, whose nonce is localised to every visitor by the Phlox theme. NOT reproduced in the lab: includes/index.php:71 only includes this file when WooCommerce is active, and admin-ajax returned '0' (unregistered action) without it. Static-only; grouped with the primary finding as one defect (protocol F-2).",
       "escalation_attempted": "Covered by the primary finding's escalation pass; not separately escalated because the endpoint could not be reached in this lab configuration."
+    },
+    {
+      "engine": "engine3",
+      "verdict": "confirmed",
+      "method": "escalation/chain pass #4 - second endpoint, previously static-only",
+      "evidence": "With WooCommerce 10.9.4 active, wp_ajax_nopriv_aux_the_recent_products is registered (previously admin-ajax returned '0' because includes/index.php:71 had not loaded the element file) and the same wp_parse_args defect is reachable there. Measured, unauthenticated, using the theme-wide 'auxin-security-nonce' that Phlox localises to every visitor: seeded a draft product (424), a private product (425) and a published one (426); data[wp_query_args][post_status]=publish returns 1979 bytes containing only post-426, while post_status=any returns 2420 bytes whose markup contains post-424 and post-425 as well.\nLIMIT, measured and worth stating: the unpublished products' NAME, LINK and PRICE are not rendered - only their post IDs appear in the CSS classes - because WooCommerce's loop template bails out for products that are not visible. So this endpoint discloses the existence and IDs of unpublished products, not their content. The full-content disclosure remains specific to load_more_element.",
+      "escalation_attempted": "This pass exists because the report said 'requires WooCommerce active, so not reproduced in this lab' while the same report's environment section had just been updated to say WooCommerce IS active - an internal contradiction the user spotted. Rather than reword it, the endpoint was actually exercised. Result: promoted from 'static only' to 'reproduced, with a smaller disclosure than the primary endpoint'. No score change - the primary endpoint already carries C:H - but the endpoint inventory in the submission is now measured rather than assumed."
     }
   ],
   "dynamic": {
     "engine": "engine3",
-    "verdict": "unreached",
-    "method": "escalation/chain pass - same defect, second endpoint",
-    "evidence": "recent-products.php:468 carries the identical reversed wp_parse_args($wp_query_args, $args) and is reachable unauthenticated via wp_ajax_nopriv_aux_the_recent_products, whose nonce is localised to every visitor by the Phlox theme. NOT reproduced in the lab: includes/index.php:71 only includes this file when WooCommerce is active, and admin-ajax returned '0' (unregistered action) without it. Static-only; grouped with the primary finding as one defect (protocol F-2).",
-    "escalation_attempted": "Covered by the primary finding's escalation pass; not separately escalated because the endpoint could not be reached in this lab configuration."
+    "verdict": "confirmed",
+    "method": "escalation/chain pass #4 - second endpoint, previously static-only",
+    "evidence": "With WooCommerce 10.9.4 active, wp_ajax_nopriv_aux_the_recent_products is registered (previously admin-ajax returned '0' because includes/index.php:71 had not loaded the element file) and the same wp_parse_args defect is reachable there. Measured, unauthenticated, using the theme-wide 'auxin-security-nonce' that Phlox localises to every visitor: seeded a draft product (424), a private product (425) and a published one (426); data[wp_query_args][post_status]=publish returns 1979 bytes containing only post-426, while post_status=any returns 2420 bytes whose markup contains post-424 and post-425 as well.\nLIMIT, measured and worth stating: the unpublished products' NAME, LINK and PRICE are not rendered - only their post IDs appear in the CSS classes - because WooCommerce's loop template bails out for products that are not visible. So this endpoint discloses the existence and IDs of unpublished products, not their content. The full-content disclosure remains specific to load_more_element.",
+    "escalation_attempted": "This pass exists because the report said 'requires WooCommerce active, so not reproduced in this lab' while the same report's environment section had just been updated to say WooCommerce IS active - an internal contradiction the user spotted. Rather than reword it, the endpoint was actually exercised. Result: promoted from 'static only' to 'reproduced, with a smaller disclosure than the primary endpoint'. No score change - the primary endpoint already carries C:H - but the endpoint inventory in the submission is now measured rather than assumed."
   },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
@@ -51,15 +58,38 @@
   "plugin_sha256": "5acef83111d32ddaeb5bc1814570c282a063259da11af7847b4765b115c1dae6",
   "os": "Windows 11",
   "first_seen": "2026-07-29T03:13:26.887907+00:00",
-  "updated_at": "2026-07-29T03:37:59.810799+00:00",
-  "attempts": 2,
+  "updated_at": "2026-07-29T06:27:55.867798+00:00",
+  "attempts": 3,
   "history": [
     {
       "at": "2026-07-29T03:37:59.810809+00:00",
       "engine": "dynamic",
       "verdict": "unreached",
       "evidence": "recent-products.php:468 carries the identical reversed wp_parse_args($wp_query_args, $args) and is reachable unauthenticated via wp_ajax_nopriv_aux_the_recent_products, whose nonce is localised to every visitor by the Phlox theme. NOT reproduced in the lab: includes/index.php:71 only includes this file when WooCommerce is active, and admin-ajax returned '0' (unregistered action) without it. Static-only; grouped with the primary finding as one defect (protocol F-2)."
+    },
+    {
+      "at": "2026-07-29T06:20:18.493425+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "With WooCommerce 10.9.4 active, wp_ajax_nopriv_aux_the_recent_products is registered (previously admin-ajax returned '0' because includes/index.php:71 had not loaded the element file) and the same wp_parse_args defect is reachable there. Measured, unauthenticated, using the theme-wide 'auxin-security-nonce' that Phlox localises to every visitor: seeded a draft product (424), a private product (425) and a published one (426); data[wp_query_args][post_status]=publish returns 1979 bytes containing only post-426, while post_status=any returns 2420 bytes whose markup contains post-424 and post-425 as well.\nLIMIT, measured and worth stating: the unpublished products' NAME, LINK and PRICE are not rendered - only their post IDs appear in the CSS classes - because WooCommerce's loop template bails out for products that are not visible. So this endpoint discloses the existence and IDs of unpublished products, not their content. The full-content disclosure remains specific to load_more_element."
+    },
+    {
+      "at": "2026-07-29T06:27:55.867801+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Same defect as finding c0e5054b070be1b8, second endpoint; the CVE analysis was redone against this file rather than inherited.\nRead in the downloaded sources: includes/elements/recent-products.php carries the identical reversed merge, wp_parse_args($wp_query_args, $args), in 2.14.0 (line 460) and at line 468 in 2.15.0 / 2.15.2 / 2.15.4 / 2.17.12 / 2.17.14 / 2.17.16 and the scanned 2.17.21 - i.e. unchanged across every release examined, and never touched by any published fix.\nCVE-2025-13215 (<=2.17.13) was fixed in 2.17.14 by adding 'post_status' => 'publish' to includes/classes/class-auxels-search-post-type.php:85, which is a different file and a different endpoint (auxels_ajax_search). CVE-2025-69016 and CVE-2025-63071 (<=2.17.15) were fixed in 2.17.16 by adding current_user_can('manage_options') to admin ajax handlers. Neither touches recent-products.php.\nConclusion: NEW, same weakness class as CVE-2025-13215 (unauthenticated caller controls WP_Query post_status) at an endpoint that the 2.17.14 remediation did not cover. Per protocol F-2 this ships as ONE submission together with the load_more_element endpoint - they share the enabler and one patch fixes both - so the CVE citation is the same."
     }
   ],
-  "dynamic_verdict": "unreached"
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T06:27:55.867782+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Same defect as finding c0e5054b070be1b8, second endpoint; the CVE analysis was redone against this file rather than inherited.\nRead in the downloaded sources: includes/elements/recent-products.php carries the identical reversed merge, wp_parse_args($wp_query_args, $args), in 2.14.0 (line 460) and at line 468 in 2.15.0 / 2.15.2 / 2.15.4 / 2.17.12 / 2.17.14 / 2.17.16 and the scanned 2.17.21 - i.e. unchanged across every release examined, and never touched by any published fix.\nCVE-2025-13215 (<=2.17.13) was fixed in 2.17.14 by adding 'post_status' => 'publish' to includes/classes/class-auxels-search-post-type.php:85, which is a different file and a different endpoint (auxels_ajax_search). CVE-2025-69016 and CVE-2025-63071 (<=2.17.15) were fixed in 2.17.16 by adding current_user_can('manage_options') to admin ajax handlers. Neither touches recent-products.php.\nConclusion: NEW, same weakness class as CVE-2025-13215 (unauthenticated caller controls WP_Query post_status) at an endpoint that the 2.17.14 remediation did not cover. Per protocol F-2 this ships as ONE submission together with the load_more_element endpoint - they share the enabler and one patch fixes both - so the CVE citation is the same.",
+    "candidates": []
+  }
 }
