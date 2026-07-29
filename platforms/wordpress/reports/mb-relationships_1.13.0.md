@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `mb-relationships` v1.13.0
 
-- Generated: 2026-07-25 05:58:11Z
+- Generated: 2026-07-29 04:38:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1f31de12e6fa8955074230f8d81e3df9c7f81f6231b2db0f763e576e499e0251`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

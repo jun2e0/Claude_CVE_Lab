@@ -1,0 +1,60 @@
+{
+  "id": "89507f1878672b3d",
+  "target": "conversational-forms",
+  "version": "1.4.7",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_insert_attachment",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/files.php",
+  "line": 89,
+  "code": "$media_id = wp_insert_attachment( $media_item, $upload['file'] );",
+  "source": "",
+  "sink": "wp_insert_attachment",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [interprocedural (param $field/$upload)]: taint reaches wp_insert_attachment",
+  "diff": "--- a/classes/files.php\n+++ b/classes/files.php\n@@ -89 +89 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $media_id = wp_insert_attachment( $media_item, $upload['file'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $field/$upload)]: taint reaches wp_insert_attachment"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "870edebb37efc08c8e4356d9fec7e45e77b62e9a0342041c2efa863eb67949d0",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:36:51.072986+00:00",
+  "updated_at": "2026-07-29T04:45:31.084008+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T04:45:31.084008+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "form file upload via wp_handle_upload (WP mime/ext whitelist) -> no arbitrary PHP write."
+    }
+  ],
+  "manual_review": "form file upload via wp_handle_upload (WP mime/ext whitelist) -> no arbitrary PHP write."
+}

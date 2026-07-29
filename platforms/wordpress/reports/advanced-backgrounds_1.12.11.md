@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `advanced-backgrounds` v1.12.11
 
-- Generated: 2026-07-23 13:03:51Z
+- Generated: 2026-07-29 04:38:13Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a7ef9920f2647b3cf86f9ad8659caa6e054cecd0317b11bebd803e7bab7caf64`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
