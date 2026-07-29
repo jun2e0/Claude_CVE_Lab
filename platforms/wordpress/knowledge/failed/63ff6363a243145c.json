@@ -1,0 +1,60 @@
+{
+  "id": "63ff6363a243145c",
+  "target": "relevanssi",
+  "version": "4.27.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/common.php",
+  "line": 1909,
+  "code": "$custom_fields = $wpdb->get_col(",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [second-order stored->read]: taint reaches wpdb->get_col",
+  "diff": "--- a/lib/common.php\n+++ b/lib/common.php\n@@ -1909 +1909 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $custom_fields )   /* never interpolate raw */\n $custom_fields = $wpdb->get_col(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [second-order stored->read]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "890f9307ed109988c957af608436be77be97162391abeacf64d7e01c9533d589",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T05:19:14.178126+00:00",
+  "updated_at": "2026-07-29T05:29:20.063911+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T05:29:20.063911+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "internal search term-count query; terms are esc_sql'd in the query builder -> no SQLi."
+    }
+  ],
+  "manual_review": "internal search term-count query; terms are esc_sql'd in the query builder -> no SQLi."
+}
