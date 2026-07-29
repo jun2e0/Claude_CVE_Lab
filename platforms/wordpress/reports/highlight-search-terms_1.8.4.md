@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `highlight-search-terms` v1.8.4
 
-- Generated: 2026-07-23 13:35:36Z
+- Generated: 2026-07-29 23:14:41Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6bcf2ac9bb10ad70cc78a60f256474c76a653d24b39c8889a4510647c5340947`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
