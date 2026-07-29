@@ -1,0 +1,60 @@
+{
+  "id": "2b37548ef96ca3b1",
+  "target": "affiliates",
+  "version": "6.0.0",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/core/class-affiliates-user-registration.php",
+  "line": 69,
+  "code": "extract( $params );",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [second-order stored->read]: taint reaches extract",
+  "diff": "--- a/lib/core/class-affiliates-user-registration.php\n+++ b/lib/core/class-affiliates-user-registration.php\n@@ -69 +69 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $params ) + allowlist\n extract( $params );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [second-order stored->read]: taint reaches extract"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c0df217cc2233238c11f7de8204170eeb3e54d1ad8ee8a63cf680cd1483a91c0",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T07:22:32.924726+00:00",
+  "updated_at": "2026-07-29T07:33:02.804483+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:33:02.804483+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "user_register() is a hook callback (on the registration action); extract($params) operates on server-supplied registration params, not an attacker-controlled call_user_func -> no RCE."
+    }
+  ],
+  "manual_review": "user_register() is a hook callback (on the registration action); extract($params) operates on server-supplied registration params, not an attacker-controlled call_user_func -> no RCE."
+}

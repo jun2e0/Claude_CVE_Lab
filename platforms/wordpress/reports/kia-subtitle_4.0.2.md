@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `kia-subtitle` v4.0.2
 
-- Generated: 2026-07-28 11:19:00Z
+- Generated: 2026-07-29 07:25:41Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a382e4b33693d7cca12662d7efa3301f8c56d80a95e734c0a4eb539edcbbaba1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
