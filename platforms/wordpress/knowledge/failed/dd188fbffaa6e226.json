@@ -1,0 +1,52 @@
+{
+  "id": "dd188fbffaa6e226",
+  "target": "yikes-inc-easy-custom-woocommerce-product-tabs",
+  "version": "1.8.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yikes_woo_save_tab_as_reusable",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class.yikes-woo-saved-tabs.php",
+  "line": 26,
+  "code": "wp_ajax_yikes_woo_save_tab_as_reusable -> yikes_woo_save_tab_as_reusable()",
+  "source": "",
+  "sink": "authed-ajax:yikes_woo_save_tab_as_reusable",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax yikes_woo_save_tab_as_reusable() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax yikes_woo_save_tab_as_reusable() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9d9d6f3884117a1be6fa62124b573e26cb3a0f85891af80aae4cec2d0ec6041",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T09:47:48.191867+00:00",
+  "updated_at": "2026-07-29T09:55:45.907710+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T09:55:45.907723+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every one of the four AJAX handlers starts with check_ajax_referer() against its own action ('yikes_woo_save_tab_as_reusable_nonce', '..._fetch_reusable_tabs_nonce', '..._fetch_reusable_tab_nonce', '..._delete_reusable_tab_nonce'), and those tokens are printed only on the WooCommerce product edit screen, which needs edit_products. A subscriber cannot mint them for their own session."
+    }
+  ],
+  "manual_review": "Every one of the four AJAX handlers starts with check_ajax_referer() against its own action ('yikes_woo_save_tab_as_reusable_nonce', '..._fetch_reusable_tabs_nonce', '..._fetch_reusable_tab_nonce', '..._delete_reusable_tab_nonce'), and those tokens are printed only on the WooCommerce product edit screen, which needs edit_products. A subscriber cannot mint them for their own session."
+}

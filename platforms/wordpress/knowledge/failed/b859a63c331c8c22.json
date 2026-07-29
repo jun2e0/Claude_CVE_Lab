@@ -1,0 +1,60 @@
+{
+  "id": "b859a63c331c8c22",
+  "target": "yet-another-related-posts-plugin",
+  "version": "5.30.11",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/YARPP_Admin.php",
+  "line": 768,
+  "code": "return $wpdb->get_col( \"select term_id from $wpdb->term_taxonomy where taxonomy = '{$taxonomy}' and term_taxonomy_id in (\" . join( ',', $tt_ids ) . ')' );",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/classes/YARPP_Admin.php\n+++ b/classes/YARPP_Admin.php\n@@ -768 +768 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\treturn $wpdb->get_col( \"select term_id from $wpdb->term_taxonomy where taxonomy = '{$taxonomy}' and term_taxonomy_id in (\" . join( ',', $tt_ids ) . ')' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3dbcf0a1ff08e294dfac56ba039da97efe3bba9fa4f2e35f7fb20e8d41fa2270",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T09:43:41.593407+00:00",
+  "updated_at": "2026-07-29T09:55:40.462827+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T09:55:40.462843+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SQLi blocked by WP magic quotes (protocol H-2). get_term_ids_from_tt_ids() interpolates $taxonomy INSIDE single quotes (\"... where taxonomy = '{$taxonomy}' ...\") and the caller passes $_REQUEST['taxonomy'] without wp_unslash(), so a quote arrives already escaped as \\' and cannot close the literal; the only other interpolated part is join(',', wp_parse_id_list($tt_ids)), which is integers. Recorded because the shape is one line away from being real: if a future refactor adds wp_unslash() or moves $taxonomy into an unquoted context, this becomes an injection. NOTE also checked: the ajax_register() block is NOT capability-gated (only DOING_AJAX), and ajax_optin_enable/ajax_optin_disable have a nonce and no capability check - but no code in the plugin ever mints 'yarpp_optin_enable'/'yarpp_optin_disable' nonces (grepped .php and .js), so they are unreachable dead endpoints rather than a subscriber-level option write."
+    }
+  ],
+  "manual_review": "SQLi blocked by WP magic quotes (protocol H-2). get_term_ids_from_tt_ids() interpolates $taxonomy INSIDE single quotes (\"... where taxonomy = '{$taxonomy}' ...\") and the caller passes $_REQUEST['taxonomy'] without wp_unslash(), so a quote arrives already escaped as \\' and cannot close the literal; the only other interpolated part is join(',', wp_parse_id_list($tt_ids)), which is integers. Recorded because the shape is one line away from being real: if a future refactor adds wp_unslash() or moves $taxonomy into an unquoted context, this becomes an injection. NOTE also checked: the ajax_register() block is NOT capability-gated (only DOING_AJAX), and ajax_optin_enable/ajax_optin_disable have a nonce and no capability check - but no code in the plugin ever mints 'yarpp_optin_enable'/'yarpp_optin_disable' nonces (grepped .php and .js), so they are unreachable dead endpoints rather than a subscriber-level option write."
+}

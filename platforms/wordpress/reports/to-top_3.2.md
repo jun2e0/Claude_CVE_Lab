@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `to-top` v3.2
 
-- Generated: 2026-07-27 02:52:30Z
+- Generated: 2026-07-29 09:48:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `68d6edc943ca4c5c95f3470d6e6fbcb3653b5a3943a7d6b793c719fc3644f25f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
