@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simple-banner` v3.3.0
 
-- Generated: 2026-07-28 05:37:48Z
+- Generated: 2026-07-29 05:00:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `03106717bd0244f5f224def8658227d8d0bd4270cb4698499e3375ff32c146dc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

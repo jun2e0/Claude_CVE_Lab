@@ -1,0 +1,62 @@
+{
+  "id": "7e524b58aa252793",
+  "target": "nitropack",
+  "version": "1.19.9",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/Integration/Plugin/GeoTargetingWP.php",
+  "line": 62,
+  "code": "return unserialize($this->getCache($key));",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize",
+  "diff": "--- a/classes/Integration/Plugin/GeoTargetingWP.php\n+++ b/classes/Integration/Plugin/GeoTargetingWP.php\n@@ -62 +62 @@\n+                    // FIX: json_decode($this) OR unserialize($this, ['allowed_classes' => false])\n                     return unserialize($this->getCache($key));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b1a55107caaa9e7685409c8f98284ac59e77723afb7fff0a99773a7b74a35361",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T04:56:39.835545+00:00",
+  "updated_at": "2026-07-29T05:10:01.224835+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T05:10:01.224835+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize(getCache(key)): getCacheFile=cacheDir.md5(key) (no path traversal) and file content is server-serialized geo response object (not attacker-controlled); optimizer gate (X-Nitropack-Request header) is bypassable but the deserialized CONTENT cannot be attacker-supplied -> no object injection."
+    }
+  ],
+  "manual_review": "unserialize(getCache(key)): getCacheFile=cacheDir.md5(key) (no path traversal) and file content is server-serialized geo response object (not attacker-controlled); optimizer gate (X-Nitropack-Request header) is bypassable but the deserialized CONTENT cannot be attacker-supplied -> no object injection."
+}

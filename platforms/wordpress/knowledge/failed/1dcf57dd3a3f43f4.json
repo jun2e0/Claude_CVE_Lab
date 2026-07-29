@@ -1,0 +1,60 @@
+{
+  "id": "1dcf57dd3a3f43f4",
+  "target": "mollie-payments-for-woocommerce",
+  "version": "8.1.9",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/payment-gateway/src/PaymentGateway.php",
+  "line": 293,
+  "code": "return call_user_func($field['sanitize_callback'], $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/lib/payment-gateway/src/PaymentGateway.php\n+++ b/lib/payment-gateway/src/PaymentGateway.php\n@@ -293 +293 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $field['sanitize_callback'] ) + allowlist\n return call_user_func($field['sanitize_callback'], $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa44b990226ba2b6a11c81678274b4e1c87f9f86dd6bb585eabdc73cb52f1f86",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T05:01:51.603453+00:00",
+  "updated_at": "2026-07-29T05:09:56.837785+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T05:09:56.837785+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func(field['sanitize_callback'],value): sanitize_callback comes from the settings FIELD DEFINITION (plugin-hardcoded) + is_callable guard; only value is user input -> no RCE."
+    }
+  ],
+  "manual_review": "call_user_func(field['sanitize_callback'],value): sanitize_callback comes from the settings FIELD DEFINITION (plugin-hardcoded) + is_callable guard; only value is user input -> no RCE."
+}
