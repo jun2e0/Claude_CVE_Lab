@@ -1,0 +1,60 @@
+{
+  "id": "2baf0c7df9b5ad15",
+  "target": "fastdup",
+  "version": "2.7.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Endpoint/PackageApi.php",
+  "line": 325,
+  "code": "$fp = fopen( $file_path, 'rb' );",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/includes/Endpoint/PackageApi.php\n+++ b/includes/Endpoint/PackageApi.php\n@@ -325 +325 @@\n+// FIX: use an allowlist; validate_file($fp) and restrict to a known base dir\n $fp = fopen( $file_path, 'rb' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "043fea786935ad4a0093e7c7c454e2391eeb04c7297c330149e8f30a4b4a37be",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T00:05:45.619113+00:00",
+  "updated_at": "2026-07-29T00:19:42.054004+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T00:19:42.054004+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sink is reachable only via endpoints gated by current_user_can('manage_options') (+nonce); an administrator operating their own site is not a privilege boundary crossing. No low-priv/unauth path."
+    }
+  ],
+  "manual_review": "sink is reachable only via endpoints gated by current_user_can('manage_options') (+nonce); an administrator operating their own site is not a privilege boundary crossing. No low-priv/unauth path."
+}

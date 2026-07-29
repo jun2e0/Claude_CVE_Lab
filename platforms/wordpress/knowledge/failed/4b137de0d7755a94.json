@@ -1,0 +1,60 @@
+{
+  "id": "4b137de0d7755a94",
+  "target": "fastdup",
+  "version": "2.7.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Admin/Helper/LogHelper.php",
+  "line": 24,
+  "code": "fwrite( $handle, self::get_system_stats() );",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $id/$message)]: taint reaches fwrite",
+  "diff": "--- a/includes/Admin/Helper/LogHelper.php\n+++ b/includes/Admin/Helper/LogHelper.php\n@@ -24 +24 @@\n+// FIX: sanitize_file_name( basename( $handle ) ) + base-dir containment check\n fwrite( $handle, self::get_system_stats() );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $id/$message)]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "043fea786935ad4a0093e7c7c454e2391eeb04c7297c330149e8f30a4b4a37be",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T00:05:45.587722+00:00",
+  "updated_at": "2026-07-29T00:19:44.432878+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T00:19:44.432878+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sink is reachable only via endpoints gated by current_user_can('manage_options') (+nonce); an administrator operating their own site is not a privilege boundary crossing. No low-priv/unauth path."
+    }
+  ],
+  "manual_review": "sink is reachable only via endpoints gated by current_user_can('manage_options') (+nonce); an administrator operating their own site is not a privilege boundary crossing. No low-priv/unauth path."
+}

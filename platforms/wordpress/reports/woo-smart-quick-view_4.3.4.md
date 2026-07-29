@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-smart-quick-view` v4.3.4
 
-- Generated: 2026-07-24 13:25:51Z
+- Generated: 2026-07-29 00:04:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c779327ba29007477dc2b7a2c4df3bcf79ffaa71ce1291d62e4ef5fc295f396c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

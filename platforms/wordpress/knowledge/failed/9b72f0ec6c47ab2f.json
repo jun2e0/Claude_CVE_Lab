@@ -1,0 +1,60 @@
+{
+  "id": "9b72f0ec6c47ab2f",
+  "target": "advanced-database-cleaner",
+  "version": "4.2.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/utils/validator/class-adbc-automation-validator.php",
+  "line": 42,
+  "code": "if ( ! array_key_exists( $key, $task_details ) || ! call_user_func( [ self::class, $validation_method ], $task_details[ $key ] ) ) {",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $task_details)]: taint reaches call_user_func",
+  "diff": "--- a/includes/utils/validator/class-adbc-automation-validator.php\n+++ b/includes/utils/validator/class-adbc-automation-validator.php\n@@ -42 +42 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $key ) + allowlist\n if ( ! array_key_exists( $key, $task_details ) || ! call_user_func( [ self::class, $validation_method ], $task_details[ $key ] ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $task_details)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ff741b52cf64a380046e57a9742c397e85d7e162944026879d8610137666c866",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T00:05:08.124638+00:00",
+  "updated_at": "2026-07-29T00:19:58.049975+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T00:19:58.049975+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func target is NOT user input: it is a sanitizer/validator method name taken from the plugin's own field schema / a hardcoded [self::class, $method] map, is_callable/allowlist-gated. Framework dispatch pattern, not RCE."
+    }
+  ],
+  "manual_review": "call_user_func target is NOT user input: it is a sanitizer/validator method name taken from the plugin's own field schema / a hardcoded [self::class, $method] map, is_callable/allowlist-gated. Framework dispatch pattern, not RCE."
+}
