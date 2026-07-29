@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `no-category-base-wpml` v1.5.6
 
-- Generated: 2026-07-24 13:31:43Z
+- Generated: 2026-07-29 05:15:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8edf04221979037b672644cdb4ad4a4d436c242060611db37078ae618e66f0fe`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

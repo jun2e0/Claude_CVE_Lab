@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `metricool` v2.0.2
 
-- Generated: 2026-07-28 14:29:34Z
+- Generated: 2026-07-29 05:19:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1faa3ae3eb154f17364afc591d8ba5cd5aac0770d867b0f6a8b8a1e85d3768b7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
