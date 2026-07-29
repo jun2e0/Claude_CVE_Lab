@@ -1,0 +1,61 @@
+{
+  "id": "6abe96780d04ae18",
+  "target": "hsts-ready",
+  "version": "1.06",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "hsts_ready.php",
+  "line": 125,
+  "code": "@header(\"strict-transport-security: max-age=\".(int)$expire.\"; preload; \".($subdomains == true ? 'includeSubDomains' : ''));",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header",
+  "diff": "--- a/hsts_ready.php\n+++ b/hsts_ready.php\n@@ -125 +125 @@\n+    \t// FIX: strip CR/LF and sanitize before header( $expire )\n     \t@header(\"strict-transport-security: max-age=\".(int)$expire.\"; preload; \".($subdomains == true ? 'includeSubDomains' : ''));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "12f35ffa77711de24be94aa316da1769e884a11411af25a1dee769e17079a544",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T02:28:04.735963+00:00",
+  "updated_at": "2026-07-29T02:42:40.086129+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T02:42:40.086129+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "header value is (int)$expire, integer-cast -> no header injection."
+    }
+  ],
+  "manual_review": "header value is (int)$expire, integer-cast -> no header injection."
+}

@@ -1,0 +1,83 @@
+{
+  "id": "55e5441ef73240c1",
+  "target": "bluex-for-woocommerce",
+  "version": "3.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:validate_integration_is_active",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/integrations/class-wc-correios-integration.php",
+  "line": 105,
+  "code": "validate_integration_is_active -> ajax_validate_integration_is_active()",
+  "source": "",
+  "sink": "unauth-ajax:validate_integration_is_active",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_validate_integration_is_active() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['correios_integration_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_validate_integration_is_active() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['correios_integration_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "authz enumeration + REST cross-confirm",
+      "evidence": "admin-ajax nopriv validate_integration_is_active: registered with wp_ajax_nopriv_ (unauthenticated); same handlers also unauth via REST namespace (confirmed dynamically). Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active).",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L (7.3)",
+      "escalation_attempted": "Escalation pass (§I): attempted to pivot save-dev-settings->alternativeBasePath into outbound SSRF (BlueX_API_Client uses get_base_path()). REJECTED in default config: get_dev_mode() requires the PHP constant BLUEX_DEBUG===true (not attacker-controllable) AND devOptions=='yes'; dynamic re-read showed getBasePath UNCHANGED (https://eplin.api.blue.cl) after injecting alternativeBasePath, so the SSRF pivot is only reachable if the site owner defined BLUEX_DEBUG. Realized max impact stays at unauthenticated config disclosure + settings tampering + DROP-TABLE data destruction. empty-autofill-db is repeatable -> recurring availability disruption of checkout postal-autofill. No auth-boundary escalation beyond PR:N found."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authz enumeration + REST cross-confirm",
+    "evidence": "admin-ajax nopriv validate_integration_is_active: registered with wp_ajax_nopriv_ (unauthenticated); same handlers also unauth via REST namespace (confirmed dynamically). Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active).",
+    "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L (7.3)",
+    "escalation_attempted": "Escalation pass (§I): attempted to pivot save-dev-settings->alternativeBasePath into outbound SSRF (BlueX_API_Client uses get_base_path()). REJECTED in default config: get_dev_mode() requires the PHP constant BLUEX_DEBUG===true (not attacker-controllable) AND devOptions=='yes'; dynamic re-read showed getBasePath UNCHANGED (https://eplin.api.blue.cl) after injecting alternativeBasePath, so the SSRF pivot is only reachable if the site owner defined BLUEX_DEBUG. Realized max impact stays at unauthenticated config disclosure + settings tampering + DROP-TABLE data destruction. empty-autofill-db is repeatable -> recurring availability disruption of checkout postal-autofill. No auth-boundary escalation beyond PR:N found."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e80dd2f654a88931b5535df42c69bf4de4898a28e9a0eeaf5c1a64afbad417a4",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T02:24:47.748048+00:00",
+  "updated_at": "2026-07-29T02:39:39.270201+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T02:35:44.031012+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "admin-ajax nopriv validate_integration_is_active: registered with wp_ajax_nopriv_ (unauthenticated); same handlers also unauth via REST namespace (confirmed dynamically). Unauthenticated (no cookie, no nonce) requests to wc-bluex/v1 REST namespace all return HTTP 200. check_permission() has current_user_can('manage_woocommerce') commented out and returns true; /validate-integration and /update-credentials additionally use permission_callback=__return_true. Confirmed dynamically on bluex-for-woocommerce 3.2.2 + WooCommerce: GET /get-settings -> 200 leaks full settings (tracking_bxkey, base path); POST /save-dev-settings {devOptions:yes,alternativeBasePath:http://attacker,tracking_bxkey:ATTACKER_KEY} -> persisted (verified by re-GET); POST /empty-autofill-db -> 200 DROP TABLE wp_correios_autofill_addresses (data destruction); GET /get-logs -> 200. Also duplicate unauth surface via admin-ajax nopriv (update_integration_credentials, validate_integration_is_active)."
+    },
+    {
+      "at": "2026-07-29T02:39:39.270201+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Same missing-authorization root cause as CVE-2025-68022 (CWE-862, '<=3.1.6'), unauth admin-ajax nopriv surface (update_integration_credentials / validate_integration_is_active) in bluex-for-woocommerce; persists in current/latest 3.2.2 (2026-06-17, 2000+ installs). Cross-confirmed with the REST namespace BAC (id da223dc13e09969f) which was dynamically verified unauthenticated. Latest version still vulnerable => incomplete fix beyond 3.1.6 bound."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-29T02:39:39.270201+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2025-68022",
+    "evidence": "Same missing-authorization root cause as CVE-2025-68022 (CWE-862, '<=3.1.6'), unauth admin-ajax nopriv surface (update_integration_credentials / validate_integration_is_active) in bluex-for-woocommerce; persists in current/latest 3.2.2 (2026-06-17, 2000+ installs). Cross-confirmed with the REST namespace BAC (id da223dc13e09969f) which was dynamically verified unauthenticated. Latest version still vulnerable => incomplete fix beyond 3.1.6 bound.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2025-68022"
+}
