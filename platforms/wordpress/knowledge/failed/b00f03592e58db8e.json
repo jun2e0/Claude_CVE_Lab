@@ -1,0 +1,52 @@
+{
+  "id": "b00f03592e58db8e",
+  "target": "export-wp-page-to-static-html",
+  "version": "6.0.8.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wp_to_html_increment_pdf_count",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-pdf-generator.php",
+  "line": 44,
+  "code": "wp_ajax_wp_to_html_increment_pdf_count -> ajax_increment_count()",
+  "source": "",
+  "sink": "authed-ajax:wp_to_html_increment_pdf_count",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_increment_count() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_increment_count() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "07104054fd0201712f1d835096bf93ca638f737d98bc2eba5637956f8b796214",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:33:04.231253+00:00",
+  "updated_at": "2026-07-29T01:44:14.873203+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:14.873203+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "all /wp_to_html/v1 REST routes are gated by current_user_can('manage_options') (or runner_permission = hash_equals against an admin-generated Bearer token); the unlink()s recursively delete the plugin's OWN export directory (path not user-supplied). The only unauth surface is the pdf-limit ajax which just increments a per-IP transient / the caller's OWN user-meta rate counter (nonce-gated). No sensitive write."
+    }
+  ],
+  "manual_review": "all /wp_to_html/v1 REST routes are gated by current_user_can('manage_options') (or runner_permission = hash_equals against an admin-generated Bearer token); the unlink()s recursively delete the plugin's OWN export directory (path not user-supplied). The only unauth surface is the pdf-limit ajax which just increments a per-IP transient / the caller's OWN user-meta rate counter (nonce-gated). No sensitive write."
+}

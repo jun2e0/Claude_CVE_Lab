@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `3d-viewer` v1.9.0
 
-- Generated: 2026-07-24 05:40:22Z
+- Generated: 2026-07-29 01:32:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `c05a17202b10af67569a5dc7de7f0a74325181608843ef06f2baa2cb57fd24be`
+- Plugin SHA256: `613a0390662af74678c61d768ecd264b204e49d7a5bb01a89d7d333d5347eb58`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

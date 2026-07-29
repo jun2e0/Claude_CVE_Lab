@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `app-for-cf` v1.10.0
 
-- Generated: 2026-07-27 10:03:43Z
+- Generated: 2026-07-29 01:24:38Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `30f91b9473c6ab87eab74784cca555a789d33ccb4e98279858c507a2bc3eb1d0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

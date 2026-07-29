@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `no-nonsense` v3.6.6
 
-- Generated: 2026-07-26 15:06:38Z
+- Generated: 2026-07-29 01:29:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0412d20b74f22c51752ef142c779220e145814a9aa1765cf96bf574542a7cfb0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

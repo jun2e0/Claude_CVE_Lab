@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `prevent-browser-caching` v3.2.1
 
-- Generated: 2026-07-26 08:25:43Z
+- Generated: 2026-07-29 01:28:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `99a87f2282c47810fb89d21325903d43bbddfdb1f2583e6a737aedf62a85e740`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

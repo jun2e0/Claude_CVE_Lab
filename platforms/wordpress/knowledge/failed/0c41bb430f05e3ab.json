@@ -1,0 +1,60 @@
+{
+  "id": "0c41bb430f05e3ab",
+  "target": "cforms2",
+  "version": "15.1.4",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "lib_render.php",
+  "line": 94,
+  "code": "echo (\"<pre>Maximum size allowed:\" . $displayMaxSize . \"; size of your message:\" . number_format((float) $msgSize, 2, '.', '') . \"M</pre>\");",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/lib_render.php\n+++ b/lib_render.php\n@@ -94 +94 @@\n+// FIX: esc_html( $displayMaxSize )   /* or esc_attr / wp_kses_post depending on context */\n echo (\"<pre>Maximum size allowed:\" . $displayMaxSize . \"; size of your message:\" . number_format((float) $msgSize, 2, '.', '') . \"M</pre>\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "74691de027970248d4b08a6832dd601bbb0b31d7a77facc725e9a1e08e0ec72a",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:30:56.976251+00:00",
+  "updated_at": "2026-07-29T01:44:13.208284+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:13.208284+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SQLi candidate is a STATIC query with no user input (option_name='cforms_settings' literal). XSS candidates are admin-only surfaces: the corrupted-settings diagnostic page (renders the site's own option value), the field-settings ajax (check_admin_referer('cforms2_field') + valid $type key), and a numeric/server-config echo (ini_get post_max_size + message size). No low-priv reflected/stored XSS."
+    }
+  ],
+  "manual_review": "SQLi candidate is a STATIC query with no user input (option_name='cforms_settings' literal). XSS candidates are admin-only surfaces: the corrupted-settings diagnostic page (renders the site's own option value), the field-settings ajax (check_admin_referer('cforms2_field') + valid $type key), and a numeric/server-config echo (ini_get post_max_size + message size). No low-priv reflected/stored XSS."
+}

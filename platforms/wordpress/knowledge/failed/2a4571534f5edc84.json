@@ -1,0 +1,65 @@
+{
+  "id": "2a4571534f5edc84",
+  "target": "attribute-stock-for-woocommerce",
+  "version": "2.2.10",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Aspects/Admin/Stock/StockExport.php",
+  "line": 46,
+  "code": "$csv = fopen($_FILES['import_file']['tmp_name'], 'r');",
+  "source": "$_FILES",
+  "sink": "fopen",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches fopen, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/Aspects/Admin/Stock/StockExport.php\n+++ b/src/Aspects/Admin/Stock/StockExport.php\n@@ -46 +46 @@\n+\t\t// FIX: use an allowlist; validate_file($csv) and restrict to a known base dir\n \t\t$csv = fopen($_FILES['import_file']['tmp_name'], 'r');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e74209c9b926b25df554515e5f997811992a48dc88e3ecb5a666808a973849fd",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:29:59.251771+00:00",
+  "updated_at": "2026-07-29T01:44:08.727093+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:08.727093+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "deserialize/LFI/XSS are on admin stock surfaces gated by current_user_can('edit_post',$stock_id) (REST) or nonce+edit context; the nopriv background-task endpoint (mewz_wcas_task) is protected by a salt-derived task nonce (wp_hash(tick|task,'nonce')) used only in a server-side loopback dispatch URL — never exposed to unauth users and unforgeable without NONCE_SALT."
+    }
+  ],
+  "manual_review": "deserialize/LFI/XSS are on admin stock surfaces gated by current_user_can('edit_post',$stock_id) (REST) or nonce+edit context; the nopriv background-task endpoint (mewz_wcas_task) is protected by a salt-derived task nonce (wp_hash(tick|task,'nonce')) used only in a server-side loopback dispatch URL — never exposed to unauth users and unforgeable without NONCE_SALT."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "a3c876a9a8aa257a",
+  "target": "vikrentcar",
+  "version": "1.4.6",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/controller.php",
+  "line": 861,
+  "code": "@unlink($pwhere);",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/admin/controller.php\n+++ b/admin/controller.php\n@@ -861 +861 @@\n+// FIX: sanitize_file_name( basename( $pwhere ) ) + base-dir containment check\n @unlink($pwhere);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4a877784eb94f61bdbd0152bc77f4cfba723f23004dd7a3dd08c980ffb8ca7f6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:27:04.638608+00:00",
+  "updated_at": "2026-07-29T01:44:42.329811+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:42.329811+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin/controller.php unlink()s are gated by vikrentcar_before_dispatch: when the client is admin it requires $user->authorise('core.manage','com_vikrentcar') and redirects/blocks guests (403) BEFORE the controller runs; the front-end (nopriv) route loads the SITE controller, not this admin one. The unlink targets are fixed plugin resource paths (VRC_ADMIN_PATH/resources/<sanitized>) used to clean up a rejected image upload — not an attacker-controlled path. No unauth arbitrary file deletion."
+    }
+  ],
+  "manual_review": "admin/controller.php unlink()s are gated by vikrentcar_before_dispatch: when the client is admin it requires $user->authorise('core.manage','com_vikrentcar') and redirects/blocks guests (403) BEFORE the controller runs; the front-end (nopriv) route loads the SITE controller, not this admin one. The unlink targets are fixed plugin resource paths (VRC_ADMIN_PATH/resources/<sanitized>) used to clean up a rejected image upload — not an attacker-controlled path. No unauth arbitrary file deletion."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "d11ccb3b622fdb1a",
+  "target": "export-wp-page-to-static-html",
+  "version": "6.0.8.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wp_to_html_check_pdf_limit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-pdf-generator.php",
+  "line": 43,
+  "code": "wp_to_html_check_pdf_limit -> ajax_check_limit()",
+  "source": "",
+  "sink": "unauth-ajax:wp_to_html_check_pdf_limit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_check_limit() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wp_to_html_pdf_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_check_limit() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wp_to_html_pdf_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "07104054fd0201712f1d835096bf93ca638f737d98bc2eba5637956f8b796214",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:33:04.211434+00:00",
+  "updated_at": "2026-07-29T01:44:14.319863+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:14.319863+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "all /wp_to_html/v1 REST routes are gated by current_user_can('manage_options') (or runner_permission = hash_equals against an admin-generated Bearer token); the unlink()s recursively delete the plugin's OWN export directory (path not user-supplied). The only unauth surface is the pdf-limit ajax which just increments a per-IP transient / the caller's OWN user-meta rate counter (nonce-gated). No sensitive write."
+    }
+  ],
+  "manual_review": "all /wp_to_html/v1 REST routes are gated by current_user_can('manage_options') (or runner_permission = hash_equals against an admin-generated Bearer token); the unlink()s recursively delete the plugin's OWN export directory (path not user-supplied). The only unauth surface is the pdf-limit ajax which just increments a per-IP transient / the caller's OWN user-meta rate counter (nonce-gated). No sensitive write."
+}

@@ -1,0 +1,64 @@
+{
+  "id": "48a6b770019be271",
+  "target": "speed-booster-pack",
+  "version": "4.5.9.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/class-sbp-notice-manager.php",
+  "line": 81,
+  "code": "echo '<div class=\"notice sbp-notice notice-' . $type . ' ' . ( $is_dismissible ? 'is-dismissible' : null ) . '\" data-notice-action=\"' . $action . '\" data-notice-id=\"' . $id . '\">' . $text . '</div>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/classes/class-sbp-notice-manager.php\n+++ b/includes/classes/class-sbp-notice-manager.php\n@@ -81 +81 @@\n+\t\t\t\t\t// FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\techo '<div class=\"notice sbp-notice notice-' . $type . ' ' . ( $is_dismissible ? 'is-dismissible' : null ) . '\" data-notice-action=\"' . $action . '\" data-notice-id=\"' . $id . '\">' . $text . '</div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "25462d87033bf3a515bfa18f961607ad2dd7daa49c6512874842d3a5c8f726c4",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:31:11.175281+00:00",
+  "updated_at": "2026-07-29T01:44:39.550329+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:39.550329+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin notice renderer echoes plugin-DEFINED notice fields ($type/$text/$id registered by the plugin itself), output on admin_notices in admin context. Not user input; no reflected/stored XSS."
+    }
+  ],
+  "manual_review": "admin notice renderer echoes plugin-DEFINED notice fields ($type/$text/$id registered by the plugin itself), output on admin_notices in admin context. Not user input; no reflected/stored XSS."
+}

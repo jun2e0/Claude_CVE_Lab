@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `juicer` v1.12.18
 
-- Generated: 2026-07-27 09:57:32Z
+- Generated: 2026-07-29 01:30:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c26f573d62899257f5c510584514cadc3bdec650a3ffe33f3102cbf2514f5394`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,60 @@
+{
+  "id": "46ed5a6098d46e3d",
+  "target": "pronamic-ideal",
+  "version": "10.1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "packages/wp-pay-gateways/mollie/views/page-customer.php",
+  "line": 358,
+  "code": "<?php echo \\esc_html( $mandate->details->cardExpiryDate ); ?>",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/packages/wp-pay-gateways/mollie/views/page-customer.php\n+++ b/packages/wp-pay-gateways/mollie/views/page-customer.php\n@@ -358 +358 @@\n+// FIX: esc_html( $mandate )   /* or esc_attr / wp_kses_post depending on context */\n <?php echo \\esc_html( $mandate->details->cardExpiryDate ); ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0474d6f869477464b8ad0f18e806a3ae6f8cb90310f992b8614166983d29cd5e",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T01:32:20.185900+00:00",
+  "updated_at": "2026-07-29T01:44:24.448354+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T01:44:24.448354+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Mollie gateway ADMIN views (Admin::page_mollie_customers/mandates/payments, page-about) + core Plugin.php — WP admin pages rendering payment data from the plugin's own $wpdb tables / Mollie API, viewable only by admins. Reputable Pronamic Pay library with explicit phpcs review annotations. Admin-context output of semi-trusted API data; no unauth/low-priv reflected or site-wide stored XSS."
+    }
+  ],
+  "manual_review": "Mollie gateway ADMIN views (Admin::page_mollie_customers/mandates/payments, page-about) + core Plugin.php — WP admin pages rendering payment data from the plugin's own $wpdb tables / Mollie API, viewable only by admins. Reputable Pronamic Pay library with explicit phpcs review annotations. Admin-context output of semi-trusted API data; no unauth/low-priv reflected or site-wide stored XSS."
+}
