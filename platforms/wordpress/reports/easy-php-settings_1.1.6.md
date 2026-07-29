@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `easy-php-settings` v1.1.6
 
-- Generated: 2026-07-28 05:43:41Z
+- Generated: 2026-07-29 06:13:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f331d6cf030f9e5b9e62bfe8e6a52c5ac84a0310bfc4afeabba2a57a2e980681`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
