@@ -1,0 +1,52 @@
+{
+  "id": "5004a42507da8dce",
+  "target": "woo-cart-abandonment-recovery",
+  "version": "2.1.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:cartflows_skip_cart_tracking_gdpr",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/cart-abandonment/classes/class-cartflows-ca-setting-functions.php",
+  "line": 38,
+  "code": "cartflows_skip_cart_tracking_gdpr -> skip_cart_tracking_by_gdpr()",
+  "source": "",
+  "sink": "unauth-ajax:cartflows_skip_cart_tracking_gdpr",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler skip_cart_tracking_by_gdpr() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cartflows_skip_cart_tracking_gdpr'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler skip_cart_tracking_by_gdpr() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cartflows_skip_cart_tracking_gdpr'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "da6999bfffde9ace9801467d8c2441a82a2c76212a4696cb3d2ede021cc95cb7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:11:09.531734+00:00",
+  "updated_at": "2026-07-29T08:38:52.562451+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:38:52.562515+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The other nopriv endpoint (cartflows_skip_cart_tracking_gdpr) only sets the wcf_ca_skip_track_data cookie for the caller's own browser after check_ajax_referer; it writes no site state and reads no other user's data."
+    }
+  ],
+  "manual_review": "The other nopriv endpoint (cartflows_skip_cart_tracking_gdpr) only sets the wcf_ca_skip_track_data cookie for the caller's own browser after check_ajax_referer; it writes no site state and reads no other user's data."
+}

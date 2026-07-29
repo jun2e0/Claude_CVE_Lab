@@ -1,0 +1,60 @@
+{
+  "id": "dd66dc7666174d89",
+  "target": "mailchimp-for-woocommerce",
+  "version": "6.1.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_semgrep",
+  "confidence": "medium",
+  "severity_hint": "ERROR",
+  "file": "includes/class-mailchimp-woocommerce-service.php",
+  "line": 897,
+  "code": "$this->setWooSession('cart', unserialize($cart->cart));",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/class-mailchimp-woocommerce-service.php\n+++ b/includes/class-mailchimp-woocommerce-service.php\n@@ -897 +897 @@\n+// FIX: json_decode($this) OR unserialize($this, ['allowed_classes' => false])\n $this->setWooSession('cart', unserialize($cart->cart));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "614e3c3d906c57cfc5f995eee2307e4357d6b758ff9473de3286bd99821dfecd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:15:46.156063+00:00",
+  "updated_at": "2026-07-29T08:15:46.156072+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:39:12.507143+00:00",
+      "engine": "manual",
+      "verdict": "true_positive_folded",
+      "evidence": "TRUE POSITIVE - the unserialize() pair at 893/897 is the tail of the confirmed cart-takeover flow (record 1beff050c11a70ae): handleCampaignTracking() loads a row addressed by md5(e-mail) and pushes it into the requester's WooCommerce session. NOTE the object-injection reading of these same lines was REJECTED: the 'cart' column is written only as maybe_serialize(WC()->cart->get_cart()), so no attacker-controlled byte stream reaches unserialize()."
+    }
+  ],
+  "manual_review": "TRUE POSITIVE - the unserialize() pair at 893/897 is the tail of the confirmed cart-takeover flow (record 1beff050c11a70ae): handleCampaignTracking() loads a row addressed by md5(e-mail) and pushes it into the requester's WooCommerce session. NOTE the object-injection reading of these same lines was REJECTED: the 'cart' column is written only as maybe_serialize(WC()->cart->get_cart()), so no attacker-controlled byte stream reaches unserialize()."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "9726f7db7c07a15a",
+  "target": "userfeedback-lite",
+  "version": "1.11.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:userfeedback_connect_url",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lite/includes/admin/class-userfeedback-connect.php",
+  "line": 11,
+  "code": "wp_ajax_userfeedback_connect_url -> generate_connect_url()",
+  "source": "",
+  "sink": "authed-ajax:userfeedback_connect_url",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax generate_connect_url() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax generate_connect_url() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2ee0b7fbfeb8196f66b2fc7458b04440d3b38f7f3cfcbbbb75930601b23b73f3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:22:06.840651+00:00",
+  "updated_at": "2026-07-29T08:39:53.154432+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:39:53.154587+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The nopriv 'connect' endpoint is protected by a one-shot server-generated token: it requires hash_equals(get_option('userfeedback_connect_token'), $_REQUEST['oth']), deletes the option immediately so it cannot be replayed, and also refuses to install when the stored license key is empty. The token is created only when an administrator starts the upgrade flow."
+    }
+  ],
+  "manual_review": "The nopriv 'connect' endpoint is protected by a one-shot server-generated token: it requires hash_equals(get_option('userfeedback_connect_token'), $_REQUEST['oth']), deletes the option immediately so it cannot be replayed, and also refuses to install when the stored license key is empty. The token is created only when an administrator starts the upgrade flow."
+}

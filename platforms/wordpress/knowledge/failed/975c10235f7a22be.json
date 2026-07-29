@@ -1,0 +1,52 @@
+{
+  "id": "975c10235f7a22be",
+  "target": "cartflows",
+  "version": "3.1.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wcf_upload_checkout_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/checkout/classes/class-cartflows-checkout-ajax.php",
+  "line": 57,
+  "code": "wp_ajax_wcf_upload_checkout_file -> upload_checkout_file()",
+  "source": "",
+  "sink": "authed-ajax:wcf_upload_checkout_file",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax upload_checkout_file() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax upload_checkout_file() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4d58f4b797b9c533a39710245b6d7e64329b6361f53d543efefb0d5cd9448f78",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:20:32.053316+00:00",
+  "updated_at": "2026-07-29T08:39:41.587637+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:39:41.587655+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Checkout endpoints are nopriv BY DESIGN (a store's checkout serves logged-out shoppers), and the upload path is gated the way protocol H-5 asks: check_ajax_referer('wcf-file-upload'), then an extension allowlist from Cartflows_Helper::get_allowed_file_extensions() intersected with the field's own restrictions, then wp_check_filetype_and_ext() with the result compared back against the claimed extension, then a size cap. The attacker does not control the stored extension."
+    }
+  ],
+  "manual_review": "Checkout endpoints are nopriv BY DESIGN (a store's checkout serves logged-out shoppers), and the upload path is gated the way protocol H-5 asks: check_ajax_referer('wcf-file-upload'), then an extension allowlist from Cartflows_Helper::get_allowed_file_extensions() intersected with the field's own restrictions, then wp_check_filetype_and_ext() with the result compared back against the claimed extension, then a size cap. The attacker does not control the stored extension."
+}

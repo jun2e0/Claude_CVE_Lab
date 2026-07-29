@@ -1,0 +1,52 @@
+{
+  "id": "2462b2f79b865f08",
+  "target": "yaymail",
+  "version": "4.4.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yaymail_dismiss_new_element_notification",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Ajax.php",
+  "line": 39,
+  "code": "wp_ajax_yaymail_dismiss_new_element_notification -> dismiss_new_element_notification()",
+  "source": "",
+  "sink": "authed-ajax:yaymail_dismiss_new_element_notification",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_new_element_notification() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_new_element_notification() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e19c5ecd0f3768f4a4c1d254df6461d400bb00153a81d4f7025586164ab9a8cb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:18:05.860795+00:00",
+  "updated_at": "2026-07-29T08:39:18.271002+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:39:18.271018+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "G-2 decided by where the nonce is minted: every handler checks wp_verify_nonce($_POST['nonce'], 'yaymail_frontend_nonce'), and despite the name that token is created in Engine/Backend/SettingsPage::localize_js_vars(), which only runs from admin_enqueue_scripts when $hook_suffix matches YayMail's own settings page. A subscriber cannot load that screen, and WordPress nonces are per-user, so they cannot obtain a usable token. The heavier handlers (install_yaysmtp) additionally require install_plugins/activate_plugins."
+    }
+  ],
+  "manual_review": "G-2 decided by where the nonce is minted: every handler checks wp_verify_nonce($_POST['nonce'], 'yaymail_frontend_nonce'), and despite the name that token is created in Engine/Backend/SettingsPage::localize_js_vars(), which only runs from admin_enqueue_scripts when $hook_suffix matches YayMail's own settings page. A subscriber cannot load that screen, and WordPress nonces are per-user, so they cannot obtain a usable token. The heavier handlers (install_yaysmtp) additionally require install_plugins/activate_plugins."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "3dcca6bbfca0892a",
+  "target": "popup-builder",
+  "version": "4.4.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "com/classes/Ajax.php",
+  "line": 1128,
+  "code": "'post__in'       => !empty($_REQUEST['include']) ? array_map('intval', $_REQUEST['include']) : null,",
+  "source": "$_REQUEST",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/com/classes/Ajax.php\n+++ b/com/classes/Ajax.php\n@@ -1128 +1128 @@\n+\t\t\t// FIX: use an allowlist; validate_file($_REQUEST['include']) and restrict to a known base dir\n \t\t\t'post__in'       => !empty($_REQUEST['include']) ? array_map('intval', $_REQUEST['include']) : null,\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ab9dc2ed147dfab36b86da6b2b003155ee30e63494ba136b7567858e26f0e074",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:10:37.146724+00:00",
+  "updated_at": "2026-07-29T08:38:46.675866+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:38:46.675880+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Registration is the gate: every privileged action in Ajax::actions() is added INSIDE if (AdminHelper::userCanAccessTo()), and getPopupPostAllowedUserRoles() defaults to array('administrator') - so for a subscriber those wp_ajax_ actions are never registered and admin-ajax answers 0. The three nopriv actions that remain (sgpb_send_to_open_counter, sgpb_process_after_submission, sgpb_subscription_submission) are the public popup/subscribe forms; their SQL is $wpdb->prepare()d and their inputs go through sanitize_text_field/sanitize_email."
+    }
+  ],
+  "manual_review": "Registration is the gate: every privileged action in Ajax::actions() is added INSIDE if (AdminHelper::userCanAccessTo()), and getPopupPostAllowedUserRoles() defaults to array('administrator') - so for a subscriber those wp_ajax_ actions are never registered and admin-ajax answers 0. The three nopriv actions that remain (sgpb_send_to_open_counter, sgpb_process_after_submission, sgpb_subscription_submission) are the public popup/subscribe forms; their SQL is $wpdb->prepare()d and their inputs go through sanitize_text_field/sanitize_email."
+}

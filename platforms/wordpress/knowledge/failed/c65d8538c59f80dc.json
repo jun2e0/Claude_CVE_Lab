@@ -1,0 +1,58 @@
+{
+  "id": "c65d8538c59f80dc",
+  "target": "popup-builder",
+  "version": "4.4.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "com/classes/Ajax.php",
+  "line": 700,
+  "code": "$sgpb_check_existed = $wpdb->get_row( $wpdb->prepare(\"SELECT id FROM $subscribersTableName WHERE email = %s AND subscriptionType = %d\", $csvData[$mapping['email']], $formId), ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/com/classes/Ajax.php\n+++ b/com/classes/Ajax.php\n@@ -700 +700 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $sgpb_check_existed )   /* never interpolate raw */\n \t\t\t\t$sgpb_check_existed = $wpdb->get_row( $wpdb->prepare(\"SELECT id FROM $subscribersTableName WHERE email = %s AND subscriptionType = %d\", $csvData[$mapping['email']], $formId), ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ab9dc2ed147dfab36b86da6b2b003155ee30e63494ba136b7567858e26f0e074",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:10:37.244902+00:00",
+  "updated_at": "2026-07-29T08:10:37.244920+00:00",
+  "attempts": 1,
+  "history": []
+}

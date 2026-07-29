@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `speculation-rules` v1.6.0
 
-- Generated: 2026-07-29 05:17:55Z
+- Generated: 2026-07-29 08:18:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `55d508085e295534f7592f9603a0603f727cdb3225a3d64c47a0466847e61ad2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

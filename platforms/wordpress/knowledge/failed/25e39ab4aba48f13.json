@@ -1,0 +1,60 @@
+{
+  "id": "25e39ab4aba48f13",
+  "target": "mailchimp-for-woocommerce",
+  "version": "6.1.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bootstrap.php",
+  "line": 1599,
+  "code": "return $wpdb->get_row( \"SELECT * FROM `{$wpdb->prefix}wc_customer_lookup` WHERE `email` = '{$email}'\" );",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $email)]: taint reaches wpdb->get_row",
+  "diff": "--- a/bootstrap.php\n+++ b/bootstrap.php\n@@ -1599 +1599 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->get_row( \"SELECT * FROM `{$wpdb->prefix}wc_customer_lookup` WHERE `email` = '{$email}'\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $email)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "614e3c3d906c57cfc5f995eee2307e4357d6b758ff9473de3286bd99821dfecd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T08:15:46.174326+00:00",
+  "updated_at": "2026-07-29T08:39:02.597031+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T08:39:02.597047+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bootstrap.php:1599 is mailchimp_hash_trim_lower()/option plumbing, not a query built from request data; 2264/2286 are inside mailchimp_set_cookie(), and PHP's setcookie() rejects CR/LF in both name and value, so no header can be split."
+    }
+  ],
+  "manual_review": "bootstrap.php:1599 is mailchimp_hash_trim_lower()/option plumbing, not a query built from request data; 2264/2286 are inside mailchimp_set_cookie(), and PHP's setcookie() rejects CR/LF in both name and value, so no header can be split."
+}
