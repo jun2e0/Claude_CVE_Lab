@@ -1,0 +1,60 @@
+{
+  "id": "25fdb114a0255ff1",
+  "target": "advanced-iframe",
+  "version": "2026.2",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/advanced-iframe-main-helper.php",
+  "line": 304,
+  "code": "file_put_contents($fileName, $csv, LOCK_EX);",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $value)]: taint reaches file_put_contents",
+  "diff": "--- a/includes/advanced-iframe-main-helper.php\n+++ b/includes/advanced-iframe-main-helper.php\n@@ -304 +304 @@\n+// FIX: sanitize_file_name( basename( $fileName ) ) + base-dir containment check\n file_put_contents($fileName, $csv, LOCK_EX);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $value)]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "40491cf61319c662215fa7531ffaf4c56f76ea79cadba382a6e0fee66edd7874",
+  "os": "Windows 10",
+  "first_seen": "2026-07-29T06:49:35.340905+00:00",
+  "updated_at": "2026-07-29T07:01:29.173964+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-29T07:01:29.173964+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file_put_contents to the FIXED iframe-data.csv path (aiUpdateOption); not attacker-controlled path -> no arbitrary write."
+    }
+  ],
+  "manual_review": "file_put_contents to the FIXED iframe-data.csv path (aiUpdateOption); not attacker-controlled path -> no arbitrary write."
+}
