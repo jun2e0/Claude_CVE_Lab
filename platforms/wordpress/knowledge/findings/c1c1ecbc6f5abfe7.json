@@ -1,0 +1,53 @@
+{
+  "id": "c1c1ecbc6f5abfe7",
+  "target": "mainwp-child",
+  "version": "6.1.5",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class/class-mainwp-child-bulk-settings-manager.php",
+  "line": 209,
+  "code": "$response = wp_remote_post( $full_url, $post_args );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/class/class-mainwp-child-bulk-settings-manager.php\n+++ b/class/class-mainwp-child-bulk-settings-manager.php\n@@ -209 +209 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post( $full_url, $post_args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "03b506f456fac3a2e831bd971b6c2449ba30a3069ac553056fe0c410ecaef558",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T05:19:02.757854+00:00",
+  "updated_at": "2026-07-30T05:19:02.757854+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-downgrade` v1.2.6
 
-- Generated: 2026-07-29 09:47:32Z
+- Generated: 2026-07-30 05:23:38Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f7c27a2880f5464ff880e4bc71c9ab376216bae602027029357f8bdf3f5d48c1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

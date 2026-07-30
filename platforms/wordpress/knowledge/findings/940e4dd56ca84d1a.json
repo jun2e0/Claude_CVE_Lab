@@ -1,0 +1,52 @@
+{
+  "id": "940e4dd56ca84d1a",
+  "target": "woocommerce-multilingual",
+  "version": "5.5.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "classes/Orders/Helper.php",
+  "line": 37,
+  "code": "$currency = $wpdb->get_var(",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $orderId)]: taint reaches wpdb->get_var",
+  "diff": "--- a/classes/Orders/Helper.php\n+++ b/classes/Orders/Helper.php\n@@ -37 +37 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $currency )   /* never interpolate raw */\n $currency = $wpdb->get_var(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $orderId)]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cea918c90dbdbbff6f765b1ccaaac6b03b4cb8852a9be763794b0a5578e1bee6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T05:23:14.926951+00:00",
+  "updated_at": "2026-07-30T05:23:14.926951+00:00",
+  "attempts": 1,
+  "history": []
+}

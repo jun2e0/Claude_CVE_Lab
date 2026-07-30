@@ -1,0 +1,52 @@
+{
+  "id": "926cbcc863fec5e7",
+  "target": "woocommerce-multilingual",
+  "version": "5.5.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "inc/class-wcml-terms.php",
+  "line": 854,
+  "code": "$translations = $this->wpdb->get_results( $this->wpdb->prepare( \"SELECT t2.element_id, t2.source_language_code FROM {$this->wpdb->prefix}icl_translations AS t1 LEFT JOIN {$this->wpdb->prefix}icl_translations AS t2 ON t1.trid = t2.trid WHERE t1.element_id = %d AND t1.element_type = %s \", $t_id, 'tax_' . $taxonomy ) );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/inc/class-wcml-terms.php\n+++ b/inc/class-wcml-terms.php\n@@ -854 +854 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $translations )   /* never interpolate raw */\n \t\t$translations = $this->wpdb->get_results( $this->wpdb->prepare( \"SELECT t2.element_id, t2.source_language_code FROM {$this->wpdb->prefix}icl_translations AS t1 LEFT JOIN {$this->wpdb->prefix}icl_translations AS t2 ON t1.trid = t2.trid WHERE t1.element_id = %d AND t1.element_type = %s \", $t_id, 'tax_' . $taxonomy ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cea918c90dbdbbff6f765b1ccaaac6b03b4cb8852a9be763794b0a5578e1bee6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T05:23:15.048139+00:00",
+  "updated_at": "2026-07-30T05:23:15.048139+00:00",
+  "attempts": 1,
+  "history": []
+}

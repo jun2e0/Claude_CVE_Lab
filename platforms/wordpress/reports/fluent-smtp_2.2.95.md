@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `fluent-smtp` v2.2.95
 
-- Generated: 2026-07-23 00:39:29Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-07-30 05:17:02Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `83dba3c27f36a65acc29a4811b2bd218cf8d462f2328170ae93152a2960614cd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

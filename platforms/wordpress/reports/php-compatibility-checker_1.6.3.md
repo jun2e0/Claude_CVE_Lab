@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `php-compatibility-checker` v1.6.3
 
-- Generated: 2026-07-29 12:05:52Z
+- Generated: 2026-07-30 05:02:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b9f66706d17e7b7a416d609dbf6e8e420b6e8581221eea0bdffb2ed46ae636e0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
