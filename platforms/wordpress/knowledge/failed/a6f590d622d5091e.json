@@ -1,0 +1,60 @@
+{
+  "id": "a6f590d622d5091e",
+  "target": "customer-reviews-woocommerce",
+  "version": "5.115.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/qna/class-cr-qna.php",
+  "line": 210,
+  "code": "$captch_response = json_decode( wp_remote_retrieve_body( wp_remote_post( 'https://www.google.com/recaptcha/api/siteverify', array( 'body' => array( 'secret' => $secret_key, 'response' => $_POST['cptcha'], 'remoteip' => $_SERVER['REMOTE_ADDR'] ) ) ) ), true );",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/qna/class-cr-qna.php\n+++ b/includes/qna/class-cr-qna.php\n@@ -210 +210 @@\n+\t\t\t\t\t\t\t\t\t// FIX: wp_http_validate_url( $captch_response ) + host allowlist before the request\n \t\t\t\t\t\t\t\t\t$captch_response = json_decode( wp_remote_retrieve_body( wp_remote_post( 'https://www.google.com/recaptcha/api/siteverify', array( 'body' => array( 'secret' => $secret_key, 'response' => $_POST['cptcha'], 'remoteip' => $_SERVER['REMOTE_ADDR'] ) ) ) ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8c366f0c10573ef394d515196f694488e28f5891cd8da782c944dfcb6b156e8d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:32:25.764810+00:00",
+  "updated_at": "2026-07-30T08:32:25.764821+00:00",
+  "attempts": 1,
+  "history": []
+}

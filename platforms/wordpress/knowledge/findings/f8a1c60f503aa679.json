@@ -1,0 +1,52 @@
+{
+  "id": "f8a1c60f503aa679",
+  "target": "buddypress",
+  "version": "14.5.2",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via wp_insert_user_role",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "bp-settings/actions/general.php",
+  "line": 187,
+  "code": "if ( ( false === $email_error ) && ( false === $pass_error ) && ( wp_update_user( $update_user ) ) ) {",
+  "source": "",
+  "sink": "wp_insert_user_role",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role",
+  "diff": "--- a/bp-settings/actions/general.php\n+++ b/bp-settings/actions/general.php\n@@ -187 +187 @@\n+// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n if ( ( false === $email_error ) && ( false === $pass_error ) && ( wp_update_user( $update_user ) ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role"
+    }
+  ],
+  "dynamic": null,
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "36c0cd4bb1fc36b35f04453e4ff1d4ccd3c85371789895ff37057108bfd5cca3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:26:54.137675+00:00",
+  "updated_at": "2026-07-30T08:26:54.137685+00:00",
+  "attempts": 1,
+  "history": []
+}

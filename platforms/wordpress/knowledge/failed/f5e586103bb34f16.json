@@ -1,0 +1,60 @@
+{
+  "id": "f5e586103bb34f16",
+  "target": "embedpress",
+  "version": "4.6.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "EmbedPress/Ends/Back/Settings/EmbedpressSettings.php",
+  "line": 805,
+  "code": "update_option($option_name, $settings);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/EmbedPress/Ends/Back/Settings/EmbedpressSettings.php\n+++ b/EmbedPress/Ends/Back/Settings/EmbedpressSettings.php\n@@ -805 +805 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_option($option_name, $settings);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "934e270af6c804ae556d51b7a76e080654fbfa852b77f0f8b8ba6dd2bc7f8b0c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:33:31.756546+00:00",
+  "updated_at": "2026-07-30T08:54:15.093662+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T08:54:15.093681+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "EmbedpressSettings::save_settings requires wp_verify_nonce($_POST['ep_settings_nonce'], 'ep_settings_nonce'). Traced where that nonce is minted: wp_nonce_field(...) at EmbedpressSettings.php:373, which only renders inside the plugin's own settings screen, and the sibling AJAX nonces (embedpress_ajax_nonce, embedpress_elements_action) are localized onto the 'embedpress-admin' handle in LocalizationManager::setup_settings_localization - admin-only. The frontend object embedpressFrontendData carries different actions (ep_nonce, wp_rest), so a Subscriber cannot mint or scrape a usable ep_settings_nonce and WP nonces are user-bound. Checked deliberately because the same shape INVERTS into a real finding when the nonce is printed publicly - which is exactly what happened in wp-google-map-plugin this same round (fc-call-nonce on every frontend page).\nResidual hardening gap, reported to the vendor but not a vulnerability on its own: save_settings is hooked to 'init' (not admin_init) and carries no current_user_can() at all, so the nonce is the only thing standing between any request and the option write."
+    }
+  ],
+  "manual_review": "EmbedpressSettings::save_settings requires wp_verify_nonce($_POST['ep_settings_nonce'], 'ep_settings_nonce'). Traced where that nonce is minted: wp_nonce_field(...) at EmbedpressSettings.php:373, which only renders inside the plugin's own settings screen, and the sibling AJAX nonces (embedpress_ajax_nonce, embedpress_elements_action) are localized onto the 'embedpress-admin' handle in LocalizationManager::setup_settings_localization - admin-only. The frontend object embedpressFrontendData carries different actions (ep_nonce, wp_rest), so a Subscriber cannot mint or scrape a usable ep_settings_nonce and WP nonces are user-bound. Checked deliberately because the same shape INVERTS into a real finding when the nonce is printed publicly - which is exactly what happened in wp-google-map-plugin this same round (fc-call-nonce on every frontend page).\nResidual hardening gap, reported to the vendor but not a vulnerability on its own: save_settings is hooked to 'init' (not admin_init) and carries no current_user_can() at all, so the nonce is the only thing standing between any request and the option write."
+}

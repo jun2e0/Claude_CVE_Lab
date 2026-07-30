@@ -1,0 +1,82 @@
+{
+  "id": "f3b7d808ef80f52a",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via include",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/class.controller.php",
+  "line": 115,
+  "code": "return include $this->modulePath . \"{$this->entity}/views/\" . $view;",
+  "source": "$_GET['page'] / $_POST['operation']",
+  "sink": "include",
+  "guards": [
+    "nonce:fc-call-nonce (public - printed on every frontend page)"
+  ],
+  "engines": [
+    "claude-manual"
+  ],
+  "agreement": true,
+  "rationale": "wp_ajax_wpgmp_ajax_call calls $this->$operation($_POST) with no capability check; operation=wpgmp_processor then builds both the entity and the view name from explode('_', sanitize_text_field($_GET['page'])) and passes them to Flippercode_Core_Controller::display(), which include()s modules/{entity}/views/{view}.php. sanitize_text_field does not remove '../'. The only gate is check_ajax_referer('fc-call-nonce'), and that nonce is emitted into wpgmp_local on EVERY frontend page by WPGMP_Helper::wpgmp_register_map_assets, so any authenticated user - Subscriber included - can read it and use it.",
+  "diff": "--- a/wp-google-map-plugin.php\n+++ b/wp-google-map-plugin.php\n@@ wpgmp_ajax_call @@\n+\t\t\tif ( ! current_user_can( 'manage_options' ) ) { wp_send_json_error( '', 403 ); }\n+\t\t\t$allowed = array( 'wpgmp_processor' );   // and gate wpgmp_processor itself\n+\t\t\tif ( ! in_array( $operation, $allowed, true ) ) { wp_send_json_error( '', 400 ); }\n--- a/core/class.controller.php\n+++ b/core/class.controller.php\n@@ display() @@\n+\t\t\t$view = basename( $view );            // strip any path component\n+\t\t\t$this->entity = basename( $this->entity );\n",
+  "verification": [
+    {
+      "method": "engine3 dynamic PoC",
+      "verdict": "confirmed",
+      "evidence": "Subscriber rt_sub_wpgmp (manage_options:no, edit_posts:no) scraped fc-call-nonce from the public home page, then POSTed admin-ajax.php?page=wpgmp_../../../../../../../../../tmp/rtlfimarker_location with action=wpgmp_ajax_call&operation=wpgmp_processor -> HTTP 200, body 'RT-LFI-MARKER-EXECUTED uid=85 file=/tmp/rtlfimarker.php'. Controls: wrong nonce -> 403 '-1'; logged out -> 400 (route is not nopriv)."
+    },
+    {
+      "method": "escalation / chain (DIAGNOSIS_PROTOCOL §I-1, §I-2)",
+      "verdict": "impact raised; two hypotheses rejected by measurement",
+      "evidence": "RAISED: the include does not need an attacker-uploaded file. Pointing it at the plugin's own admin views renders them for a Subscriber - page=wpgmp_manage_settings returned 35,949 bytes containing the site's Google Maps API key (planted marker AIzaSyRT-LAB-SECRET-MAPS-KEY), and the manage/form/import location views returned 9,102 / 18,099 / 7,478 bytes of stored location data. That makes this a self-contained secret disclosure, not merely a file-include primitive.\nREJECTED 1 (RCE with no local file): allow_url_include is off; a remote include returned a fatal, so there is no remote-code path.\nREJECTED 2 (model-method gadget): Flippercode_Core_Controller::do_action() also dispatches $_POST['operation'] onto the model object, but wpgmp_ajax_call has already spent that same parameter on wpgmp_processor, so the two gadgets cannot be combined in one request - operation=delete returned 500, not a delete.\nNOT REACHED: unauthenticated. wpgmp_ajax_call has no nopriv registration (400 when logged out). The two nopriv routes that do exist (wpgmp_temp_access_ajax, wpgmp_submit_uninstall_reason_action) reach a missing class / missing method and fatal (500) - an unauthenticated error condition only.\nRCE stays conditional: a Subscriber cannot upload_files, so running attacker PHP needs a second vector on the site. Scored on what was demonstrated, not on the ceiling."
+    }
+  ],
+  "dynamic": {
+    "status": "confirmed",
+    "escalation_attempted": true,
+    "detail": "chain: public nonce -> uncapped method dispatch -> path-controlled include"
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-30T08:37:33.842655+00:00",
+  "updated_at": "2026-07-30T08:40:47.437110+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T08:38:24.136599+00:00",
+      "verdict": "confirmed",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-30T08:39:16.521048+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'wp-google-map-plugin' and none matches this defect's CWE; 5 weaker candidate(s): CVE-2015-9309, CVE-2015-9308, CVE-2015-9307, CVE-2016-10878. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-30T08:40:47.437114+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Searched NVD (no collision) plus the public advisory record. Closest is CVE-2026-8732 (WP Maps PRO <= 6.1.0, CVSS 9.8): same root cause class - fc-call-nonce is emitted into wpgmp_local by wp_localize_script on every frontend page, so the nonce is not an access control - but a DIFFERENT plugin, handler and impact (Pro's wpgmp_temp_access_ajax creating an administrator). In this FREE plugin at 4.9.6 that CVE's handler is inert: WPGMP_Temp_Access is not shipped, and calling wpgmp_temp_access_ajax fatals (measured HTTP 500). What is live here is wpgmp_ajax_call -> wpgmp_processor -> include, gated by the same public nonce. The vendor fixed Pro on 2026-05-20 (6.1.1) but the free plugin still ships the public nonce in front of an uncapped method dispatcher two months later, so treat this as an incomplete-fix candidate against CVE-2026-8732 rather than an unrelated new bug. Version-specific CVEs for this slug (CVE-2026-9594 stored XSS <=4.9.4, CVE-2026-2580 / CVE-2026-3222 SQLi <=4.9.1) are all fixed in 4.9.6 - the orderby allowlist in class.tabular.php is the 2580 patch. Human must confirm against the vendor before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T08:40:47.437091+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Searched NVD (no collision) plus the public advisory record. Closest is CVE-2026-8732 (WP Maps PRO <= 6.1.0, CVSS 9.8): same root cause class - fc-call-nonce is emitted into wpgmp_local by wp_localize_script on every frontend page, so the nonce is not an access control - but a DIFFERENT plugin, handler and impact (Pro's wpgmp_temp_access_ajax creating an administrator). In this FREE plugin at 4.9.6 that CVE's handler is inert: WPGMP_Temp_Access is not shipped, and calling wpgmp_temp_access_ajax fatals (measured HTTP 500). What is live here is wpgmp_ajax_call -> wpgmp_processor -> include, gated by the same public nonce. The vendor fixed Pro on 2026-05-20 (6.1.1) but the free plugin still ships the public nonce in front of an uncapped method dispatcher two months later, so treat this as an incomplete-fix candidate against CVE-2026-8732 rather than an unrelated new bug. Version-specific CVEs for this slug (CVE-2026-9594 stored XSS <=4.9.4, CVE-2026-2580 / CVE-2026-3222 SQLi <=4.9.1) are all fixed in 4.9.6 - the orderby allowlist in class.tabular.php is the 2580 patch. Human must confirm against the vendor before submission.",
+    "candidates": []
+  }
+}

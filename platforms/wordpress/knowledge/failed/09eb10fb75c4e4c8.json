@@ -1,0 +1,60 @@
+{
+  "id": "09eb10fb75c4e4c8",
+  "target": "pretty-link",
+  "version": "4.0.14",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Stripe/ConnectAjax.php",
+  "line": 83,
+  "code": "update_option('prli_options', $options);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/src/Stripe/ConnectAjax.php\n+++ b/src/Stripe/ConnectAjax.php\n@@ -83 +83 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option('prli_options', $options);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e0cf92735f8673840d70c587a53ebc5f147307c0dfc98b3ac9d4103a90c2f71f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:19:26.694688+00:00",
+  "updated_at": "2026-07-30T08:45:01.371395+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T08:45:01.371417+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "handleUpdateCreds checks wp_verify_nonce('stripe-update-creds') AND current_user_can(Page::capability()) before reaching update_option('prli_options', ...). engine4 tagged the entry 'authed, no cap-guard' because the capability call sits in the caller, not on the line it scored."
+    }
+  ],
+  "manual_review": "handleUpdateCreds checks wp_verify_nonce('stripe-update-creds') AND current_user_can(Page::capability()) before reaching update_option('prli_options', ...). engine4 tagged the entry 'authed, no cap-guard' because the capability call sits in the caller, not on the line it scored."
+}
