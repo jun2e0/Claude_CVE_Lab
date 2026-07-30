@@ -112,12 +112,13 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 
 ```bash
 # ⭐ 표준: 사용자가 말한 설치수 밴드를 그대로 넣고 --auto 하나로 끝낸다
-python scripts/pick_targets.py --count 30 --min 1000  --max 10000   --random --seed <N> --auto
-python scripts/pick_targets.py --count 30 --min 50000 --max 1000000 --random --seed <N> --auto
+#    --count 는 20 (읽기 버킷 T1 8 + T2 12). T3 폐지(2026-07-30) 후 그 이상은 미독으로 남는다.
+python scripts/pick_targets.py --count 20 --min 1000  --max 10000   --random --seed <N> --auto
+python scripts/pick_targets.py --count 20 --min 50000 --max 1000000 --random --seed <N> --auto
 
 # 수동으로 인테이크를 고르고 싶을 때
-python scripts/pick_targets.py --count 30 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
-python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
+python scripts/pick_targets.py --count 20 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
+python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
 ```
 
 `--auto` 는 `--min`/`--max` 만 보고 결정한다:

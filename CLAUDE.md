@@ -33,8 +33,16 @@
 >  어느 날은 50000~1000000 이라고 하면 그 사이에서 랜덤 30개. **입력받는 값에 따라 대상이 바뀌게끔.**"
 
 ```bash
-python scripts/pick_targets.py --count 30 --min <사용자값> --max <사용자값> --random --seed <N> --auto
+python scripts/pick_targets.py --count 20 --min <사용자값> --max <사용자값> --random --seed <N> --auto
 ```
+**⛔ `--count` 는 20 이다 — 30 이 아니다 (2026-07-30 사용자 정정).** 위 인용문의 "랜덤 30개"는
+**T3(정찰-only)가 있던 시절**의 배분(T1 8 + T2 12 + T3 10 = 30)이고, 같은 날 `3832370c` 로
+**T3 를 폐지**했다(확정 실적 T1 62 / T2 29 / **T3 0**). 지금 읽기 버킷은 `DEFAULT_K1=8` + `DEFAULT_K2=12`
+= **20 이 전부**이고, 21번째부터는 리뷰 플랜에 `⚠ NOT COVERED`(=미독)로 찍힌다.
+⇒ **`--count 30` 은 "20개 읽고 10개는 안 읽음"이라는 뜻**이므로 쓰지 않는다. 더 많이 보려면 개수가 아니라
+`--tier1`/`--tier2` 를 함께 올린다. (2026-07-30 라운드 시작 시 내가 이 낡은 줄을 그대로 읽고 30을 제안했다가
+사용자가 *"아니 우리 이제 t3 없애고 20개 읽는걸로 변경하지 않았어?"* 라고 정정했다 — 문서를 고쳐 재발을 막는다.)
+
 `--auto` 가 밴드만 보고 나머지를 정한다 — 인테이크 방식, 페이지 예산, 풀 고갈 대응까지. **내가 손으로
 고르지 않는다.** 실측(2026-07-30):
 | 사용자가 말한 밴드 | 결과 | 소요 |
@@ -90,7 +98,7 @@ python scripts/pick_targets.py --count 30 --min <사용자값> --max <사용자�
   ② **`browse=popular` 는 실질적으로 설치수 내림차순**이다(실측: p1 `10M→200k`, p2 `200k→90k`,
      p3 `90k→50k`, p4 `50k→30k`) → **`--min` 아래로 완전히 내려간 페이지가 3장 연속이면 종료**.
   ```bash
-  python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
+  python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
   ```
   검증: `# 30/773 targets ... intake=all/browse=popular/band-scan` +
   `# directory: fetched 1750 plugins in 7 API call(s), 17s` — **687 호출 스윕과 밴드 집합이 완전히 동일**
