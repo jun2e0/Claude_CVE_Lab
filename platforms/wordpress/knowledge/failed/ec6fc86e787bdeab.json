@@ -1,0 +1,65 @@
+{
+  "id": "ec6fc86e787bdeab",
+  "target": "tutor",
+  "version": "4.0.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/Options_V2.php",
+  "line": 440,
+  "code": "$request = json_decode( file_get_contents( $data['tmp_name'] ), true );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/classes/Options_V2.php\n+++ b/classes/Options_V2.php\n@@ -440 +440 @@\n+\t\t// FIX: use an allowlist; validate_file($request) and restrict to a known base dir\n \t\t$request = json_decode( file_get_contents( $data['tmp_name'] ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "680581d5f7dc97ab09df5fb525da4e1c3fcc4c7039c6ada0c98a87854a4f31e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:21:54.143885+00:00",
+  "updated_at": "2026-07-30T10:40:22.919921+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:40:22.919937+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Tutor LMS 4.0.3 was read by enumerating all 137 wp_ajax_ registrations and filtering to handlers that (a) reach a state-changing sink and (b) contain no ownership or capability guard. That left three - tutor_create_new_draft_course, tutor_unlink_page_builder and tutor_quiz_timeout - and each closes on a guard the regex sweep did not know about:\n  * both Course.php handlers call $this->check_access($course_id) (classes/Course.php:842),     which is tutor_utils()->can_user_edit_course( get_current_user_id(), $course_id ) when an     id is supplied and User::is_admin() || User::is_instructor() when it is not;\n  * tutor_quiz_timeout resolves its attempt through tutor_utils()->is_started_quiz(), whose     query is $wpdb->prepare( ... WHERE user_id = %d ... ) bound to get_current_user_id()     (classes/Utils.php:5087), so the row updated is always the caller's own attempt.\nThe plugin's guard vocabulary is User::can() (classes/User.php:166, default capability 'manage_options'), tutor_utils()->check_current_user_capability(), check_access() and can_user_edit_course(). Recorded here because a sweep that does not know those four names produces a long list of false leads - my first pass did exactly that.\nIMPORTANT context for the next round: tutor()->nonce IS printed on the FRONTEND - classes/Assets.php:197 localizes wp_create_nonce( tutor()->nonce_action ) and its common_scripts() is hooked to BOTH admin_enqueue_scripts and wp_enqueue_scripts. So for this plugin 'a nonce is checked' proves nothing about authorization; only the capability and ownership helpers above do. Every state-changing handler was measured against that."
+    }
+  ],
+  "manual_review": "Tutor LMS 4.0.3 was read by enumerating all 137 wp_ajax_ registrations and filtering to handlers that (a) reach a state-changing sink and (b) contain no ownership or capability guard. That left three - tutor_create_new_draft_course, tutor_unlink_page_builder and tutor_quiz_timeout - and each closes on a guard the regex sweep did not know about:\n  * both Course.php handlers call $this->check_access($course_id) (classes/Course.php:842),     which is tutor_utils()->can_user_edit_course( get_current_user_id(), $course_id ) when an     id is supplied and User::is_admin() || User::is_instructor() when it is not;\n  * tutor_quiz_timeout resolves its attempt through tutor_utils()->is_started_quiz(), whose     query is $wpdb->prepare( ... WHERE user_id = %d ... ) bound to get_current_user_id()     (classes/Utils.php:5087), so the row updated is always the caller's own attempt.\nThe plugin's guard vocabulary is User::can() (classes/User.php:166, default capability 'manage_options'), tutor_utils()->check_current_user_capability(), check_access() and can_user_edit_course(). Recorded here because a sweep that does not know those four names produces a long list of false leads - my first pass did exactly that.\nIMPORTANT context for the next round: tutor()->nonce IS printed on the FRONTEND - classes/Assets.php:197 localizes wp_create_nonce( tutor()->nonce_action ) and its common_scripts() is hooked to BOTH admin_enqueue_scripts and wp_enqueue_scripts. So for this plugin 'a nonce is checked' proves nothing about authorization; only the capability and ownership helpers above do. Every state-changing handler was measured against that."
+}

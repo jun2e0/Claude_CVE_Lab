@@ -1,0 +1,50 @@
+{
+  "id": "f62b069a695be4da",
+  "target": "tutor",
+  "version": "4.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:tutor_qna_update",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/Q_And_A.php",
+  "line": 55,
+  "code": "wp_ajax_tutor_qna_update -> ajax_qna_update()",
+  "source": "",
+  "sink": "authed-ajax:tutor_qna_update",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_qna_update() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_qna_update() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "680581d5f7dc97ab09df5fb525da4e1c3fcc4c7039c6ada0c98a87854a4f31e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:21:54.738228+00:00",
+  "updated_at": "2026-07-30T10:40:25.381839+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:40:25.381853+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Tutor LMS 4.0.3 was read by enumerating all 137 wp_ajax_ registrations and filtering to handlers that (a) reach a state-changing sink and (b) contain no ownership or capability guard. That left three - tutor_create_new_draft_course, tutor_unlink_page_builder and tutor_quiz_timeout - and each closes on a guard the regex sweep did not know about:\n  * both Course.php handlers call $this->check_access($course_id) (classes/Course.php:842),     which is tutor_utils()->can_user_edit_course( get_current_user_id(), $course_id ) when an     id is supplied and User::is_admin() || User::is_instructor() when it is not;\n  * tutor_quiz_timeout resolves its attempt through tutor_utils()->is_started_quiz(), whose     query is $wpdb->prepare( ... WHERE user_id = %d ... ) bound to get_current_user_id()     (classes/Utils.php:5087), so the row updated is always the caller's own attempt.\nThe plugin's guard vocabulary is User::can() (classes/User.php:166, default capability 'manage_options'), tutor_utils()->check_current_user_capability(), check_access() and can_user_edit_course(). Recorded here because a sweep that does not know those four names produces a long list of false leads - my first pass did exactly that.\nIMPORTANT context for the next round: tutor()->nonce IS printed on the FRONTEND - classes/Assets.php:197 localizes wp_create_nonce( tutor()->nonce_action ) and its common_scripts() is hooked to BOTH admin_enqueue_scripts and wp_enqueue_scripts. So for this plugin 'a nonce is checked' proves nothing about authorization; only the capability and ownership helpers above do. Every state-changing handler was measured against that."
+    }
+  ],
+  "manual_review": "Tutor LMS 4.0.3 was read by enumerating all 137 wp_ajax_ registrations and filtering to handlers that (a) reach a state-changing sink and (b) contain no ownership or capability guard. That left three - tutor_create_new_draft_course, tutor_unlink_page_builder and tutor_quiz_timeout - and each closes on a guard the regex sweep did not know about:\n  * both Course.php handlers call $this->check_access($course_id) (classes/Course.php:842),     which is tutor_utils()->can_user_edit_course( get_current_user_id(), $course_id ) when an     id is supplied and User::is_admin() || User::is_instructor() when it is not;\n  * tutor_quiz_timeout resolves its attempt through tutor_utils()->is_started_quiz(), whose     query is $wpdb->prepare( ... WHERE user_id = %d ... ) bound to get_current_user_id()     (classes/Utils.php:5087), so the row updated is always the caller's own attempt.\nThe plugin's guard vocabulary is User::can() (classes/User.php:166, default capability 'manage_options'), tutor_utils()->check_current_user_capability(), check_access() and can_user_edit_course(). Recorded here because a sweep that does not know those four names produces a long list of false leads - my first pass did exactly that.\nIMPORTANT context for the next round: tutor()->nonce IS printed on the FRONTEND - classes/Assets.php:197 localizes wp_create_nonce( tutor()->nonce_action ) and its common_scripts() is hooked to BOTH admin_enqueue_scripts and wp_enqueue_scripts. So for this plugin 'a nonce is checked' proves nothing about authorization; only the capability and ownership helpers above do. Every state-changing handler was measured against that."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "2570744d3fc37754",
+  "target": "tutor",
+  "version": "4.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:tutor_save_billing_info",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ecommerce/BillingController.php",
+  "line": 71,
+  "code": "wp_ajax_tutor_save_billing_info -> save_billing_info()",
+  "source": "",
+  "sink": "authed-ajax:tutor_save_billing_info",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_billing_info() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_billing_info() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "680581d5f7dc97ab09df5fb525da4e1c3fcc4c7039c6ada0c98a87854a4f31e3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:21:54.838983+00:00",
+  "updated_at": "2026-07-30T10:39:50.348736+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:39:50.348751+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_billing_info verifies the nonce and then OVERWRITES any request-supplied id with $data['user_id'] = get_current_user_id() (ecommerce/BillingController.php:176), so it cannot write another customer's billing record. get_billing_info() takes $user_id = 0 and resolves it through tutor_utils()->get_user_id() (classes/Utils.php:2301), which returns get_current_user_id() for 0 - and WordPress invokes AJAX callbacks with no arguments, so the parameter is always 0. It also returns its value rather than echoing JSON, so hooking it as an AJAX action produces no output at all."
+    }
+  ],
+  "manual_review": "save_billing_info verifies the nonce and then OVERWRITES any request-supplied id with $data['user_id'] = get_current_user_id() (ecommerce/BillingController.php:176), so it cannot write another customer's billing record. get_billing_info() takes $user_id = 0 and resolves it through tutor_utils()->get_user_id() (classes/Utils.php:2301), which returns get_current_user_id() for 0 - and WordPress invokes AJAX callbacks with no arguments, so the parameter is always 0. It also returns its value rather than echoing JSON, so hooking it as an AJAX action produces no output at all."
+}
