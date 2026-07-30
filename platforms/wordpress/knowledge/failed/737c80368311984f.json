@@ -1,0 +1,60 @@
+{
+  "id": "737c80368311984f",
+  "target": "instant-images",
+  "version": "7.2.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_insert_attachment",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "api/download.php",
+  "line": 160,
+  "code": "$image_id = wp_insert_attachment( $attachment, $mirror['file'], $parent_id );",
+  "source": "",
+  "sink": "wp_insert_attachment",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_insert_attachment",
+  "diff": "--- a/api/download.php\n+++ b/api/download.php\n@@ -160 +160 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $image_id = wp_insert_attachment( $attachment, $mirror['file'], $parent_id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_insert_attachment"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d8f1b303f1868b294704d1782b463f53416e28401d4d37bdee13568e8a4a34b5",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T04:32:24.501668+00:00",
+  "updated_at": "2026-07-30T04:44:41.964007+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T04:44:41.964007+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: /download REST route requires current_user_can('upload_files') (author+); URL fetch uses wp_safe_remote_get (blocks internal IPs -> SSRF mitigated); wp_upload_bits enforces wp_check_filetype($name) so a disallowed extension (.php) is rejected for non-unfiltered_upload users -> no arbitrary-file-upload/RCE despite attacker-set extension."
+    }
+  ],
+  "manual_review": "engine1 manual: /download REST route requires current_user_can('upload_files') (author+); URL fetch uses wp_safe_remote_get (blocks internal IPs -> SSRF mitigated); wp_upload_bits enforces wp_check_filetype($name) so a disallowed extension (.php) is rejected for non-unfiltered_upload users -> no arbitrary-file-upload/RCE despite attacker-set extension."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `svg-support` v2.6.1
 
-- Generated: 2026-07-30 01:30:12Z
+- Generated: 2026-07-30 04:33:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `76e670b7bca1d317ae5b11d7ef4c269dbb4b54b0e1c5ce248f392f17d5af7e5b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
