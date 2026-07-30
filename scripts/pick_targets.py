@@ -55,7 +55,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
+    # stderr too: argparse errors and the '# ...' progress lines go there, and a cp949 console
+    # turns Korean into mojibake otherwise (CLAUDE.md platform notes).
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
 
@@ -338,8 +341,11 @@ def main() -> int:
     ap.add_argument("--count", type=int, default=20,
                     help="targets per round (default 20 = the engine-1 read buckets, "
                          "tier1 8 + tier2 12; tier 3 was retired 2026-07-30)")
-    ap.add_argument("--min", type=int, default=1000, help="min active installs")
-    ap.add_argument("--max", type=int, default=60000, help="max active installs")
+    # NO DEFAULTS ON PURPOSE (user directive 2026-07-30): the install band is the user's call.
+    # A default here is how a round silently gets targets nobody asked for, so the tool refuses
+    # to run without both bounds - see the check right after parse_args().
+    ap.add_argument("--min", type=int, default=None, help="min active installs (REQUIRED - ask the user)")
+    ap.add_argument("--max", type=int, default=None, help="max active installs (REQUIRED - ask the user)")
     ap.add_argument("--all", action="store_true",
                     help="draw from the whole directory (browse) instead of high-risk categories")
     ap.add_argument("--browse", default="updated",
@@ -371,6 +377,19 @@ def main() -> int:
                          "because the band was already swept, it tops up with band members whose "
                          "UPSTREAM code changed since we last looked, and says so.")
     args = ap.parse_args()
+
+    # The band is the user's decision, never mine. Standing instruction 2026-07-30:
+    #   "if the session just says 'diagnose', do NOT pick targets yourself - ask for the
+    #    install range first."
+    if args.min is None or args.max is None:
+        ap.error(
+            "install band missing. The band is the USER's call - do not guess it and do not "
+            "start a round without it.\n"
+            "  If the request was just '진단해줘' with no range: ASK FIRST, e.g.\n"
+            "    \"진단할 활성 설치수 범위를 알려주세요 (예: 5000~50000).\"\n"
+            "  Then pass it: --min <low> --max <high>   (add --auto for the standard intake)")
+    if args.min > args.max:
+        ap.error(f"--min {args.min} is above --max {args.max}")
 
     if args.auto:
         args.all = True
