@@ -1,0 +1,61 @@
+{
+  "id": "28ad0cccf83e619f",
+  "target": "small-package-quotes-fedex-edition",
+  "version": "4.3.25",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "warehouse-dropship/wild/includes/wild-delivery-save.php",
+  "line": 449,
+  "code": "$wpdb->query(\"UPDATE `\" . $wpdb->prefix . \"postmeta` SET `meta_value` = '' WHERE `meta_key` IN('_enable_dropship','_dropship_location') AND `post_id` IN ($post_id)\");",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->query with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query",
+  "diff": "--- a/warehouse-dropship/wild/includes/wild-delivery-save.php\n+++ b/warehouse-dropship/wild/includes/wild-delivery-save.php\n@@ -449 +449 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n $wpdb->query(\"UPDATE `\" . $wpdb->prefix . \"postmeta` SET `meta_value` = '' WHERE `meta_key` IN('_enable_dropship','_dropship_location') AND `post_id` IN ($post_id)\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1c80294eefd022733ff34228f2b82d4f401d3c10851bbe05dd38f8de6364873c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:02:39.188017+00:00",
+  "updated_at": "2026-07-30T00:30:20.953256+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T00:30:20.953256+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: the ONE unauth vuln (save_warehouse_ajax, nopriv line 28) is CONFIRMED separately (id bd75b1ad979696a3). Everything else here is FP: (a) warehouse-dropship/save_warehouse.php is DEAD CODE (never require'd) so its raw-SQLi/nopriv handlers never register; (b) the live edit/delete/save_dropship/bulk handlers in wild-delivery-save.php all start with current_user_can()+wp_verify_nonce(); (c) save_warehouse_ajax SELECT is not injectable (esc_attr()+regex reject on city/state/zip/country); (d) line 29 is the authenticated-alias registration of the same confirmed handler (recorded under line 28), not a separate bug."
+    }
+  ],
+  "manual_review": "engine1 manual: the ONE unauth vuln (save_warehouse_ajax, nopriv line 28) is CONFIRMED separately (id bd75b1ad979696a3). Everything else here is FP: (a) warehouse-dropship/save_warehouse.php is DEAD CODE (never require'd) so its raw-SQLi/nopriv handlers never register; (b) the live edit/delete/save_dropship/bulk handlers in wild-delivery-save.php all start with current_user_can()+wp_verify_nonce(); (c) save_warehouse_ajax SELECT is not injectable (esc_attr()+regex reject on city/state/zip/country); (d) line 29 is the authenticated-alias registration of the same confirmed handler (recorded under line 28), not a separate bug."
+}

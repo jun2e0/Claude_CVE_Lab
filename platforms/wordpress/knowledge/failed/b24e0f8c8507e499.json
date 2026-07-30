@@ -1,0 +1,61 @@
+{
+  "id": "b24e0f8c8507e499",
+  "target": "obituary-assistant-by-funeral-home-website-solutions",
+  "version": "8.2.06",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/partials/fhw-solutions-obituaries-public-display.php",
+  "line": 321,
+  "code": "<a id=\"obituary-share-icon-twitter\" role=\"button\" class=\"obituary-share-icon twitter oa-share-popup\" data-href=\"https://twitter.com/intent/tweet?text=<?php echo htmlspecialchars(str_replace('|',' ', $jsonString['OBITUARIES']['FUNERAL_HOME_NAME']) . ' - ' . $jsonString['OBITUARIES']['FIRST_NAME'] . ' ' . $jsonString['OBITUARIES']['LAST_NAME']) . \"'s \" . $jsonString['CLIENT_ELEMENTS']['OBITUARY_SINGULAR'] . ' Page ' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] . '&related=';?>\" data-share-type=\"twitter\" data-obit-id=\"<?php echo $jsonString['OBITUARIES']['ID'];?>\" data-obit-url=\"<?php echo $jsonString['OBITUARIES']['OBIT_URL_REWRITE'];?>\" title=\"Tweet this <?php echo $jsonString['CLIENT_ELEMENTS']['OBITUARY_SINGULAR'];?>\">",
+  "source": "$_SERVER['HTTP_",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/public/partials/fhw-solutions-obituaries-public-display.php\n+++ b/public/partials/fhw-solutions-obituaries-public-display.php\n@@ -321 +321 @@\n+                    // FIX: esc_html( $jsonString['OBITUARIES'] )   /* or esc_attr / wp_kses_post depending on context */\n                     <a id=\"obituary-share-icon-twitter\" role=\"button\" class=\"obituary-share-icon twitter oa-share-popup\" data-href=\"https://twitter.com/intent/tweet?text=<?php echo htmlspecialchars(str_replace('|',' ', $jsonString['OBITUARIES']['FUNERAL_HOME_NAME']) . ' - ' . $jsonString['OBITUARIES']['FIRST_NAME'] . ' ' . $jsonString['OBITUARIES']['LAST_NAME']) . \"'s \" . $jsonString['CLIENT_ELEMENTS']['OBITUARY_SINGULAR'] . ' Page ' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] . '&related=';?>\" data-share-type=\"twitter\" data-obit-id=\"<?php echo $jsonString['OBITUARIES']['ID'];?>\" data-obit-url=\"<?php echo $jsonString['OBITUARIES']['OBIT_URL_REWRITE'];?>\" title=\"Tweet this <?php echo $jsonString['CLIENT_ELEMENTS']['OBITUARY_SINGULAR'];?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "87425d37f6da50f6a5e8cebbafd32c636f2f91206b407a3f0c8fdc46452c0f5c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:05:41.880065+00:00",
+  "updated_at": "2026-07-30T00:30:36.162961+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T00:30:36.162961+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: public-display echoes come from the vendor obituary API JSON (not attacker-controlled) or REQUEST_URI reflected into an attribute (browser encodes quotes -> not practically exploitable reflected XSS); LFI in obituaries.php is behind check_ajax_referer nonce."
+    }
+  ],
+  "manual_review": "engine1 manual: public-display echoes come from the vendor obituary API JSON (not attacker-controlled) or REQUEST_URI reflected into an attribute (browser encodes quotes -> not practically exploitable reflected XSS); LFI in obituaries.php is behind check_ajax_referer nonce."
+}

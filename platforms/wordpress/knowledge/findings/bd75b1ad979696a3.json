@@ -4,9 +4,9 @@
   "version": "4.3.25",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:en_fedex_small_wd_save_warehouse",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "warehouse-dropship/wild/includes/wild-delivery-save.php",
   "line": 28,
@@ -25,9 +25,32 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler save_warehouse_ajax() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "cwe": "CWE-862",
+      "cvss_floor": "5.3",
+      "cvss_ceiling": "7.5",
+      "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "evidence": "Unauthenticated POST to /wp-admin/admin-ajax.php action=en_fedex_small_wd_save_warehouse (no cookies, no nonce) -> inserted wp_warehouse row (insert_qry=1,id=1); second unauth request with origin_id=1 overwrote the store's shipping origin (update_qry=1, city PWNEDWH->HIJACKED, zip 90001->10001). save_warehouse_ajax lacks the current_user_can()+nonce check its sibling handlers (edit/delete/save_dropship) all have.",
+      "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+      "escalation_attempted": "escalation/chain: (1) re-read handler for bigger bug -> unauth SQLi blocked by esc_attr()+regex reject on city/state/zip/country; stored-XSS blocked because ALL string fields are esc_attr() encoded before storage. (2) primitive traced to read/impact: warehouse origin feeds FedEx rate calc at checkout for ALL customers (integrity on commerce pricing); unbounded insert -> table bloat (A:L); sibling delete/bulk_delete ARE cap+nonce guarded so attacker can create/overwrite but not delete (asymmetric tamper). (3) chain to SQLi / stored-XSS / arbitrary option write / privesc ALL FAIL: handler only writes esc_attr'd values into the isolated wp_warehouse table, no option/user/meta write. Conclusion: impact did NOT escalate beyond unauthenticated shipping-config tampering. Floor 5.3 Medium; up to 7.5 High if integrity on all-orders shipping pricing is weighed I:H.",
+      "chain": "no further escalation possible - attempts documented (SQLi/XSS/option/privesc all blocked by esc_attr + table isolation)"
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "cwe": "CWE-862",
+    "cvss_floor": "5.3",
+    "cvss_ceiling": "7.5",
+    "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+    "evidence": "Unauthenticated POST to /wp-admin/admin-ajax.php action=en_fedex_small_wd_save_warehouse (no cookies, no nonce) -> inserted wp_warehouse row (insert_qry=1,id=1); second unauth request with origin_id=1 overwrote the store's shipping origin (update_qry=1, city PWNEDWH->HIJACKED, zip 90001->10001). save_warehouse_ajax lacks the current_user_can()+nonce check its sibling handlers (edit/delete/save_dropship) all have.",
+    "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+    "escalation_attempted": "escalation/chain: (1) re-read handler for bigger bug -> unauth SQLi blocked by esc_attr()+regex reject on city/state/zip/country; stored-XSS blocked because ALL string fields are esc_attr() encoded before storage. (2) primitive traced to read/impact: warehouse origin feeds FedEx rate calc at checkout for ALL customers (integrity on commerce pricing); unbounded insert -> table bloat (A:L); sibling delete/bulk_delete ARE cap+nonce guarded so attacker can create/overwrite but not delete (asymmetric tamper). (3) chain to SQLi / stored-XSS / arbitrary option write / privesc ALL FAIL: handler only writes esc_attr'd values into the isolated wp_warehouse table, no option/user/meta write. Conclusion: impact did NOT escalate beyond unauthenticated shipping-config tampering. Floor 5.3 Medium; up to 7.5 High if integrity on all-orders shipping pricing is weighed I:H.",
+    "chain": "no further escalation possible - attempts documented (SQLi/XSS/option/privesc all blocked by esc_attr + table isolation)"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -36,7 +59,32 @@
   "plugin_sha256": "1c80294eefd022733ff34228f2b82d4f401d3c10851bbe05dd38f8de6364873c",
   "os": "Windows 10",
   "first_seen": "2026-07-30T00:02:39.625025+00:00",
-  "updated_at": "2026-07-30T00:02:39.625025+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-07-30T00:20:36.501418+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T00:20:15.110514+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated POST to /wp-admin/admin-ajax.php action=en_fedex_small_wd_save_warehouse (no cookies, no nonce) -> inserted wp_warehouse row (insert_qry=1,id=1); second unauth request with origin_id=1 overwrote the store's shipping origin (update_qry=1, city PWNEDWH->HIJACKED, zip 90001->10001). save_warehouse_ajax lacks the current_user_can()+nonce check its sibling handlers (edit/delete/save_dropship) all have."
+    },
+    {
+      "at": "2026-07-30T00:20:36.501418+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'small-package-quotes-fedex-edition' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T00:20:36.501418+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'small-package-quotes-fedex-edition' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
 }

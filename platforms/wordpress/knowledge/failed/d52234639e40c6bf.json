@@ -1,0 +1,60 @@
+{
+  "id": "d52234639e40c6bf",
+  "target": "likebtn-like-button",
+  "version": "2.6.60",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "likebtn_like_button.php",
+  "line": 3203,
+  "code": "$statistics = $wpdb->get_results($query_prepared);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/likebtn_like_button.php\n+++ b/likebtn_like_button.php\n@@ -3203 +3203 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $statistics )   /* never interpolate raw */\n $statistics = $wpdb->get_results($query_prepared);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3571f34f39c8ac5a096805bee8b1d3d03ada5c160ec951bf247831dc1efae1b1",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:01:53.849634+00:00",
+  "updated_at": "2026-07-30T00:30:14.812574+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T00:30:14.812574+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: unauth likebtn_force_plan_sync only does update_option('likebtn_last_plan_sync_time',0) (dev-documented external trigger, no impact); XSS lines are admin settings echoes; SQLi 3203 is in the admin reports/statistics path (authenticated admin)."
+    }
+  ],
+  "manual_review": "engine1 manual: unauth likebtn_force_plan_sync only does update_option('likebtn_last_plan_sync_time',0) (dev-documented external trigger, no impact); XSS lines are admin settings echoes; SQLi 3203 is in the admin reports/statistics path (authenticated admin)."
+}
