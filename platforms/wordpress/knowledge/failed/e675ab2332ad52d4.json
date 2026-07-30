@@ -1,0 +1,60 @@
+{
+  "id": "e675ab2332ad52d4",
+  "target": "webappick-product-feed-for-woocommerce",
+  "version": "6.6.44",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "woo-feed.php",
+  "line": 457,
+  "code": "$feedOldInfo = maybe_unserialize( get_option( 'wf_feed_' . $feedName ) );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/woo-feed.php\n+++ b/woo-feed.php\n@@ -457 +457 @@\n+// FIX: json_decode($feedOldInfo) OR unserialize($feedOldInfo, ['allowed_classes' => false])\n $feedOldInfo = maybe_unserialize( get_option( 'wf_feed_' . $feedName ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4300228baf3f8ae18f1b2a61a342be09c07dc8997d57f265aaddcb12d67d3840",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:23:04.675538+00:00",
+  "updated_at": "2026-07-30T09:46:37.405976+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:46:37.405989+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "maybe_unserialize() over the plugin's OWN option (wf_config<feed> / wf_feed_<feed>, written by the plugin's admin screens) or over a WooCommerce meta value. No attacker-supplied serialized string reaches unserialize(). Reachable only with manage_woocommerce (PR:H). Entry points enumerated for this release: every wp_ajax_ handler (save_feed_file, make_batch_feed, make_per_batch_feed, update_feed_status, get_ssh2_status, clear_cache_data) opens with check_ajax_referer('wpf_feed_nonce') followed by ! current_user_can('manage_woocommerce') -> 403; both admin_post_ handlers (wf_download_feed, wf_download_feed_log, V5/Common/DownloadFiles.php:18-21) do the same with their own nonces; and the REST controllers use RestController::get_item_permissions_check (V5/API/RestController.php:109), which requires is_user_logged_in() AND (manage_woocommerce OR manage_options). The only wp_ajax_nopriv_ registrations in the tree are COMMENTED OUT (includes/Tracker/Facebook/Pixel.php:37, includes/Tracker/Google/Remarketing.php:45). Shop Manager / Administrator is PR:H, which Wordfence excludes outright and Patchstack's form cannot even accept."
+    }
+  ],
+  "manual_review": "maybe_unserialize() over the plugin's OWN option (wf_config<feed> / wf_feed_<feed>, written by the plugin's admin screens) or over a WooCommerce meta value. No attacker-supplied serialized string reaches unserialize(). Reachable only with manage_woocommerce (PR:H). Entry points enumerated for this release: every wp_ajax_ handler (save_feed_file, make_batch_feed, make_per_batch_feed, update_feed_status, get_ssh2_status, clear_cache_data) opens with check_ajax_referer('wpf_feed_nonce') followed by ! current_user_can('manage_woocommerce') -> 403; both admin_post_ handlers (wf_download_feed, wf_download_feed_log, V5/Common/DownloadFiles.php:18-21) do the same with their own nonces; and the REST controllers use RestController::get_item_permissions_check (V5/API/RestController.php:109), which requires is_user_logged_in() AND (manage_woocommerce OR manage_options). The only wp_ajax_nopriv_ registrations in the tree are COMMENTED OUT (includes/Tracker/Facebook/Pixel.php:37, includes/Tracker/Google/Remarketing.php:45). Shop Manager / Administrator is PR:H, which Wordfence excludes outright and Patchstack's form cannot even accept."
+}

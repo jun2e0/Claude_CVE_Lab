@@ -1,0 +1,60 @@
+{
+  "id": "6047af359186ed82",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-google-map-plugin.php",
+  "line": 1345,
+  "code": "update_option( 'wpgmp_settings', $extra_field_val );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/wp-google-map-plugin.php\n+++ b/wp-google-map-plugin.php\n@@ -1345 +1345 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'wpgmp_settings', $extra_field_val );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "246e51acafa83767eae89586ab2164579f294a86c0e554b9041d503d9965cbcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:21:06.584931+00:00",
+  "updated_at": "2026-07-30T09:53:23.440820+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:53:23.440835+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-google-map-plugin.php:1345 is WPGMP_Google_Maps_Lite::wpgmp_set_extrafields(), which aggregates existing location_extrafields values already in the database into wpgmp_settings['wpgmp_extrafield_val'] and only runs when that key is absent. No request data enters it; it is called from the activation routine."
+    }
+  ],
+  "manual_review": "wp-google-map-plugin.php:1345 is WPGMP_Google_Maps_Lite::wpgmp_set_extrafields(), which aggregates existing location_extrafields values already in the database into wpgmp_settings['wpgmp_extrafield_val'] and only runs when that key is absent. No request data enters it; it is called from the activation routine."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "6a69d630841eef7a",
+  "target": "buddypress",
+  "version": "14.5.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bp-notifications/classes/class-bp-notifications-notification.php",
+  "line": 1060,
+  "code": "return $wpdb->query( \"DELETE FROM {$bp->notifications->table_name} WHERE {$conditions}\" );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $items)]: taint reaches wpdb->query",
+  "diff": "--- a/bp-notifications/classes/class-bp-notifications-notification.php\n+++ b/bp-notifications/classes/class-bp-notifications-notification.php\n@@ -1060 +1060 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->query( \"DELETE FROM {$bp->notifications->table_name} WHERE {$conditions}\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $items)]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "36c0cd4bb1fc36b35f04453e4ff1d4ccd3c85371789895ff37057108bfd5cca3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:26:54.116063+00:00",
+  "updated_at": "2026-07-30T09:43:05.758221+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:43:05.758238+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BuddyPress's standard query assembly, not injection. Every fragment is escaped before it is concatenated: ID lists go through implode(',', wp_parse_id_list(...)) and string values through $wpdb->prepare('%s', $v) in get_where_sql(), and the delete path passes a $where_clauses['format'] array of %d/%s to $wpdb->delete(). Checked the builder rather than assuming it, because the concatenated-SQL shape is exactly where a real one would hide."
+    }
+  ],
+  "manual_review": "BuddyPress's standard query assembly, not injection. Every fragment is escaped before it is concatenated: ID lists go through implode(',', wp_parse_id_list(...)) and string values through $wpdb->prepare('%s', $v) in get_where_sql(), and the delete path passes a $where_clauses['format'] array of %d/%s to $wpdb->delete(). Checked the builder rather than assuming it, because the concatenated-SQL shape is exactly where a real one would hide."
+}

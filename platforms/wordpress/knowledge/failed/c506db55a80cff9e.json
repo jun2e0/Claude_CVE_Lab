@@ -1,0 +1,60 @@
+{
+  "id": "c506db55a80cff9e",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.6",
+  "vuln_class": "file_delete",
+  "finding": "FILE_DELETE via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/location/model.location.php",
+  "line": 131,
+  "code": "unlink( $current_csv['file'] );",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_DELETE candidate via dataflow [second-order stored->read]: taint reaches unlink",
+  "diff": "--- a/modules/location/model.location.php\n+++ b/modules/location/model.location.php\n@@ -131 +131 @@\n+// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check\n unlink( $current_csv['file'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_DELETE candidate via dataflow [second-order stored->read]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "246e51acafa83767eae89586ab2164579f294a86c0e554b9041d503d9965cbcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:21:06.379726+00:00",
+  "updated_at": "2026-07-30T09:53:07.463795+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:53:07.463812+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "modules/location/model.location.php - the CSV import/cancel flow (wpgmp_current_csv option, the unlink() of the uploaded temp file, and the option writes around it). Reachable only through the plugin's admin screens, which add_menu_page() gates on manage_options. It is NOT reachable through the wpgmp_ajax_call gadget that produced this round's confirmed LFI: Flippercode_Core_Controller::do_action() dispatches $_POST['operation'] onto the model object, but wpgmp_ajax_call has already consumed that same parameter to select wpgmp_processor. Measured, not assumed - operation=delete returns HTTP 500 rather than performing a delete."
+    }
+  ],
+  "manual_review": "modules/location/model.location.php - the CSV import/cancel flow (wpgmp_current_csv option, the unlink() of the uploaded temp file, and the option writes around it). Reachable only through the plugin's admin screens, which add_menu_page() gates on manage_options. It is NOT reachable through the wpgmp_ajax_call gadget that produced this round's confirmed LFI: Flippercode_Core_Controller::do_action() dispatches $_POST['operation'] onto the model object, but wpgmp_ajax_call has already consumed that same parameter to select wpgmp_processor. Measured, not assumed - operation=delete returns HTTP 500 rather than performing a delete."
+}

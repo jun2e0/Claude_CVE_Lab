@@ -1,0 +1,60 @@
+{
+  "id": "ad4d6199c73c4d09",
+  "target": "webappick-product-feed-for-woocommerce",
+  "version": "6.6.44",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "V5/Common/DownloadFiles.php",
+  "line": 86,
+  "code": "$fileData     = fopen( $config->get_feed_path(), 'rb' );",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/V5/Common/DownloadFiles.php\n+++ b/V5/Common/DownloadFiles.php\n@@ -86 +86 @@\n+// FIX: use an allowlist; validate_file($fileData) and restrict to a known base dir\n $fileData     = fopen( $config->get_feed_path(), 'rb' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4300228baf3f8ae18f1b2a61a342be09c07dc8997d57f265aaddcb12d67d3840",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:23:04.545331+00:00",
+  "updated_at": "2026-07-30T09:46:43.089729+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:46:43.089743+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "V5/Common/DownloadFiles.php - download_log() and download_feed() each begin with ! current_user_can('manage_woocommerce') -> wp_die(403) and then verify their own nonce ('wpf-log-download' / 'wpf-download-feed'). They are hooked to admin_post_wf_download_feed_log and admin_post_wf_download_feed, with NO admin_post_nopriv_ twin, so a logged-out request never reaches them."
+    }
+  ],
+  "manual_review": "V5/Common/DownloadFiles.php - download_log() and download_feed() each begin with ! current_user_can('manage_woocommerce') -> wp_die(403) and then verify their own nonce ('wpf-log-download' / 'wpf-download-feed'). They are hooked to admin_post_wf_download_feed_log and admin_post_wf_download_feed, with NO admin_post_nopriv_ twin, so a logged-out request never reaches them."
+}

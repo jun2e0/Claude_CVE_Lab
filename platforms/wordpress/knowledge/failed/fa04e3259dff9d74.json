@@ -1,0 +1,60 @@
+{
+  "id": "fa04e3259dff9d74",
+  "target": "customer-reviews-woocommerce",
+  "version": "5.115.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/reviews/class-cr-reviews-media-download.php",
+  "line": 111,
+  "code": "$downloadURL = maybe_unserialize( $mediaFile->meta_value );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/reviews/class-cr-reviews-media-download.php\n+++ b/includes/reviews/class-cr-reviews-media-download.php\n@@ -111 +111 @@\n+// FIX: json_decode($downloadURL) OR unserialize($downloadURL, ['allowed_classes' => false])\n $downloadURL = maybe_unserialize( $mediaFile->meta_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8c366f0c10573ef394d515196f694488e28f5891cd8da782c944dfcb6b156e8d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:32:25.646324+00:00",
+  "updated_at": "2026-07-30T09:38:55.160299+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:38:55.160356+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_nopriv_cr_auto_download_media_frontend IS unauthenticated and does reach maybe_unserialize($mediaFile->meta_value) and then download_url() + media_handle_sideload() - so the shape is right and it was traced to the end. It closes because the attacker cannot put anything into that meta.\nThe only writer of ivole_review_image / ivole_review_video is CR_Endpoint::create_review (includes/reviews/class-cr-endpoint.php:340), reached through the REST route ivole/v1/review, whose permission_callback (:646) requires $body2->key === $order->get_meta('ivole_secret_key') - a per-order secret, compared with ===, and guarded by ! empty($saved_key) so a missing key cannot match. Without that secret no URL enters the meta, so there is no attacker-controlled SSRF target and no attacker-supplied serialized string.\nWhat an unauthenticated caller CAN do is force the site to sideload media the vendor cloud already holds for a given reviewID - the plugin's own intended action, rate-limited by the cr_download_media_frontend transient to once per 5 minutes. That is missing authorization without a consequential C/I/A impact, i.e. below every venue's bar; recorded rather than inflated."
+    }
+  ],
+  "manual_review": "wp_ajax_nopriv_cr_auto_download_media_frontend IS unauthenticated and does reach maybe_unserialize($mediaFile->meta_value) and then download_url() + media_handle_sideload() - so the shape is right and it was traced to the end. It closes because the attacker cannot put anything into that meta.\nThe only writer of ivole_review_image / ivole_review_video is CR_Endpoint::create_review (includes/reviews/class-cr-endpoint.php:340), reached through the REST route ivole/v1/review, whose permission_callback (:646) requires $body2->key === $order->get_meta('ivole_secret_key') - a per-order secret, compared with ===, and guarded by ! empty($saved_key) so a missing key cannot match. Without that secret no URL enters the meta, so there is no attacker-controlled SSRF target and no attacker-supplied serialized string.\nWhat an unauthenticated caller CAN do is force the site to sideload media the vendor cloud already holds for a given reviewID - the plugin's own intended action, rate-limited by the cr_download_media_frontend transient to once per 5 minutes. That is missing authorization without a consequential C/I/A impact, i.e. below every venue's bar; recorded rather than inflated."
+}

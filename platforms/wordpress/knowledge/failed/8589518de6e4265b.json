@@ -1,0 +1,65 @@
+{
+  "id": "8589518de6e4265b",
+  "target": "webappick-product-feed-for-woocommerce",
+  "version": "6.6.44",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/helper.php",
+  "line": 3241,
+  "code": "if ( update_option( $mappingOption, serialize( woo_feed_array_sanitize( $_POST ) ), false ) ) { // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/helper.php\n+++ b/includes/helper.php\n@@ -3241 +3241 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tif ( update_option( $mappingOption, serialize( woo_feed_array_sanitize( $_POST ) ), false ) ) { // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4300228baf3f8ae18f1b2a61a342be09c07dc8997d57f265aaddcb12d67d3840",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:23:05.060042+00:00",
+  "updated_at": "2026-07-30T09:46:49.634156+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:46:49.634170+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reachable only with manage_woocommerce (PR:H). Entry points enumerated for this release: every wp_ajax_ handler (save_feed_file, make_batch_feed, make_per_batch_feed, update_feed_status, get_ssh2_status, clear_cache_data) opens with check_ajax_referer('wpf_feed_nonce') followed by ! current_user_can('manage_woocommerce') -> 403; both admin_post_ handlers (wf_download_feed, wf_download_feed_log, V5/Common/DownloadFiles.php:18-21) do the same with their own nonces; and the REST controllers use RestController::get_item_permissions_check (V5/API/RestController.php:109), which requires is_user_logged_in() AND (manage_woocommerce OR manage_options). The only wp_ajax_nopriv_ registrations in the tree are COMMENTED OUT (includes/Tracker/Facebook/Pixel.php:37, includes/Tracker/Google/Remarketing.php:45). Shop Manager / Administrator is PR:H, which Wordfence excludes outright and Patchstack's form cannot even accept."
+    }
+  ],
+  "manual_review": "Reachable only with manage_woocommerce (PR:H). Entry points enumerated for this release: every wp_ajax_ handler (save_feed_file, make_batch_feed, make_per_batch_feed, update_feed_status, get_ssh2_status, clear_cache_data) opens with check_ajax_referer('wpf_feed_nonce') followed by ! current_user_can('manage_woocommerce') -> 403; both admin_post_ handlers (wf_download_feed, wf_download_feed_log, V5/Common/DownloadFiles.php:18-21) do the same with their own nonces; and the REST controllers use RestController::get_item_permissions_check (V5/API/RestController.php:109), which requires is_user_logged_in() AND (manage_woocommerce OR manage_options). The only wp_ajax_nopriv_ registrations in the tree are COMMENTED OUT (includes/Tracker/Facebook/Pixel.php:37, includes/Tracker/Google/Remarketing.php:45). Shop Manager / Administrator is PR:H, which Wordfence excludes outright and Patchstack's form cannot even accept."
+}

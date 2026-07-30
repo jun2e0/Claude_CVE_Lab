@@ -1,0 +1,60 @@
+{
+  "id": "f4ee34b7f8da0e1a",
+  "target": "buddypress",
+  "version": "14.5.2",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "bp-core/classes/class-bp-invitation.php",
+  "line": 354,
+  "code": "return $wpdb->delete( BP_Invitation_Manager::get_table_name(), $where, $where_format );",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [interprocedural (param $where)]: taint reaches wpdb_delete",
+  "diff": "--- a/bp-core/classes/class-bp-invitation.php\n+++ b/bp-core/classes/class-bp-invitation.php\n@@ -354 +354 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n return $wpdb->delete( BP_Invitation_Manager::get_table_name(), $where, $where_format );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [interprocedural (param $where)]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": null,
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "36c0cd4bb1fc36b35f04453e4ff1d4ccd3c85371789895ff37057108bfd5cca3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:26:53.892751+00:00",
+  "updated_at": "2026-07-30T09:43:09.783740+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:43:09.783755+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$wpdb->delete( table, $where, $where_format ) inside a protected/internal static helper (BP_Invitation::_delete, BP_Optout::delete, BP_Notifications_Notification::delete). The $where array and its typed $where_format are assembled by the calling API, not taken from a request, and $wpdb->delete() prepares the values itself."
+    }
+  ],
+  "manual_review": "$wpdb->delete( table, $where, $where_format ) inside a protected/internal static helper (BP_Invitation::_delete, BP_Optout::delete, BP_Notifications_Notification::delete). The $where array and its typed $where_format are assembled by the calling API, not taken from a request, and $wpdb->delete() prepares the values itself."
+}

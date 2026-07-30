@@ -1,0 +1,52 @@
+{
+  "id": "f80144176d153782",
+  "target": "email-subscribers",
+  "version": "5.9.32",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ig_es_convert_to_mjml",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lite/includes/classes/class-es-gutenberg-editor.php",
+  "line": 69,
+  "code": "ig_es_convert_to_mjml -> ig_es_convert_to_mjml_ajax()",
+  "source": "",
+  "sink": "unauth-ajax:ig_es_convert_to_mjml",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ig_es_convert_to_mjml_ajax() reads/renders post content or meta (via a helper it calls), writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ig_es_convert_to_mjml_ajax() reads/renders post content or meta (via a helper it calls), writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "83d7568922da04319f489eaa60fc0186e790d4eccbd6bc1857fcf8d596e12740",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:36:43.289880+00:00",
+  "updated_at": "2026-07-30T09:49:55.649132+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:49:55.649149+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_nopriv_ig_es_convert_to_mjml really is registered (class-es-gutenberg-editor.php:69), so the unauthenticated shape is there - but the handler first requires wp_verify_nonce($_POST['_wpnonce'], 'ig_es_convert_to_mjml_nonce'), and that nonce is minted in exactly one place (lite/admin/class-email-subscribers-admin.php:2266) localized onto the 'gutenberg-editor' script, which is enqueued only on the campaign block-editor admin screen. The handler itself then runs wp_kses_post() over the content and does pure string assembly into an <mjml> document - no file, no XML parser, no outbound request - so even if the nonce leaked the impact would be echoing back sanitised markup. Worth noting as latent hardening debt (the nopriv registration serves no purpose), not as a vulnerability."
+    }
+  ],
+  "manual_review": "wp_ajax_nopriv_ig_es_convert_to_mjml really is registered (class-es-gutenberg-editor.php:69), so the unauthenticated shape is there - but the handler first requires wp_verify_nonce($_POST['_wpnonce'], 'ig_es_convert_to_mjml_nonce'), and that nonce is minted in exactly one place (lite/admin/class-email-subscribers-admin.php:2266) localized onto the 'gutenberg-editor' script, which is enqueued only on the campaign block-editor admin screen. The handler itself then runs wp_kses_post() over the content and does pure string assembly into an <mjml> document - no file, no XML parser, no outbound request - so even if the nonce leaked the impact would be echoing back sanitised markup. Worth noting as latent hardening debt (the nopriv registration serves no purpose), not as a vulnerability."
+}

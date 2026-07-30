@@ -1,0 +1,61 @@
+{
+  "id": "b1df89d5209a5de7",
+  "target": "buddypress",
+  "version": "14.5.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bp-xprofile/classes/class-bp-xprofile-field.php",
+  "line": 1229,
+  "code": "$message = sprintf( esc_html__( '%s require at least one option.', 'buddypress' ), $field_type->name );",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/bp-xprofile/classes/class-bp-xprofile-field.php\n+++ b/bp-xprofile/classes/class-bp-xprofile-field.php\n@@ -1229 +1229 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($message) and restrict to a known base dir\n \t\t\t\t$message = sprintf( esc_html__( '%s require at least one option.', 'buddypress' ), $field_type->name );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "36c0cd4bb1fc36b35f04453e4ff1d4ccd3c85371789895ff37057108bfd5cca3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:26:53.654391+00:00",
+  "updated_at": "2026-07-30T09:43:00.079622+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:43:00.079638+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not file inclusion. The rule matched the English word 'require' inside a TRANSLATION STRING: esc_html__( '%s require at least one option.', 'buddypress' ). The surrounding code counts field options and returns false; there is no include/require statement."
+    }
+  ],
+  "manual_review": "Not file inclusion. The rule matched the English word 'require' inside a TRANSLATION STRING: esc_html__( '%s require at least one option.', 'buddypress' ). The surrounding code counts field options and returns false; there is no include/require statement."
+}
