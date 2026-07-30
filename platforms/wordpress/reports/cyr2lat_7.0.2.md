@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cyr2lat` v7.0.2
 
-- Generated: 2026-07-29 03:22:31Z
+- Generated: 2026-07-30 05:22:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7caeff0fb81c51c19552f0f6b01dfff9d6947aa4fed8d3e4d422bbee4bdb85de`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

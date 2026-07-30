@@ -1,0 +1,52 @@
+{
+  "id": "dca82608dcdb1934",
+  "target": "woocommerce-multilingual",
+  "version": "5.5.7",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "compatibility/WcTabManager/class-wcml-tab-manager.php",
+  "line": 132,
+  "code": "$orig_prod_tabs = maybe_unserialize( get_post_meta( $original_product_id, '_product_tabs', true ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize",
+  "diff": "--- a/compatibility/WcTabManager/class-wcml-tab-manager.php\n+++ b/compatibility/WcTabManager/class-wcml-tab-manager.php\n@@ -132 +132 @@\n+// FIX: json_decode($orig_prod_tabs) OR unserialize($orig_prod_tabs, ['allowed_classes' => false])\n $orig_prod_tabs = maybe_unserialize( get_post_meta( $original_product_id, '_product_tabs', true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cea918c90dbdbbff6f765b1ccaaac6b03b4cb8852a9be763794b0a5578e1bee6",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T05:23:14.945913+00:00",
+  "updated_at": "2026-07-30T05:23:14.945913+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `host-webfonts-local` v6.3.8
 
-- Generated: 2026-07-29 06:59:51Z
+- Generated: 2026-07-30 05:15:28Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a7341c86deed1964e2c895eae3597357681ba3981d17b534e8c438cf9caa98bf`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
