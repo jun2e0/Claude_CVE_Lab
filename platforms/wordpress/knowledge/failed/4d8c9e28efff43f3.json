@@ -1,0 +1,67 @@
+{
+  "id": "4d8c9e28efff43f3",
+  "target": "bdthemes-prime-slider-lite",
+  "version": "4.4.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/admin-settings.php",
+  "line": 3866,
+  "code": "update_option( 'ps_custom_css_2', $custom_css_2 );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/admin-settings.php\n+++ b/admin/admin-settings.php\n@@ -3866 +3866 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'ps_custom_css_2', $custom_css_2 );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "05919ad88847730a97b4a7671ae998aed8e057844f60dd676275457ebfda66d2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:34:14.883368+00:00",
+  "updated_at": "2026-07-30T10:02:43.994379+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:02:43.994397+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bdthemes-prime-slider-lite: the option writes at admin/admin-settings.php:3864-3868 are preceded by wp_verify_nonce( $_POST['nonce'], 'ps_custom_code_nonce' ) AND current_user_can( 'manage_options' ), and class-settings-api.php:956 is the WordPress Settings API save path. The four includes/helper.php echoes output the custom CSS/JS an administrator saved through that same gate - the plugin even carries inline comments explaining the deliberate non-escaping. Admin-authored custom code is the feature, and it requires manage_options (PR:H)."
+    }
+  ],
+  "manual_review": "bdthemes-prime-slider-lite: the option writes at admin/admin-settings.php:3864-3868 are preceded by wp_verify_nonce( $_POST['nonce'], 'ps_custom_code_nonce' ) AND current_user_can( 'manage_options' ), and class-settings-api.php:956 is the WordPress Settings API save path. The four includes/helper.php echoes output the custom CSS/JS an administrator saved through that same gate - the plugin even carries inline comments explaining the deliberate non-escaping. Admin-authored custom code is the feature, and it requires manage_options (PR:H)."
+}

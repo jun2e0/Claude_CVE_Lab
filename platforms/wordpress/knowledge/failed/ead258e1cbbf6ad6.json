@@ -1,0 +1,61 @@
+{
+  "id": "ead258e1cbbf6ad6",
+  "target": "advanced-woo-search",
+  "version": "3.68",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/class-aws-admin-notices.php",
+  "line": 243,
+  "code": "update_option( 'aws_hide_int_notices', $option, false );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/includes/admin/class-aws-admin-notices.php\n+++ b/includes/admin/class-aws-admin-notices.php\n@@ -243 +243 @@\n+                // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                 update_option( 'aws_hide_int_notices', $option, false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50378ebdd3e0d2fc9b359ab701093437d8af640930d3250d131a8b13289dc39d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:21:31.429455+00:00",
+  "updated_at": "2026-07-30T10:03:26.287850+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:03:26.287863+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "advanced-woo-search: index_enable / index_disabled / hide_welcome_notice verify check_ajax_referer('aws_admin_ajax_nonce') but carry NO current_user_can - the nonce is the only gate. It closes because that nonce is minted in exactly one place (includes/admin/class-aws-admin.php:154), inside an enqueue guarded by in_array($_GET['page'], array('aws-options','aws-premium','aws-performance')) - the plugin's own admin screens, which a Subscriber cannot load. Worth recording as hardening debt: the capability check is genuinely absent, so if that nonce ever reaches a low-privileged user this inverts into a real finding."
+    }
+  ],
+  "manual_review": "advanced-woo-search: index_enable / index_disabled / hide_welcome_notice verify check_ajax_referer('aws_admin_ajax_nonce') but carry NO current_user_can - the nonce is the only gate. It closes because that nonce is minted in exactly one place (includes/admin/class-aws-admin.php:154), inside an enqueue guarded by in_array($_GET['page'], array('aws-options','aws-premium','aws-performance')) - the plugin's own admin screens, which a Subscriber cannot load. Worth recording as hardening debt: the capability check is genuinely absent, so if that nonce ever reaches a low-privileged user this inverts into a real finding."
+}

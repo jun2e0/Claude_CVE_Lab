@@ -1,0 +1,60 @@
+{
+  "id": "16409ba5f2172b24",
+  "target": "bdthemes-prime-slider-lite",
+  "version": "4.4.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/helper.php",
+  "line": 615,
+  "code": "echo $custom_js_2 . \"\\n\"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Raw admin-authored JS output; saving is restricted to admins.",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/includes/helper.php\n+++ b/includes/helper.php\n@@ -615 +615 @@\n+// FIX: esc_html( $custom_js_2 )   /* or esc_attr / wp_kses_post depending on context */\n echo $custom_js_2 . \"\\n\"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Raw admin-authored JS output; saving is restricted to admins.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "05919ad88847730a97b4a7671ae998aed8e057844f60dd676275457ebfda66d2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:34:14.830804+00:00",
+  "updated_at": "2026-07-30T10:02:54.963362+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:02:54.963377+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bdthemes-prime-slider-lite: the option writes at admin/admin-settings.php:3864-3868 are preceded by wp_verify_nonce( $_POST['nonce'], 'ps_custom_code_nonce' ) AND current_user_can( 'manage_options' ), and class-settings-api.php:956 is the WordPress Settings API save path. The four includes/helper.php echoes output the custom CSS/JS an administrator saved through that same gate - the plugin even carries inline comments explaining the deliberate non-escaping. Admin-authored custom code is the feature, and it requires manage_options (PR:H)."
+    }
+  ],
+  "manual_review": "bdthemes-prime-slider-lite: the option writes at admin/admin-settings.php:3864-3868 are preceded by wp_verify_nonce( $_POST['nonce'], 'ps_custom_code_nonce' ) AND current_user_can( 'manage_options' ), and class-settings-api.php:956 is the WordPress Settings API save path. The four includes/helper.php echoes output the custom CSS/JS an administrator saved through that same gate - the plugin even carries inline comments explaining the deliberate non-escaping. Admin-authored custom code is the feature, and it requires manage_options (PR:H)."
+}

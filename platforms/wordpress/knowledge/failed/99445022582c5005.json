@@ -1,0 +1,60 @@
+{
+  "id": "99445022582c5005",
+  "target": "defender-security",
+  "version": "6.1.0",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "extra/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php",
+  "line": 127,
+  "code": "public function activate_plugin( string $plugin_slug ) {",
+  "source": "",
+  "sink": "activate_plugin",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/extra/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php\n+++ b/extra/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php\n@@ -127 +127 @@\n+\t// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n \tpublic function activate_plugin( string $plugin_slug ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "924cd7fce3e82e0e234ab70ecd2e248203914807e091cd42a95f6f5a3e361e32",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:20:33.070363+00:00",
+  "updated_at": "2026-07-30T10:03:18.461542+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:03:18.461556+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "defender-security: the plugin_install hits (extra/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php) are a REST route whose permission_callback is check_permission() -> has_permission($request, 'activate_plugins') -> current_user_can('activate_plugins') (extra/plugins-cross-sell-page/core/class-rest-api.php:157). Administrator only.\nThe webauthn hits matter more and were read in full: with the WooCommerce integration on, defender DOES register wp_ajax_nopriv_defender_webauthn_remove_authenticator - but remove_authenticator() (src/controller/class-webauthn.php:322) verifies the wpdef_webauthn nonce and then operates on $user_id = get_current_user_id(). The victim is never selected by the request, so an unauthenticated caller is user 0 and removes nothing. No IDOR.\nwp_ajax_nopriv_defender_process_scan is the async self-ping worker: it takes a file lock, advances a scan an administrator already queued, and returns."
+    }
+  ],
+  "manual_review": "defender-security: the plugin_install hits (extra/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php) are a REST route whose permission_callback is check_permission() -> has_permission($request, 'activate_plugins') -> current_user_can('activate_plugins') (extra/plugins-cross-sell-page/core/class-rest-api.php:157). Administrator only.\nThe webauthn hits matter more and were read in full: with the WooCommerce integration on, defender DOES register wp_ajax_nopriv_defender_webauthn_remove_authenticator - but remove_authenticator() (src/controller/class-webauthn.php:322) verifies the wpdef_webauthn nonce and then operates on $user_id = get_current_user_id(). The victim is never selected by the request, so an unauthenticated caller is user 0 and removes nothing. No IDOR.\nwp_ajax_nopriv_defender_process_scan is the async self-ping worker: it takes a file lock, advances a scan an administrator already queued, and returns."
+}

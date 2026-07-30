@@ -1,0 +1,60 @@
+{
+  "id": "516f8ee057e4503c",
+  "target": "wp-sweep",
+  "version": "1.2.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-wpsweep.php",
+  "line": 279,
+  "code": "$count = $wpdb->get_var( \"SELECT COUNT(*) FROM $wpdb->term_taxonomy\" );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/class-wpsweep.php\n+++ b/inc/class-wpsweep.php\n@@ -279 +279 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $count )   /* never interpolate raw */\n \t\t\t\t$count = $wpdb->get_var( \"SELECT COUNT(*) FROM $wpdb->term_taxonomy\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "835289f059ac9702b285e8b03742ca621ed271c2db3851f3dfd907fd9c500595",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:27:12.298324+00:00",
+  "updated_at": "2026-07-30T10:03:52.833290+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:03:52.833305+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-sweep's SQL sits inside the sweep routines, which are reachable only through its two AJAX actions - both of which reject on ! current_user_can('activate_plugins') (inc/class-wpsweep.php:159 and :181) - and its REST controller, which uses the same capability (inc/class-wpsweep-api.php:192). There is no wp_ajax_nopriv_ registration anywhere in the plugin. The queries themselves are the plugin's own fixed statements over $wpdb->prefix tables with no request-supplied fragment; deleting orphaned data is the entire product."
+    }
+  ],
+  "manual_review": "wp-sweep's SQL sits inside the sweep routines, which are reachable only through its two AJAX actions - both of which reject on ! current_user_can('activate_plugins') (inc/class-wpsweep.php:159 and :181) - and its REST controller, which uses the same capability (inc/class-wpsweep-api.php:192). There is no wp_ajax_nopriv_ registration anywhere in the plugin. The queries themselves are the plugin's own fixed statements over $wpdb->prefix tables with no request-supplied fragment; deleting orphaned data is the entire product."
+}

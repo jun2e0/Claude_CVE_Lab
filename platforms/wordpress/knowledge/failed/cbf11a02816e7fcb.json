@@ -1,0 +1,60 @@
+{
+  "id": "cbf11a02816e7fcb",
+  "target": "pretty-link",
+  "version": "4.0.14",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via header_location",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "src/Redirect/Engine.php",
+  "line": 304,
+  "code": "header('Location: ' . str_replace([\"\\r\", \"\\n\"], '', $target), true, 302);",
+  "source": "",
+  "sink": "header_location",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location",
+  "diff": "--- a/src/Redirect/Engine.php\n+++ b/src/Redirect/Engine.php\n@@ -304 +304 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $target, home_url() ) )\n header('Location: ' . str_replace([\"\\r\", \"\\n\"], '', $target), true, 302);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e0cf92735f8673840d70c587a53ebc5f147307c0dfc98b3ac9d4103a90c2f71f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:19:26.639625+00:00",
+  "updated_at": "2026-07-30T10:03:30.149790+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:03:30.149806+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "pretty-link's redirect engine is the product: src/Redirect/Engine.php:294 and :304 send the visitor to the destination an administrator configured for that pretty link, and the header() at :304 already strips CR/LF at the emit boundary as defence in depth. The target is a stored link row, not a request parameter."
+    }
+  ],
+  "manual_review": "pretty-link's redirect engine is the product: src/Redirect/Engine.php:294 and :304 send the visitor to the destination an administrator configured for that pretty link, and the header() at :304 already strips CR/LF at the emit boundary as defence in depth. The target is a stored link row, not a request parameter."
+}

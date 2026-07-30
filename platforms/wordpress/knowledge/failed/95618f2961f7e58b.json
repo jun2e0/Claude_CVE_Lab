@@ -1,0 +1,50 @@
+{
+  "id": "95618f2961f7e58b",
+  "target": "customer-reviews-woocommerce",
+  "version": "5.115.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:cr_local_forms_delete_media",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/reminders/class-cr-local-forms-ajax.php",
+  "line": 25,
+  "code": "cr_local_forms_delete_media -> delete_media()",
+  "source": "",
+  "sink": "unauth-ajax:cr_local_forms_delete_media",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler delete_media() reads/renders post content or meta with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler delete_media() reads/renders post content or meta with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8c366f0c10573ef394d515196f694488e28f5891cd8da782c944dfcb6b156e8d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:32:26.056912+00:00",
+  "updated_at": "2026-07-30T09:57:20.354313+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:57:20.354329+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "cr_local_forms_delete_media is nopriv and does call wp_delete_attachment( $id, true ), but it first requires $image_decoded['key'] === get_post_meta( $attachmentId, 'cr-upload-temp-key', true ) (includes/reminders/class-cr-local-forms-ajax.php:170). That meta is set only on attachments this plugin just uploaded, to bin2hex( openssl_random_pseudo_bytes( 10 ) ) - 20 hex characters returned only to the uploader. A normal media-library attachment has no such meta, so get_post_meta returns '' and the strict comparison cannot be satisfied (the earlier truthiness test blocks sending an empty key). No arbitrary attachment deletion."
+    }
+  ],
+  "manual_review": "cr_local_forms_delete_media is nopriv and does call wp_delete_attachment( $id, true ), but it first requires $image_decoded['key'] === get_post_meta( $attachmentId, 'cr-upload-temp-key', true ) (includes/reminders/class-cr-local-forms-ajax.php:170). That meta is set only on attachments this plugin just uploaded, to bin2hex( openssl_random_pseudo_bytes( 10 ) ) - 20 hex characters returned only to the uploader. A normal media-library attachment has no such meta, so get_post_meta returns '' and the strict comparison cannot be satisfied (the earlier truthiness test blocks sending an empty key). No arbitrary attachment deletion."
+}

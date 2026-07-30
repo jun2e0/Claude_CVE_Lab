@@ -1,0 +1,60 @@
+{
+  "id": "118e877412b9cca4",
+  "target": "embedpress",
+  "version": "4.6.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "EmbedPress/Includes/Classes/GoogleReviewsRestController.php",
+  "line": 497,
+  "code": "update_option(GoogleReviewsRenderer::OPT_SEARCH_PROVIDER, $sp);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/EmbedPress/Includes/Classes/GoogleReviewsRestController.php\n+++ b/EmbedPress/Includes/Classes/GoogleReviewsRestController.php\n@@ -497 +497 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option(GoogleReviewsRenderer::OPT_SEARCH_PROVIDER, $sp);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "934e270af6c804ae556d51b7a76e080654fbfa852b77f0f8b8ba6dd2bc7f8b0c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:33:31.812247+00:00",
+  "updated_at": "2026-07-30T10:01:55.776291+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T10:01:55.776305+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "EmbedPress GoogleReviewsRestController: the option writes in save_settings (:463/:479/:487/:497) sit on routes whose permission_callback is can_manage() = current_user_can('manage_options') (:221). The only '__return_true' route in the file is /google-reviews/page (:81), a GET pagination endpoint whose callback just calls GoogleReviewsRenderer::render_page() over already-public stored reviews - no option write, no outbound request. The two can_edit() routes (search, preview, = edit_posts) are read-only lookups that spend the site's Google API quota; Wordfence excludes 'API Key Updates/Overwrites/Reads' outright and Contributor-level access besides, and Patchstack's BAC qualifier wants the secret itself, not its use."
+    }
+  ],
+  "manual_review": "EmbedPress GoogleReviewsRestController: the option writes in save_settings (:463/:479/:487/:497) sit on routes whose permission_callback is can_manage() = current_user_can('manage_options') (:221). The only '__return_true' route in the file is /google-reviews/page (:81), a GET pagination endpoint whose callback just calls GoogleReviewsRenderer::render_page() over already-public stored reviews - no option write, no outbound request. The two can_edit() routes (search, preview, = edit_posts) are read-only lookups that spend the site's Google API quota; Wordfence excludes 'API Key Updates/Overwrites/Reads' outright and Contributor-level access besides, and Patchstack's BAC qualifier wants the secret itself, not its use."
+}

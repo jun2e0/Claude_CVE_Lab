@@ -1,0 +1,60 @@
+{
+  "id": "320c29d3394e00cb",
+  "target": "wpdiscuz",
+  "version": "7.6.61",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "options/html-options.php",
+  "line": 869,
+  "code": "include_once $filePath;",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/options/html-options.php\n+++ b/options/html-options.php\n@@ -869 +869 @@\n+// FIX: use an allowlist; validate_file($filePath) and restrict to a known base dir\n include_once $filePath;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a74d27619b21e04bfc95f608487f393e04481f9aed4926a476746e711783554b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:25:10.718079+00:00",
+  "updated_at": "2026-07-30T09:57:04.242647+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T09:57:04.242666+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "options/html-options.php:869 does include_once $filePath, but $filePath is $setting['file_path'] taken from the plugin's own registered settings-tab array - not from the request. The request only supplies $tab = sanitize_key($_GET['wpd_tab']) (:5), which strips everything outside a-z0-9_- so no traversal sequence survives, and it is used to LOOK UP the setting rather than to build a path. Admin settings screen besides."
+    }
+  ],
+  "manual_review": "options/html-options.php:869 does include_once $filePath, but $filePath is $setting['file_path'] taken from the plugin's own registered settings-tab array - not from the request. The request only supplies $tab = sanitize_key($_GET['wpd_tab']) (:5), which strips everything outside a-z0-9_- so no traversal sequence survives, and it is used to LOOK UP the setting rather than to build a path. Admin settings screen besides."
+}
