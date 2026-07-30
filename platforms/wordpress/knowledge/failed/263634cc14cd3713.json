@@ -1,0 +1,61 @@
+{
+  "id": "263634cc14cd3713",
+  "target": "woolentor-addons",
+  "version": "3.4.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/addons/wl_product_horizontal_filter.php",
+  "line": 1052,
+  "code": "echo '<option value=\"&wlorder_by='.esc_attr( $key ).'\" '.selected( $key, $wlorder_by, false ).'>'.esc_html__( $opt_data, 'woolentor' ).'</option>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/includes/addons/wl_product_horizontal_filter.php\n+++ b/includes/addons/wl_product_horizontal_filter.php\n@@ -1052 +1052 @@\n+                                                                // FIX: esc_html( $key )   /* or esc_attr / wp_kses_post depending on context */\n                                                                 echo '<option value=\"&wlorder_by='.esc_attr( $key ).'\" '.selected( $key, $wlorder_by, false ).'>'.esc_html__( $opt_data, 'woolentor' ).'</option>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4e9f5dd98733bed51830fb19b18db4d6eeb73ee7db887cd9b120018262a30e28",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:29:53.247099+00:00",
+  "updated_at": "2026-07-30T11:20:02.115334+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:20:02.115347+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The plugin activation path checks current_user_can('activate_plugins') twice - once in the REST permission_callback (includes/admin-panel/includes/classes/Api/Plugins.php:77) and again inside the method (:252) - and the install path requires current_user_can('install_plugins') (:194). The currency-switcher / wishlist / popup-builder nopriv handlers are frontend shopper features (switch currency, add to wishlist, fetch a popup) whose writes land on the caller's own session or user meta. The XSS hits render Elementor widget settings, which are authored by a user who can already edit the page."
+    }
+  ],
+  "manual_review": "The plugin activation path checks current_user_can('activate_plugins') twice - once in the REST permission_callback (includes/admin-panel/includes/classes/Api/Plugins.php:77) and again inside the method (:252) - and the install path requires current_user_can('install_plugins') (:194). The currency-switcher / wishlist / popup-builder nopriv handlers are frontend shopper features (switch currency, add to wishlist, fetch a popup) whose writes land on the caller's own session or user meta. The XSS hits render Elementor widget settings, which are authored by a user who can already edit the page."
+}

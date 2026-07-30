@@ -1,0 +1,67 @@
+{
+  "id": "d4ab3690e72e1302",
+  "target": "import-users-from-csv-with-meta",
+  "version": "2.4.8",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via set_role",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "classes/export.php",
+  "line": 335,
+  "code": "$exporter->set_role( isset( $_POST['role'] ) ? array_map( 'sanitize_text_field', $role ) : '' );",
+  "source": "$_POST",
+  "sink": "set_role",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches set_role, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/export.php\n+++ b/classes/export.php\n@@ -335 +335 @@\n+\t\t// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n \t\t$exporter->set_role( isset( $_POST['role'] ) ? array_map( 'sanitize_text_field', $role ) : '' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches set_role"
+    }
+  ],
+  "dynamic": null,
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f6993523569265dafbbfd8da1a68a0b622e5efb4d1b509fafa6c884ff9ce0baf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:28:30.273993+00:00",
+  "updated_at": "2026-07-30T11:21:38.086121+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:21:38.086137+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read for privilege escalation, since importing users with a CSV-supplied role is exactly that shape. It closes on three separate guards: the import entry point requires current_user_can( apply_filters( 'acui_capability', 'create_users' ) ) (classes/import.php:41); assigning a role during import additionally requires current_user_can( 'promote_users' ) (classes/import.php:706); and uploads are restricted to the 'csv' extension allow-list before move_uploaded_file (classes/import.php:933).\nThe wp_ajax_acui_fire_cron and wp_ajax_acui_fire_cron_no_session handlers (classes/cron.php:11-12) do have NO capability check - only check_ajax_referer('codection-security','security') - and the second one even calls wp_set_current_user( 0 ) before running the import. That was traced to the nonce's minting sites: every one of them (classes/columns.php:41/51/108, classes/cron.php:621/639/690) renders inside ACUI_Columns::admin_gui() / the cron settings tab on tools_page_acui, which is behind the plugin's own capability. columns.php:108 is inside a commented-out block. So a lower-privileged user cannot obtain the token. Recorded as hardening debt, not a vulnerability: the capability check is genuinely absent and the nonce is the only lock."
+    }
+  ],
+  "manual_review": "Read for privilege escalation, since importing users with a CSV-supplied role is exactly that shape. It closes on three separate guards: the import entry point requires current_user_can( apply_filters( 'acui_capability', 'create_users' ) ) (classes/import.php:41); assigning a role during import additionally requires current_user_can( 'promote_users' ) (classes/import.php:706); and uploads are restricted to the 'csv' extension allow-list before move_uploaded_file (classes/import.php:933).\nThe wp_ajax_acui_fire_cron and wp_ajax_acui_fire_cron_no_session handlers (classes/cron.php:11-12) do have NO capability check - only check_ajax_referer('codection-security','security') - and the second one even calls wp_set_current_user( 0 ) before running the import. That was traced to the nonce's minting sites: every one of them (classes/columns.php:41/51/108, classes/cron.php:621/639/690) renders inside ACUI_Columns::admin_gui() / the cron settings tab on tools_page_acui, which is behind the plugin's own capability. columns.php:108 is inside a commented-out block. So a lower-privileged user cannot obtain the token. Recorded as hardening debt, not a vulnerability: the capability check is genuinely absent and the nonce is the only lock."
+}

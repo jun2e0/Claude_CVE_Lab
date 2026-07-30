@@ -1,0 +1,62 @@
+{
+  "id": "a3fa2afec93ca2f0",
+  "target": "media-library-assistant",
+  "version": "3.39",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "examples/plugins/mla-custom-feed-example/mla-custom-feed-example.php",
+  "line": 1775,
+  "code": "echo self::mla_get_custom_field_status_dropdown( isset( $_REQUEST['mla_custom_feed_status'] ) ? $_REQUEST['mla_custom_feed_status'] : 'any' );",
+  "source": "$_REQUEST",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/examples/plugins/mla-custom-feed-example/mla-custom-feed-example.php\n+++ b/examples/plugins/mla-custom-feed-example/mla-custom-feed-example.php\n@@ -1775 +1775 @@\n+\t\t\t\t\t// FIX: esc_html( $_REQUEST['mla_custom_feed_status'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\techo self::mla_get_custom_field_status_dropdown( isset( $_REQUEST['mla_custom_feed_status'] ) ? $_REQUEST['mla_custom_feed_status'] : 'any' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "415f2092d73c7fc0246a78babd77f2a49068e057c7713e2257ca433364b74c1a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:30:51.553612+00:00",
+  "updated_at": "2026-07-30T11:21:14.219570+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:21:14.219585+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The unauthenticated streaming/transfer pair was cleared in the previous batch (per-site AES-256-CBC token + post_name/post_date match + the attachment's own file). Everything else in this plugin's candidate list is either (a) inside examples/plugins/, which are sample add-ons shipped as documentation and not loaded by the plugin, or (b) on the admin screens under tools_page_mla / the Settings tabs, whose handlers verify MLACore::MLA_ADMIN_NONCE_ACTION and the plugin capability. The header_injection hits in class-mla-file-downloader.php emit Content-Disposition for a filename derived from the resolved attachment, not from the request."
+    }
+  ],
+  "manual_review": "The unauthenticated streaming/transfer pair was cleared in the previous batch (per-site AES-256-CBC token + post_name/post_date match + the attachment's own file). Everything else in this plugin's candidate list is either (a) inside examples/plugins/, which are sample add-ons shipped as documentation and not loaded by the plugin, or (b) on the admin screens under tools_page_mla / the Settings tabs, whose handlers verify MLACore::MLA_ADMIN_NONCE_ACTION and the plugin capability. The header_injection hits in class-mla-file-downloader.php emit Content-Disposition for a filename derived from the resolved attachment, not from the request."
+}

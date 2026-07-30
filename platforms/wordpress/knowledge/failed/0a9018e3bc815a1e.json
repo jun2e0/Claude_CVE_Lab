@@ -1,0 +1,60 @@
+{
+  "id": "0a9018e3bc815a1e",
+  "target": "secure-custom-fields",
+  "version": "6.9.3",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/blocks.php",
+  "line": 1079,
+  "code": "call_user_func( $block['render_callback'], $block, $content, $is_preview, $post_id, $wp_block, $context );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $attributes)]: taint reaches call_user_func",
+  "diff": "--- a/includes/blocks.php\n+++ b/includes/blocks.php\n@@ -1079 +1079 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $block['render_callback'] ) + allowlist\n call_user_func( $block['render_callback'], $block, $content, $is_preview, $post_id, $wp_block, $context );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $attributes)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "153969dc0deec2696f2ea2d3b1c29a8be6839dc74ec028d77fac40639e71b903",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:31:43.950406+00:00",
+  "updated_at": "2026-07-30T11:19:54.007176+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:19:54.007191+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The three 'rce' hits are call_user_func( $block['render_callback'], ... ) in includes/blocks.php - the callback comes from the BLOCK REGISTRATION array that a developer supplied via acf_register_block_type(), not from the request; ACF is calling the block's own renderer. The XSS hits echo block markup and field-group admin UI built from the same registration data. This is the WordPress.org-maintained ACF fork; the render pipeline is the product."
+    }
+  ],
+  "manual_review": "The three 'rce' hits are call_user_func( $block['render_callback'], ... ) in includes/blocks.php - the callback comes from the BLOCK REGISTRATION array that a developer supplied via acf_register_block_type(), not from the request; ACF is calling the block's own renderer. The XSS hits echo block markup and field-group admin UI built from the same registration data. This is the WordPress.org-maintained ACF fork; the render pipeline is the product."
+}

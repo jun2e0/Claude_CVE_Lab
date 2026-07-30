@@ -1,0 +1,61 @@
+{
+  "id": "9ef65d00191d0643",
+  "target": "angie",
+  "version": "1.1.11",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via switch_theme",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "modules/theme-manager/components/theme-activator.php",
+  "line": 91,
+  "code": "switch_theme( $stylesheet );",
+  "source": "",
+  "sink": "switch_theme",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches switch_theme with no sanitizer/guard on the path. Dataflow: PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches switch_theme",
+  "diff": "--- a/modules/theme-manager/components/theme-activator.php\n+++ b/modules/theme-manager/components/theme-activator.php\n@@ -91 +91 @@\n+\t\t// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n \t\tswitch_theme( $stylesheet );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches switch_theme"
+    }
+  ],
+  "dynamic": null,
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8029379653c3fc941de9872f4bba154e2d7b71a2c926c0a2ca49cfef30999387",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:28:49.132087+00:00",
+  "updated_at": "2026-07-30T11:21:11.829835+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:21:11.829848+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The theme install/activate REST routes each carry a permission_callback: current_user_can('install_themes') for the installer (modules/theme-manager/components/theme-installer.php:54), current_user_can('switch_themes') for the activator (:67) and current_user_can('delete_themes') for the deleter. Checked closely because 'Plugin / Theme Installation or Activation' is a Wordfence in-scope class. The settings option write is on the plugin's own settings screen."
+    }
+  ],
+  "manual_review": "The theme install/activate REST routes each carry a permission_callback: current_user_can('install_themes') for the installer (modules/theme-manager/components/theme-installer.php:54), current_user_can('switch_themes') for the activator (:67) and current_user_can('delete_themes') for the deleter. Checked closely because 'Plugin / Theme Installation or Activation' is a Wordfence in-scope class. The settings option write is on the plugin's own settings screen."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "2c9037ce5c999f24",
+  "target": "woocommerce-ajax-filters",
+  "version": "3.2.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wcpt_load_products",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/compatibility/product-table.php",
+  "line": 6,
+  "code": "wcpt_load_products -> init()",
+  "source": "",
+  "sink": "unauth-ajax:wcpt_load_products",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler init() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler init() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "afe8f9e0b0280b77511a80a421bf2a263a5b05772bd0f1881d5f837f64f63349",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T10:27:41.355766+00:00",
+  "updated_at": "2026-07-30T11:20:05.322609+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T11:20:05.322622+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The plugin-install path (includes/wizard.php:604) is inside the setup wizard, which verifies wp_verify_nonce( $nonce, 'br-aapf-setup' ) and then requires BOTH current_user_can('install_plugins') AND current_user_can('activate_plugins') (includes/wizard.php:587-591); the plugin list it installs from is a hard-coded map, so the call_user_func on 'update_option_func' is over plugin-authored callbacks. The AJAX registrations sit behind current_user_can('manage_berocket_aapf') (:40). The XSS hits are admin-screen markup built from the plugin's own option arrays, and the 'ssrf' in berocket/includes/updater.php targets the vendor's fixed update endpoint."
+    }
+  ],
+  "manual_review": "The plugin-install path (includes/wizard.php:604) is inside the setup wizard, which verifies wp_verify_nonce( $nonce, 'br-aapf-setup' ) and then requires BOTH current_user_can('install_plugins') AND current_user_can('activate_plugins') (includes/wizard.php:587-591); the plugin list it installs from is a hard-coded map, so the call_user_func on 'update_option_func' is over plugin-authored callbacks. The AJAX registrations sit behind current_user_can('manage_berocket_aapf') (:40). The XSS hits are admin-screen markup built from the plugin's own option arrays, and the 'ssrf' in berocket/includes/updater.php targets the vendor's fixed update endpoint."
+}
