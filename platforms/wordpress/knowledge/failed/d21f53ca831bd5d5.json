@@ -1,0 +1,60 @@
+{
+  "id": "d21f53ca831bd5d5",
+  "target": "happy-elementor-addons",
+  "version": "3.23.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "classes/ajax-handler.php",
+  "line": 49,
+  "code": "$tweets_response = wp_remote_get(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/classes/ajax-handler.php\n+++ b/classes/ajax-handler.php\n@@ -49 +49 @@\n+// FIX: wp_http_validate_url( $tweets_response ) + host allowlist before the request\n $tweets_response = wp_remote_get(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2bb04f0d3164addcca1dbee93a5a83cfbdbc29fa622b121a598eecc17399b4be",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T04:30:31.330768+00:00",
+  "updated_at": "2026-07-30T04:44:38.830731+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T04:44:38.830731+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: twitter_feed_ajax/mailchimp are nonce-guarded (happy_addons_nonce) and the wp_remote_* calls target FIXED vendor hosts (api.twitter.com, mailchimp) — attacker controls only a query parameter (screen_name), not the host -> not SSRF; XSS echoes are of vendor-API/transient data behind the nonce."
+    }
+  ],
+  "manual_review": "engine1 manual: twitter_feed_ajax/mailchimp are nonce-guarded (happy_addons_nonce) and the wp_remote_* calls target FIXED vendor hosts (api.twitter.com, mailchimp) — attacker controls only a query parameter (screen_name), not the host -> not SSRF; XSS echoes are of vendor-API/transient data behind the nonce."
+}
