@@ -1,0 +1,65 @@
+{
+  "id": "ba6ac62c12226edb",
+  "target": "interactive-image-map-builder",
+  "version": "3.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "settings/plugin-settings.php",
+  "line": 118,
+  "code": "$wpdb->query(\"INSERT INTO {$wpdb->prefix}options(option_name, option_value) VALUES ('isimb_6310_tab_menu_height', '\". sanitize_text_field($_POST['isimb_6310_tab_menu_height']) .\"')\");",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/settings/plugin-settings.php\n+++ b/settings/plugin-settings.php\n@@ -118 +118 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n             $wpdb->query(\"INSERT INTO {$wpdb->prefix}options(option_name, option_value) VALUES ('isimb_6310_tab_menu_height', '\". sanitize_text_field($_POST['isimb_6310_tab_menu_height']) .\"')\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cc0061816ec79bf57f56109ba2e0c66347381f7158685fbae3ba569a6eb785f9",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:17:03.312825+00:00",
+  "updated_at": "2026-07-30T01:26:50.066333+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:26:50.066333+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: settings/plugin-settings.php is the admin settings page (nonce isimb-6310-nonce-update required). The $wpdb->query concatenations use sanitize_text_field($_POST[...]) and WordPress wp_magic_quotes already addslashes()es $_POST (code never wp_unslash), so quotes stay escaped inside the single-quoted SQL -> no injection; and it is admin+nonce gated anyway."
+    }
+  ],
+  "manual_review": "engine1 manual: settings/plugin-settings.php is the admin settings page (nonce isimb-6310-nonce-update required). The $wpdb->query concatenations use sanitize_text_field($_POST[...]) and WordPress wp_magic_quotes already addslashes()es $_POST (code never wp_unslash), so quotes stay escaped inside the single-quoted SQL -> no injection; and it is admin+nonce gated anyway."
+}

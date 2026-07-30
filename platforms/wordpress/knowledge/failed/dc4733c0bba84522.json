@@ -1,0 +1,61 @@
+{
+  "id": "dc4733c0bba84522",
+  "target": "teleship-global-shipping",
+  "version": "1.0.16",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-teleship-rest-api.php",
+  "line": 494,
+  "code": "$response->header('X-WP-TotalPages', ceil($total_count / $per_page));",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/includes/class-teleship-rest-api.php\n+++ b/includes/class-teleship-rest-api.php\n@@ -494 +494 @@\n+        // FIX: strip CR/LF and sanitize before header( $response )\n         $response->header('X-WP-TotalPages', ceil($total_count / $per_page));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dd0beb295740af143440b7070293ec0a40a95207c2738578cf29d92f96633cbf",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:17:18.580715+00:00",
+  "updated_at": "2026-07-30T01:26:55.694057+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:26:55.694057+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: the flagged 'include/require' at class-teleship-rest-api.php:437/620 are NOT PHP includes — they are WooCommerce query array keys ('include' => array_map('absint', $product_ids)); the scanner matched the word 'include'. Values are absint()-cast. No LFI."
+    }
+  ],
+  "manual_review": "engine1 manual: the flagged 'include/require' at class-teleship-rest-api.php:437/620 are NOT PHP includes — they are WooCommerce query array keys ('include' => array_map('absint', $product_ids)); the scanner matched the word 'include'. Values are absint()-cast. No LFI."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "0ab95ec6942d1bc9",
+  "target": "make-cart-to-quote-for-woocommerce",
+  "version": "1.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:mctqfw_save_quote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/frontend.php",
+  "line": 65,
+  "code": "mctqfw_save_quote -> mctqfw_save_quote_email()",
+  "source": "",
+  "sink": "unauth-ajax:mctqfw_save_quote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. unauth-ajax handler mctqfw_save_quote_email() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['mctqfw_front_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler mctqfw_save_quote_email() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['mctqfw_front_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ea5c4a8f3ea72bc640aa4b5888d82ba4b8f7c773631c46ccf760426b4da0f3da",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:35:31.538136+00:00",
+  "updated_at": "2026-07-30T01:44:53.381517+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:44:53.382021+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: mctqfw_save_quote_email is nonce-guarded (mctqfw_front_nonce); user_name/email sanitize_text_field/sanitize_email; quote data comes from the server-side WC session; wp_insert_post title is the email -> intended guest quote request, no stored XSS/SQLi."
+    }
+  ],
+  "manual_review": "engine1 manual: mctqfw_save_quote_email is nonce-guarded (mctqfw_front_nonce); user_name/email sanitize_text_field/sanitize_email; quote data comes from the server-side WC session; wp_insert_post title is the email -> intended guest quote request, no stored XSS/SQLi."
+}

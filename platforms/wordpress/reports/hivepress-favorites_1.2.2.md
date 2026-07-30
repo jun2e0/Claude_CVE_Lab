@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hivepress-favorites` v1.2.2
 
-- Generated: 2026-07-28 05:45:09Z
+- Generated: 2026-07-30 01:11:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `94825d1f6f28edb92b6dd95bf272c2bbc050b2e93e9050af64a5bada758c507e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

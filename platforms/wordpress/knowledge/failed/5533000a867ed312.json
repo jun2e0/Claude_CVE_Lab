@@ -1,0 +1,65 @@
+{
+  "id": "5533000a867ed312",
+  "target": "push-notifications-for-web",
+  "version": "2.1",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/admin/class.zpn.admin.action.php",
+  "line": 438,
+  "code": "$upload = wp_handle_upload($notification_jsonfile, ['test_form' => false]);",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/admin/class.zpn.admin.action.php\n+++ b/inc/admin/class.zpn.admin.action.php\n@@ -438 +438 @@\n+\t\t\t\t        // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t        $upload = wp_handle_upload($notification_jsonfile, ['test_form' => false]);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [second-order stored->read]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8aaee51c7f8d12cec381262debf47b90064b1c823d30cf1e64ab857405698857",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:41:57.661583+00:00",
+  "updated_at": "2026-07-30T01:05:56.938127+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:05:56.938127+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual + engine3 dynamic: notification_token SQLi is a FALSE POSITIVE — WordPress wp_magic_quotes() addslashes()es $_POST and the code uses sanitize_text_field() WITHOUT wp_unslash(), so the single quote stays escaped (\\') inside the single-quoted SQL string. Dynamically verified: SLEEP() time-based, UNION, and bare-quote probes ALL failed to inject (server returned generated ids, stored values were literal). notification_token unauth path only inserts a token row (low BAC). LFI/upload/SSRF candidates are admin-context."
+    }
+  ],
+  "manual_review": "engine1 manual + engine3 dynamic: notification_token SQLi is a FALSE POSITIVE — WordPress wp_magic_quotes() addslashes()es $_POST and the code uses sanitize_text_field() WITHOUT wp_unslash(), so the single quote stays escaped (\\') inside the single-quoted SQL string. Dynamically verified: SLEEP() time-based, UNION, and bare-quote probes ALL failed to inject (server returned generated ids, stored values were literal). notification_token unauth path only inserts a token row (low BAC). LFI/upload/SSRF candidates are admin-context."
+}

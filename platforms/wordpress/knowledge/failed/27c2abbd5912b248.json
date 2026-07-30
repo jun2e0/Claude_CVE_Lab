@@ -1,0 +1,60 @@
+{
+  "id": "27c2abbd5912b248",
+  "target": "push-notifications-for-web",
+  "version": "2.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/class.zpn.php",
+  "line": 206,
+  "code": "$unique_check_id = $wpdb->get_results(\"SELECT * FROM $table_name WHERE ( unique_id = '\".$unique_id.\"' || token = '\".$token.\"')\", ARRAY_A); //phpcs:ignore",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/class.zpn.php\n+++ b/inc/class.zpn.php\n@@ -206 +206 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $unique_check_id )   /* never interpolate raw */\n $unique_check_id = $wpdb->get_results(\"SELECT * FROM $table_name WHERE ( unique_id = '\".$unique_id.\"' || token = '\".$token.\"')\", ARRAY_A); //phpcs:ignore\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8aaee51c7f8d12cec381262debf47b90064b1c823d30cf1e64ab857405698857",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:41:57.628297+00:00",
+  "updated_at": "2026-07-30T01:05:55.738367+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:05:55.738367+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual + engine3 dynamic: notification_token SQLi is a FALSE POSITIVE — WordPress wp_magic_quotes() addslashes()es $_POST and the code uses sanitize_text_field() WITHOUT wp_unslash(), so the single quote stays escaped (\\') inside the single-quoted SQL string. Dynamically verified: SLEEP() time-based, UNION, and bare-quote probes ALL failed to inject (server returned generated ids, stored values were literal). notification_token unauth path only inserts a token row (low BAC). LFI/upload/SSRF candidates are admin-context."
+    }
+  ],
+  "manual_review": "engine1 manual + engine3 dynamic: notification_token SQLi is a FALSE POSITIVE — WordPress wp_magic_quotes() addslashes()es $_POST and the code uses sanitize_text_field() WITHOUT wp_unslash(), so the single quote stays escaped (\\') inside the single-quoted SQL string. Dynamically verified: SLEEP() time-based, UNION, and bare-quote probes ALL failed to inject (server returned generated ids, stored values were literal). notification_token unauth path only inserts a token row (low BAC). LFI/upload/SSRF candidates are admin-context."
+}

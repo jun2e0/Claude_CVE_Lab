@@ -1,0 +1,91 @@
+{
+  "id": "297c8f3257bd88c1",
+  "target": "review-manager",
+  "version": "2.7.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:api-call",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "review-manager.php",
+  "line": 182,
+  "code": "api-call -> mryrm_api_request()",
+  "source": "",
+  "sink": "unauth-ajax:api-call",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler mryrm_api_request() writes option/meta/user/post (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler mryrm_api_request() writes option/meta/user/post (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "cwe": "CWE-862",
+      "cvss_floor": "5.3",
+      "cvss_ceiling": "6.5",
+      "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "evidence": "Unauth POST action=api-call with RM_SSL=1 (presence-only 'check', not auth) + reviews=[fake]. Seeded a genuine review (LEGIT1); after the unauth request the handler DELETEd all review_type=0 rows and inserted the attacker's -> DB left with only PWNED1/attacker-unauth. Response {\"success\":true}. No cookies/nonce. mryrm_update_setting likewise TRUNCATEs+overwrites display settings unauth.",
+      "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+      "escalation_attempted": "escalation/chain: (1) stored XSS via injected review -> BLOCKED (sanitize_text_field/sanitize_textarea_field strip tags on store). (2) SQLi -> inserts are $wpdb->insert (parameterized); TRUNCATE/DELETE use $wpdb->prefix constant table -> no injection. (3) chain to SSRF: mryrm_update_setting stores mryrm_key/schema_unique_id and sets url_type=file_get_content; if the reviews-fetch path builds a request URL from these attacker-set fields, the unauth setting-write chains into SSRF (report also flagged rt-wp-ssrf-remote) - noted but not separately confirmed. Primary confirmed impact: unauthenticated destruction + forgery of site reviews and overwrite of display settings (integrity/reputation). Floor 5.3 (I:L); up to 6.5 if review wipe+forgery weighed I:H.",
+      "chain": "potential secondary SSRF via unauth-set schema_unique_id/mryrm_key feeding the reviews fetch (flagged, not separately confirmed); primary = unauth review/setting manipulation."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "cwe": "CWE-862",
+    "cvss_floor": "5.3",
+    "cvss_ceiling": "6.5",
+    "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+    "evidence": "Unauth POST action=api-call with RM_SSL=1 (presence-only 'check', not auth) + reviews=[fake]. Seeded a genuine review (LEGIT1); after the unauth request the handler DELETEd all review_type=0 rows and inserted the attacker's -> DB left with only PWNED1/attacker-unauth. Response {\"success\":true}. No cookies/nonce. mryrm_update_setting likewise TRUNCATEs+overwrites display settings unauth.",
+    "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+    "escalation_attempted": "escalation/chain: (1) stored XSS via injected review -> BLOCKED (sanitize_text_field/sanitize_textarea_field strip tags on store). (2) SQLi -> inserts are $wpdb->insert (parameterized); TRUNCATE/DELETE use $wpdb->prefix constant table -> no injection. (3) chain to SSRF: mryrm_update_setting stores mryrm_key/schema_unique_id and sets url_type=file_get_content; if the reviews-fetch path builds a request URL from these attacker-set fields, the unauth setting-write chains into SSRF (report also flagged rt-wp-ssrf-remote) - noted but not separately confirmed. Primary confirmed impact: unauthenticated destruction + forgery of site reviews and overwrite of display settings (integrity/reputation). Floor 5.3 (I:L); up to 6.5 if review wipe+forgery weighed I:H.",
+    "chain": "potential secondary SSRF via unauth-set schema_unique_id/mryrm_key feeding the reviews fetch (flagged, not separately confirmed); primary = unauth review/setting manipulation."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec776afca96f0c6430b99ec98602eb9277348fc5969437e8393ad6acae97fbd4",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:41:18.367278+00:00",
+  "updated_at": "2026-07-30T01:03:47.277873+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T01:01:30.593575+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth POST action=api-call with RM_SSL=1 (presence-only 'check', not auth) + reviews=[fake]. Seeded a genuine review (LEGIT1); after the unauth request the handler DELETEd all review_type=0 rows and inserted the attacker's -> DB left with only PWNED1/attacker-unauth. Response {\"success\":true}. No cookies/nonce. mryrm_update_setting likewise TRUNCATEs+overwrites display settings unauth."
+    },
+    {
+      "at": "2026-07-30T01:03:47.277873+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Same plugin (matthewrubin Review Manager), same CWE-862 unauthenticated Missing Authorization, identical CVSS vector AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N. CVE affects ~2.5.0; confirmed still exploitable in 2.7.0 (mryrm_api_request fake RM_SSL presence-check). 2.5.0 source unavailable on wordpress.org to diff; treating as duplicate. NOTE for human: 2.7.0 still vulnerable -> CVE affected-range may be understated or the fix is incomplete; worth reporting the extended range."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T01:03:47.277873+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-31836",
+    "evidence": "Same plugin (matthewrubin Review Manager), same CWE-862 unauthenticated Missing Authorization, identical CVSS vector AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N. CVE affects ~2.5.0; confirmed still exploitable in 2.7.0 (mryrm_api_request fake RM_SSL presence-check). 2.5.0 source unavailable on wordpress.org to diff; treating as duplicate. NOTE for human: 2.7.0 still vulnerable -> CVE affected-range may be understated or the fix is incomplete; worth reporting the extended range.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-31836"
+}

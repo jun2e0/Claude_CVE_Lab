@@ -1,0 +1,60 @@
+{
+  "id": "894da16b503d19fe",
+  "target": "eri-file-library",
+  "version": "1.1.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/report.php",
+  "line": 427,
+  "code": "$downloads = $wpdb->get_results( \"",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/report.php\n+++ b/inc/report.php\n@@ -427 +427 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $downloads )   /* never interpolate raw */\n $downloads = $wpdb->get_results( \"\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dc29cc85cd381a5c93e57a1ba94054e3eca0044b2cf904c9f0e6d4345cd1583c",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:37:01.991920+00:00",
+  "updated_at": "2026-07-30T01:44:57.137521+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:44:57.137521+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: report.php:427 query interpolates only array_map('intval',...) placeholders + $wpdb->prepare date filter + literal user_filter; and the page is gated by current_user_can('administrator')/manage_options + nonce. Not injectable, not unauth."
+    }
+  ],
+  "manual_review": "engine1 manual: report.php:427 query interpolates only array_map('intval',...) placeholders + $wpdb->prepare date filter + literal user_filter; and the page is gated by current_user_can('administrator')/manage_options + nonce. Not injectable, not unauth."
+}

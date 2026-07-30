@@ -1,0 +1,60 @@
+{
+  "id": "6266834eac54855c",
+  "target": "projectify-lite",
+  "version": "1.1.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "admin/inc/actions/projectify-comments-action.php",
+  "line": 116,
+  "code": "$media_files = unserialize( $data->media );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/inc/actions/projectify-comments-action.php\n+++ b/admin/inc/actions/projectify-comments-action.php\n@@ -116 +116 @@\n+// FIX: json_decode($media_files) OR unserialize($media_files, ['allowed_classes' => false])\n $media_files = unserialize( $data->media );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2dee122dda39915ea68f6dbd6f699e3ade57eca808832963290cc53dec660adb",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:43:32.429323+00:00",
+  "updated_at": "2026-07-30T01:06:04.265088+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:06:04.265088+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: all 19 unserialize/maybe_unserialize sinks operate on trusted DB columns ($data->media/assignee/teams, $project->teams) that the plugin itself serialize()s on write (admin project-management CRUD) — not $_POST-sourced, so no object injection."
+    }
+  ],
+  "manual_review": "engine1 manual: all 19 unserialize/maybe_unserialize sinks operate on trusted DB columns ($data->media/assignee/teams, $project->teams) that the plugin itself serialize()s on write (admin project-management CRUD) — not $_POST-sourced, so no object injection."
+}
