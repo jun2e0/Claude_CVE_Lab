@@ -18,10 +18,23 @@ Selection within the collected band pool:
   * default: lowest install count first (less scrutiny first).
   * --random: uniformly random sample within the band (use --seed to reproduce).
 
+--band-scan: cheap intake for HIGH install bands
+  Enumerating the whole directory to find a high band is almost all waste - 90% of the directory
+  sits under 1,000 installs, so a 50k+ band is ~1% of what you page through. `browse=popular` is
+  install-ordered in practice, so this mode pages it at per_page=250 and stops once whole pages
+  fall below --min. Measured 2026-07-30 for the 50k-2M band: 7 API calls collected 773/773 band
+  members, versus 687 calls for the whole-directory sweep - same set, nothing missing.
+  It only applies to install-ordered listings, so it refuses --browse updated|new.
+
+  Note this changes the enumeration ORDER, not the selection: every band member found is still a
+  candidate and --random still samples uniformly among them. It is not the same thing as targeting
+  popular plugins (which this file argues against above) - that would mean picking BY popularity.
+
 Usage:
   python scripts/pick_targets.py --count 30 --min 1000 --max 1000000
   python scripts/pick_targets.py --count 30 --min 1000 --max 50000 --all --browse updated
   python scripts/pick_targets.py --count 30 --min 1000 --max 1000000 --all --random
+  python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --band-scan
 """
 from __future__ import annotations
 
@@ -137,12 +150,41 @@ def collect_categories(skip: set, mn: int, mx: int) -> dict:
     return seen
 
 
-def _cache_path(browse: str, pages: int) -> Path:
-    return config.WORKSPACE / ".cache" / "directory" / f"{browse}_{pages}.json"
+INSTALL_ORDERED_BROWSE = ("popular", "top-rated")
+BAND_SCAN_PER_PAGE = 250          # API accepts 250 and silently caps 500 -> 250 (measured)
+BAND_SCAN_MARGIN = 3              # pages fully below --min before we believe the band is done
+
+
+def _cache_path(browse: str, pages: int, per_page: int = 100,
+                stop_below: int | None = None) -> Path:
+    """Cache file name carries every discriminator, so two intake modes never share a file."""
+    name = f"{browse}_{pages}"
+    if per_page != 100:
+        name += f"_pp{per_page}"
+    if stop_below:
+        name += f"_band{stop_below}"
+    return config.WORKSPACE / ".cache" / "directory" / f"{name}.json"
+
+
+def should_stop_paging(page_installs: list[int], stop_below: int | None,
+                       streak: int, margin: int = BAND_SCAN_MARGIN) -> tuple[bool, int]:
+    """Early-exit decision for an install-ordered listing. Pure, so it is unit-testable.
+
+    Returns (stop?, new_streak). A page whose HIGHEST install count is already under the band
+    floor cannot contain band members; `margin` such pages in a row end the sweep. The margin
+    exists because `popular` is a popularity score, not a strict sort, so one dip is not proof.
+    """
+    if not stop_below:
+        return False, 0
+    if not page_installs:
+        return True, streak
+    streak = streak + 1 if max(page_installs) < stop_below else 0
+    return streak >= margin, streak
 
 
 def fetch_directory(browse: str, pages: int, ttl_hours: float,
-                    refresh: bool) -> tuple[list[dict], str]:
+                    refresh: bool, per_page: int = 100,
+                    stop_below: int | None = None) -> tuple[list[dict], str]:
     """Raw wordpress.org directory listing for `browse`, with a TTL cache.
 
     Measured 2026-07-27: ~2.0s per page, so the default --pages 200 costs ~6.7
@@ -158,7 +200,7 @@ def fetch_directory(browse: str, pages: int, ttl_hours: float,
     caller prints it, because a tool that silently serves stale data is the same
     failure mode as protocol rule 0-b.
     """
-    cp = _cache_path(browse, pages)
+    cp = _cache_path(browse, pages, per_page, stop_below)
     if not refresh and cp.exists():
         try:
             blob = json.loads(cp.read_text(encoding="utf-8"))
@@ -170,30 +212,43 @@ def fetch_directory(browse: str, pages: int, ttl_hours: float,
             print(f"# warn: cache unreadable ({e}); refetching", file=sys.stderr)
 
     plugins: list[dict] = []
-    t0 = time.time()
+    t0, calls, streak, stopped_early = time.time(), 0, 0, False
     for page in range(1, pages + 1):
         try:
-            batch = wporg.query_plugins(browse=browse, per_page=100, page=page)
+            batch = wporg.query_plugins(browse=browse, per_page=per_page, page=page)
         except Exception as e:  # noqa: BLE001
             print(f"# warn: browse={browse} page={page} failed: {e}", file=sys.stderr)
             break
+        calls += 1
         if not batch:
             break  # ran off the end of the directory
         plugins.extend(batch)
+        stop, streak = should_stop_paging(
+            [int(p.get("active_installs", 0) or 0) for p in batch], stop_below, streak)
+        if stop:
+            stopped_early = True
+            break
 
     cp.parent.mkdir(parents=True, exist_ok=True)
     slim = [{"slug": p.get("slug", ""), "active_installs": p.get("active_installs", 0),
              "name": p.get("name", "")[:60], "last_updated": p.get("last_updated", "")}
             for p in plugins]
-    cp.write_text(json.dumps({"fetched_at": time.time(), "browse": browse,
-                              "pages": pages, "plugins": slim}), encoding="utf-8")
-    return slim, f"fetched {len(slim)} plugins in {time.time()-t0:.0f}s -> cached {cp.name}"
+    cp.write_text(json.dumps({"fetched_at": time.time(), "browse": browse, "pages": pages,
+                              "per_page": per_page, "stop_below": stop_below,
+                              "plugins": slim}), encoding="utf-8")
+    how = (f"fetched {len(slim)} plugins in {calls} API call(s), {time.time()-t0:.0f}s "
+           f"-> cached {cp.name}")
+    if stopped_early:
+        how += (f" [band-scan: stopped after {BAND_SCAN_MARGIN} pages entirely below "
+                f"{stop_below} installs]")
+    return slim, how
 
 
 def collect_all(skip: set, mn: int, mx: int, browse: str, pages: int,
-                ttl_hours: float = 6.0, refresh: bool = False) -> tuple[dict, str]:
+                ttl_hours: float = 6.0, refresh: bool = False,
+                per_page: int = 100, stop_below: int | None = None) -> tuple[dict, str]:
     """Whole-directory intake via `browse` pagination (--all)."""
-    plugins, source = fetch_directory(browse, pages, ttl_hours, refresh)
+    plugins, source = fetch_directory(browse, pages, ttl_hours, refresh, per_page, stop_below)
     seen: dict[str, dict] = {}
     for p in plugins:
         _consider(p, f"browse:{browse}", seen, skip, mn, mx)
@@ -223,14 +278,35 @@ def main() -> int:
                          "of repeated work when several rounds run the same day.")
     ap.add_argument("--refresh", action="store_true",
                     help="--all: ignore the cached listing and refetch from wordpress.org")
+    ap.add_argument("--band-scan", action="store_true",
+                    help="--all: cheap intake for HIGH bands. Pages an install-ordered listing "
+                         f"(popular/top-rated) at per_page={BAND_SCAN_PER_PAGE} and stops after "
+                         f"{BAND_SCAN_MARGIN} pages entirely below --min. Measured: 7 API calls vs "
+                         "687 for the 50k-2M band, same 773 plugins. Implies --browse popular "
+                         "unless you name another install-ordered order.")
     args = ap.parse_args()
+
+    per_page, stop_below = 100, None
+    if args.band_scan:
+        if not args.all:
+            ap.error("--band-scan only applies to the --all (whole-directory) intake")
+        # Early exit is only sound on an install-ordered listing.
+        if args.browse == "updated" and "--browse" not in sys.argv:
+            args.browse = "popular"          # the flag's own default
+        if args.browse not in INSTALL_ORDERED_BROWSE:
+            ap.error(f"--band-scan needs an install-ordered listing "
+                     f"({'|'.join(INSTALL_ORDERED_BROWSE)}); browse={args.browse} is not one, so "
+                     "stopping early would silently drop band members")
+        per_page, stop_below = BAND_SCAN_PER_PAGE, args.min
+        if "--pages" not in sys.argv:
+            args.pages = 60                  # the sweep ends itself long before this
 
     skip = set() if args.include_scanned else already_have()
 
     if args.all:
         seen, src = collect_all(skip, args.min, args.max, args.browse, args.pages,
-                                args.cache_ttl, args.refresh)
-        intake = f"all/browse={args.browse}"
+                                args.cache_ttl, args.refresh, per_page, stop_below)
+        intake = f"all/browse={args.browse}" + ("/band-scan" if args.band_scan else "")
         print(f"# directory: {src}")
     else:
         seen = collect_categories(skip, args.min, args.max)

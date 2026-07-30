@@ -101,6 +101,22 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 (오탐 방향 증거) / `unreached`(진입점 미도달)를 KB에 기록한다. `not_confirmed`은
 "안전 증명"이 아니라 자동 진입점으로는 재현 안 됨을 뜻한다(정직 표기).
 
+## 대상 선정 (pick_targets.py)
+
+```bash
+# 표준 풀 (1k~100k) — '최근 갱신' 정렬이 목적의 일부다
+python scripts/pick_targets.py --count 30 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
+
+# 고설치 밴드 (5만 이상) — 전체 열거는 낭비다. install-ordered 목록 + 조기종료
+#   실측 2026-07-30: 50k~2M 밴드에서 7 API 호출로 773/773 확보 (전체 열거는 687 호출)
+python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
+```
+
+`--band-scan` 은 `per_page=250`(API 상한) + `browse=popular`(실측상 설치수 내림차순)로 페이징하고,
+`--min` 아래로 완전히 내려간 페이지가 3장 연속이면 멈춘다. `--browse updated|new` 와는 **에러로 거부**된다
+(설치수 정렬이 아니라 조기종료가 밴드를 잘라먹는다). 열거 순서만 바꾸는 것이고 밴드 내 추출은 그대로 무작위다.
+회귀 테스트: `python scripts/tests/test_band_scan.py`
+
 ## 라운드 마감·협업 보조 도구
 
 ```bash
