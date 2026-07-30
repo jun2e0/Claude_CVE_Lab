@@ -1,0 +1,60 @@
+{
+  "id": "da2fff7faddaf195",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Package/views/lock-options-iframe.php",
+  "line": 840,
+  "code": "echo WPDM()->package->downloadLink(wpdm_query_var('__wpdmlo', 'int'), 1, $extras);",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/Package/views/lock-options-iframe.php\n+++ b/src/Package/views/lock-options-iframe.php\n@@ -840 +840 @@\n+                // FIX: esc_html( $extras )   /* or esc_attr / wp_kses_post depending on context */\n                 echo WPDM()->package->downloadLink(wpdm_query_var('__wpdmlo', 'int'), 1, $extras);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:16.129658+00:00",
+  "updated_at": "2026-07-30T12:15:09.247874+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:15:09.247889+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Remaining hits are plugin-generated output and plugin-owned data: maybe_unserialize over the plugin's own package/category meta, Session/EditProfile headers built from plugin values, and admin-screen markup. EditProfile's 'privilege_escalation' hit writes only $pfile_data['ID'] = $current_user->ID - the profile being edited is always the caller's own, and no role or capability key is ever placed in the array passed to wp_update_user()."
+    }
+  ],
+  "manual_review": "Remaining hits are plugin-generated output and plugin-owned data: maybe_unserialize over the plugin's own package/category meta, Session/EditProfile headers built from plugin values, and admin-screen markup. EditProfile's 'privilege_escalation' hit writes only $pfile_data['ID'] = $current_user->ID - the profile being edited is always the caller's own, and no role or capability key is ever placed in the array passed to wp_update_user()."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "e213c7a3f82f8d8e",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/__/Apply.php",
+  "line": 495,
+  "code": "if (!isset($_REQUEST['id'])) die('ID Missing!');",
+  "source": "$_REQUEST",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/src/__/Apply.php\n+++ b/src/__/Apply.php\n@@ -495 +495 @@\n+        // FIX: esc_html( $_REQUEST['id'] )   /* or esc_attr / wp_kses_post depending on context */\n         if (!isset($_REQUEST['id'])) die('ID Missing!');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:15.498352+00:00",
+  "updated_at": "2026-07-30T12:15:10.924494+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:15:10.924512+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauthenticated but read-only rendering of plugin markup: Apply::showLockOptions (src/__/Apply.php:493) echoes WPDM()->package->downloadLink() for an int-cast id - that is the lock/password form a visitor is meant to see - and PublicProfile::menuContent dispatches on an ARRAY KEY into $this->profile_menu, so an unknown key errors rather than reaching an arbitrary callable. Its two callbacks render package listings.\nOne small real issue recorded rather than submitted: PublicProfile::favourites() reads get_user_meta( wpdm_query_var('__pu','int'), '__wpdm_favs' ) - the user id comes from the request, so an anonymous caller can list ANOTHER user's favourite downloads. That is an IDOR, but the disclosed data is a list of public package ids, which is below every venue's bar (Wordfence: 'missing authorization without a consequential C/I/A impact'; Patchstack: PII leakage alone is mVDP only).\nPublicProfile::downloads() passes Crypt::decrypt($_REQUEST['__scp']) straight into the packages shortcode args, which would be serious if the blob were forgeable - it is not: Crypt uses a 256-character per-site key from random_bytes (src/__/Crypt.php:513) and decodes with json_decode, not unserialize, so there is no object injection either."
+    }
+  ],
+  "manual_review": "Unauthenticated but read-only rendering of plugin markup: Apply::showLockOptions (src/__/Apply.php:493) echoes WPDM()->package->downloadLink() for an int-cast id - that is the lock/password form a visitor is meant to see - and PublicProfile::menuContent dispatches on an ARRAY KEY into $this->profile_menu, so an unknown key errors rather than reaching an arbitrary callable. Its two callbacks render package listings.\nOne small real issue recorded rather than submitted: PublicProfile::favourites() reads get_user_meta( wpdm_query_var('__pu','int'), '__wpdm_favs' ) - the user id comes from the request, so an anonymous caller can list ANOTHER user's favourite downloads. That is an IDOR, but the disclosed data is a list of public package ids, which is below every venue's bar (Wordfence: 'missing authorization without a consequential C/I/A impact'; Patchstack: PII leakage alone is mVDP only).\nPublicProfile::downloads() passes Crypt::decrypt($_REQUEST['__scp']) straight into the packages shortcode args, which would be serious if the blob were forgeable - it is not: Crypt uses a 256-character per-site key from random_bytes (src/__/Crypt.php:513) and decodes with json_decode, not unserialize, so there is no object injection either."
+}

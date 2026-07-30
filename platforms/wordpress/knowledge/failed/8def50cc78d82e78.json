@@ -1,0 +1,61 @@
+{
+  "id": "8def50cc78d82e78",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/User/Login.php",
+  "line": 237,
+  "code": "if (!is_object($user_data) || !isset($user_data->user_login)) die('error');",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/src/User/Login.php\n+++ b/src/User/Login.php\n@@ -237 +237 @@\n+            // FIX: esc_html( $user_data )   /* or esc_attr / wp_kses_post depending on context */\n             if (!is_object($user_data) || !isset($user_data->user_login)) die('error');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:15.463456+00:00",
+  "updated_at": "2026-07-30T12:14:57.188285+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:14:57.188301+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/User/Login.php is the plugin's frontend login/reset form. The 'auth_bypass' hits are the wp_signon() path: the auth cookie is set only after wp_signon() returns a WP_User rather than a WP_Error, and the handler throttles at 30 attempts per session. The password-reset branch additionally rate-limits to one request per 60 seconds and encrypts the login before echoing it. No comparison shortcut and no user id taken from the request."
+    }
+  ],
+  "manual_review": "src/User/Login.php is the plugin's frontend login/reset form. The 'auth_bypass' hits are the wp_signon() path: the auth cookie is set only after wp_signon() returns a WP_User rather than a WP_Error, and the handler throttles at 30 attempts per session. The password-reset branch additionally rate-limits to one request per 60 seconds and encrypts the login before echoing it. No comparison shortcut and no user id taken from the request."
+}

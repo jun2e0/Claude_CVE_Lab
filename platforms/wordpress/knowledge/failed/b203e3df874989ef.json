@@ -1,0 +1,67 @@
+{
+  "id": "b203e3df874989ef",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/AssetManager/AssetManager.php",
+  "line": 526,
+  "code": "file_put_contents($path, $content);",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches file_put_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/AssetManager/AssetManager.php\n+++ b/src/AssetManager/AssetManager.php\n@@ -526 +526 @@\n+            // FIX: sanitize_file_name( basename( $path ) ) + base-dir containment check\n             file_put_contents($path, $content);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:16.034391+00:00",
+  "updated_at": "2026-07-30T12:15:02.834251+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:15:02.834268+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/Admin/Menu/Packages.php and src/__/FileSystem.php - the package file browser/uploader on the admin screen, behind the WPDM_PRI_NONCE + manage_options helper. src/AssetManager/AssetManager.php:526 resolves asset paths from the plugin's own registry."
+    }
+  ],
+  "manual_review": "src/Admin/Menu/Packages.php and src/__/FileSystem.php - the package file browser/uploader on the admin screen, behind the WPDM_PRI_NONCE + manage_options helper. src/AssetManager/AssetManager.php:526 resolves asset paths from the plugin's own registry."
+}

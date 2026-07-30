@@ -1,0 +1,50 @@
+{
+  "id": "8bc0db59b33a9de2",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpdm_save_email_setting",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/Menu/Templates.php",
+  "line": 21,
+  "code": "wp_ajax_wpdm_save_email_setting -> saveEmailSetting()",
+  "source": "",
+  "sink": "authed-ajax:wpdm_save_email_setting",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax saveEmailSetting() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax saveEmailSetting() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:16.344272+00:00",
+  "updated_at": "2026-07-30T12:14:56.399614+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:14:56.399630+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "download-manager admin surface. src/Admin/Menu/* and src/Admin/views/* are the plugin's settings, packages, categories and email-template screens; their AJAX handlers route through __::isAuthentic(<nonce>, WPDM_PRI_NONCE, 'manage_options') - e.g. UserController::updateUserStatus (src/User/UserController.php:148), which engine4 reported as 'writes state with no capability check' only because the guard lives in that helper rather than inline. Administrator-level, i.e. PR:H."
+    }
+  ],
+  "manual_review": "download-manager admin surface. src/Admin/Menu/* and src/Admin/views/* are the plugin's settings, packages, categories and email-template screens; their AJAX handlers route through __::isAuthentic(<nonce>, WPDM_PRI_NONCE, 'manage_options') - e.g. UserController::updateUserStatus (src/User/UserController.php:148), which engine4 reported as 'writes state with no capability check' only because the guard lives in that helper rather than inline. Administrator-level, i.e. PR:H."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "b55859b62cd40462",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpdm_media_pass",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/MediaLibrary/MediaAccessControl.php",
+  "line": 22,
+  "code": "wpdm_media_pass -> makeMediaPass()",
+  "source": "",
+  "sink": "unauth-ajax:wpdm_media_pass",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler makeMediaPass() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler makeMediaPass() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:16.199182+00:00",
+  "updated_at": "2026-07-30T12:15:03.665154+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:15:03.665169+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/MediaLibrary/MediaAccessControl.php:22 - makeMediaPass IS unauthenticated, and in 3.2.82 it carried the same loose == that this round's confirmed finding is about. In 3.3.67 it is FIXED: $private && $password !== '' && (string) $password === (string) wpdm_query_var('__pswd'), with a comment naming numeric type juggling. Measured in the lab: it grants '0100' and denies '100' and '1e2'. This record is the control that proves the package path (finding ca03ace74b834075) is an incomplete fix."
+    }
+  ],
+  "manual_review": "src/MediaLibrary/MediaAccessControl.php:22 - makeMediaPass IS unauthenticated, and in 3.2.82 it carried the same loose == that this round's confirmed finding is about. In 3.3.67 it is FIXED: $private && $password !== '' && (string) $password === (string) wpdm_query_var('__pswd'), with a comment naming numeric type juggling. Measured in the lab: it grants '0100' and denies '100' and '1e2'. This record is the control that proves the package path (finding ca03ace74b834075) is an incomplete fix."
+}

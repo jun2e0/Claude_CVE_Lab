@@ -1,0 +1,60 @@
+{
+  "id": "0539b137d92a0074",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_signon",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/User/Login.php",
+  "line": 192,
+  "code": "$user = wp_signon($creds, false);",
+  "source": "",
+  "sink": "wp_signon",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon",
+  "diff": "--- a/src/User/Login.php\n+++ b/src/User/Login.php\n@@ -192 +192 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n $user = wp_signon($creds, false);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon"
+    }
+  ],
+  "dynamic": null,
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:15.608772+00:00",
+  "updated_at": "2026-07-30T12:14:39.321380+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:14:39.321396+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/User/Login.php is the plugin's frontend login/reset form. The 'auth_bypass' hits are the wp_signon() path: the auth cookie is set only after wp_signon() returns a WP_User rather than a WP_Error, and the handler throttles at 30 attempts per session. The password-reset branch additionally rate-limits to one request per 60 seconds and encrypts the login before echoing it. No comparison shortcut and no user id taken from the request."
+    }
+  ],
+  "manual_review": "src/User/Login.php is the plugin's frontend login/reset form. The 'auth_bypass' hits are the wp_signon() path: the auth cookie is set only after wp_signon() returns a WP_User rather than a WP_Error, and the handler throttles at 30 attempts per session. The password-reset branch additionally rate-limits to one request per 60 seconds and encrypts the login before echoing it. No comparison shortcut and no user id taken from the request."
+}

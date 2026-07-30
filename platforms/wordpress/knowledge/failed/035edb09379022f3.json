@@ -1,0 +1,67 @@
+{
+  "id": "035edb09379022f3",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/Menu/Settings.php",
+  "line": 127,
+  "code": "if(!wp_verify_nonce($_POST['__wpdms_nonce'], WPDMSET_NONCE_KEY)) die(__('Security token is expired! Refresh the page and try again.', 'download-manager'));",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches die/exit, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/Admin/Menu/Settings.php\n+++ b/src/Admin/Menu/Settings.php\n@@ -127 +127 @@\n+            // FIX: esc_html( $_POST['__wpdms_nonce'] )   /* or esc_attr / wp_kses_post depending on context */\n             if(!wp_verify_nonce($_POST['__wpdms_nonce'], WPDMSET_NONCE_KEY)) die(__('Security token is expired! Refresh the page and try again.', 'download-manager'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:15.687287+00:00",
+  "updated_at": "2026-07-30T12:14:38.524415+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:14:38.524428+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "download-manager admin surface. src/Admin/Menu/* and src/Admin/views/* are the plugin's settings, packages, categories and email-template screens; their AJAX handlers route through __::isAuthentic(<nonce>, WPDM_PRI_NONCE, 'manage_options') - e.g. UserController::updateUserStatus (src/User/UserController.php:148), which engine4 reported as 'writes state with no capability check' only because the guard lives in that helper rather than inline. Administrator-level, i.e. PR:H."
+    }
+  ],
+  "manual_review": "download-manager admin surface. src/Admin/Menu/* and src/Admin/views/* are the plugin's settings, packages, categories and email-template screens; their AJAX handlers route through __::isAuthentic(<nonce>, WPDM_PRI_NONCE, 'manage_options') - e.g. UserController::updateUserStatus (src/User/UserController.php:148), which engine4 reported as 'writes state with no capability check' only because the guard lives in that helper rather than inline. Administrator-level, i.e. PR:H."
+}

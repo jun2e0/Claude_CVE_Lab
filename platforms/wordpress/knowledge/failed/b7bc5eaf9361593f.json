@@ -1,0 +1,50 @@
+{
+  "id": "b7bc5eaf9361593f",
+  "target": "download-manager",
+  "version": "3.3.67",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpdm_verify_file_pass",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/__/Apply.php",
+  "line": 28,
+  "code": "wp_ajax_wpdm_verify_file_pass -> checkFilePassword()",
+  "source": "",
+  "sink": "authed-ajax:wpdm_verify_file_pass",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax checkFilePassword() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax checkFilePassword() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a1007d5e2e57d036f2f762f5b00be02646af47126a3246c05689dfcc2df376a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T11:57:16.291423+00:00",
+  "updated_at": "2026-07-30T12:15:04.486088+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T12:15:04.486104+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauthenticated but read-only rendering of plugin markup: Apply::showLockOptions (src/__/Apply.php:493) echoes WPDM()->package->downloadLink() for an int-cast id - that is the lock/password form a visitor is meant to see - and PublicProfile::menuContent dispatches on an ARRAY KEY into $this->profile_menu, so an unknown key errors rather than reaching an arbitrary callable. Its two callbacks render package listings.\nOne small real issue recorded rather than submitted: PublicProfile::favourites() reads get_user_meta( wpdm_query_var('__pu','int'), '__wpdm_favs' ) - the user id comes from the request, so an anonymous caller can list ANOTHER user's favourite downloads. That is an IDOR, but the disclosed data is a list of public package ids, which is below every venue's bar (Wordfence: 'missing authorization without a consequential C/I/A impact'; Patchstack: PII leakage alone is mVDP only).\nPublicProfile::downloads() passes Crypt::decrypt($_REQUEST['__scp']) straight into the packages shortcode args, which would be serious if the blob were forgeable - it is not: Crypt uses a 256-character per-site key from random_bytes (src/__/Crypt.php:513) and decodes with json_decode, not unserialize, so there is no object injection either."
+    }
+  ],
+  "manual_review": "Unauthenticated but read-only rendering of plugin markup: Apply::showLockOptions (src/__/Apply.php:493) echoes WPDM()->package->downloadLink() for an int-cast id - that is the lock/password form a visitor is meant to see - and PublicProfile::menuContent dispatches on an ARRAY KEY into $this->profile_menu, so an unknown key errors rather than reaching an arbitrary callable. Its two callbacks render package listings.\nOne small real issue recorded rather than submitted: PublicProfile::favourites() reads get_user_meta( wpdm_query_var('__pu','int'), '__wpdm_favs' ) - the user id comes from the request, so an anonymous caller can list ANOTHER user's favourite downloads. That is an IDOR, but the disclosed data is a list of public package ids, which is below every venue's bar (Wordfence: 'missing authorization without a consequential C/I/A impact'; Patchstack: PII leakage alone is mVDP only).\nPublicProfile::downloads() passes Crypt::decrypt($_REQUEST['__scp']) straight into the packages shortcode args, which would be serious if the blob were forgeable - it is not: Crypt uses a 256-character per-site key from random_bytes (src/__/Crypt.php:513) and decodes with json_decode, not unserialize, so there is no object injection either."
+}
