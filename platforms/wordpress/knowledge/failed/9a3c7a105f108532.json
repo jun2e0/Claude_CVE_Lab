@@ -1,0 +1,52 @@
+{
+  "id": "9a3c7a105f108532",
+  "target": "user-registration-and-login",
+  "version": "1.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ajaxlogin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "dew-registration-login.php",
+  "line": 24,
+  "code": "ajaxlogin -> ajax_login()",
+  "source": "",
+  "sink": "unauth-ajax:ajaxlogin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_login() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ajax-login-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_login() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ajax-login-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "484e83539442359de02ea6eba4f62ac71e00dada3ea8934da80fbe7ec89cc902",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:37:25.798924+00:00",
+  "updated_at": "2026-07-30T01:44:58.433043+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:44:58.433043+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: ajax_register builds $info WITHOUT a 'role' field -> new users get the site default role (no privilege-escalation/role injection); all inputs sanitize_user/sanitize_email; nonce-guarded. (Registering while registration is disabled is at most a minor missing-check creating subscribers.)"
+    }
+  ],
+  "manual_review": "engine1 manual: ajax_register builds $info WITHOUT a 'role' field -> new users get the site default role (no privilege-escalation/role injection); all inputs sanitize_user/sanitize_email; nonce-guarded. (Registering while registration is disabled is at most a minor missing-check creating subscribers.)"
+}
