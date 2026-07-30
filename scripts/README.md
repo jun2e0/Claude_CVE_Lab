@@ -43,6 +43,9 @@ python scripts/scan_plugin.py some-plugin --no-semgrep   # engine2 생략
 
 # 대량 스캔
 python scripts/bulk_scan.py --popular 20                 # 인기 top 20
+#   리뷰 플랜 버킷 기본값: --tier1 8 --tier2 12 (= 20개 전부).
+#   T3(정찰만)는 2026-07-30 폐지 — 확정 110건 중 T1 62 / T2 29 / T3 0 이었다.
+#   대상이 버킷보다 많으면 초과분이 '⚠ NOT COVERED' 로 찍힌다(커버리지 아님, 미독).
 python scripts/bulk_scan.py --file slugs.txt             # 슬러그 목록 파일
 python scripts/bulk_scan.py cf7 woocommerce wordpress-seo
 

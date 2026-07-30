@@ -6,13 +6,14 @@ tiers so Claude's deep-read (engine 1) is spent where the surface actually is.
   Tier 2  (flow-slice read)  moderate surface — read each sink/authz candidate as
                              a slice (entrypoint -> sanitize -> sink -> guard),
                              NOT whole files and NOT the bare sink line.
-  Tier 3  (recon only)       low surface — trust the automated pass, but SPOT-CHECK
-                             any authz(BAC) or dataflow-solo hits: those are the
-                             classes the sink/taint map structurally cannot judge.
+  (Tier 3 was "recon only". RETIRED 2026-07-30 - it produced 0 of the first 110 confirmed
+   findings while consuming ~15 slots per round. Anything past the two read buckets is now
+   reported as NOT COVERED, not as a tier.)
 
 Scoring is deliberately weighted toward the classes automation is *worst* at
 judging (missing-authorization, interprocedural / 2nd-order taint) so a real BAC
-with few injection candidates is never buried in Tier 3 by a low candidate count.
+with few injection candidates is never buried below the read buckets by a low
+candidate count.
 
 ⭐ 2026-07-27 user directive: authorization bugs are fine, but the round must also
 hunt the *unauthenticated high-impact injection* classes — SSRF / XSS / SQLi /
@@ -81,13 +82,25 @@ _B_UNAUTH_CRITICAL = 1.5
 # genuine unauth BAC (3.0 + 2.5), which is what we actually keep confirming.
 _B_VDP = 1.0
 
-DEFAULT_K1 = 5       # top-K1 (surface>0) -> Tier 1 (full read)
-DEFAULT_K2 = 10      # next-K2 (surface>0) -> Tier 2 (flow-slice read)
+# === TIER 3 RETIRED - 2026-07-30, user directive, decided on measured yield ===
+# Of the 110 dynamically confirmed findings in the KB at that date, the tier they came from was:
+#     Tier 1  62  (~6 slots/round  -> ~10.3 per slot)
+#     Tier 2  29  (~11 slots/round -> ~2.6 per slot)
+#     Tier 3   0  (~15 slots/round -> 0)
+# Tier 3 ("trust the automated pass") had never produced a confirmed finding, so half of every
+# round was paying download+scan cost for no measured output. Note the honest caveat: 0 is
+# "we never read them", not "they were clean". Either way the effort belongs in the read tiers.
+# So the buckets are now 8 + 12 = 20 targets, and NOTHING is left recon-only. If a caller passes
+# more slugs than the buckets hold, the leftovers are reported as NOT COVERED rather than quietly
+# labelled a tier - a recon-only bucket that looks like coverage is exactly the failure mode the
+# coverage discipline in DIAGNOSIS_PROTOCOL.md warns about.
+DEFAULT_K1 = 8       # top-K1 (surface>0) -> Tier 1 (full read)
+DEFAULT_K2 = 12      # next-K2 (surface>0) -> Tier 2 (flow-slice read)
 
 TIER_LABEL = {
     1: "full read (flow + auth boundary + logic)",
     2: "flow-slice read (entrypoint->sanitize->sink->guard)",
-    3: "recon only (spot-check authz/dataflow solo hits)",
+    3: "NOT COVERED (tier 3 retired 2026-07-30 - raise --tier1/--tier2 or cut the count)",
 }
 
 
@@ -145,8 +158,11 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
     """Annotate each bulk result with surface score + review tier; return sorted
     by surface desc.
 
-    Rank-based buckets (counts stay ~k1 / ~k2 / rest as intended) with a floor: a
-    plugin with zero surface is ALWAYS Tier 3, never promoted to fill a quota.
+    Rank-based buckets with a floor: a plugin with zero surface is never promoted to fill a
+    quota - a zero-surface target still gets its unauthenticated entry points swept by
+    guard_sweep.py, which is what actually found the 2026-07-30 SSRF, so it is not "unread"
+    in the way a low-surface plugin with candidates would be.
+    Tier 3 is no longer a coverage tier: it means "outside the read buckets", i.e. NOT COVERED.
     Each result should carry 'vfs' (missing -> treated as zero surface)."""
     for r in results:
         r["surface_score"], r["surface"] = surface(r.get("vfs") or [])
@@ -155,7 +171,11 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
     n1 = n2 = 0
     for r in ranked:
         if r.get("surface_score", 0.0) <= 0:
+            # No candidate to read - but NOT "unread": guard_sweep still enumerates its
+            # unauthenticated entry points, which is how woocommerce-mercadopago (surface 0.0)
+            # got its payment webhooks reviewed on 2026-07-30.
             r["tier"] = 3
+            r["tier_reason"] = "no-candidates"
         elif n1 < k1:
             r["tier"] = 1
             n1 += 1
@@ -163,7 +183,10 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
             r["tier"] = 2
             n2 += 1
         else:
+            # Real candidates that no read bucket has room for. This is the honest
+            # NOT-COVERED case and it should be loud.
             r["tier"] = 3
+            r["tier_reason"] = "over-budget"
     return ranked
 
 
@@ -182,17 +205,37 @@ def review_plan_md(results: list[dict]) -> list[str]:
     lines = ["## Review plan (engine-1 manual)", ""]
     for t in (1, 2, 3):
         group = sorted(by[t], key=lambda r: -r.get("surface_score", 0.0))
-        lines.append(f"**Tier {t} — {TIER_LABEL[t]}** ({len(group)})")
         if t == 3:
-            flagged = [r for r in group
-                       if r.get("surface", {}).get("authz")
-                       or r.get("surface", {}).get("dataflow")
-                       or r.get("surface", {}).get("unauth")]
-            if flagged:
-                lines.append("- spot-check (authz/dataflow/unauth-entry hits): "
-                             + ", ".join(f"`{r['slug']}`" for r in flagged))
-            lines.append(f"- remaining {len(group) - len(flagged)} plugin(s): recon only")
-        elif not group:
+            # Two different things used to hide in old tier 3. Keep them apart.
+            no_cand = [r for r in group if r.get("tier_reason") == "no-candidates"]
+            over = [r for r in group if r.get("tier_reason") == "over-budget"]
+            if no_cand:
+                lines.append(f"**Entry-point sweep only — no candidates** ({len(no_cand)})")
+                lines.append("- Automation found nothing to read, so there is no candidate list - "
+                             "but still run `guard_sweep.py --sensitive` and read any "
+                             "unauthenticated handler it names (surface 0.0 is not 'safe': "
+                             "woocommerce-mercadopago scored 0.0 and its payment webhooks still "
+                             "needed reading).")
+                lines.append("- " + ", ".join(f"`{r['slug']}`" for r in no_cand))
+                lines.append("")
+            if over:
+                lines.append(f"**⚠ NOT COVERED — {len(over)} target(s) beyond the read buckets**")
+                lines.append("- These have real candidates that no read bucket had room for, so "
+                             "they are UNREAD. Tier 3 (recon only) was retired 2026-07-30 after "
+                             "producing 0 of the first 110 confirmed findings, so this is not a "
+                             "coverage tier: raise `--tier1`/`--tier2` or scan fewer targets, and "
+                             "do NOT report these as covered.")
+                for r in over:
+                    s = r.get("surface", {})
+                    risky = [k for k in ("authz", "dataflow", "unauth", "unauth_critical")
+                             if s.get(k)]
+                    note = f"  (has {', '.join(risky)} hits — read these first)" if risky else ""
+                    lines.append(f"- `{r['slug']}` v{r.get('version','')} — "
+                                 f"surface {r.get('surface_score', 0.0)}{note}")
+                lines.append("")
+            continue
+        lines.append(f"**Tier {t} — {TIER_LABEL[t]}** ({len(group)})")
+        if not group:
             lines.append("- (none)")
         else:
             for r in group:

@@ -1,4 +1,4 @@
-# DIAGNOSIS_PROTOCOL — Claude = 1차 진단 (5단계 하이브리드 · 3티어 정독)
+# DIAGNOSIS_PROTOCOL — Claude = 1차 진단 (5단계 하이브리드 · 2티어 전수 정독)
 
 "대량 스캔해줘" 요청 시 따르는 절차. **취약점 판정의 주체는 Claude의 수동 코드리뷰**이고, 스크립트(`scanner.py`/`semgrep`/`authz.py`)는 정찰·백스톱이다.
 
@@ -12,7 +12,17 @@
 
 저(低)설치 대역(5k~50k) 무작위 라운드에서 실제로 저지른 이탈. **재발 방지용 규칙:**
 
-1. **3티어는 "전수 커버리지" 장치다. 표면점수가 낮다고(소형 플러그인은 최고 surface가 16이하·다수 0) 티어를 버리고 "recon 신호 뜬 것만 딥리뷰"로 대체하지 말 것.** recon은 티어를 **대체**하는 게 아니라 **위에 얹는** 레이어다. 30개면 30개 전부 T1/T2/T3 배정 → 표면 0도 최소 T3 스팟체크(개별 관심 0 금지).
+1. **⭐ T3(정찰만)는 폐지됐다 — 이제 라운드의 모든 대상이 읽힌다 (사용자 지시 2026-07-30, 실적 근거).**
+   확정 110건을 티어별로 갈라보니 **T1 62건(칸당 ~10.3) · T2 29건(칸당 ~2.6) · T3 0건**이었다. T3 는
+   라운드마다 15칸을 쓰면서 확정 0건이었다(정직 표기: "안전했다"가 아니라 **"안 읽었다"**). 그래서
+   **T1 8 / T2 12 = 20개**로 바꾸고 **정찰만 남는 칸을 없앴다.**
+   - `triage.py` 의 tier 3 은 더 이상 커버리지 등급이 아니다. 리뷰 플랜은 두 경우를 **분리해서** 찍는다:
+     **후보 0(=`Entry-point sweep only`)** → 읽을 후보가 없을 뿐이므로 `guard_sweep --sensitive` 로
+     미인증 진입점을 훑고 그 핸들러는 읽는다(표면 0.0 이 "안전"이 아니다 — mercadopago 가 0.0 이었다).
+     **버킷 초과(=`⚠ NOT COVERED`)** → 후보가 있는데 읽을 칸이 없는 것이므로 **미독으로 표기**하고
+     `--tier1/--tier2` 를 올리거나 대상 수를 줄인다. **커버리지로 보고하지 않는다.**
+   - 여전히 유효한 원칙: 표면점수가 낮다고 정독을 건너뛰지 말 것. 오늘 확정 2건(hide-my-wp 6.75,
+     reviews-feed 6.75)은 **표면 순위 7·8위**였고 최상위 seraphinite(79.5)·ad-inserter(64.5)는 0건이었다.
 2. **진입점 열거를 `wp_ajax_nopriv` grep으로 좁히지 말 것.** 미인증 처리를 **커스텀 `init`/`template_redirect`/`wp`/rewrite 훅의 `$_GET/$_POST`**로 하는 플러그인이 흔하다(§1·체크리스트 A에 이미 명시). nopriv만 보면 이 표면이 통째로 사각지대가 된다.
 3. **스스로 "고위험"이라 지목한 대상은 recon 신호 유무와 무관하게 반드시 리뷰한다.** (실패 사례: onelogin-saml-sso를 "SAML 인증우회 고위험"이라 지목해놓고 nopriv grep에 안 떴다는 이유로 건너뜀 → 표면상 T1급인데 미리뷰.)
 4. **이름 기반 우선순위 금지.** 헤더/구조를 먼저 확인하라(사례: `mailster`를 "뉴스레터 SQLi"로 지목했으나 실제는 admin 전용 "Compatibility Tester"였음).
@@ -62,9 +72,9 @@
 ## 5단계 흐름
 
 ```
-1. 조사·선정        대상·개수 확정 + 자동 정찰(전수) + triage.py 공격표면 점수 → 3티어 배분
+1. 조사·선정        대상 20개 확정 + 자동 정찰(전수) + triage.py 공격표면 점수 → 2티어 배분(T1 8/T2 12)
 2. 정밀 분석         T1(상위 ~5, 전체 정독) + T2(다음 ~10, 흐름 슬라이스)를 Claude가 수동 정독 (authz 포함)  ← verdict 주체
-3. 대량 자동 스캔    전수 → scanner.py+dataflow.py+authz.py+precision.py.  T3(나머지)=자동만 + authz/dataflow 단독히트 스팟체크
+3. 대량 자동 스캔    전수 → scanner.py+dataflow.py+authz.py+precision.py (T3 폐지: 자동만 남는 대상 없음)
 4. Semgrep 교차검증  전체 → semgrep SAST 독립 2차 신호
 5. 최종 수동 교차검증 후보 + T1/T2 발견 최종 확정/기각 → 동적 PoC(BAC 미인증 자동확정) → CVE/공개
 (+) n-day 보조       version_diff.py — 최신버전이 '조용히' 고친 보안패치를 diff → 이전버전 n-day 후보
@@ -90,7 +100,7 @@
 - (참고) `pick_targets.py --min <installs>` 의 카테고리 인테이크 모드는 `--all` 이전의 구방식이다.
 - **공격 표면 열거**(전체 대상): `wp_ajax_nopriv_`·`wp_ajax_`·`register_rest_route`·`admin_post_(nopriv_)`·`add_shortcode`·업로드·프론트 훅 개수 + 코드량.
 - **접근제어 신호 동시 수집**: `authz.py` 를 이 단계에 같이 돌려 "미인증 진입점 + 민감 동작 + 누락 guard"를 뽑는다 → 2단계 대상 선정·정밀분석에 바로 쓴다. (authz를 후행 엔진이 아니라 1·2단계에 통합)
-- 산출: **진단 대상 집합 + 3티어 배분.** `triage.py`가 공격표면 점수(미인증 BAC·함수간 흐름·고위험 sink에 가중)로 랭킹 → **T1(전체정독) 상위 ~5 · T2(흐름슬라이스) 다음 ~10 · T3(정찰만) 나머지**. 버킷 크기는 `bulk_scan --tier1 N --tier2 M`으로 조절, **표면 0은 항상 T3**(쿼터 채우려 승격 안 함). 원칙은 "최대한 많이 정밀 진단"이므로 표면이 넓으면 T1/T2를 키운다.
+- 산출: **진단 대상 집합 + 2티어 배분.** `triage.py`가 공격표면 점수(미인증 BAC·함수간 흐름·고위험 sink에 가중)로 랭킹 → **T1(전체정독) 8 · T2(흐름슬라이스) 12 = 20개 전부**. 기본값이 그 둘이고(`bulk_scan --tier1 8 --tier2 12`), **표면 0 은 쿼터 채우려 승격하지 않되 "미독"도 아니다** — `guard_sweep --sensitive` 대상이 된다. 대상 수를 20보다 늘리면 초과분이 리뷰 플랜에 **`⚠ NOT COVERED`** 로 찍힌다(그게 정직한 표기다).
 
 ### 2단계 — 정밀 분석 (T1 전체정독 + T2 흐름슬라이스, 주체 = Claude)
 스캐너 후보를 기다리지 않고 **소스부터 먼저 사냥**한다. 깊이는 티어별로 다르게:
@@ -99,8 +109,8 @@
 
 taint 계열 + 접근제어 계열을 한 진입점에서 동시에 본다. authz(누락된 검사)는 이 단계의 한 축.
 
-### 3단계 — 대량 자동 스캔 (전수; T3는 자동만 + 스팟체크)
-자동 정찰은 **전수**(T1·T2 포함 모든 대상)에 돌아간다. **T3**(정독 안 한 나머지)는 자동 결과를 신뢰하되 **authz(BAC)·dataflow 단독 히트는 반드시 스팟체크**(자동이 판정 못 하는 부류라 T3에 묻히면 안 됨). 두 taint 엔진으로 후보 생성:
+### 3단계 — 대량 자동 스캔 (전수; 자동만 남는 대상은 없다)
+자동 정찰은 **전수**에 돌아간다. T3 폐지 이후 "자동 결과만 믿는 대상"은 없다 — 후보가 있으면 T1/T2 에서 읽고, 후보가 0이면 `guard_sweep --sensitive` 로 미인증 진입점을 훑는다. 두 taint 엔진으로 후보 생성:
 - `scanner.py`(engine1, 단일행 regex taint) — 파일 로컬·한 줄 흐름.
 - `dataflow.py`(engine1b, **함수간·다단계·2차** taint) — engine1이 구조적으로 못 보는 흐름 전담(아래 §dataflow).
 
@@ -843,14 +853,14 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 - 오탐: `kb.mark_manual_fp(target, file, line, reason)` — 이유 필수.
 - 확정: engine3 동적 → `kb.apply_dynamic()` 로 `Confirmed` 승격.
 - 리포트: `platforms/<platform>/reports/<slug>_<ver>.md` + 라운드 triage `platforms/<platform>/reports/_triage_<date>_bulkN.md`.
-- **커버리지 정직 표기**: T1/T2 정독 대상과 T3(shallow, 자동만) 대상을 요약에 명시.
+- **커버리지 정직 표기**: T1/T2 정독 대상을 명시하고, `guard_sweep` 만 돌린 후보-0 대상과 (있다면) `NOT COVERED` 초과분을 **구분해서** 적는다.
 
 ## Round Summary 필수 항목
 ```
-Targets / T1(전체정독) / T2(흐름슬라이스) / T3(자동+스팟) / Candidates / Confirmed / Manual-FP / precision-suppressed
+Targets / T1(전체정독 8) / T2(흐름슬라이스 12) / 후보0(스윕만) / NOT COVERED / Candidates / Confirmed / Manual-FP / precision-suppressed
 T1 정독 플러그인: <list>
 T2 슬라이스 플러그인: <list>
-T3(자동만): <count>  · 스팟체크한 authz/dataflow 단독: <list>
+후보0(guard_sweep 만): <count>  ·  NOT COVERED(초과분, 있으면 미독으로 표기): <count/list>
 고위험 클래스 커버리지(§H): SSRF / XSS / SQLi / RCE / upload — 각 한 줄 (후보 수 + 어디까지 봤는지)
 VDP 자격 스윕(§H-7c): guard_sweep --sensitive 완주 N/N + POI/RCE/SQLi/설정변경/권한상승 스윕 히트 수(양성 대조군 포함)
 에스컬레이션 패스(§I): 확정건마다 한 줄 — 올랐으면 무엇으로 얼마나, 안 올랐으면 무엇을 시도해서 안 됐는지

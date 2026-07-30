@@ -182,8 +182,8 @@ bash scripts/bootstrap-wp.sh
 
 # 단일 / 대량 플러그인 스캔 (항상 최신버전 자동 취득)
 python scripts/scan_plugin.py contact-form-7
-python scripts/bulk_scan.py --popular 20     # 끝에 engine-1 3티어 리뷰 플랜 출력
-#   (기본 T1=5 전체정독 / T2=10 흐름슬라이스 / 나머지 정찰 — --tier1 N --tier2 M 로 조절)
+python scripts/bulk_scan.py --popular 20     # 끝에 engine-1 리뷰 플랜 출력
+#   (기본 T1=8 전체정독 / T2=12 흐름슬라이스 = 20개 전부. T3 정찰-only 는 폐지 — --tier1 N --tier2 M 로 조절)
 
 # 동적 확정(engine 3): 스캔한 그 버전을 로컬에 설치 후 실제 공격 재현
 bash scripts/install_target_plugin.sh <slug> [<slug> ...]
@@ -196,11 +196,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 **진단의 주체는 Claude(사람 역할)의 수동 코드리뷰다. 스크립트는 판정자가 아니라 "어디를 볼지"를 알려주는 정찰 지도 + "빠뜨림"을 잡는 백스톱이다.** 상세 진단 절차는 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) 참고.
 
 - **engine 0 (정찰 / attack-surface map):** `rt/scanner.py`(커스텀 taint) + `rt/authz.py`(엔트리포인트 열거) + `rt/semgrep_engine.py`(AST/taint) — **판정하지 않고**, 엔트리포인트·source·sink·파일 목록을 뽑아 Claude가 정독할 표면 지도를 만든다. 대량 라운드에서 30개 전부의 지도를 싸게 생성.
-- **engine 1 (메인 진단 = Claude):** engine0 지도를 입력으로 **구조적 수동 코드리뷰**(엔트리포인트→sink 흐름 + 인증경계 + 정제 + 도달성 + 심각도 정직표기). **verdict의 실제 주체.** 정독 대상은 `rt/triage.py`의 공격표면 점수로 **3티어 배분**한다:
-  - **T1 (전체 정독)** — 표면 최상위 ~5개: 흐름 + 인증경계 + 로직 전부
-  - **T2 (흐름 슬라이스)** — 다음 ~10개: 각 sink/authz 후보를 **진입점→정제→sink→가드** 한 줄기로 (전체 파일 X, sink 한 줄 X)
-  - **T3 (정찰만)** — 나머지: 자동 결과 신뢰하되 **authz(BAC)·dataflow 단독 히트는 스팟체크**
-  점수는 자동이 판정 못하는 부류(미인증 BAC·함수간 흐름)에 가중치를 둬 실제 버그가 T3에 묻히지 않게 한다. `bulk_scan`이 끝에 이 3티어 리뷰 플랜을 출력.
+- **engine 1 (메인 진단 = Claude):** engine0 지도를 입력으로 **구조적 수동 코드리뷰**(엔트리포인트→sink 흐름 + 인증경계 + 정제 + 도달성 + 심각도 정직표기). **verdict의 실제 주체.** 정독 대상은 `rt/triage.py`의 공격표면 점수로 **2티어 배분**한다 — **라운드 20개 = T1 8 + T2 12, 정찰만 남는 칸은 없다**:
+  - **T1 (전체 정독)** — 표면 최상위 **8개**: 흐름 + 인증경계 + 로직 전부
+  - **T2 (흐름 슬라이스)** — 다음 **12개**: 각 sink/authz 후보를 **진입점→정제→sink→가드** 한 줄기로 (전체 파일 X, sink 한 줄 X)
+  - **후보 0 인 대상** — 읽을 후보가 없을 뿐이므로 `guard_sweep --sensitive` 로 미인증 진입점을 훑고 그 핸들러는 읽는다(표면 0.0 이 안전을 뜻하지 않는다)
+  - **⛔ T3(정찰만)는 2026-07-30 폐지** (사용자 지시, 실적 근거: 확정 110건이 **T1 62 / T2 29 / T3 0**, 칸당으로는 T1 ~10.3 · T2 ~2.6 · T3 0). 대상을 20보다 늘리면 초과분이 리뷰 플랜에 **`⚠ NOT COVERED`** 로 찍히고, 그건 커버리지가 아니라 **미독**이다.
+  점수는 자동이 판정 못하는 부류(미인증 BAC·함수간 흐름)에 가중치를 둬 실제 버그가 낮은 티어에 묻히지 않게 한다. `bulk_scan`이 끝에 이 리뷰 플랜을 출력.
 - **engine 1b (백스톱, 함수간 taint):** `rt/dataflow.py` — engine1(단일행)이 구조적으로 못 보는 **다단계·문자열concat·함수간(interprocedural)·2차(stored→read)** 흐름 전담. 단독 검출 시 `likely_true_positive_dataflow`(🟢). `--no-dataflow`로 비활성.
 - **engine 2 (백스톱, 교차):** `rt/semgrep_engine.py` — Claude가 놓쳤을 흐름을 잡는 안전망(독립 2차 신호). **`semgrep/semgrep` Docker 이미지로 실행된다**(호스트 CLI 미설치 → `docker run --rm -v <소스>:/src -v docker/semgrep/rules:/rules semgrep/semgrep semgrep scan`). 즉 **engine2는 Docker + 이미지 pull이 필요**하다(`docker pull semgrep/semgrep:latest`, `available()`=`docker image inspect`로 확인). **이미지가 있으면 기본으로 켜라 — `bulk_scan.py`/`scan_plugin.py`에 `--no-semgrep`을 습관적으로 붙이지 말 것**(백스톱을 끄는 것이다). 부득이 끌 땐(이미지·Docker 부재 등) 반드시 "engine2 백스톱 꺼짐"을 사용자에게 고지한다. 비용: 플러그인당 Docker 스캔 ~10–30s로 대량 라운드가 느려진다(백스톱의 대가).
 - **engine 3 (확정):** `rt/verifier.py` + `rt/dynamic.py` — 로컬 Docker 동적 PoC로 실증(confirmed/not_confirmed). **BAC는 쿠키·논스 없는 미인증 프로버**로 로그아웃 실행 여부를 표준 거부 baseline과 대조해 자동확정.

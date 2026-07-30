@@ -30,11 +30,17 @@ Selection within the collected band pool:
   candidate and --random still samples uniformly among them. It is not the same thing as targeting
   popular plugins (which this file argues against above) - that would mean picking BY popularity.
 
-Usage:
-  python scripts/pick_targets.py --count 30 --min 1000 --max 1000000
-  python scripts/pick_targets.py --count 30 --min 1000 --max 50000 --all --browse updated
-  python scripts/pick_targets.py --count 30 --min 1000 --max 1000000 --all --random
-  python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --band-scan
+Usage (the standard round is just the band the user asked for, plus --auto):
+  python scripts/pick_targets.py --count 20 --min 5000  --max 50000   --random --seed 7 --auto
+  python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --random --seed 7 --auto
+
+  # explicit intake, if you want to override what --auto would choose
+  python scripts/pick_targets.py --count 20 --min 1000 --max 100000 --all --browse updated --random
+  python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --all --random --band-scan
+
+--count defaults to 20 because that is exactly what engine-1 reads: tier1 8 + tier2 12. Tier 3
+(recon only) was retired 2026-07-30 after producing 0 of the first 110 confirmed findings, so
+asking for more targets than the read buckets hold now shows up as NOT COVERED in the review plan.
 """
 from __future__ import annotations
 
@@ -329,7 +335,9 @@ def collect_all(skip: set, mn: int, mx: int, browse: str, pages: int,
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--count", type=int, default=25)
+    ap.add_argument("--count", type=int, default=20,
+                    help="targets per round (default 20 = the engine-1 read buckets, "
+                         "tier1 8 + tier2 12; tier 3 was retired 2026-07-30)")
     ap.add_argument("--min", type=int, default=1000, help="min active installs")
     ap.add_argument("--max", type=int, default=60000, help="max active installs")
     ap.add_argument("--all", action="store_true",

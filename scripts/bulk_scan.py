@@ -57,9 +57,13 @@ def main() -> int:
                     help="skip engine1b (interprocedural/second-order dataflow taint)")
     ap.add_argument("--force", action="store_true", help="re-download even if latest")
     ap.add_argument("--tier1", type=int, default=triage.DEFAULT_K1, metavar="N",
-                    help="engine-1 Tier 1 (full manual read) bucket size")
+                    help=f"engine-1 Tier 1 (full manual read) bucket size "
+                         f"(default {triage.DEFAULT_K1})")
     ap.add_argument("--tier2", type=int, default=triage.DEFAULT_K2, metavar="N",
-                    help="engine-1 Tier 2 (flow-slice read) bucket size")
+                    help=f"engine-1 Tier 2 (flow-slice read) bucket size "
+                         f"(default {triage.DEFAULT_K2}). Tier 1 + Tier 2 = the whole round: "
+                         "tier 3 (recon only) was retired 2026-07-30, so anything beyond these "
+                         "buckets is reported as NOT COVERED, not as a tier.")
     args = ap.parse_args()
 
     slugs = collect_slugs(args)

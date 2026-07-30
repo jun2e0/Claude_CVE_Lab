@@ -104,15 +104,37 @@ def main():
     tier = {r["slug"]: r["tier"] for r in ranked}
     check("top-2 surface -> Tier 1", tier["a"] == 1 and tier["b"] == 1)
     check("next-3 surface -> Tier 2", {tier["c"], tier["d"], tier["e"]} == {2})
-    check("leftover surface>0 -> Tier 3", tier["f"] == 3)
-    check("zero-surface always Tier 3 (floor)", tier["g"] == 3 and tier["h"] == 3 and tier["i"] == 3)
+    check("leftover surface>0 -> outside the read buckets", tier["f"] == 3)
+    check("zero-surface never promoted to fill a quota",
+          tier["g"] == 3 and tier["h"] == 3 and tier["i"] == 3)
     n1 = sum(1 for t in tier.values() if t == 1)
     n2 = sum(1 for t in tier.values() if t == 2)
     check("bucket counts k1=2, k2=3", n1 == 2 and n2 == 3)
 
-    # 5. review plan renders and groups all tiers
+    # 5. review plan: a candidate-bearing leftover must read as NOT COVERED, and a
+    #    zero-surface plugin must NOT be mislabelled that way (it has nothing to read,
+    #    but guard_sweep still owns it).
     plan = "\n".join(triage.review_plan_md(ranked))
-    check("review plan lists all 3 tiers", all(f"Tier {t}" in plan for t in (1, 2, 3)))
+    check("plan lists the two read tiers", all(f"Tier {t}" in plan for t in (1, 2)))
+    # the invariant is that nothing is PRESENTED as a covered third tier; the retirement
+    # note itself is allowed to say the words "recon only" while explaining what went away
+    check("no plugin is filed under a 'Tier 3' bucket header", "**Tier 3" not in plan)
+    over_block = plan.split("NOT COVERED")[1] if "NOT COVERED" in plan else ""
+    check("over-budget candidate plugin is named as UNREAD",
+          "UNREAD" in plan and "`f`" in over_block)
+    check("zero-surface plugins are NOT called uncovered",
+          "`g`" not in over_block and "`i`" not in over_block)
+    check("zero-surface plugins still get the sweep-only section",
+          "Entry-point sweep only" in plan and "`g`" in plan and "`i`" in plan)
+
+    # 6. tier 3 retired: with room for every candidate there is no NOT COVERED section
+    covered = triage.assign_tiers([{"slug": s, "version": "1", "vfs": v}
+                                   for s, v in surfaces], k1=8, k2=12)
+    plan2 = "\n".join(triage.review_plan_md(covered))
+    check("buckets cover every candidate -> no NOT COVERED section",
+          "NOT COVERED" not in plan2)
+    check("defaults are the retired-T3 buckets (8 + 12)",
+          (triage.DEFAULT_K1, triage.DEFAULT_K2) == (8, 12))
 
     print(f"\n{'ALL PASS' if not fails else str(fails)+' FAILED'}")
     return 1 if fails else 0
