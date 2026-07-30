@@ -36,6 +36,9 @@ _HIGH_RISK = {
     "rce", "command_injection", "file_upload", "upload", "arbitrary_file",
     "deserialize", "deserialization", "object_injection", "php_object_injection",
     "ssti", "xxe",
+    # 2026-07-30: the VDP-accepted classes added to rules.py. Without these they fell into
+    # "other" (0.5) and a candidate that hands out administrator scored below a stray echo.
+    "privilege_escalation", "auth_bypass", "options_write", "file_delete", "plugin_install",
 }
 
 # The five classes the user asked to hunt explicitly (2026-07-27). Subset of
@@ -44,6 +47,9 @@ _HIGH_RISK = {
 _CRITICAL = {
     "ssrf", "xss", "sqli", "sql_injection", "rce", "command_injection",
     "file_upload", "upload", "arbitrary_file",
+    # 2026-07-30: unauthenticated reach turns each of these into a top-tier submittable
+    # (auth bypass / privesc to admin / arbitrary options update are Wordfence High Threat).
+    "auth_bypass", "privilege_escalation", "options_write", "file_delete", "plugin_install",
 }
 
 # Patchstack accepts these three with NO extra qualifier (POC_FORMAT.md §3-3).
@@ -59,6 +65,33 @@ _VDP_UNCONDITIONAL = {
     "sqli", "sql_injection", "rce", "command_injection",
     "deserialize", "deserialization", "object_injection", "php_object_injection",
 }
+
+# ⭐ 2026-07-30: the user supplied the canonical Patchstack + Wordfence accepted-type lists
+# (preserved verbatim in POC_FORMAT.md §3-3) and asked that the round weight them.
+#
+# WORDFENCE "HIGH THREAT" - the only tier accepted from >= 25 active installs, i.e. these stay
+# submittable in bands where everything else needs 50,000. Getting one of these wrong in the
+# review order costs more than any other misordering, so they carry the largest bonus.
+# Only classes whose NAME ALONE already implies the impact belong here. Wordfence also lists
+# "Arbitrary PHP File Upload or Read" and "Arbitrary PHP File Deletion" as High Threat, but both
+# carry a condition automation cannot evaluate ("PHP file", "full control over path AND
+# extension" at Patchstack) - and every plugin with a media feature calls wp_handle_upload(), so
+# promoting the class would let noise pick the tier, which is the exact failure this module warns
+# about above. Those two therefore sit in _VDP_ACCEPTED as a tie-breaker instead.
+_VDP_HIGH_THREAT = {
+    "auth_bypass", "privilege_escalation", "options_write",
+    "rce", "command_injection",
+    "plugin_install",                            # installs/activates attacker-chosen code
+}
+_B_VDP_HIGH = 3.0
+
+# Accepted, but with a qualifier a scanner cannot check -> tie-breaker weight only.
+_VDP_ACCEPTED = {
+    "lfi", "rfi", "path_traversal", "directory_traversal",
+    "file_upload", "upload", "arbitrary_file", "file_delete",
+    "content_delete", "xxe", "broken_access_control", "idor",
+}
+_B_VDP_ACCEPTED = 0.75
 
 # per-candidate weights (higher = pull the plugin up into a deeper tier)
 _W_CONFIRMED = 8.0   # already dynamically confirmed — always outranks a candidate
@@ -119,7 +152,7 @@ def surface(vfs: list) -> tuple[float, dict]:
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
     sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0,
            "xss": 0, "other": 0, "unauth": 0, "unauth_critical": 0,
-           "vdp": 0, "total": len(pos)}
+           "vdp": 0, "vdp_high": 0, "vdp_accepted": 0, "total": len(pos)}
     for v in pos:
         cls = (getattr(v, "vuln_class", "") or "").lower()
         verdict = getattr(v, "verdict", "")
@@ -137,6 +170,12 @@ def surface(vfs: list) -> tuple[float, dict]:
             sig["other"] += 1
         if cls in _VDP_UNCONDITIONAL:
             sig["vdp"] += 1
+        # Wordfence High Threat (>= 25 installs) beats everything else for submittability,
+        # so it is counted separately and weighted heaviest of the VDP signals.
+        if cls in _VDP_HIGH_THREAT:
+            sig["vdp_high"] += 1
+        elif cls in _VDP_ACCEPTED:
+            sig["vdp_accepted"] += 1
         if is_unauth(v):
             sig["unauth"] += 1
             if cls in _CRITICAL:
@@ -149,7 +188,9 @@ def surface(vfs: list) -> tuple[float, dict]:
              + sig["other"] * _W_OTHER
              + sig["unauth"] * _B_UNAUTH
              + sig["unauth_critical"] * _B_UNAUTH_CRITICAL
-             + sig["vdp"] * _B_VDP)
+             + sig["vdp"] * _B_VDP
+             + sig["vdp_high"] * _B_VDP_HIGH
+             + sig["vdp_accepted"] * _B_VDP_ACCEPTED)
     return round(score, 2), sig
 
 
@@ -193,7 +234,8 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
 def _sig_str(sig: dict) -> str:
     parts = [f"{k}={sig[k]}" for k in
              ("confirmed", "authz", "dataflow", "high_risk", "xss",
-              "unauth", "unauth_critical", "vdp", "other") if sig.get(k)]
+              "unauth", "unauth_critical", "vdp", "vdp_high", "vdp_accepted",
+              "other") if sig.get(k)]
     return ", ".join(parts) or "none"
 
 

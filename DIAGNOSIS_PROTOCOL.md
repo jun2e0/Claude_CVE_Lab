@@ -498,6 +498,36 @@ engine0 의 echo 히트를 위에서부터 읽지 말고, **미인증 진입점�
 지금까지의 정직성 원칙(§커버리지 규율 5번)이 그대로 적용된다.
 여기에 **H-7 의 "자격 있는 모양이 있었는지" 한 줄**을 함께 남긴다.
 
+### H-7-0. ⭐⭐ 2026-07-30 확장 — 수용 타입 전체를 사냥 목록에 올린다 (사용자 지시)
+
+사용자가 **Patchstack accepted types 원문 + Wordfence High Threat/in-scope 원문**을 주며
+"이 부분들에 대해 중점적으로 보게끔 추가해달라"고 했다. 원문은 [[POC_FORMAT.md]] §3-3 에 그대로 보존.
+
+**기존 다섯 클래스(SSRF·SQLi·XSS·RCE·업로드) + BAC/IDOR/POI/LFI 에 더해, 이제 아래도 매 라운드 대조한다.**
+괄호는 정독 중 확인해야 자격이 생기는 조건이다.
+
+| 추가 클래스 | 무엇을 찾나 (grep 신호) | 자격 조건 |
+|---|---|---|
+| **Authentication Bypass** (WF High Threat) | `wp_set_auth_cookie` / `wp_set_current_user` 가 요청이 고른 사용자로 호출 · 토큰·해시를 `==`/`!=`/`strcmp` 로 비교(type juggling) | to Admin 이면 최상 등급. 설치수 25 이상이면 접수 |
+| **Privilege Escalation** (WF High Threat) | `->set_role` · `add_role` · `add_cap` · `update_user_meta(*,'wp_capabilities')` · `grant_super_admin` · `wp_insert_user(role=요청값)` | **Contributor 이상** 획득이어야 함(Patchstack). Subscriber 획득은 미달 |
+| **Arbitrary Options Update / Settings change** (WF High Threat) | `update_option($요청값, …)` — **옵션 이름까지 제어**되면 `users_can_register`+`default_role` 로 관리자 가입 | "WP 옵션/설정 + 사이트에 유의미한 영향". 플러그인 내부 플래그 토글은 약함 |
+| **Arbitrary File Deletion** | `unlink` · `wp_delete_file` · `$wp_filesystem->delete` · `rmdir` | **경로+확장자 완전제어**. `wp-config.php` 삭제면 사이트 장악 |
+| **Arbitrary File Download/Read** | `readfile`/`file_get_contents` + `Content-Disposition: attachment` | 같음(경로+확장자) |
+| **Arbitrary Content Deletion** (WF in-scope) | `wp_delete_post/user/comment/term` · `$wpdb->delete` | 소유권 검사 없이 남의 콘텐츠를 지울 수 있어야 |
+| **Plugin/Theme Install or Activation** | `activate_plugin` · `Plugin_Upgrader` · `switch_theme` | 저권한/미인증 도달이면 RCE 체인의 머리 |
+| **XXE** | `simplexml_load_*` · `DOMDocument->loadXML` · `xml_parse` | 외부 엔티티 해석 + 파일 읽기 입증 |
+| **Directory Traversal** (WF in-scope 별도 항목) | 기존 `path_traversal` | 경로 제어 입증 |
+| **Information Disclosure** (WF in-scope) | 옵션·로그·백업 파일이 저권한에 노출 | Wordfence 는 `API Key Updates/Overwrites/Reads` 를 **제외** → "키를 읽었다"가 아니라 **그 키로 무엇이 되는지**로 써야 한다 |
+| **Intentional Backdoor** (WF in-scope) | 하드코딩 계정·매직 파라미터·원격 코드 fetch | 드물지만 발견 시 최우선 |
+| **DoS** (⚠ Patchstack **만** 조건부 수용) | 사이트 전체 크래시/디페이스 | "어떤 환경에서든 재현 + 과도한 입력량 비의존". **Wordfence 는 전면 제외** |
+
+**툴킷이 이걸 강제한다 (2026-07-30):** 위 클래스들이 `rules.py` 의 sink 테이블에 들어갔고
+(`privilege_escalation`/`auth_bypass`/`options_write`/`file_delete`/`content_delete`/`plugin_install`/`xxe`),
+`triage.py` 가 **이름만으로 임팩트가 정해지는 것**(auth bypass·privesc·options update·RCE·plugin install)에
+`+3.0`, **조건이 붙은 것**에 `+0.75` 를 얹는다. 그래서 "미인증 권한상승 1건"(10.0)이
+"미인증 BAC 1건"(6.25)이나 "XSS 10건"(7.5)보다 위로 온다.
+회귀 테스트: `python scripts/tests/test_triage.py` (순서를 고정하는 6케이스 포함).
+
 ### H-7. ⭐ VDP 수용 타입을 "제출 체크리스트"가 아니라 **사냥 조준선**으로 쓴다 (사용자 지시 2026-07-27)
 
 사용자가 Patchstack 수용 타입 목록을 주며 **"이 취약점들에 대해 좀 더 정밀하게 진단해 달라"** 고 했다.

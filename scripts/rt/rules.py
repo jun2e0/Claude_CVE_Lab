@@ -153,6 +153,16 @@ SANITIZERS: dict[str, str] = {
     "file_upload": r"wp_check_filetype_and_ext|wp_check_filetype|sanitize_file_name",
     "open_redirect": _URL_SAFE,
     "header_injection": r"sanitize_[a-z_]+|esc_url_raw|absint|intval|str_replace\s*\(\s*array\s*\(\s*[\"']\\r",
+    # VDP-accepted classes (2026-07-30). `.get()` is used at both call sites, so a missing entry
+    # is not an error - but then NOTHING can clear the candidate, which buries real ones in noise.
+    # What actually makes each of these safe:
+    "privilege_escalation": r"in_array|array_key_exists|current_user_can|user_can|map_meta_cap",
+    "auth_bypass": r"hash_equals|wp_check_password|wp_verify_nonce|check_ajax_referer",
+    "options_write": r"in_array|array_key_exists|current_user_can|register_setting|sanitize_key",
+    "file_delete": _PATH_SAFE,
+    "content_delete": r"current_user_can|user_can|->post_author|get_current_user_id",
+    "plugin_install": r"current_user_can|validate_file|in_array|array_key_exists",
+    "xxe": r"libxml_disable_entity_loader|LIBXML_NONET|LIBXML_NOENT\s*\^|json_decode",
 }
 SANITIZER_RE = {k: re.compile(v) for k, v in SANITIZERS.items()}
 
@@ -171,7 +181,105 @@ GUARD_RE = {k: re.compile(v) for k, v in GUARD_PATTERNS.items()}
 # Patch suggestion templates per class: expr -> safer expr (for diff output).
 # `EXPR` is replaced with the tainted expression captured from the sink line.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# VDP-accepted classes the sink table above could not see (added 2026-07-30 from
+# the canonical Patchstack + Wordfence scope lists the user supplied).
+#
+# Why these are separate classes rather than more `broken_access_control`: authz.py already
+# matches update_option / wp_delete_post / add_role / wp_set_auth_cookie inside an unguarded
+# entry point, but it collapses all of them into ONE class, so triage cannot tell
+# "grants administrator" from "dismisses a notice" - both scored 3.0. These carry the
+# accepted-type name (and its severity) so the review order reflects what a VDP will take.
+#
+# The three Wordfence "High Threat" classes (accepted from >= 25 installs, i.e. worth
+# submitting even for tiny plugins) are: options_write, auth_bypass, privilege_escalation.
+# ---------------------------------------------------------------------------
+_VDP_SINKS: dict[str, list[tuple[str, str]]] = {
+    # "Privilege escalation - must lead to contributor access or higher"  (PS)
+    # "Privilege Escalation to Admin / to Non-Admin"                      (WF)
+    "privilege_escalation": [
+        ("set_role", r"->\s*set_role\s*\("),
+        ("add_role", r"(?<![\w$])add_role\s*\("),
+        ("add_cap", r"->\s*add_cap\s*\(|(?<![\w$])add_cap\s*\("),
+        ("set_user_role", r"(?<![\w$])set_user_role\s*\("),
+        ("wp_capabilities_meta", r"update_user_meta\s*\([^;]*wp_capabilities|update_metadata\s*\([^;]*capabilities"),
+        ("grant_super_admin", r"(?<![\w$])grant_super_admin\s*\("),
+        # wp_insert_user()/wp_update_user() carrying a 'role' key is the classic privesc shape
+        ("wp_insert_user_role", r"wp_(?:insert|update)_user\s*\("),
+    ],
+    # "Authentication Bypass to Admin / to Non-Admin"                     (WF)
+    "auth_bypass": [
+        ("wp_set_auth_cookie", r"(?<![\w$])wp_set_auth_cookie\s*\("),
+        ("wp_set_current_user", r"(?<![\w$])wp_set_current_user\s*\("),
+        ("wp_signon", r"(?<![\w$])wp_signon\s*\("),
+        ("wp_set_password", r"(?<![\w$])wp_set_password\s*\("),
+        # loose comparison of a secret/token/hash is the type-juggling bypass shape
+        # (CVE-2025-3102 in suretriggers was exactly this)
+        # ONLY loose == / != . A strict === / !== is the correct comparison, so matching it
+        # would be pure noise (measured: 2 of 3 first hits were `$key === $tab_active`).
+        # hash_equals() is better still, but == is the bug shape (CVE-2025-3102 in suretriggers).
+        ("loose_secret_compare",
+         r"\$\w*(?:token|secret|passwd|password|hash|otp|signature)\w*\s*(?<![=!])[=!]=(?!=)"),
+        ("strcmp_secret", r"(?<![\w$])strcmp\s*\([^;]*(?:token|secret|key|hash|password)"),
+    ],
+    # "Arbitrary settings change - must involve WordPress options or settings with
+    #  significant impact"                                               (PS)
+    # "Arbitrary Options Update"                                         (WF, High Threat)
+    "options_write": [
+        ("update_option", r"(?<![\w$])update_option\s*\("),
+        ("update_site_option", r"(?<![\w$])update_(?:site|network)_option\s*\("),
+        ("delete_option", r"(?<![\w$])delete_option\s*\("),
+        ("add_option", r"(?<![\w$])add_option\s*\("),
+    ],
+    # "Arbitrary file ... deletion - full control over path and extension" (PS)
+    # "Arbitrary File Deletion" / "Arbitrary PHP File Deletion"            (WF, High Threat)
+    "file_delete": [
+        ("unlink", r"(?<![\w$])unlink\s*\("),
+        ("wp_delete_file", r"(?<![\w$])wp_delete_file\s*\("),
+        ("filesystem_delete", r"\$wp_filesystem\s*->\s*delete\s*\(|->\s*rmdir\s*\("),
+        ("rmdir", r"(?<![\w$])rmdir\s*\("),
+        ("wp_delete_attachment", r"(?<![\w$])wp_delete_attachment\s*\("),
+    ],
+    # "Arbitrary Content Deletion"                                        (WF)
+    "content_delete": [
+        ("wp_delete_post", r"(?<![\w$])wp_(?:delete|trash)_post\s*\("),
+        ("wp_delete_user", r"(?<![\w$])wp_delete_user\s*\("),
+        ("wp_delete_comment", r"(?<![\w$])wp_delete_comment\s*\("),
+        ("wp_delete_term", r"(?<![\w$])wp_delete_term\s*\("),
+        ("wpdb_delete", _DB + r"\s*->\s*delete\s*\("),
+    ],
+    # Not named in either list on its own, but it is the head of the chain to
+    # "Remote Code Execution" (install/activate attacker-chosen code).
+    "plugin_install": [
+        ("activate_plugin", r"(?<![\w$])activate_plugins?\s*\("),
+        ("install_plugin", r"(?<![\w$])(?:Plugin|Theme)_Upgrader\b|->\s*install\s*\(\s*\$"),
+        ("switch_theme", r"(?<![\w$])switch_theme\s*\("),
+    ],
+    # XXE is accepted under "Information Disclosure" / file read at both venues.
+    "xxe": [
+        ("simplexml_load", r"(?<![\w$])simplexml_load_(?:string|file)\s*\("),
+        ("DOMDocument_load", r"->\s*load(?:XML|HTML)?\s*\(|new\s+DOMDocument"),
+        ("xml_parse", r"(?<![\w$])xml_parse\s*\(|xml_parser_create"),
+        ("SimpleXMLElement", r"new\s+SimpleXMLElement\s*\("),
+    ],
+}
+SINKS.update(_VDP_SINKS)
+
 PATCH_HINT: dict[str, str] = {
+    "privilege_escalation": "never take the role/capability from the request: allowlist it "
+                            "(and reject 'administrator'), then current_user_can('promote_users')",
+    "auth_bypass": "compare secrets with hash_equals() (never == / !=), and never call "
+                   "wp_set_auth_cookie() on a path the request itself can choose the user for",
+    "options_write": "pin the option NAME to a literal allowlist and gate the write with "
+                     "current_user_can('manage_options') + check_admin_referer()",
+    "file_delete": "resolve with realpath() and require the result to stay inside a known "
+                   "base dir; allowlist the extension; gate with a capability check",
+    "content_delete": "verify ownership (post_author / current_user_can('delete_post', $id)) "
+                      "before deleting, and add a nonce",
+    "plugin_install": "require current_user_can('install_plugins'|'activate_plugins') and a "
+                      "nonce; never take the plugin/theme slug from an unauthenticated request",
+    "xxe": "libxml_disable_entity_loader(true) / pass LIBXML_NONET|LIBXML_NOENT-free flags and "
+           "reject DOCTYPE declarations",
     "xss": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
     "sqli": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
     "lfi": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
@@ -198,6 +306,15 @@ SEVERITY_HINT: dict[str, str] = {
     "open_redirect": "low",
     "header_injection": "medium",
     "broken_access_control": "high",
+    # VDP-accepted classes added 2026-07-30. The first three are Wordfence "High Threat"
+    # (accepted from >= 25 installs), which is why they sit at critical/high.
+    "auth_bypass": "critical",
+    "privilege_escalation": "critical",
+    "options_write": "high",
+    "file_delete": "high",
+    "content_delete": "medium",
+    "plugin_install": "critical",
+    "xxe": "high",
 }
 
 VULN_CLASSES = list(SINKS.keys())

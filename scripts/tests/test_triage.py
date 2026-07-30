@@ -46,7 +46,10 @@ def main():
         fails += not cond
 
     # 1. per-class weights
-    check("authz_review -> 3.0", approx(triage.surface([vf("authz_review", "broken_access_control")])[0], 3.0))
+    # 3.0 class weight + 0.75 VDP tie-breaker: BAC is an accepted type at both venues, but only
+    # with a qualifier ("sensitive objects", "considerable impact"), so it gets the nudge and not
+    # the High Threat bonus (2026-07-30).
+    check("authz_review -> 3.75", approx(triage.surface([vf("authz_review", "broken_access_control")])[0], 3.75))
     # base weights are probed with `ssrf`: high-risk but NOT one of the three
     # unconditionally VDP-eligible classes, so the _B_VDP nudge stays out of the way.
     check("dataflow-solo -> 2.5", approx(triage.surface([vf("likely_true_positive_dataflow", "ssrf")])[0], 2.5))
@@ -57,7 +60,7 @@ def main():
     check("false-positive ignored -> 0", approx(triage.surface([vf("likely_false_positive", "sqli")])[0], 0.0))
 
     # 2. a lone BAC (3.0) outscores 3 XSS (2.25) -> not buried
-    lone_bac = triage.surface([vf("authz_review", "bac")])[0]
+    lone_bac = triage.surface([vf("authz_review", "broken_access_control")])[0]
     three_xss = triage.surface([vf("needs_review", "xss")] * 3)[0]
     check("lone BAC outscores 3 XSS", lone_bac > three_xss)
 
@@ -82,17 +85,47 @@ def main():
     authed_upload = triage.surface([vf("likely_true_positive", "file_upload")])[0]
     check("SQLi/RCE/POI get the VDP nudge", approx(authed_sqli, 3.0 + 1.0)
           and approx(authed_poi, 3.0 + 1.0))
-    check("qualifier-bearing classes do NOT get it", approx(authed_upload, 3.0))
+    # Upload/deletion ARE accepted types, but their acceptance depends on "full control over
+    # path AND extension", which a scanner cannot evaluate - so they get the 0.75 tie-breaker,
+    # never the 3.0 High Threat bonus. Otherwise every plugin with a media feature would
+    # out-rank a real auth bypass (2026-07-30).
+    check("qualifier-bearing classes get the tie-breaker, not the promotion",
+          approx(authed_upload, 3.0 + 0.75)
+          and authed_upload < triage.surface([vf("likely_true_positive", "auth_bypass")])[0])
     # order/attachment BAC work must keep its weight - it still goes to WPScan.
     unauth_bac = triage.surface([vf("authz_review", "bac", unauth=True)])[0]
     check("VDP nudge cannot outrank a real unauth BAC", authed_sqli < unauth_bac)
 
+    # 2b. VDP-accepted classes (user-supplied canonical lists, 2026-07-30).
+    #     The point of adding them is the REVIEW ORDER, so what is pinned here is ordering,
+    #     not absolute scores.
+    unauth_privesc = triage.surface([vf("likely_true_positive", "privilege_escalation", unauth=True)])[0]
+    unauth_authbypass = triage.surface([vf("likely_true_positive", "auth_bypass", unauth=True)])[0]
+    unauth_options = triage.surface([vf("likely_true_positive", "options_write", unauth=True)])[0]
+    unauth_filedel = triage.surface([vf("likely_true_positive", "file_delete", unauth=True)])[0]
+    unauth_sqli_1 = triage.surface([vf("likely_true_positive", "sqli", unauth=True)])[0]
+    unauth_bac_1 = triage.surface([vf("authz_review", "broken_access_control", unauth=True)])[0]
+    xss_noise_10 = triage.surface([vf("likely_true_positive", "xss") for _ in range(10)])[0]
+
+    check("unauth privilege escalation outranks a lone unauth BAC", unauth_privesc > unauth_bac_1)
+    check("unauth auth bypass outranks a lone unauth SQLi", unauth_authbypass > unauth_sqli_1)
+    check("Wordfence High Threat classes rank together",
+          unauth_privesc == unauth_authbypass == unauth_options)
+    check("condition-bearing file deletion ranks below them", unauth_filedel < unauth_privesc)
+    check("one arbitrary options update outranks ten echo-noise XSS",
+          unauth_options > xss_noise_10)
+    check("an authenticated options write still scores, just lower",
+          0 < triage.surface([vf("likely_true_positive", "options_write")])[0] < unauth_options)
+    check("content deletion is accepted but not High Threat",
+          triage.surface([vf("likely_true_positive", "content_delete", unauth=True)])[0]
+          < unauth_privesc)
+
     # 3 + 4. tier bucketing with floor (k1=2, k2=3)
     surfaces = [
         ("a", [vf("confirmed", "sqli")]),                                       # 8.0
-        ("b", [vf("authz_review", "bac"), vf("authz_review", "bac")]),          # 6.0
+        ("b", [vf("authz_review", "broken_access_control"), vf("authz_review", "broken_access_control")]),          # 6.0
         ("c", [vf("likely_true_positive", "ssrf"), vf("likely_true_positive", "lfi")]),  # 6.0
-        ("d", [vf("authz_review", "bac")]),                                     # 3.0
+        ("d", [vf("authz_review", "broken_access_control")]),                                     # 3.0
         ("e", [vf("likely_true_positive_dataflow", "sqli")]),                   # 2.5
         ("f", [vf("needs_review", "xss")]),                                     # 0.75
         ("g", []),                                                              # 0

@@ -192,6 +192,71 @@ poc/
      **규칙: venue 의 캐노니컬 목록은 요약하지 말고 원문 그대로 보존한다.** 지금 필요 없어 보이는 줄이
      다음 라운드의 판정 근거다. (§3-3 Patchstack accepted-type 원문을 그대로 박아 둔 것과 같은 이유.)
      ⚠ 아래는 아직 **부분 기록**이다. 전체 목록을 다시 받으면 이 자리에 원문으로 교체할 것.
+   - **⭐⭐ 캐노니컬 수용 타입 원문 — 사용자가 직접 준 것 (2026-07-30). 요약·의역 금지, 이게 원본이다.**
+
+     **① PATCHSTACK — accepted vulnerability types (조건 포함 원문):**
+     ```
+     * SQL injection
+     * Arbitrary file upload, deletion, or download — Must provide full control over the path and extension.
+     * Remote / Arbitrary Code Execution
+     * PHP Object Injection
+     * Arbitrary settings change — Must involve WordPress options or settings with significant impact on the site.
+     * Privilege escalation — Must lead to contributor access or higher.
+     * Local file inclusion or remote file inclusion — Must provide full control over the path and extension.
+     * Broken access control — Must result in access to significant or sensitive objects — e.g. API keys or secrets (with demonstrated impact), password hashes, or backup / SQL files.
+     * IDOR — Must lead to significant security impact. PII leakage alone, or interactions with attachments, tickets, events, orders, or appointments, are only processed for software in the mVDP scope.
+     * CSRF — Must result in one of the accepted write-related actions listed above.
+     * Cross-Site Scripting (XSS) — Accepted only as site-wide stored XSS or reflected XSS with JavaScript execution. Contributor-level stored XSS, HTML-only injection, and reflected XSS that involves nonces are out of scope.
+     * Denial of Service (DoS) — Must crash or deface the entire site, be demonstrable on any environment, and not depend on excessive user input volume or expected functionality.
+     ```
+     ⚠ **DoS 가 조건부로 수용 목록에 있다** — 지금까지 우리는 "DoS 는 전 벤더 제외"로 알고 있었는데
+     Patchstack 은 **"사이트 전체를 크래시/디페이스 + 어떤 환경에서든 재현 + 과도한 입력량에 의존하지 않음"**
+     이면 받는다. Wordfence 는 여전히 `All DoS Vulnerabilities` 전면 제외다. **벤더별로 다르다.**
+
+     **② WORDFENCE — High Threat (설치수 ≥ 25 에서도 접수) + in-scope 목록 원문:**
+     ```
+     [High Threat — >= 25 active installs]
+     * Arbitrary PHP File Upload or Read
+     * Arbitrary PHP File Deletion
+     * Arbitrary Options Update
+     * Remote Code Execution
+     * Authentication Bypass to Admin
+     * Privilege Escalation to Admin
+
+     [Common and Dangerous — >= 500 active installs]
+     * Stored Cross-Site Scripting
+     * SQL Injection
+
+     [Explicitly In-Scope]
+     * Stored Cross-Site Scripting
+     * Reflected Cross-Site Scripting
+     * Cross-Site Request Forgery, that has a considerable impact on a site's security
+     * Missing Authorization, that leads to a considerable impact on a site's security
+     * Arbitrary Content Deletion
+     * SQL Injection
+     * Insecure Direct Object Reference
+     * Arbitrary File Upload
+     * Arbitrary File Download/Read
+     * Arbitrary File Deletion
+     * Local File Include/Remote File Include
+     * Directory Traversal
+     * Privilege Escalation to Admin
+     * Privilege Escalation to Non-Admin
+     * Authentication Bypass to Admin
+     * Authentication Bypass to Non-Admin
+     * Remote Code Execution/Code Injection
+     * Information Disclosure
+     * PHP Object Injection
+     * Intentional Backdoors Added by Developers that are Accessible by Threat Actors
+     ```
+
+     **③ 툴킷 반영 (2026-07-30):** 위 목록에서 우리가 **1급 클래스로 못 보던 것**을 `rules.py` 에 추가했다 —
+     `privilege_escalation` · `auth_bypass` · `options_write` · `file_delete` · `content_delete` ·
+     `plugin_install` · `xxe`. `triage.py` 는 **이름만으로 임팩트가 결정되는 것**(auth bypass /
+     privesc / arbitrary options update / RCE / plugin install)에 `+3.0`,
+     **조건이 붙은 것**(업로드·삭제·다운로드·LFI·traversal·BAC·IDOR·content deletion·XXE)에 `+0.75` 를 준다.
+     조건부에 큰 가중치를 주면 미디어 기능 있는 모든 플러그인이 떠올라 **잡음이 티어를 정하기 때문**이다.
+
    - **⭐ Wordfence 스코프 원문 (https://www.wordfence.com/threat-intel/bug-bounty-program/#scope,
      2026-07-29 열람). 요약하지 말 것 — 아래가 캐노니컬이다.**
 
