@@ -207,6 +207,18 @@ poc/
        ⇒ **우리 라운드의 1k~100k 밴드 상당수가 Standard 티어에선 문턱 미달이다.** venue 를 적기 전에
        설치수와 취약점 종류를 대조할 것.
 
+     **①-b out-of-scope ASSETS — 취약점 종류와 별개로 걸린다 (2026-07-30 추가, 원문):**
+     ```
+     WordPress Core · All Automattic Products · All Facebook Products · All Google Products ·
+     All Siteground Products · All Yoast Products ·
+     Plugins or Themes Closed to Downloads or Sales at the time of submission ·
+     any web service associated with a WordPress plugin or theme that is not run locally
+       (such as an API running on a plugin vendor's website)
+     ```
+     - ⛔ **마지막 줄이 우리 유형에 자주 걸린다.** "미인증 호출이 **벤더 릴레이 API** 를 사이트 토큰으로
+       때린다" 류(2026-07-30 `reviews-feed`)는 임팩트가 전부 벤더 웹서비스 경유라 **Wordfence 자산 스코프
+       밖**이다. venue 를 적기 전에 임팩트가 로컬에서 끝나는지 확인할 것.
+
      **② Explicitly In-Scope Vulnerabilities (원문 목록):**
      ```
      Stored Cross-Site Scripting · Reflected Cross-Site Scripting · Cross-Site Request Forgery, that
@@ -236,6 +248,11 @@ poc/
      vulns requiring excessive brute force (case-by-case) ·
      **Private/Hidden/Draft/Pending/Password Protected Post Access**
      ```
+     - ⛔⛔ **`Server-Side Request Forgery` 도 명시 제외다 — 그런데 제출 폼 드롭다운에는 SSRF 값이 있다.**
+       2026-07-30 에 내가 **폼 드롭다운을 스코프 근거로 착각해** hide-my-wp SSRF 의 venue 에 "Wordfence 가능"
+       이라고 적었다. 위 목록은 그 전날 내가 직접 원문으로 옮겨 둔 것인데도 적용하지 않았다.
+       **규칙: venue 는 §Program Scope 원문으로만 판정한다. 폼에 필드/드롭다운이 있다는 것은 접수 가능의
+       근거가 아니다.**(제출 폼은 세 플랫폼 공용 UI 라 스코프보다 넓다.)
      - ⛔ **`API Key Updates/Overwrites/Reads` 가 명시 제외다.** 즉 "post meta 에 저장된 API 키를 읽는다"
        는 각도는 **Wordfence 에선 못 쓴다**(2026-07-29 에 하마터면 이걸로 낼 뻔했다). 같은 결함이라도
        **고객 PII** 로 가야 `Information Disclosure` 로 산다.
