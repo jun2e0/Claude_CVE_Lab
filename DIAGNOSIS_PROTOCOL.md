@@ -447,6 +447,17 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
 - 사냥터: 임포터/피드리더/oEmbed·미리보기, 이미지 프록시·아바타 캐시, 라이선스·업데이트 체크,
   웹훅 테스터, PDF/스크린샷 생성.
 - **오탐 선소거(기존 A2 규칙)**: 목적지가 리터럴·상수·`home_url()` 이면 SSRF 아님.
+  - ⭐ **본문(body)만 제어되는 것은 SSRF 가 아니다 — 2026-07-30 사용자 질문으로 명문화.**
+    `wp-google-map-plugin` 의 `check_products_updates` 는 미인증에 가까운(구독자) 핸들러가
+    `wp_remote_post($고정URL, ['body' => ['plugin' => $_POST['productslug']]])` 를 쏜다. 목적지는
+    두 줄 위에서 리터럴로 고정이고 필터·옵션·연결이 전혀 없으므로 **CWE-918 이 아니라 CWE-862**
+    (아웃바운드는 부수효과)다. 리포트에는 "SSRF" 대신 **"공격자가 사이트로 하여금 외부 요청을
+    대신 보내게 만든다"** 로 쓴다.
+  - **"가장 가까운 각도"도 자격이 없다:** `wp_remote_*` 는 기본 5회까지 리다이렉트를 따라가므로
+    벤더가 내부 주소로 302 를 주면 사이트가 따라간다. 그러나 그건 **벤더 통제**이지 공격자 통제가
+    아니다 → 제보자 관점에서 SSRF 로 주장 불가.
+  - ⛔ **라벨을 틀리면 손해다:** Patchstack·Wordfence 는 **SSRF 를 명시 제외**한다. 미인가 건을
+    SSRF 로 잘못 내면 venue 두 곳이 자동 탈락한다(정확도가 곧 접수 가능성이다).
 - `getimagesize()` 는 원격 URL 도 받지만 **sink 로 넣지 않았다** — 업로드 핸들러에서
   `getimagesize($_FILES['x']['tmp_name'])` 형태가 압도적이라 상시 오탐이 된다. **수동 정독에서만** 본다.
 
