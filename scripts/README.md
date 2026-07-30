@@ -101,6 +101,31 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 (오탐 방향 증거) / `unreached`(진입점 미도달)를 KB에 기록한다. `not_confirmed`은
 "안전 증명"이 아니라 자동 진입점으로는 재현 안 됨을 뜻한다(정직 표기).
 
+## 대상 선정 (pick_targets.py)
+
+```bash
+# ⭐ 표준: 사용자가 말한 설치수 밴드를 그대로 넣고 --auto 하나로 끝낸다
+python scripts/pick_targets.py --count 30 --min 1000  --max 10000   --random --seed <N> --auto
+python scripts/pick_targets.py --count 30 --min 50000 --max 1000000 --random --seed <N> --auto
+
+# 수동으로 인테이크를 고르고 싶을 때
+python scripts/pick_targets.py --count 30 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
+python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
+```
+
+`--auto` 는 `--min`/`--max` 만 보고 결정한다:
+- 하한 **≥ 1000 → `--band-scan`** (popular 정렬은 실측상 설치수 내림차순이라 조기종료 가능)
+- 하한 **< 1000 → `browse=updated`** (그 밴드는 디렉터리의 90%라 아낄 것이 없다)
+- **풀이 `--count` 미달이면** 밴드 내 "우리 스캔 이후 업스트림이 바뀐 것 / 아직 안 받은 것"으로 톱업하고
+  `# auto: only N unscanned ... topping up with M ...` 를 출력한다. 각 행에 `rescan:*` 태그가 붙는다.
+
+실측(2026-07-30): `1000~10000` → 풀 3,526 (1분 27초 콜드) · `50000~1000000` → 풀 0 → 톱업 80 (0.95초 캐시).
+
+`--band-scan` 은 `per_page=250`(API 상한) + `browse=popular`(실측상 설치수 내림차순)로 페이징하고,
+`--min` 아래로 완전히 내려간 페이지가 3장 연속이면 멈춘다. `--browse updated|new` 와는 **에러로 거부**된다
+(설치수 정렬이 아니라 조기종료가 밴드를 잘라먹는다). 열거 순서만 바꾸는 것이고 밴드 내 추출은 그대로 무작위다.
+회귀 테스트: `python scripts/tests/test_band_scan.py`
+
 ## 라운드 마감·협업 보조 도구
 
 ```bash
