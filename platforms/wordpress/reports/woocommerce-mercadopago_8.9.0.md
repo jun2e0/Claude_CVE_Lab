@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-mercadopago` v8.9.0
 
-- Generated: 2026-07-29 05:00:15Z
+- Generated: 2026-07-30 01:11:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a21703ee762cab781bfeb937d2189db4f614ea8dad0e75f4afa93015a73bb172`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

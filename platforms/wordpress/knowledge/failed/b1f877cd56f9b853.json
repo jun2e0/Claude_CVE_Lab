@@ -1,0 +1,53 @@
+{
+  "id": "b1f877cd56f9b853",
+  "target": "wp-user-avatar",
+  "version": "4.16.19",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "src/Membership/PaymentMethods/Stripe/Stripe.php",
+  "line": 1006,
+  "code": "$payload    = @file_get_contents('php://input');",
+  "source": "file_get_contents('php://input",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/src/Membership/PaymentMethods/Stripe/Stripe.php\n+++ b/src/Membership/PaymentMethods/Stripe/Stripe.php\n@@ -1006 +1006 @@\n+        // FIX: use an allowlist; validate_file($payload) and restrict to a known base dir\n         $payload    = @file_get_contents('php://input');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7eb792ce7538578250682d911161f531dfcc66b1c7f6f385f6ced64a7ca15f50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:27:26.253928+00:00",
+  "updated_at": "2026-07-30T01:27:26.253938+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,53 @@
+{
+  "id": "da9f53f7f858e6f2",
+  "target": "wp-user-avatar",
+  "version": "4.16.19",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ppress_process_checkout",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Membership/Controllers/CheckoutController.php",
+  "line": 32,
+  "code": "wp_ajax_ppress_process_checkout -> process_checkout()",
+  "source": "",
+  "sink": "authed-ajax:ppress_process_checkout",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax process_checkout() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax process_checkout() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7eb792ce7538578250682d911161f531dfcc66b1c7f6f385f6ced64a7ca15f50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:27:27.073104+00:00",
+  "updated_at": "2026-07-30T02:05:35.078844+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:05:35.078857+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-user-avatar: these nopriv registrations are the intended public membership checkout API; every handler starts with check_ajax_referer (process_checkout:223, apply_discount:127, remove_discount:192, update_order_review:471, contextual_state_field:51) and account creation goes through wp_insert_user with a fixed $valid_userdata_fields allowlist, so no role can be injected (CheckoutTrait.php:350-392)."
+    }
+  ],
+  "manual_review": "wp-user-avatar: these nopriv registrations are the intended public membership checkout API; every handler starts with check_ajax_referer (process_checkout:223, apply_discount:127, remove_discount:192, update_order_review:471, contextual_state_field:51) and account creation goes through wp_insert_user with a fixed $valid_userdata_fields allowlist, so no role can be injected (CheckoutTrait.php:350-392)."
+}

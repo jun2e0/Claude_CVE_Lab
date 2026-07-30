@@ -1,0 +1,60 @@
+{
+  "id": "5beb340180535802",
+  "target": "download-monitor",
+  "version": "5.2.7",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/WritePanels.php",
+  "line": 723,
+  "code": "if ( ! file_put_contents( $file, $image_data ) ) {",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/src/Admin/WritePanels.php\n+++ b/src/Admin/WritePanels.php\n@@ -723 +723 @@\n+// FIX: sanitize_file_name( basename( $file ) ) + base-dir containment check\n if ( ! file_put_contents( $file, $image_data ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0c39b38cfc7d09b7ab8ea109a9ae4000d3f1eb009b261e9821093c10d25e114e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:12:26.594458+00:00",
+  "updated_at": "2026-07-30T02:02:38.523303+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:38.523320+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "download-monitor: the upload/file-write path is behind current_user_can('upload_file') (src/Admin/WritePanels.php:702) - note the capability is MISTYPED (WordPress's real capability is 'upload_files'), so on single-site installs the check fails closed for every role including administrator. Additionally the type check runs wp_check_filetype() on $_FILES['file']['tmp_name'] (an extension-less /tmp/phpXXXX name), which also fails closed. Not exploitable; it is a functional bug."
+    }
+  ],
+  "manual_review": "download-monitor: the upload/file-write path is behind current_user_can('upload_file') (src/Admin/WritePanels.php:702) - note the capability is MISTYPED (WordPress's real capability is 'upload_files'), so on single-site installs the check fails closed for every role including administrator. Additionally the type check runs wp_check_filetype() on $_FILES['file']['tmp_name'] (an extension-less /tmp/phpXXXX name), which also fails closed. Not exploitable; it is a functional bug."
+}

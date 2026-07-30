@@ -15,10 +15,11 @@
   "sink": "file_get_contents",
   "guards": [],
   "engines": [
-    "custom"
+    "custom",
+    "custom-df"
   ],
-  "agreement": false,
-  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
   "diff": "--- a/src/Tickets/Seating/Ajax_Methods.php\n+++ b/src/Tickets/Seating/Ajax_Methods.php\n@@ -70 +70 @@\n+\t\t\t// FIX: use an allowlist; validate_file($body) and restrict to a known base dir\n \t\t\t$body = trim( file_get_contents( 'php://input' ) );\n",
   "verification": [
     {
@@ -33,8 +34,8 @@
     },
     {
       "method": "engine1b_dataflow_taint",
-      "result": "miss",
-      "detail": ""
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
     }
   ],
   "dynamic": null,
@@ -46,7 +47,13 @@
   "plugin_sha256": "716594419fbea0e1a3468b656273441586e6d02b01999b7c334a723bc0b71612",
   "os": "Windows 10",
   "first_seen": "2026-07-29T04:56:15.087730+00:00",
-  "updated_at": "2026-07-29T04:56:15.087730+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-07-30T01:22:24.168153+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T01:22:24.168158+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
+    }
+  ]
 }

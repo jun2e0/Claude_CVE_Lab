@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `http-headers` v1.19.5
 
-- Generated: 2026-07-28 04:44:36Z
+- Generated: 2026-07-30 01:34:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6bc503d3c052357a9404d3ce6992c9f0209d9b4e6d49ff3946476e2440cd829d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 5 |
+
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

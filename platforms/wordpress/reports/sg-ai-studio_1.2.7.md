@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sg-ai-studio` v1.2.7
 
-- Generated: 2026-07-29 23:19:34Z
+- Generated: 2026-07-30 01:22:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `84ce57641e98e85448fccbe259a6a9b6603aa834ab9e6757abebad5ecf36d89a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

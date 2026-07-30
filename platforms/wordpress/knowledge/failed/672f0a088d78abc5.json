@@ -1,0 +1,65 @@
+{
+  "id": "672f0a088d78abc5",
+  "target": "kadence-woocommerce-email-designer",
+  "version": "1.5.19.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-kadence-woomail-import-export.php",
+  "line": 230,
+  "code": "unlink( $file['file'] );",
+  "source": "",
+  "sink": "unlink",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches unlink, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-kadence-woomail-import-export.php\n+++ b/includes/class-kadence-woomail-import-export.php\n@@ -230 +230 @@\n+\t\t\t// FIX: sanitize_file_name( basename( $file['file'] ) ) + base-dir containment check\n \t\t\tunlink( $file['file'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8baafd5ef46d75ceaed37b428eea81354bb31b3c28ccb8772ef1ee3a5fb83d2b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:40:11.008126+00:00",
+  "updated_at": "2026-07-30T02:02:55.303070+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:55.303084+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "kadence-woocommerce-email-designer: the import/export and customizer preview paths are reachable only from the WooCommerce email customizer screen (capability-gated admin screen + nonce); wp_handle_upload() runs with core type checking and the file is unlink()ed right after parsing. echo $content prints the admin's own email template preview."
+    }
+  ],
+  "manual_review": "kadence-woocommerce-email-designer: the import/export and customizer preview paths are reachable only from the WooCommerce email customizer screen (capability-gated admin screen + nonce); wp_handle_upload() runs with core type checking and the file is unlink()ed right after parsing. echo $content prints the admin's own email template preview."
+}

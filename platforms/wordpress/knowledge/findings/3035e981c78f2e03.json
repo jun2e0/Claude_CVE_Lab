@@ -1,0 +1,83 @@
+{
+  "id": "3035e981c78f2e03",
+  "target": "reviews-feed",
+  "version": "2.9.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via register_rest_route:permission_callback=__return_true",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class/Common/Integrations/Providers/BaseProvider.php",
+  "line": 73,
+  "code": "register_rest_route(SBR_REST_DOMAIN, '/' . $this->endpoint, ['permission_callback' => '__return_true'])",
+  "source": "$request->get_params()",
+  "sink": "register_rest_route:permission_callback=__return_true",
+  "guards": [],
+  "engines": [
+    "manual-engine1",
+    "engine4-authz",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Public REST route with permission_callback => __return_true whose handler spends the site's stored relay credential on attacker-supplied parameters and returns the vendor response. Missing authorization (CWE-862); confirmed unauthenticated end to end in the lab with the outbound call intercepted so no third-party service was touched.",
+  "diff": "--- a/class/Common/Integrations/Providers/BaseProvider.php\n+++ b/class/Common/Integrations/Providers/BaseProvider.php\n@@\n         register_rest_route(SBR_REST_DOMAIN, '/' . $this->endpoint, array(\n             'methods' => 'GET',\n             'callback' => [$this, 'getAllReviews'],\n-            'permission_callback' => '__return_true'\n+            'permission_callback' => function () {\n+                return current_user_can('manage_options');\n+            },\n         ));\n# The route exists for the plugin's own admin builder screens, so an\n# admin capability check (plus the existing admin nonce) is the fix.\n# If a front-end feed must call it, mint a dedicated public nonce and\n# restrict the forwarded parameters to an allowlist instead of passing\n# $args->get_params() through.",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "Unauthenticated (no cookies, no nonce) GET http://localhost:8080/?rest_route=/SBR/v1/reviews/google&rt_probe=unauth&source=attacker-chosen -> HTTP 200 and the relay response body is returned to the anonymous caller.\nRoute: BaseProvider::registerRestEndpoint() registers SBR/v1 + '/reviews/<provider>' with permission_callback => '__return_true' (class/Common/Integrations/Providers/BaseProvider.php:73-77); the callback getAllReviews() forwards $args->get_params() straight into SBRelay::call($this->endpoint, ..., 'GET', true) and echoes the result with wp_send_json (BaseProvider.php:45-52).\nInterceptor log (pre_http_request, vendor never contacted) shows what the site actually sent:\n  URL=https://reviews.smashballoon.com/api/v1.0/reviews/google?...&rt_probe=unauth&source=attacker-chosen&website_url=http%3A%2F%2Flocalhost%3A8080\n  HEADERS={\"Authorization\":\"Bearer RT-LAB-FAKE-RELAY-TOKEN-abc123\", ...}\ni.e. the attacker's query parameters are forwarded verbatim and the request is signed with the site's stored relay credential from the sbr_settings option. Providers registered this way: google, yelp (one route each).",
+      "impact": "Unauthenticated missing authorization: any anonymous visitor can drive the site's Smash Balloon Relay integration with their own parameters using the site's stored Bearer token, and read the vendor response (credential/quota abuse + response disclosure).",
+      "root_cause": "BaseProvider::registerRestEndpoint() uses permission_callback => '__return_true' for a route that performs a credentialed outbound call and returns its body.",
+      "escalation_attempted": "Escalation pass (protocol section I):\n- The relay host is a plugin constant, so this is NOT SSRF: no attacker control of the destination host or path (only the query string).\n- The token itself is never echoed back; only the relay's response body is. So this is credential USE by an unauthenticated party, not credential disclosure.\n- Whether attacker-chosen parameters can pull another tenant's review data depends on the vendor relay's own authorization, which was deliberately NOT tested: querying Smash Balloon's production API is out of this project's scope. Impact is therefore reported as bounded, and C:H is NOT claimed.\n- No write primitive on this route (GET only; removeSource/sources endpoints are registered separately and are capability-checked).\nImpact did not escalate past 'unauthenticated use of the site's licensed relay credential with attacker-controlled parameters + response disclosure + quota abuse'.",
+      "cvss": "Claimed 5.3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N - unauthenticated use of the site's relay credential with response disclosure. Higher (C:H) only if the vendor relay returns other tenants' data for attacker-chosen parameters, which was NOT tested (third-party infrastructure is out of scope), so it is not claimed.",
+      "method": "engine3-dynamic + escalation/chain pass"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "evidence": "Unauthenticated (no cookies, no nonce) GET http://localhost:8080/?rest_route=/SBR/v1/reviews/google&rt_probe=unauth&source=attacker-chosen -> HTTP 200 and the relay response body is returned to the anonymous caller.\nRoute: BaseProvider::registerRestEndpoint() registers SBR/v1 + '/reviews/<provider>' with permission_callback => '__return_true' (class/Common/Integrations/Providers/BaseProvider.php:73-77); the callback getAllReviews() forwards $args->get_params() straight into SBRelay::call($this->endpoint, ..., 'GET', true) and echoes the result with wp_send_json (BaseProvider.php:45-52).\nInterceptor log (pre_http_request, vendor never contacted) shows what the site actually sent:\n  URL=https://reviews.smashballoon.com/api/v1.0/reviews/google?...&rt_probe=unauth&source=attacker-chosen&website_url=http%3A%2F%2Flocalhost%3A8080\n  HEADERS={\"Authorization\":\"Bearer RT-LAB-FAKE-RELAY-TOKEN-abc123\", ...}\ni.e. the attacker's query parameters are forwarded verbatim and the request is signed with the site's stored relay credential from the sbr_settings option. Providers registered this way: google, yelp (one route each).",
+    "impact": "Unauthenticated missing authorization: any anonymous visitor can drive the site's Smash Balloon Relay integration with their own parameters using the site's stored Bearer token, and read the vendor response (credential/quota abuse + response disclosure).",
+    "root_cause": "BaseProvider::registerRestEndpoint() uses permission_callback => '__return_true' for a route that performs a credentialed outbound call and returns its body.",
+    "escalation_attempted": "Escalation pass (protocol section I):\n- The relay host is a plugin constant, so this is NOT SSRF: no attacker control of the destination host or path (only the query string).\n- The token itself is never echoed back; only the relay's response body is. So this is credential USE by an unauthenticated party, not credential disclosure.\n- Whether attacker-chosen parameters can pull another tenant's review data depends on the vendor relay's own authorization, which was deliberately NOT tested: querying Smash Balloon's production API is out of this project's scope. Impact is therefore reported as bounded, and C:H is NOT claimed.\n- No write primitive on this route (GET only; removeSource/sources endpoints are registered separately and are capability-checked).\nImpact did not escalate past 'unauthenticated use of the site's licensed relay credential with attacker-controlled parameters + response disclosure + quota abuse'.",
+    "cvss": "Claimed 5.3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N - unauthenticated use of the site's relay credential with response disclosure. Higher (C:H) only if the vendor relay returns other tenants' data for attacker-chosen parameters, which was NOT tested (third-party infrastructure is out of scope), so it is not claimed.",
+    "method": "engine3-dynamic + escalation/chain pass"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-authz-rest-open",
+  "wordpress": "7.0.1",
+  "php": "8.x",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-30T01:47:37.195910+00:00",
+  "updated_at": "2026-07-30T01:50:45.933134+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T01:48:44.781356+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated (no cookies, no nonce) GET http://localhost:8080/?rest_route=/SBR/v1/reviews/google&rt_probe=unauth&source=attacker-chosen -> HTTP 200 and the relay response body is returned to the anonymous caller.\nRoute: BaseProvider::registerRestEndpoint() registers SBR/v1 + '/reviews/<provider>' with permission_callback => '__return_true' (class/Common/Integrations/Providers/BaseProvider.php:73-77); the callback getAllReviews() forwards $args->get_params() straight into SBRelay::call($this->endpoint, ..., 'GET', true) and echoes the result with wp_send_json (BaseProvider.php:45-52).\nInterceptor log (pre_http_request, vendor never contacted) shows what the site actually sent:\n  URL=https://reviews.smashballoon.com/api/v1.0/reviews/google?...&rt_probe=unauth&source=attacker-chosen&website_url=http%3A%2F%2Flocalhost%3A8080\n  HEADERS={\"Authorization\":\"Bearer RT-LAB-FAKE-RELAY-TOKEN-abc123\", ...}\ni.e. the attacker's query parameters are forwarded verbatim and the request is signed with the site's stored relay credential from the sbr_settings option. Providers registered this way: google, yelp (one route each)."
+    },
+    {
+      "at": "2026-07-30T01:50:45.933138+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Compared against all 3 published reviews-feed advisories. CVE-2024-8199 (CWE-862, PR:L, fixed 1.2.0) names the function 'update_api_key' -- read that function in the scanned 2.9.0 source (class/Common/Builder/SBR_Feed_Saver_Manager.php:986): it now starts with sbr_current_user_can('manage_reviews_feed_options') + check_ajax_referer('sbr-admin'), so that defect is fixed and is a DIFFERENT function from this one. CVE-2024-8200 is CWE-352 CSRF (UI:R) -- different class. CVE-2026-10724 (CWE-345, fixed 2.6.5) is shortcode neutralization in the dynamic block -- different class. This finding is the REST route SBR/v1/reviews/<provider> registered with permission_callback => __return_true in BaseProvider::registerRestEndpoint():73, unauthenticated (PR:N), whose only consumer is the admin builder (MenuService.php:58 localises the endpoint list to the admin JS). Caveat recorded honestly: I read 2.9.0 source, not 1.1.2 source, so the distinctness rests on the advisory naming a different function plus that function being gated today."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T01:50:45.933102+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Compared against all 3 published reviews-feed advisories. CVE-2024-8199 (CWE-862, PR:L, fixed 1.2.0) names the function 'update_api_key' -- read that function in the scanned 2.9.0 source (class/Common/Builder/SBR_Feed_Saver_Manager.php:986): it now starts with sbr_current_user_can('manage_reviews_feed_options') + check_ajax_referer('sbr-admin'), so that defect is fixed and is a DIFFERENT function from this one. CVE-2024-8200 is CWE-352 CSRF (UI:R) -- different class. CVE-2026-10724 (CWE-345, fixed 2.6.5) is shortcode neutralization in the dynamic block -- different class. This finding is the REST route SBR/v1/reviews/<provider> registered with permission_callback => __return_true in BaseProvider::registerRestEndpoint():73, unauthenticated (PR:N), whose only consumer is the admin builder (MenuService.php:58 localises the endpoint list to the admin JS). Caveat recorded honestly: I read 2.9.0 source, not 1.1.2 source, so the distinctness rests on the advisory naming a different function plus that function being gated today.",
+    "candidates": []
+  }
+}

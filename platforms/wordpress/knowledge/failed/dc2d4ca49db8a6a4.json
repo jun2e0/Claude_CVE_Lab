@@ -1,0 +1,62 @@
+{
+  "id": "dc2d4ca49db8a6a4",
+  "target": "wp-user-avatar",
+  "version": "4.16.19",
+  "vuln_class": "xss",
+  "finding": "XSS via short_echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Themes/DragDrop/AbstractMemberDirectoryTheme.php",
+  "line": 409,
+  "code": "<?= $this->get_sort_field_label($default_sort_field) ?>",
+  "source": "",
+  "sink": "short_echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches short_echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches short_echo",
+  "diff": "--- a/src/Themes/DragDrop/AbstractMemberDirectoryTheme.php\n+++ b/src/Themes/DragDrop/AbstractMemberDirectoryTheme.php\n@@ -409 +409 @@\n+                    // FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n                     <?= $this->get_sort_field_label($default_sort_field) ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches short_echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7eb792ce7538578250682d911161f531dfcc66b1c7f6f385f6ced64a7ca15f50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:27:26.272516+00:00",
+  "updated_at": "2026-07-30T02:05:37.517474+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:05:37.517488+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-user-avatar: the unescaped echo prints get_sort_field_label($default_sort_field), i.e. a label from the admin-configured member-directory field list; the request-derived part of that markup goes through esc_url(add_query_arg(...)). No visitor-controlled value reaches the sink."
+    }
+  ],
+  "manual_review": "wp-user-avatar: the unescaped echo prints get_sort_field_label($default_sort_field), i.e. a label from the admin-configured member-directory field list; the request-derived part of that markup goes through esc_url(add_query_arg(...)). No visitor-controlled value reaches the sink."
+}

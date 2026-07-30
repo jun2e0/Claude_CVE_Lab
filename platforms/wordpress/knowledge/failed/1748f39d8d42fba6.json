@@ -1,0 +1,60 @@
+{
+  "id": "1748f39d8d42fba6",
+  "target": "custom-twitter-feeds",
+  "version": "2.7.0",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/Admin/CTF_Global_Settings.php",
+  "line": 471,
+  "code": "header( 'Content-disposition: attachment; filename = \"' . $filename . '\";' );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/Admin/CTF_Global_Settings.php\n+++ b/inc/Admin/CTF_Global_Settings.php\n@@ -471 +471 @@\n+\t\t// FIX: strip CR/LF and sanitize before header( $filename )\n \t\theader( 'Content-disposition: attachment; filename = \"' . $filename . '\";' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "43651506e6d32563b4171bc3d7af451b8f7d9521e33f3e7bcdd1901254754799",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:24:58.996190+00:00",
+  "updated_at": "2026-07-30T02:02:22.450831+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:22.450844+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "custom-twitter-feeds: handler is behind CTF_Feed_Builder::check_privilege() (custom guard wrapper, invisible to engine4). The filename fed to header()/'/tmp/' comes from the admin-defined feed name and PHP's header() rejects CR/LF, and file_get_contents() reads the uploaded $_FILES tmp_name of the admin's own import."
+    }
+  ],
+  "manual_review": "custom-twitter-feeds: handler is behind CTF_Feed_Builder::check_privilege() (custom guard wrapper, invisible to engine4). The filename fed to header()/'/tmp/' comes from the admin-defined feed name and PHP's header() rejects CR/LF, and file_get_contents() reads the uploaded $_FILES tmp_name of the admin's own import."
+}

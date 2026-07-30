@@ -1,0 +1,60 @@
+{
+  "id": "191484828d40cf14",
+  "target": "wp-user-avatar",
+  "version": "4.16.19",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Functions/GlobalFunctions.php",
+  "line": 1235,
+  "code": "@unlink(PPRESS_ERROR_LOG_FOLDER . \"{$type}-{$file_token}.log\");",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $type)]: taint reaches unlink",
+  "diff": "--- a/src/Functions/GlobalFunctions.php\n+++ b/src/Functions/GlobalFunctions.php\n@@ -1235 +1235 @@\n+// FIX: sanitize_file_name( basename( $type ) ) + base-dir containment check\n @unlink(PPRESS_ERROR_LOG_FOLDER . \"{$type}-{$file_token}.log\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $type)]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7eb792ce7538578250682d911161f531dfcc66b1c7f6f385f6ced64a7ca15f50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:27:26.324170+00:00",
+  "updated_at": "2026-07-30T02:05:32.550738+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:05:32.550762+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-user-avatar: ppress_clear_error_log() unlinks PPRESS_ERROR_LOG_FOLDER . \"{$type}-{$token}.log\" where $type is a literal from the two internal callers ('debug'/'error') and $token is the server-side ppress_debug_log_token option. No request value reaches the path."
+    }
+  ],
+  "manual_review": "wp-user-avatar: ppress_clear_error_log() unlinks PPRESS_ERROR_LOG_FOLDER . \"{$type}-{$token}.log\" where $type is a literal from the two internal callers ('debug'/'error') and $token is the server-side ppress_debug_log_token option. No request value reaches the path."
+}

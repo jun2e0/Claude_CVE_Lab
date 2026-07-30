@@ -1,0 +1,60 @@
+{
+  "id": "4b0031722f20c062",
+  "target": "seraphinite-accelerator",
+  "version": "2.29.19",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "cache_ex.php",
+  "line": 302,
+  "code": "$file = @fopen( $oiCf[ 'path' ], 'rb' );",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $oiCf)]: taint reaches fopen",
+  "diff": "--- a/cache_ex.php\n+++ b/cache_ex.php\n@@ -302 +302 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n $file = @fopen( $oiCf[ 'path' ], 'rb' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $oiCf)]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "040da8b4315177522f6ce1abff11ce981dc376fcad635242b35b038eb288c908",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:13:17.204671+00:00",
+  "updated_at": "2026-07-30T02:03:46.048232+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:03:46.048247+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "seraphinite-accelerator: cache_ex.php is the advanced-cache.php drop-in. File paths come from the cache key (hash of the request) plus an ALLOWLISTED encoding extension (_GetDataFileEncExt + in_array($ext,$dataComprExts)); the print/echo sinks emit the cached page body, which is the drop-in's purpose. The header() trace sinks are gated behind the 'hdrTrace' debug setting (default off)."
+    }
+  ],
+  "manual_review": "seraphinite-accelerator: cache_ex.php is the advanced-cache.php drop-in. File paths come from the cache key (hash of the request) plus an ALLOWLISTED encoding extension (_GetDataFileEncExt + in_array($ext,$dataComprExts)); the print/echo sinks emit the cached page body, which is the drop-in's purpose. The header() trace sinks are gated behind the 'hdrTrace' debug setting (default off)."
+}

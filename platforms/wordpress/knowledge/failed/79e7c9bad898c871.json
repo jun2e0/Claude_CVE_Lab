@@ -1,0 +1,60 @@
+{
+  "id": "79e7c9bad898c871",
+  "target": "download-monitor",
+  "version": "5.2.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "src/KeyGeneration/admin/class-dlm-api-keys-table.php",
+  "line": 211,
+  "code": "$items = $wpdb->get_results( $query );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/KeyGeneration/admin/class-dlm-api-keys-table.php\n+++ b/src/KeyGeneration/admin/class-dlm-api-keys-table.php\n@@ -211 +211 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $items )   /* never interpolate raw */\n $items = $wpdb->get_results( $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0c39b38cfc7d09b7ab8ea109a9ae4000d3f1eb009b261e9821093c10d25e114e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:12:26.519713+00:00",
+  "updated_at": "2026-07-30T02:02:39.358071+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:39.358093+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "download-monitor: admin-screen code path. The API-keys list table sanitises ORDER BY with sanitize_sql_orderby() and the LIKE term is slashed by WordPress magic quotes (src/KeyGeneration/admin/class-dlm-api-keys-table.php:188-196); the list-table/date and terms-and-conditions echoes print core-filtered or literal values on admin screens."
+    }
+  ],
+  "manual_review": "download-monitor: admin-screen code path. The API-keys list table sanitises ORDER BY with sanitize_sql_orderby() and the LIKE term is slashed by WordPress magic quotes (src/KeyGeneration/admin/class-dlm-api-keys-table.php:188-196); the list-table/date and terms-and-conditions echoes print core-filtered or literal values on admin screens."
+}

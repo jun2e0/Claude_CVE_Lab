@@ -1,0 +1,60 @@
+{
+  "id": "c72d0bdb5cde987c",
+  "target": "custom-twitter-feeds",
+  "version": "2.7.0",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "inc/Builder/CTF_Feed_Saver_Manager.php",
+  "line": 309,
+  "code": "echo ctf_json_encode( $return );",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/Builder/CTF_Feed_Saver_Manager.php\n+++ b/inc/Builder/CTF_Feed_Saver_Manager.php\n@@ -309 +309 @@\n+// FIX: esc_html( $return )   /* or esc_attr / wp_kses_post depending on context */\n echo ctf_json_encode( $return );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "43651506e6d32563b4171bc3d7af451b8f7d9521e33f3e7bcdd1901254754799",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:24:58.871975+00:00",
+  "updated_at": "2026-07-30T02:02:29.216662+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:29.216678+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "custom-twitter-feeds: every CTF_Feed_Saver_Manager handler starts with check_ajax_referer('ctf-admin','nonce') followed by current_user_can($cap) (:196/:200 and the same pair at :323, :344, :368, :399, :419). Output is wp_json_encode of the admin's own data."
+    }
+  ],
+  "manual_review": "custom-twitter-feeds: every CTF_Feed_Saver_Manager handler starts with check_ajax_referer('ctf-admin','nonce') followed by current_user_can($cap) (:196/:200 and the same pair at :323, :344, :368, :399, :419). Output is wp_json_encode of the admin's own data."
+}

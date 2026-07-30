@@ -1,0 +1,52 @@
+{
+  "id": "1bd4cb83dee2efbe",
+  "target": "ultimate-addons-for-gutenberg",
+  "version": "2.20.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:uagb_gf_shortcode",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class-uagb-init-blocks.php",
+  "line": 67,
+  "code": "uagb_gf_shortcode -> gf_shortcode()",
+  "source": "",
+  "sink": "unauth-ajax:uagb_gf_shortcode",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler gf_shortcode() dispatches request data to a runtime-resolved callable/shortcode (effect is bounded by what else the site registers, not by this body) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['uagb_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler gf_shortcode() dispatches request data to a runtime-resolved callable/shortcode (effect is bounded by what else the site registers, not by this body) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['uagb_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fe0300130288917999288cc40fc7537116da7dfca65d49a3c508fd6bff2ee6cc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:24:26.815174+00:00",
+  "updated_at": "2026-07-30T02:04:14.286734+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:04:14.286747+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ultimate-addons-for-gutenberg: the nopriv block endpoints (uagb_process_forms, uagb_post_pagination, uagb_get_posts, uagb_gf_shortcode, uagb_cf7_shortcode) are the public front-end block APIs and are gated by the public nonces uagb_forms_ajax_nonce / uagb_ajax_nonce; uagb_svg_confirmation is only registered when current_user_can('edit_posts') (classes/class-uagb-init-blocks.php:96-99)."
+    }
+  ],
+  "manual_review": "ultimate-addons-for-gutenberg: the nopriv block endpoints (uagb_process_forms, uagb_post_pagination, uagb_get_posts, uagb_gf_shortcode, uagb_cf7_shortcode) are the public front-end block APIs and are gated by the public nonces uagb_forms_ajax_nonce / uagb_ajax_nonce; uagb_svg_confirmation is only registered when current_user_can('edit_posts') (classes/class-uagb-init-blocks.php:96-99)."
+}

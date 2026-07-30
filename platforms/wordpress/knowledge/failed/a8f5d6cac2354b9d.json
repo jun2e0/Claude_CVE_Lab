@@ -1,0 +1,50 @@
+{
+  "id": "a8f5d6cac2354b9d",
+  "target": "fluentform",
+  "version": "6.2.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:fluentform-do_entry_bulk_actions_payment",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/Modules/Payments/Classes/PaymentEntries.php",
+  "line": 23,
+  "code": "wp_ajax_fluentform-do_entry_bulk_actions_payment -> handleBulkAction()",
+  "source": "",
+  "sink": "authed-ajax:fluentform-do_entry_bulk_actions_payment",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax handleBulkAction() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax handleBulkAction() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6534bf698c141b652f6fcc922381808890c7a9f6ba741e4bc78dbced128596e9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:31:27.288951+00:00",
+  "updated_at": "2026-07-30T02:02:50.204027+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:50.204041+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fluentform: handleBulkAction() routes every destructive branch through authorizeTransactionForms(), which calls Acl::verify('fluentform_forms_manager') and then Acl::hasPermission() per form id (app/Modules/Payments/Classes/PaymentEntries.php:230-242). The Spout helper's file_get_contents() reads the library's own spreadsheet temp path."
+    }
+  ],
+  "manual_review": "fluentform: handleBulkAction() routes every destructive branch through authorizeTransactionForms(), which calls Acl::verify('fluentform_forms_manager') and then Acl::hasPermission() per form id (app/Modules/Payments/Classes/PaymentEntries.php:230-242). The Spout helper's file_get_contents() reads the library's own spreadsheet temp path."
+}

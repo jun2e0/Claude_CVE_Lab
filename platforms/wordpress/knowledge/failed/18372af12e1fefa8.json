@@ -1,0 +1,52 @@
+{
+  "id": "18372af12e1fefa8",
+  "target": "download-monitor",
+  "version": "5.2.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:no_access_dlm_xhr_download",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/class-dlm-modal.php",
+  "line": 47,
+  "code": "no_access_dlm_xhr_download -> xhr_no_access_modal()",
+  "source": "",
+  "sink": "unauth-ajax:no_access_dlm_xhr_download",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler xhr_no_access_modal() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dlm_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler xhr_no_access_modal() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['dlm_ajax_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0c39b38cfc7d09b7ab8ea109a9ae4000d3f1eb009b261e9821093c10d25e114e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:12:26.719785+00:00",
+  "updated_at": "2026-07-30T02:02:35.183467+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:35.183485+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "download-monitor: the nopriv modal handlers are behind check_ajax_referer('dlm_ajax_nonce') and only return the plugin's login / terms modal markup; the 'password material' the sweep saw is core's wp_login_form() being rendered, and login_user() itself calls wp_signon() with generic errors plus a 5-attempt/5-minute per-IP transient throttle (src/MembersLock/classes/class-dlm-members-modal.php:255-291). save_attachment_meta() is behind check_ajax_referer('add-file') (src/AjaxHandler.php:347)."
+    }
+  ],
+  "manual_review": "download-monitor: the nopriv modal handlers are behind check_ajax_referer('dlm_ajax_nonce') and only return the plugin's login / terms modal markup; the 'password material' the sweep saw is core's wp_login_form() being rendered, and login_user() itself calls wp_signon() with generic errors plus a 5-attempt/5-minute per-IP transient throttle (src/MembersLock/classes/class-dlm-members-modal.php:255-291). save_attachment_meta() is behind check_ajax_referer('add-file') (src/AjaxHandler.php:347)."
+}

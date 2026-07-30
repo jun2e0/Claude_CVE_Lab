@@ -1,0 +1,60 @@
+{
+  "id": "d939289ac80b3fe3",
+  "target": "learnpress",
+  "version": "4.4.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/admin/editor/class-lp-admin-editor.php",
+  "line": 33,
+  "code": "include_once $file;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $type)]: taint reaches include/require",
+  "diff": "--- a/inc/admin/editor/class-lp-admin-editor.php\n+++ b/inc/admin/editor/class-lp-admin-editor.php\n@@ -33 +33 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n include_once $file;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $type)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4246d2f4cb6dff16fe4a561dfab0a8a064fb571711dffeaf595b4ad1135084ce",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:37:46.370159+00:00",
+  "updated_at": "2026-07-30T02:03:01.133979+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:03:01.133997+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "learnpress: the flagged handler checks capabilities itself - the AI ajax endpoints require current_user_can(ADMINISTRATOR) or (INSTRUCTOR) at the top of each method (inc/Ajax/AI/OpenAiAjax.php:41, :68, :110, :233), and the template/query paths use fixed template names or run after a post_status/author check (templates/single-course.php:44-46). maybe_unserialize() in inc/class-lp-helper.php is fed plugin option/meta values, not request input, and lp-webhooks.php is deprecated registration plumbing that only writes a global array."
+    }
+  ],
+  "manual_review": "learnpress: the flagged handler checks capabilities itself - the AI ajax endpoints require current_user_can(ADMINISTRATOR) or (INSTRUCTOR) at the top of each method (inc/Ajax/AI/OpenAiAjax.php:41, :68, :110, :233), and the template/query paths use fixed template names or run after a post_status/author check (templates/single-course.php:44-46). maybe_unserialize() in inc/class-lp-helper.php is fed plugin option/meta values, not request input, and lp-webhooks.php is deprecated registration plumbing that only writes a global array."
+}

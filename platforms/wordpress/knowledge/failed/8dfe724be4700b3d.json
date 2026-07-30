@@ -1,0 +1,61 @@
+{
+  "id": "8dfe724be4700b3d",
+  "target": "wp-user-avatar",
+  "version": "4.16.19",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Membership/Controllers/FrontendController.php",
+  "line": 180,
+  "code": "setcookie('NO_CACHE', '1', time() + 0, $path, $domain);",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/src/Membership/Controllers/FrontendController.php\n+++ b/src/Membership/Controllers/FrontendController.php\n@@ -180 +180 @@\n+            // FIX: strip CR/LF and sanitize before header( $path )\n             setcookie('NO_CACHE', '1', time() + 0, $path, $domain);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7eb792ce7538578250682d911161f531dfcc66b1c7f6f385f6ced64a7ca15f50",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:27:26.234780+00:00",
+  "updated_at": "2026-07-30T02:05:35.906844+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:05:35.906859+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-user-avatar: setcookie('NO_CACHE', ...) only runs when $_ENV['PANTHEON_ENVIRONMENT'] is set, and PHP's setcookie() rejects CR/LF in the domain, so the HTTP_HOST-derived domain cannot inject a header. Hygiene nit at most, not header injection."
+    }
+  ],
+  "manual_review": "wp-user-avatar: setcookie('NO_CACHE', ...) only runs when $_ENV['PANTHEON_ENVIRONMENT'] is set, and PHP's setcookie() rejects CR/LF in the domain, so the HTTP_HOST-derived domain cannot inject a header. Hygiene nit at most, not header injection."
+}

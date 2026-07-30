@@ -1,0 +1,61 @@
+{
+  "id": "ed811c1ad8742792",
+  "target": "hide-my-wp",
+  "version": "7.0.08",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "view/wplogin/footer.php",
+  "line": 106,
+  "code": "<input type=\"hidden\" name=\"redirect_to\" value=\"<?php echo sanitize_url( $_GET['redirect_to'] ); //phpcs:ignore?>\" />",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/view/wplogin/footer.php\n+++ b/view/wplogin/footer.php\n@@ -106 +106 @@\n+                        // FIX: esc_html( $_GET['redirect_to'] )   /* or esc_attr / wp_kses_post depending on context */\n                         <input type=\"hidden\" name=\"redirect_to\" value=\"<?php echo sanitize_url( $_GET['redirect_to'] ); //phpcs:ignore?>\" />\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3059b159229631196dfffc63f12af3000466bc7f40a937b8e98f51eff39f326a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:16:04.614663+00:00",
+  "updated_at": "2026-07-30T02:02:52.782890+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:02:52.782907+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "hide-my-wp: the value is printed through sanitize_url() into a value attribute of the plugin's replacement login footer; redirect_to is additionally passed through core's wp_safe_redirect on submit. No unescaped sink."
+    }
+  ],
+  "manual_review": "hide-my-wp: the value is printed through sanitize_url() into a value attribute of the plugin's replacement login footer; redirect_to is additionally passed through core's wp_safe_redirect on submit. No unescaped sink."
+}

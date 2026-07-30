@@ -1,0 +1,60 @@
+{
+  "id": "c220bc352c759c86",
+  "target": "seraphinite-accelerator",
+  "version": "2.29.19",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "Cmn/Gen.php",
+  "line": 1106,
+  "code": "return( @file_exists( $file ) ? @file_get_contents( $file ) : false );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents",
+  "diff": "--- a/Cmn/Gen.php\n+++ b/Cmn/Gen.php\n@@ -1106 +1106 @@\n+// FIX: use an allowlist; validate_file($file) and restrict to a known base dir\n return( @file_exists( $file ) ? @file_get_contents( $file ) : false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "040da8b4315177522f6ce1abff11ce981dc376fcad635242b35b038eb288c908",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:13:16.938885+00:00",
+  "updated_at": "2026-07-30T02:03:45.233873+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:03:45.233886+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "seraphinite-accelerator: Cmn/Gen.php is a generic internal utility library (Gen::CallFunc/DelDir/_FileOpen/FileContentExclusive_*). Every flagged sink takes its path/callback from its own FUNCTION PARAMETERS, and the callers pass plugin-internal paths built from GetCacheDir()/OnAsyncTasksGetFile(); no request value reaches them (read :278, :846, :907 and the call sites). engine1b flags these because it treats parameters as sources."
+    }
+  ],
+  "manual_review": "seraphinite-accelerator: Cmn/Gen.php is a generic internal utility library (Gen::CallFunc/DelDir/_FileOpen/FileContentExclusive_*). Every flagged sink takes its path/callback from its own FUNCTION PARAMETERS, and the callers pass plugin-internal paths built from GetCacheDir()/OnAsyncTasksGetFile(); no request value reaches them (read :278, :846, :907 and the call sites). engine1b flags these because it treats parameters as sources."
+}

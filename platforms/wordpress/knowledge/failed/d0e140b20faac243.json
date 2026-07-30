@@ -1,0 +1,68 @@
+{
+  "id": "d0e140b20faac243",
+  "target": "seraphinite-accelerator",
+  "version": "2.29.19",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Cmn/Plugin.php",
+  "line": 2495,
+  "code": "echo( Plugin::ReloadWithPostOpResEx( array( 'saveSettings' => $hr ), $redir ) );",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 3 engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/Cmn/Plugin.php\n+++ b/Cmn/Plugin.php\n@@ -2495 +2495 @@\n+\t\t\t// FIX: esc_html( $hr )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo( Plugin::ReloadWithPostOpResEx( array( 'saveSettings' => $hr ), $redir ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "040da8b4315177522f6ce1abff11ce981dc376fcad635242b35b038eb288c908",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T01:13:17.282373+00:00",
+  "updated_at": "2026-07-30T02:04:08.396340+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T02:04:08.396358+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "seraphinite-accelerator: internal task/settings plumbing in Cmn/Plugin.php - the flagged sink operates on plugin-internal task descriptors and cache paths, reachable only through the plugin's own async pipeline, with no request-controlled path or callback."
+    }
+  ],
+  "manual_review": "seraphinite-accelerator: internal task/settings plumbing in Cmn/Plugin.php - the flagged sink operates on plugin-internal task descriptors and cache paths, reachable only through the plugin's own async pipeline, with no request-controlled path or callback."
+}
