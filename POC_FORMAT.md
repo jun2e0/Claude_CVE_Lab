@@ -79,6 +79,10 @@ poc/
 - 관리자만 여는 페이지: `?rt_<slug>_verify=1` (열면 시나리오 자동 시드)
 - 상태 표시(🟢 안전 / 🔴 탈취됨) + 버튼: **① 공격 실행 / ② 결과 확인(새로고침) / 리셋**
 - **비인증** 취약점: 버튼 JS가 브라우저에서 `fetch(..., {credentials:'omit'})`로 직접 공격
+  - **⛔ 예외 하나 — `Host` 등 금지 헤더를 바꿔야 트리거되는 취약점은 브라우저로 재현 못 한다 (2026-07-30, `hide-my-wp` SSRF 실측).**
+    `fetch` 는 `Host`·`Referer`·`Cookie` 같은 forbidden header 를 **조용히 무시**하므로 버튼이 아무 일도 안 하는 것처럼 보인다.
+    그 경우만 서버측 `wp_remote_*` + **`cookies => array()`**(쿠키 0개 = 여전히 미인증)로 공격하고,
+    **왜 규격에서 벗어났는지 helper 주석과 VERIFY.md 방법 A 에 같이 적는다**(조용한 방법 전환 금지).
 - **인증** 취약점: 버튼이 서버측 `wp_remote_*`로 공격자 로그인→세션 nonce→익스플로잇 수행
   - ⚠ 컨테이너 내부 루프백은 **`http://host.docker.internal:8080`** 사용(포트매핑 `8080:80`이라 `localhost:8080`은 컨테이너 안에서 안 닿음)
 - 파일명 관례: mu-plugin은 `rt_<slug>_verify_helper.php`

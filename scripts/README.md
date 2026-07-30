@@ -101,6 +101,20 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 (오탐 방향 증거) / `unreached`(진입점 미도달)를 KB에 기록한다. `not_confirmed`은
 "안전 증명"이 아니라 자동 진입점으로는 재현 안 됨을 뜻한다(정직 표기).
 
+## 라운드 마감·협업 보조 도구
+
+```bash
+# 라운드 종료 게이트 (필수) — UNREAD / CVE 실사 / 체이닝 기록을 강제한다
+python scripts/coverage_reconcile.py --slugs-file scripts/_slugs_<round>.txt
+
+# 무가드 진입점 스윕 — 미인증·저권한 진입점을 기계적으로 열거 (§H-7 민감객체 도달까지)
+python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --sensitive [--unauth-only]
+
+# KB 누적집계 충돌 자동 해소 (sinks/ · sources/ · core/knowledge/patches/)
+#   count = ours + theirs - base, examples = 합집합. 한쪽만 고르면 상대 관측치가 사라진다.
+python scripts/_merge_aggregates.py
+```
+
 ## 출력물
 
 - `platforms/<platform>/reports/<slug>_<version>.md` — 플러그인별 리포트 (diff 형식 패치 제안 + 교차검증 근거 + Round Summary)

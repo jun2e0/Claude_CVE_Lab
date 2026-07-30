@@ -32,6 +32,18 @@
   **두세 라운드면 고갈**된다. 수율 자체는 평범했고(후보 58, 확정 1 — 최근 라운드 0~7 범위 안),
   대신 **덩치가 커서 라운드가 2배 느리고**(~95분) **벤더 번들 노이즈가 는다**(jetpack-protect 후보 13건 전부
   `jetpack_vendor/` 억제). 계속 이 밴드를 쓸 거면 `--max` 를 올리기 전에 `--pages` 를 먼저 올린다.
+- **⛔ 고(高)설치 밴드는 이제 "고갈"이 아니라 "전부 스캔됨"이다 — `0/0 targets` 는 버그가 아니다 (2026-07-30 실측).**
+  사용자가 `50k~2M` 를 지시해 돌렸더니 픽커가 `# 0/0 targets` 를 뱉었다. 규칙 0-b 대로 교차확인한 결과 **사실**이었다:
+  `--browse updated --pages 800` 은 **디렉터리 전체(68,720개)** 를 긁는데 그중 50k–2M 밴드가 **773개**뿐이고
+  (538 은 KB 레코드, 235 는 로컬 사본+스캔 리포트) **미스캔이 0** 이었다. 즉 이 밴드는 `--pages` 를 더 올려도
+  안 늘어난다 — **디렉터리에 그것밖에 없다.**
+  ⇒ **고설치 밴드를 지시받으면 "미스캔" 기준을 버리고 "우리 스캔 이후 업스트림이 갱신된 것"을 뽑는다.**
+  픽커에 그 모드가 아직 없으므로 당장은 이 레시피를 쓴다(캐시된 열거 + 로컬 디렉터리 mtime 비교, 144개가 나왔다):
+  ```python
+  # .cache/directory/updated_800.json 의 last_updated(YYYY-MM-DD) > platforms/*/plugins/<slug> 의 mtime  → 새 코드
+  # + 밴드 안인데 로컬 사본이 아예 없는 것(56개)도 포함 → random.seed(N) 로 30개 추출 → bulk_scan --force
+  ```
+  그리고 **선정 기준을 바꿨다는 사실을 라운드 리포트 맨 앞에 적는다**(커버리지 규율 5번: 조용한 방법 전환 금지).
 - **선정은 반드시 백그라운드로 돌린다** — 페이지 200이면 API 호출이 200회라 포그라운드 타임아웃에 걸린다.
   **단, 같은 날 두 번째 라운드부터는 캐시가 걸려 빨라진다 (2026-07-27 추가).** 실측 병목이 둘이었다:
   - wordpress.org 열거 **~2.0s/page → 200페이지에 ~400초**
@@ -177,6 +189,18 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   docker exec rt_wordpress_wpcli wp plugin activate <slug> --user=1 --allow-root
   ```
   `--user=1`을 붙이는 이유: 활성화 훅에서 `current_user_can('manage_options')`를 보는 플러그인이 있어 CLI 기본(user 0)이면 `{"success":false,...:"You do not have capabilities to manage options"}`로 활성화가 조용히 실패한다(RAEL 사례).
+- **⛔ 랩에 활성화해 둔 "보안 플러그인"이 다른 플러그인의 동적 검증을 조용히 망친다 (2026-07-30 실측).**
+  `hide-my-wp`(WP Ghost)를 활성 상태로 둔 채 `exclusive-addons` 의 `admin-ajax.php` 를 찔렀더니
+  **HTTP 302** 가 돌아왔다 — 그 플러그인이 admin 경로를 숨기며 리다이렉트한 것이다. 나는 그걸 잠깐
+  "취약점이 재현 안 된다"로 읽었다(규칙 0-b 의 변종: **조용한 0 대신 조용한 302**).
+  ⇒ **동적 검증 전에 `wp plugin list --status=active` 를 보고, 대상 외 플러그인은 끈다.** 특히
+  경로 변경·캐시·WAF 계열(hide-my-wp, seraphinite-accelerator, w3-total-cache, wordfence)이 켜져 있으면
+  다른 대상의 결과를 신뢰할 수 없다.
+- **⚠ 브라우저 JS 는 `Host` 헤더를 설정할 수 없다 → Host 기반 취약점의 PoC 헬퍼는 예외 처리한다 (2026-07-30).**
+  POC_FORMAT §3-2 는 미인증 건이면 헬퍼가 `fetch(..., {credentials:'omit'})` 로 공격하라고 정하지만,
+  `Host` 헤더를 바꿔야 트리거되는 취약점은 브라우저에서 재현이 **불가능하다**(fetch 는 금지 헤더를 무시한다).
+  ⇒ 그 경우만 **서버측 `wp_remote_*` + `cookies => array()`** 로 공격하고, **규격에서 벗어난 이유를
+  헬퍼와 VERIFY.md 양쪽에 적는다**(커버리지 규율 5번).
 - **⚠ Claude 의 `Grep` 툴은 `.gitignore` 를 존중한다 → 다운로드한 대상에 대해 "0 matches" 라는 거짓 안심을 준다 (2026-07-27 실측).**
   `platforms/*/plugins/`·`themes/` 는 gitignore 되어 있으므로 **`Grep` 툴로는 진단 대상 소스가 통째로 안 보인다.**
   `curl_setopt` 처럼 수백 건 있는 패턴조차 `Found 0 total occurrences across 0 files` 로 돌아온다.
@@ -242,7 +266,13 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   - `count` → `ours + theirs - base` (양쪽 증분을 모두 보존; base 는 `git show :1:<path>`)
   - `examples` 등 리스트 → **합집합**(순서 유지, 원래 상한 유지)
   - 리포트(`reports/*.md`)가 충돌하면 대개 `Generated:` 타임스탬프만 다르므로 아무거나 취해도 된다.
-  스크립트로 처리하려면 `:1`/`:2`/`:3` 스테이지를 읽어 위 규칙대로 다시 쓰고 `git add` 하면 된다.
+  **⭐ 이제 스크립트가 있다 — 손으로 하지 말 것: `python scripts/_merge_aggregates.py` (2026-07-30 작성).**
+  충돌 목록에서 `sinks/`·`sources/`·`core/knowledge/patches/` 만 골라 `:1`/`:2`/`:3` 스테이지를 읽고
+  위 규칙(count 합산, examples 합집합)대로 다시 쓴 뒤 `git add` 한다. 2026-07-30 에 33건을 이걸로 닫았다.
+  **`knowledge/sources/` 도 같은 부류다**(위 문장이 sinks·patches 만 적어 뒀는데 실측으로 sources 도 충돌했다).
+  - **⚠ 로그·산출물 파일명이 add/add 로 충돌할 수 있다 (2026-07-30 실측).** 협업자와 같은 시각 라벨로
+    `scripts/_bulklog_<날짜>_<시각>.txt` 를 만들면 **서로 다른 라운드의 로그가 같은 이름**이 된다.
+    한쪽을 고르면 상대 라운드의 로그가 사라지므로 **둘 다 남긴다**(한쪽에 `_collab` 접미사).
 - **`poc/`(확정 익스플로잇)·`plugins/`·`themes/`·`snapshots/`·`__pycache__`는 올리지 않는다**(gitignore). 특히 `poc/`는 미패치 0-day라 히스토리에서도 제거됨 → 저장소는 **반드시 private 유지**, `git push --all`/`--mirror` 금지(로컬 백업 ref 유출 방지).
 - **⭐ 지식·변경·수정사항은 이 저장소(깃허브)에 기록한다 — Claude의 개인 로컬 메모리(`~/.claude/.../memory/`)가 아니라 (2026-07-25 사용자 지시).** 개인 메모리는 **협업자가 못 보는 로컬 파일**이라, 프로젝트에 관한 결정·프로토콜·툴킷 동작·학습(예: "engine2는 Docker 이미지로 돈다", FP 패턴, 진단 규칙)은 반드시 **공유 문서/코드에 반영**해야 한다: 프로토콜/운영 규칙 → `CLAUDE.md`·`DIAGNOSIS_PROTOCOL.md`, 코드 동작 → `scripts/`·`scripts/README.md`, 취약점 지식 → KB JSON. 그런 변경이 생기면 **개인 메모리에만 남기지 말고 해당 저장소 파일을 고쳐 `commit`+`push`** 한다(개인 메모리는 Claude 개인 recall 인덱스일 뿐, 공유 지식의 원본이 아니다). 요약: **"바뀌면 깃허브에."**
 
