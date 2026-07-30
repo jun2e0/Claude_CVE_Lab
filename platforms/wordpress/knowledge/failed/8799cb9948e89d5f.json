@@ -1,0 +1,52 @@
+{
+  "id": "8799cb9948e89d5f",
+  "target": "textme-sms-integration",
+  "version": "2.1.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:textme_verify_login_otp",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/features/class-textme-sms-login-shortcode.php",
+  "line": 103,
+  "code": "wp_ajax_textme_verify_login_otp -> ajax_verify_login_otp()",
+  "source": "",
+  "sink": "authed-ajax:textme_verify_login_otp",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_verify_login_otp() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_verify_login_otp() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c8dc7495f99c846a2c3bec8b35b9943eb19f348195291e06832bc13d57bd955f",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T01:12:15.588738+00:00",
+  "updated_at": "2026-07-30T01:26:35.712464+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:26:35.712464+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: the unauth OTP/login handlers are the intended passwordless flow. OTP verification is delegated to the TextMe vendor API (verify_otp -> validate_otp, result checked with strict $response['status'] === 0) — no local OTP store to bypass, no loose comparison; the logged-in user_id is session-bound to the phone that received the OTP (set server-side via find_user_by_phone), so no account takeover."
+    }
+  ],
+  "manual_review": "engine1 manual: the unauth OTP/login handlers are the intended passwordless flow. OTP verification is delegated to the TextMe vendor API (verify_otp -> validate_otp, result checked with strict $response['status'] === 0) — no local OTP store to bypass, no loose comparison; the logged-in user_id is session-bound to the phone that received the OTP (set server-side via find_user_by_phone), so no account takeover."
+}
