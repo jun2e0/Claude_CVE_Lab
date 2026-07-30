@@ -104,13 +104,22 @@ LFI 파일읽기 / SSRF 콜백 리스너)를 시도하고, `confirmed` / `not_co
 ## 대상 선정 (pick_targets.py)
 
 ```bash
-# 표준 풀 (1k~100k) — '최근 갱신' 정렬이 목적의 일부다
-python scripts/pick_targets.py --count 30 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
+# ⭐ 표준: 사용자가 말한 설치수 밴드를 그대로 넣고 --auto 하나로 끝낸다
+python scripts/pick_targets.py --count 30 --min 1000  --max 10000   --random --seed <N> --auto
+python scripts/pick_targets.py --count 30 --min 50000 --max 1000000 --random --seed <N> --auto
 
-# 고설치 밴드 (5만 이상) — 전체 열거는 낭비다. install-ordered 목록 + 조기종료
-#   실측 2026-07-30: 50k~2M 밴드에서 7 API 호출로 773/773 확보 (전체 열거는 687 호출)
+# 수동으로 인테이크를 고르고 싶을 때
+python scripts/pick_targets.py --count 30 --min 1000 --max 100000 --all --browse updated --random --seed <N> --pages 200
 python scripts/pick_targets.py --count 30 --min 50000 --max 2000000 --all --random --seed <N> --band-scan
 ```
+
+`--auto` 는 `--min`/`--max` 만 보고 결정한다:
+- 하한 **≥ 1000 → `--band-scan`** (popular 정렬은 실측상 설치수 내림차순이라 조기종료 가능)
+- 하한 **< 1000 → `browse=updated`** (그 밴드는 디렉터리의 90%라 아낄 것이 없다)
+- **풀이 `--count` 미달이면** 밴드 내 "우리 스캔 이후 업스트림이 바뀐 것 / 아직 안 받은 것"으로 톱업하고
+  `# auto: only N unscanned ... topping up with M ...` 를 출력한다. 각 행에 `rescan:*` 태그가 붙는다.
+
+실측(2026-07-30): `1000~10000` → 풀 3,526 (1분 27초 콜드) · `50000~1000000` → 풀 0 → 톱업 80 (0.95초 캐시).
 
 `--band-scan` 은 `per_page=250`(API 상한) + `browse=popular`(실측상 설치수 내림차순)로 페이징하고,
 `--min` 아래로 완전히 내려간 페이지가 3장 연속이면 멈춘다. `--browse updated|new` 와는 **에러로 거부**된다

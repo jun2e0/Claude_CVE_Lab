@@ -39,8 +39,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -85,45 +87,114 @@ def already_have() -> set[str]:
     `target`. That full parse happened on EVERY round.
 
     So the slug set is cached and keyed on the KB's shape: the record COUNT plus
-    the newest mtime in each shard directory. Adding, touching or removing any
-    record changes the key and the cache is rebuilt, so a stale entry can never
-    cause an already-scanned plugin to be picked again - which is the only thing
-    that would actually matter here.
+    the newest mtime in each shard directory.
+
+    Measured again 2026-07-30: the full rebuild is now ~240s over 25,600 shards, and EVERY round
+    changes the KB, so the key always missed and every selection paid four minutes. The cache is
+    therefore INCREMENTAL: on a key miss only the shards newer than the cached watermark are
+    parsed and unioned in. That is sound because this set only ever grows - a plugin that was
+    scanned stays scanned, and mark_manual_fp() moving a record from findings/ to failed/ does not
+    un-scan it. A full rebuild still happens when there is no usable cache.
     """
     have = {p.name for p in config.PLUGINS_DIR.iterdir() if p.is_dir()}
 
     dirs = [config.KNOWLEDGE_DIR / "findings", config.KNOWLEDGE_DIR / "failed"]
-    key_parts, files = [], []
+    key_parts, files, watermark = [], [], {}
     for d in dirs:
         fs = list(d.glob("*.json")) if d.is_dir() else []
         files.append(fs)
         newest = max((f.stat().st_mtime for f in fs), default=0.0)
+        watermark[d.name] = newest
         key_parts.append(f"{d.name}:{len(fs)}:{newest:.0f}")
     key = "|".join(key_parts)
 
     cp = config.WORKSPACE / ".cache" / "directory" / "scanned_slugs.json"
+    slugs: set[str] = set()
+    prev_mark: dict[str, float] = {}
     if cp.exists():
         try:
             blob = json.loads(cp.read_text(encoding="utf-8"))
             if blob.get("key") == key:
                 return have | set(blob["slugs"])
+            # key miss -> reuse what we already know and only read what is newer
+            slugs = set(blob.get("slugs") or [])
+            prev_mark = blob.get("watermark") or {}
         except Exception as e:  # noqa: BLE001
             print(f"# warn: slug cache unreadable ({e}); rebuilding", file=sys.stderr)
 
-    t0 = time.time()
-    slugs = set()
-    for fs in files:
+    t0, parsed = time.time(), 0
+    for d, fs in zip(dirs, files):
+        since = float(prev_mark.get(d.name, 0.0)) if slugs else 0.0
         for f in fs:
             try:
+                if since and f.stat().st_mtime <= since:
+                    continue
                 slugs.add(json.loads(f.read_text(encoding="utf-8")).get("target"))
+                parsed += 1
             except Exception:  # noqa: BLE001, S112
                 continue
     slugs.discard(None)
     cp.parent.mkdir(parents=True, exist_ok=True)
-    cp.write_text(json.dumps({"key": key, "slugs": sorted(slugs)}), encoding="utf-8")
-    print(f"# scanned-slug set rebuilt from {sum(len(f) for f in files)} KB records "
-          f"in {time.time()-t0:.0f}s -> cached", file=sys.stderr)
+    cp.write_text(json.dumps({"key": key, "watermark": watermark, "slugs": sorted(slugs)}),
+                  encoding="utf-8")
+    mode = "incremental" if prev_mark else "full rebuild"
+    print(f"# scanned-slug set: {mode}, parsed {parsed} of "
+          f"{sum(len(f) for f in files)} KB records in {time.time()-t0:.0f}s "
+          f"-> {len(slugs)} slugs cached", file=sys.stderr)
     return have | slugs
+
+
+def last_touched() -> dict[str, float]:
+    """When did WE last look at each plugin? (download dir mtime, else newest report mtime)
+
+    Used by --auto to top a drained band up with plugins whose UPSTREAM code has moved since our
+    last look. A band that has been fully scanned once is not permanently finished: measured
+    2026-07-30, 134 of the 773 plugins in the 50k-2M band had been updated upstream within a week.
+    """
+    seen: dict[str, float] = {}
+    if config.PLUGINS_DIR.is_dir():
+        for d in config.PLUGINS_DIR.iterdir():
+            if d.is_dir():
+                seen[d.name] = d.stat().st_mtime
+    reports = config.PLATFORM_DIR / "reports"
+    if reports.is_dir():
+        for f in reports.glob("*.md"):
+            m = re.match(r"(.+)_([0-9][^_]*)\.md$", f.name)
+            if not m:
+                continue
+            slug, mt = m.group(1), f.stat().st_mtime
+            if mt > seen.get(slug, 0.0):
+                seen[slug] = mt
+    return seen
+
+
+def updated_since_our_scan(plugins: list[dict], mn: int, mx: int) -> list[dict]:
+    """Band members whose upstream last_updated is newer than the day we last looked at them.
+
+    Plugins we have never downloaded at all also qualify - there is nothing local to compare, so
+    they are simply un-looked-at.
+    """
+    touched = last_touched()
+    out, seen = [], set()
+    for p in plugins:
+        slug = p.get("slug", "")
+        installs = int(p.get("active_installs", 0) or 0)
+        if not slug or slug in seen or not (mn <= installs <= mx):
+            continue
+        upstream = (p.get("last_updated") or "")[:10]
+        if not upstream:
+            continue
+        ours = touched.get(slug)
+        if ours is None:
+            reason = "never-downloaded"
+        elif upstream > dt.date.fromtimestamp(ours).isoformat():
+            reason = "updated-upstream"
+        else:
+            continue
+        seen.add(slug)
+        out.append({"slug": slug, "installs": installs, "name": p.get("name", "")[:40],
+                    "updated": upstream, "cat": f"rescan:{reason}"})
+    return out
 
 
 def _consider(p: dict, cat: str, seen: dict, skip: set, mn: int, mx: int) -> None:
@@ -284,7 +355,24 @@ def main() -> int:
                          f"{BAND_SCAN_MARGIN} pages entirely below --min. Measured: 7 API calls vs "
                          "687 for the 50k-2M band, same 773 plugins. Implies --browse popular "
                          "unless you name another install-ordered order.")
+    ap.add_argument("--auto", action="store_true",
+                    help="THE STANDARD ROUND SWITCH: derive everything from --min/--max. Implies "
+                         "--all, and picks the intake by the band floor (>=1000 -> --band-scan, "
+                         "below that -> browse=updated, where a band-scan would have to page the "
+                         "whole directory anyway). If the unscanned pool cannot fill --count "
+                         "because the band was already swept, it tops up with band members whose "
+                         "UPSTREAM code changed since we last looked, and says so.")
     args = ap.parse_args()
+
+    if args.auto:
+        args.all = True
+        # A band floor of >=1000 sits shallow in an install-ordered listing (measured: 1,000
+        # installs is ~page 24 at per_page=250), so the cheap intake applies. Below 1,000 the band
+        # IS 90% of the directory, so there is nothing to skip and freshness ordering is better.
+        if args.min >= 1000:
+            args.band_scan = True
+        elif "--browse" not in sys.argv:
+            args.browse = "updated"
 
     per_page, stop_below = 100, None
     if args.band_scan:
@@ -303,9 +391,13 @@ def main() -> int:
 
     skip = set() if args.include_scanned else already_have()
 
+    listing: list[dict] = []
     if args.all:
-        seen, src = collect_all(skip, args.min, args.max, args.browse, args.pages,
-                                args.cache_ttl, args.refresh, per_page, stop_below)
+        listing, src = fetch_directory(args.browse, args.pages, args.cache_ttl, args.refresh,
+                                       per_page, stop_below)
+        seen = {}
+        for p in listing:
+            _consider(p, f"browse:{args.browse}", seen, skip, args.min, args.max)
         intake = f"all/browse={args.browse}" + ("/band-scan" if args.band_scan else "")
         print(f"# directory: {src}")
     else:
@@ -313,6 +405,18 @@ def main() -> int:
         intake = "high-risk categories"
 
     pool = list(seen.values())
+
+    # A band that was already swept is not permanently finished - the code upstream keeps moving.
+    # Only --auto does this, and it always reports the switch (silent method changes hide coverage
+    # loss: see the coverage discipline note in CLAUDE.md).
+    if args.auto and len(pool) < args.count and listing:
+        have_slugs = {r["slug"] for r in pool}
+        topup = [r for r in updated_since_our_scan(listing, args.min, args.max)
+                 if r["slug"] not in have_slugs]
+        print(f"# auto: only {len(pool)} unscanned plugin(s) left in this band; topping up with "
+              f"{len(topup)} whose upstream code changed since we last looked "
+              f"(reason is in each row's tag)", file=sys.stderr)
+        pool += topup
     if args.random:
         if args.seed is not None:
             random.seed(args.seed)
