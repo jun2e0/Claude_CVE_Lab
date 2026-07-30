@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gdpr-cookie-compliance` v5.1.0
 
-- Generated: 2026-07-29 07:20:07Z
+- Generated: 2026-07-30 05:05:20Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `13a1eea89666189b73ff89e85f5d0ade4a46ec5174ba3ecc06152bc0c81e72ff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

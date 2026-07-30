@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `amp` v2.5.5
 
-- Generated: 2026-07-23 02:20:43Z
+- Generated: 2026-07-30 04:55:09Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `310d56361e09a260317ba3cd0459420a9d767dbd238a7109e03b6273f1fc91cd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

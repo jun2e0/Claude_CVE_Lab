@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `edit-author-slug` v1.9.2
 
-- Generated: 2026-07-24 14:14:01Z
+- Generated: 2026-07-30 05:01:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d0dfa65bfb12982ae5862ec3788606a90d793a95e88fba3f475a60b169ac07be`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
