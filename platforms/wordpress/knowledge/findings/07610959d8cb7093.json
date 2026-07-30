@@ -1,0 +1,102 @@
+{
+  "id": "07610959d8cb7093",
+  "target": "still-be-combine-social-photos",
+  "version": "0.21.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class/class-rest-api.php",
+  "line": 473,
+  "code": "wp_remote_get( $permalink. 'media?size=l' );   // Image is acquired but not used",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/includes/class/class-rest-api.php\n+++ b/includes/class/class-rest-api.php\n@@ -473 +473 @@\n+// FIX: wp_http_validate_url( $permalink ) + host allowlist before the request\n wp_remote_get( $permalink. 'media?size=l' );   // Image is acquired but not used\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "cwe": "CWE-918",
+      "cvss_floor": "5.3",
+      "cvss_ceiling": "7.5",
+      "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "evidence": "Unauthenticated POST (X-HTTP-Method-Override: PATCH) to ?rest_route=/sb-csp-api/v1/media/cache-update (permission_callback=__return_true) with body {account_id,advanced:{hashtag_recent:1},permalink:http://host.docker.internal:9999/RT-SSRF-PROOF/}. pre_http_request interceptor logged the exact attacker URL 'http://host.docker.internal:9999/RT-SSRF-PROOF/media?size=l' -> server issued the outbound GET. Response JSON reflected permalink and (in non-cdninstagram case) returns the redirect Location in media_url (semi-blind exfil of Location header).",
+      "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+      "precondition": "plugin must have >=1 configured Instagram account (token/api/me.id populated) AND attacker must know its account_id. The account id is the IG user id, typically exposed in the public feed markup the plugin renders -> practically obtainable by an anonymous visitor.",
+      "escalation_attempted": "escalation/chain: (1) re-read handler -> response body of the fetched URL is NOT returned ('acquired but not used'), so not full read-SSRF; BUT the redirect Location header IS captured (requests-requests.before_request hook) and returned in the error JSON media_url field when it fails the cdninstagram regex -> semi-blind SSRF that can exfiltrate 3xx Location headers of internal targets. (2) primitive traced: attacker-controlled outbound GET to arbitrary host/port = internal port scan, hitting internal-only HTTP services, state-changing GETs; cloud metadata partially (IMDSv2 needs headers). (3) chain to RCE/auth-bypass: none evident (no body read, GET-only). Impact stays unauth (semi-blind) SSRF. Floor 5.3 (C:L via Location/error feedback); up to ~7.5 if internal reach weighed Scope:Changed.",
+      "chain": "no further escalation - GET-only semi-blind SSRF, no body read; documented above."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "cwe": "CWE-918",
+    "cvss_floor": "5.3",
+    "cvss_ceiling": "7.5",
+    "cvss_vector_floor": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "evidence": "Unauthenticated POST (X-HTTP-Method-Override: PATCH) to ?rest_route=/sb-csp-api/v1/media/cache-update (permission_callback=__return_true) with body {account_id,advanced:{hashtag_recent:1},permalink:http://host.docker.internal:9999/RT-SSRF-PROOF/}. pre_http_request interceptor logged the exact attacker URL 'http://host.docker.internal:9999/RT-SSRF-PROOF/media?size=l' -> server issued the outbound GET. Response JSON reflected permalink and (in non-cdninstagram case) returns the redirect Location in media_url (semi-blind exfil of Location header).",
+    "method": "engine3 dynamic confirmation + §I escalation + §I-1 chain analysis",
+    "precondition": "plugin must have >=1 configured Instagram account (token/api/me.id populated) AND attacker must know its account_id. The account id is the IG user id, typically exposed in the public feed markup the plugin renders -> practically obtainable by an anonymous visitor.",
+    "escalation_attempted": "escalation/chain: (1) re-read handler -> response body of the fetched URL is NOT returned ('acquired but not used'), so not full read-SSRF; BUT the redirect Location header IS captured (requests-requests.before_request hook) and returned in the error JSON media_url field when it fails the cdninstagram regex -> semi-blind SSRF that can exfiltrate 3xx Location headers of internal targets. (2) primitive traced: attacker-controlled outbound GET to arbitrary host/port = internal port scan, hitting internal-only HTTP services, state-changing GETs; cloud metadata partially (IMDSv2 needs headers). (3) chain to RCE/auth-bypass: none evident (no body read, GET-only). Impact stays unauth (semi-blind) SSRF. Floor 5.3 (C:L via Location/error feedback); up to ~7.5 if internal reach weighed Scope:Changed.",
+    "chain": "no further escalation - GET-only semi-blind SSRF, no body read; documented above."
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6dd267da4a871ccf6d5b5cabdb6f1aec0b3ea81d92e94c0329bc13b21f44f8bc",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:41:32.945715+00:00",
+  "updated_at": "2026-07-30T00:54:53.857296+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-30T00:54:27.965226+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated POST (X-HTTP-Method-Override: PATCH) to ?rest_route=/sb-csp-api/v1/media/cache-update (permission_callback=__return_true) with body {account_id,advanced:{hashtag_recent:1},permalink:http://host.docker.internal:9999/RT-SSRF-PROOF/}. pre_http_request interceptor logged the exact attacker URL 'http://host.docker.internal:9999/RT-SSRF-PROOF/media?size=l' -> server issued the outbound GET. Response JSON reflected permalink and (in non-cdninstagram case) returns the redirect Location in media_url (semi-blind exfil of Location header)."
+    },
+    {
+      "at": "2026-07-30T00:54:53.857296+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'still-be-combine-social-photos' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T00:54:53.857296+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'still-be-combine-social-photos' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

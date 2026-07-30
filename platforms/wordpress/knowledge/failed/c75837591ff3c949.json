@@ -1,0 +1,50 @@
+{
+  "id": "c75837591ff3c949",
+  "target": "cf7-bitrix24-integration",
+  "version": "3.1.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cf7_bx24_webhook_handler",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "woocommerce_integration_core.php",
+  "line": 504,
+  "code": "wp_ajax_cf7_bx24_webhook_handler -> cf7_bx24_handle_bitrix24_webhook()",
+  "source": "",
+  "sink": "authed-ajax:cf7_bx24_webhook_handler",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax cf7_bx24_handle_bitrix24_webhook() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax cf7_bx24_handle_bitrix24_webhook() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "adcc0315e2399b70bfa61b99bae4b97ab15f93573997a93f9d14e7ea4e8f2605",
+  "os": "Windows 10",
+  "first_seen": "2026-07-30T00:38:37.287538+00:00",
+  "updated_at": "2026-07-30T01:05:50.779217+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-30T01:05:50.779217+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: cf7_bx24_webhook_handler is an intentionally-unauth external Bitrix24 webhook receiver; the flagged file_get_contents is php://input (reading the request body, NOT a file/SSRF read); the webhook row is stored via $wpdb->insert (parameterized). Missing signature verification is a design weakness (webhook spoofing) but low concrete impact / not the flagged sink class."
+    }
+  ],
+  "manual_review": "engine1 manual: cf7_bx24_webhook_handler is an intentionally-unauth external Bitrix24 webhook receiver; the flagged file_get_contents is php://input (reading the request body, NOT a file/SSRF read); the webhook row is stored via $wpdb->insert (parameterized). Missing signature verification is a design weakness (webhook spoofing) but low concrete impact / not the flagged sink class."
+}
