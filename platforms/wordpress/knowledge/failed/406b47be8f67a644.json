@@ -1,0 +1,65 @@
+{
+  "id": "406b47be8f67a644",
+  "target": "proofreading",
+  "version": "1.2.2",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/proofreading-admin-display.php",
+  "line": 73,
+  "code": "$wpdb->delete( \"{$wpdb->prefix}proofreading_rules_settings\", array( 'lang_code' => sanitize_text_field(wp_unslash($_POST['proofreading-language-rules-settings'])) ), array( '%s' ) );",
+  "source": "$_POST",
+  "sink": "wpdb_delete",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb_delete, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/partials/proofreading-admin-display.php\n+++ b/admin/partials/proofreading-admin-display.php\n@@ -73 +73 @@\n+\t\t\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t\t\t$wpdb->delete( \"{$wpdb->prefix}proofreading_rules_settings\", array( 'lang_code' => sanitize_text_field(wp_unslash($_POST['proofreading-language-rules-settings'])) ), array( '%s' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [second-order stored->read]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": null,
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1d6307f5b183ee0c955d47cb67720ba2eb3a48c4d30367439cc66404d664e3ad",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:54:30.572145+00:00",
+  "updated_at": "2026-07-31T16:06:26.580798+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:26.580825+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same handler/nonce as :54; the $wpdb->delete targets the plugin's own rules-settings table keyed by a <=2-char lang code."
+    }
+  ],
+  "manual_review": "Same handler/nonce as :54; the $wpdb->delete targets the plugin's own rules-settings table keyed by a <=2-char lang code."
+}

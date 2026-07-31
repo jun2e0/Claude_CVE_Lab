@@ -1,0 +1,52 @@
+{
+  "id": "32f9d85acda228ad",
+  "target": "widget-countdown",
+  "version": "3.0.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpda_woo_expire_product",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/frontend/Frontend.php",
+  "line": 45,
+  "code": "wpda_woo_expire_product -> ajax_expire_product()",
+  "source": "",
+  "sink": "unauth-ajax:wpda_woo_expire_product",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_expire_product() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpda_woo_expire_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_expire_product() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpda_woo_expire_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1884639cec6db7aa8ea86690f58f8bb4ed323726c13e235da88617e10e0c8fa9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:53:51.139428+00:00",
+  "updated_at": "2026-07-31T16:06:25.305539+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:25.305556+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REAL but narrow and not a VDP class. wp_ajax_nopriv_wpda_woo_expire_product is guarded only by wp_verify_nonce('wpda_woo_expire_'.$product_id), and that nonce is printed into the public product page (Frontend.php:344), so per G-2 treat it as unauthenticated. It can only set a product to 'outofstock', and only when the admin set wpdevart_countdown_woo_after_expire='out_of_stock', the product has a per-product countdown, and timer_has_expired() passes - which it always does for 'evergreen' timers ('trust the client'). So an anonymous visitor can force evergreen-countdown products out of stock early. Inventory tampering on individual products: not 'settings change with significant impact', not whole-site DoS/deface, no sensitive object. Filed as vendor hardening."
+    }
+  ],
+  "manual_review": "REAL but narrow and not a VDP class. wp_ajax_nopriv_wpda_woo_expire_product is guarded only by wp_verify_nonce('wpda_woo_expire_'.$product_id), and that nonce is printed into the public product page (Frontend.php:344), so per G-2 treat it as unauthenticated. It can only set a product to 'outofstock', and only when the admin set wpdevart_countdown_woo_after_expire='out_of_stock', the product has a per-product countdown, and timer_has_expired() passes - which it always does for 'evergreen' timers ('trust the client'). So an anonymous visitor can force evergreen-countdown products out of stock early. Inventory tampering on individual products: not 'settings change with significant impact', not whole-site DoS/deface, no sensitive object. Filed as vendor hardening."
+}

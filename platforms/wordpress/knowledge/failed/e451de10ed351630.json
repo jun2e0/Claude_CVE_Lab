@@ -1,0 +1,52 @@
+{
+  "id": "e451de10ed351630",
+  "target": "brave-popup-builder",
+  "version": "0.8.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:bravepop_form_submission",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/helpers/forms.php",
+  "line": 4,
+  "code": "bravepop_form_submission -> bravepop_form_submission()",
+  "source": "",
+  "sink": "unauth-ajax:bravepop_form_submission",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler bravepop_form_submission() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['brave-ajax-form-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler bravepop_form_submission() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['brave-ajax-form-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "70af873cafe0b17fc679c8381d1aaf0ddb9f58e46a4c366ed6c8f47e38ac6283",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:57:10.646760+00:00",
+  "updated_at": "2026-07-31T16:06:29.042219+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:29.042242+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bravepop_form_submission is nonce-only and the nonce is public (G-2), so treat it as unauthenticated - but that is the plugin's whole purpose (anonymous visitors submit popup forms). $popupID lets a caller read another popup's own definition via get_post_meta($popupID,'popup_data'); popup definitions are not a credential/hash/backup, so it misses the VDP BAC bar."
+    }
+  ],
+  "manual_review": "bravepop_form_submission is nonce-only and the nonce is public (G-2), so treat it as unauthenticated - but that is the plugin's whole purpose (anonymous visitors submit popup forms). $popupID lets a caller read another popup's own definition via get_post_meta($popupID,'popup_data'); popup definitions are not a credential/hash/backup, so it misses the VDP BAC bar."
+}

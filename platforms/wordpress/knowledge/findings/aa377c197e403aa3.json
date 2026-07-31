@@ -1,0 +1,75 @@
+{
+  "id": "aa377c197e403aa3",
+  "target": "brave-popup-builder",
+  "version": "0.8.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via bravepop_inline_script() -> esp_nonce / admin_email / bravepop_license_key",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "lib/init.php",
+  "line": 100,
+  "code": "$page = filter_input(INPUT_GET, 'page'); if(!empty($page) && strpos($page, \"bravepop\") === false){ return; }",
+  "source": "",
+  "sink": "bravepop_inline_script() -> esp_nonce / admin_email / bravepop_license_key",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Two defects that chain. (1) BravePop_Admin::bravepop_inline_script() is hooked on admin_enqueue_scripts and its only screen check is `if(!empty($page) && strpos($page,'bravepop')===false){ return; }`. When there is NO ?page= parameter at all - /wp-admin/profile.php, /wp-admin/index.php, both reachable by a Subscriber - $page is empty, the early return does not fire, and the block prints esp_nonce, the wp_rest nonce, get_option('admin_email') and get_option('bingpopup_license_key' -> bravepop_license_key) into the page for ANY logged-in user. The plugin's own admin page is correctly gated (403), so the leak is purely the missing screen check. (2) The leaked esp_nonce is the only real guard on wp_ajax_nopriv_bravepop_ajax_zoho_init_token, because that handler's capability check is inert: `if(!current_user_can('manage_options') && empty($_POST['client_id']) || empty($_POST['client_secret']) || empty($_POST['code']) || empty($_POST['domain']))` parses as `(!cap && empty(client_id)) || empty(secret) || empty(code) || empty(domain)` because && binds tighter than ||, so supplying all four parameters makes the whole condition false and the current_user_can() call has no effect whatsoever.",
+  "diff": "--- a/lib/init.php\n+++ b/lib/init.php\n@@\n+// FIX 1: bail when the screen is not a bravepop screen, including when ?page= is absent:\n+//   if (empty($page) || strpos($page, 'bravepop') === false) { return; }\n--- a/lib/rest/helpers/integrations.php\n+++ b/lib/rest/helpers/integrations.php\n@@\n+// FIX 2: parenthesise, and make the capability check its own statement:\n+//   if (!current_user_can('manage_options')) { wp_die(); }\n+//   if (empty($_POST['client_id']) || empty($_POST['client_secret'])\n+//       || empty($_POST['code']) || empty($_POST['domain'])) { wp_die(); }\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "authenticated subscriber probe (engine3) + A/B parameter control + escalation pass",
+      "evidence": "Lab WP 7.0.1, brave-popup-builder 0.8.6 the only active plugin, accounts.zoho.com/.eu pinned to 127.0.0.1 in the container's /etc/hosts BEFORE any probe so nothing could reach the vendor. Subscriber rt_sub_probe (uid 94), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, and GET /wp-admin/index.php -> HTTP 200, both containing the inline block; extracted values were 'esp_nonce': \"dc464a9cd6\", 'nonce': \"14e1032a23\", 'admin_email': \"research@localhost.test\", 'lcnse': \"\" (empty in the free build; this is get_option('bravepop_license_key'), populated on Pro). Control: GET /wp-admin/admin.php?page=bravepop -> HTTP 403 len=2567 with 0 esp_nonce hits, which shows the admin PAGE is gated and only the inline script is not. Logged-out frontend GET / -> 0 hits. PRECEDENCE BUG, three-way A/B on admin-ajax.php as the same subscriber: (A) action=bravepop_ajax_zoho_init_token with security=<leaked nonce> AND client_id + client_secret + code + domain -> HTTP 200 body 'FALSE', i.e. the handler ran all the way through wp_remote_post() to the null-routed Zoho host and printed its else-branch; the current_user_can('manage_options') did NOT stop a Subscriber. (B) identical request with client_id OMITTED -> empty body (wp_die fired), because (!cap && empty(client_id)) was true. (C) identical request with a forged nonce -> empty body. B is the decisive control: SUPPLYING a parameter is what makes the capability check disappear.",
+      "escalation_attempted": "Could not raise it beyond low. (1) SSRF: the outbound URL is 'https://accounts.zoho.'.$zohoDomain.'/oauth/v2/token?...' and $zohoDomain is whitelisted against ['com','eu','in','com.au','com.cn','jp'] with a fallback to 'com', so the host is not attacker-controlled - only query-string values are, and they are not urlencoded. Not SSRF. (2) Response exfiltration: only $data->refresh_token is echoed, and that token corresponds to credentials the caller supplied themselves, so it leaks nothing belonging to the site. (3) The other leaked token is the standard wp_rest nonce, but every brave REST route uses permission_callback => check_user_permission() = current_user_can('access_brave_menus'), which helpers.php:132 grants to administrator plus any role the admin explicitly adds - a subscriber does not have it, so the wp_rest nonce buys nothing. (4) guard_sweep --sensitive reports 0 credential/hash/backup-reaching entry points for this plugin. The impact therefore stays 'any logged-in user reads the site's admin e-mail, the plugin license key and an AJAX nonce, and can drive one outbound OAuth call'. No CVSS uplift."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authenticated subscriber probe (engine3) + A/B parameter control + escalation pass",
+    "evidence": "Lab WP 7.0.1, brave-popup-builder 0.8.6 the only active plugin, accounts.zoho.com/.eu pinned to 127.0.0.1 in the container's /etc/hosts BEFORE any probe so nothing could reach the vendor. Subscriber rt_sub_probe (uid 94), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, and GET /wp-admin/index.php -> HTTP 200, both containing the inline block; extracted values were 'esp_nonce': \"dc464a9cd6\", 'nonce': \"14e1032a23\", 'admin_email': \"research@localhost.test\", 'lcnse': \"\" (empty in the free build; this is get_option('bravepop_license_key'), populated on Pro). Control: GET /wp-admin/admin.php?page=bravepop -> HTTP 403 len=2567 with 0 esp_nonce hits, which shows the admin PAGE is gated and only the inline script is not. Logged-out frontend GET / -> 0 hits. PRECEDENCE BUG, three-way A/B on admin-ajax.php as the same subscriber: (A) action=bravepop_ajax_zoho_init_token with security=<leaked nonce> AND client_id + client_secret + code + domain -> HTTP 200 body 'FALSE', i.e. the handler ran all the way through wp_remote_post() to the null-routed Zoho host and printed its else-branch; the current_user_can('manage_options') did NOT stop a Subscriber. (B) identical request with client_id OMITTED -> empty body (wp_die fired), because (!cap && empty(client_id)) was true. (C) identical request with a forged nonce -> empty body. B is the decisive control: SUPPLYING a parameter is what makes the capability check disappear.",
+    "escalation_attempted": "Could not raise it beyond low. (1) SSRF: the outbound URL is 'https://accounts.zoho.'.$zohoDomain.'/oauth/v2/token?...' and $zohoDomain is whitelisted against ['com','eu','in','com.au','com.cn','jp'] with a fallback to 'com', so the host is not attacker-controlled - only query-string values are, and they are not urlencoded. Not SSRF. (2) Response exfiltration: only $data->refresh_token is echoed, and that token corresponds to credentials the caller supplied themselves, so it leaks nothing belonging to the site. (3) The other leaked token is the standard wp_rest nonce, but every brave REST route uses permission_callback => check_user_permission() = current_user_can('access_brave_menus'), which helpers.php:132 grants to administrator plus any role the admin explicitly adds - a subscriber does not have it, so the wp_rest nonce buys nothing. (4) guard_sweep --sensitive reports 0 credential/hash/backup-reaching entry points for this plugin. The impact therefore stays 'any logged-in user reads the site's admin e-mail, the plugin license key and an AJAX nonce, and can drive one outbound OAuth call'. No CVSS uplift."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-31T16:06:31.618241+00:00",
+  "updated_at": "2026-07-31T16:08:21.667612+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:31.675190+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, brave-popup-builder 0.8.6 the only active plugin, accounts.zoho.com/.eu pinned to 127.0.0.1 in the container's /etc/hosts BEFORE any probe so nothing could reach the vendor. Subscriber rt_sub_probe (uid 94), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, and GET /wp-admin/index.php -> HTTP 200, both containing the inline block; extracted values were 'esp_nonce': \"dc464a9cd6\", 'nonce': \"14e1032a23\", 'admin_email': \"research@localhost.test\", 'lcnse': \"\" (empty in the free build; this is get_option('bravepop_license_key'), populated on Pro). Control: GET /wp-admin/admin.php?page=bravepop -> HTTP 403 len=2567 with 0 esp_nonce hits, which shows the admin PAGE is gated and only the inline script is not. Logged-out frontend GET / -> 0 hits. PRECEDENCE BUG, three-way A/B on admin-ajax.php as the same subscriber: (A) action=bravepop_ajax_zoho_init_token with security=<leaked nonce> AND client_id + client_secret + code + domain -> HTTP 200 body 'FALSE', i.e. the handler ran all the way through wp_remote_post() to the null-routed Zoho host and printed its else-branch; the current_user_can('manage_options') did NOT stop a Subscriber. (B) identical request with client_id OMITTED -> empty body (wp_die fired), because (!cap && empty(client_id)) was true. (C) identical request with a forged nonce -> empty body. B is the decisive control: SUPPLYING a parameter is what makes the capability check disappear."
+    },
+    {
+      "at": "2026-07-31T16:08:21.667616+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Fetched brave-popup-builder 0.8.3 (the version CVE-2025-68508 names) and diffed both flagged lines against 0.8.6: they are IDENTICAL. lib/init.php:100 in 0.8.3 carries the same empty-page screen check, and lib/rest/helpers/integrations.php:305 in 0.8.3 is character-for-character the same operator-precedence bug as :306 in 0.8.6, with esp_nonce minted at init.php:200 in both. Because the defect I confirmed already existed unchanged at the CVE stated affected version and is still unchanged in the current release, I cannot claim novelty. NVD gives only Patchstack boilerplate with no function name (CWE-862, CVSS 5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N, affects ~0.8.3, fixed version unknown), so the one discriminator is the privilege vector: CVE-2025-68508 is PR:N (unauthenticated) while my leak needs PR:L (a logged-in Subscriber loading wp-admin). Suggestive of a different defect but NOT sufficient to prove it. Recorded as duplicate and escalated to a human: before any submission someone must read the Patchstack advisory body for CVE-2025-68508 and check whether it names bravepop_inline_script/esp_nonce or a different handler."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-31T16:08:21.667592+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-68508",
+    "evidence": "Fetched brave-popup-builder 0.8.3 (the version CVE-2025-68508 names) and diffed both flagged lines against 0.8.6: they are IDENTICAL. lib/init.php:100 in 0.8.3 carries the same empty-page screen check, and lib/rest/helpers/integrations.php:305 in 0.8.3 is character-for-character the same operator-precedence bug as :306 in 0.8.6, with esp_nonce minted at init.php:200 in both. Because the defect I confirmed already existed unchanged at the CVE stated affected version and is still unchanged in the current release, I cannot claim novelty. NVD gives only Patchstack boilerplate with no function name (CWE-862, CVSS 5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N, affects ~0.8.3, fixed version unknown), so the one discriminator is the privilege vector: CVE-2025-68508 is PR:N (unauthenticated) while my leak needs PR:L (a logged-in Subscriber loading wp-admin). Suggestive of a different defect but NOT sufficient to prove it. Recorded as duplicate and escalated to a human: before any submission someone must read the Patchstack advisory body for CVE-2025-68508 and check whether it names bravepop_inline_script/esp_nonce or a different handler.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-68508"
+}

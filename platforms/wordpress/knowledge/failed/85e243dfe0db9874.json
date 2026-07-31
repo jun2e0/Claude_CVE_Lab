@@ -1,0 +1,65 @@
+{
+  "id": "85e243dfe0db9874",
+  "target": "widget-countdown",
+  "version": "3.0.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/PopupController.php",
+  "line": 582,
+  "code": "update_option( 'wpdevart_countdown_popup_enable', sanitize_text_field( $_POST['countdown_page_mode'] ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/PopupController.php\n+++ b/includes/admin/PopupController.php\n@@ -582 +582 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'wpdevart_countdown_popup_enable', sanitize_text_field( $_POST['countdown_page_mode'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1884639cec6db7aa8ea86690f58f8bb4ed323726c13e235da88617e10e0c8fa9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:53:50.919060+00:00",
+  "updated_at": "2026-07-31T16:06:25.979997+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:25.980180+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Behind wp_verify_nonce($_POST['countdown_options_nonce'],'countdown_options_nonce'); the option names are literals and the nonce is minted on the plugin's manage_options settings screen."
+    }
+  ],
+  "manual_review": "Behind wp_verify_nonce($_POST['countdown_options_nonce'],'countdown_options_nonce'); the option names are literals and the nonce is minted on the plugin's manage_options settings screen."
+}

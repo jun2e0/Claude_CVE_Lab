@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `catch-ids` v3.0
 
-- Generated: 2026-07-26 13:22:11Z
+- Generated: 2026-07-31 16:03:09Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `260dfd2ec4d59237bb28848cde093a05a1100fc9dd41e3991339d4e09f82821e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

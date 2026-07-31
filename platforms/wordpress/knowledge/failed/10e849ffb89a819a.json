@@ -1,0 +1,60 @@
+{
+  "id": "10e849ffb89a819a",
+  "target": "spice-post-slider",
+  "version": "2.2.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "include/view/shortcode.php",
+  "line": 132,
+  "code": "margin:<?php if($sps_slider_type == 'banner_slider' || $sps_slider_type == 'vdo_slider') { echo '0'; } else { echo '30'; } ?>, // margin 10px till 960 breakpoint",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/include/view/shortcode.php\n+++ b/include/view/shortcode.php\n@@ -132 +132 @@\n+// FIX: esc_html( $sps_slider_type )   /* or esc_attr / wp_kses_post depending on context */\n margin:<?php if($sps_slider_type == 'banner_slider' || $sps_slider_type == 'vdo_slider') { echo '0'; } else { echo '30'; } ?>, // margin 10px till 960 breakpoint\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc7ae413136d6afe729774b53a5df3cf3c6a22492d05cadb9d3e50aacd4893a5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:59:11.440335+00:00",
+  "updated_at": "2026-07-31T16:06:30.110373+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:30.110391+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The interpolated values are intval()'d or literal branches of a $sps_slider_type comparison inside a <script> block; nothing request-controlled reaches the output."
+    }
+  ],
+  "manual_review": "The interpolated values are intval()'d or literal branches of a $sps_slider_type comparison inside a <script> block; nothing request-controlled reaches the output."
+}

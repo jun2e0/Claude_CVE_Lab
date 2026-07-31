@@ -1,0 +1,61 @@
+{
+  "id": "6a7f8471c8d277fe",
+  "target": "icon-element",
+  "version": "2.0.8",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "admin/iconelement-admin.php",
+  "line": 753,
+  "code": "$result = RAP_Plugin_Installer::activate_plugin( $slug );",
+  "source": "",
+  "sink": "activate_plugin",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches activate_plugin with no sanitizer/guard on the path. Dataflow: PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin",
+  "diff": "--- a/admin/iconelement-admin.php\n+++ b/admin/iconelement-admin.php\n@@ -753 +753 @@\n+    // FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n     $result = RAP_Plugin_Installer::activate_plugin( $slug );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin"
+    }
+  ],
+  "dynamic": null,
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a78ae2c20bab6e84c11a8c895773afefbf7a19d7728ba77ba9b19e928bdba7f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:55:49.237965+00:00",
+  "updated_at": "2026-07-31T16:06:27.092710+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T16:06:27.092731+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "rap_rest_activate_plugin()/rap_install_plugin() look unguarded because the check is at REGISTRATION: every route in rap_register_rest_routes() carries permission_callback => 'rap_permissions_check', and that function body is `return current_user_can('manage_options');`. Administrator-only, i.e. it grants nothing an admin cannot already do."
+    }
+  ],
+  "manual_review": "rap_rest_activate_plugin()/rap_install_plugin() look unguarded because the check is at REGISTRATION: every route in rap_register_rest_routes() carries permission_callback => 'rap_permissions_check', and that function body is `return current_user_can('manage_options');`. Administrator-only, i.e. it grants nothing an admin cannot already do."
+}
