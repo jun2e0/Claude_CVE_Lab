@@ -119,17 +119,138 @@ def _legacy_entries(dirp: Path) -> list[dict]:
     return []
 
 
+# Parsed-record cache, per shard dir:  str(dirp) -> {name: (mtime, record)}
+#
+# WHY: pipeline.run_one() calls prior_for_plugin() + known_false_positives() for
+# EVERY plugin, and each of those re-parsed every shard.  Measured 2026-07-31 on
+# 6,357 findings + 20,603 failed (73.4 MB): ~3.9s per full parse OS-warm, ~5m40s
+# cold, so an 18-plugin round paid one cold pass plus ~69s of pure repetition.
+# The cost is 27k separate file OPENS, not the byte count.  A single os.scandir()
+# over the same files costs 0.05s, so scandir is the change detector and only
+# what actually moved gets re-parsed.  Round KB work: ~69s -> 5.05s.
+#
+# Correctness: the signature is per-FILE (name + mtime), not a directory-wide
+# count/watermark, so deletions and in-place edits are both caught — including
+# ones made by another process (a collaborator's script, a parallel run).  That
+# matters because mark_manual_fp() DELETES from findings/ and writes to failed/;
+# a count-only key would miss the pair.  _write_record()/_delete_record() also
+# poke the cache directly so a read immediately after a write is correct even on
+# filesystems with coarse mtime granularity.
+_REC_CACHE: dict[str, dict[str, tuple[float, dict]]] = {}
+_DISK_CACHE_WRITTEN: set[str] = set()
+
+
+def _scan_dir(dirp: Path) -> dict[str, float]:
+    """name -> mtime for every *.json, in one scandir pass (no file reads)."""
+    out: dict[str, float] = {}
+    try:
+        with os.scandir(dirp) as it:
+            for e in it:
+                if not e.name.endswith(".json"):
+                    continue
+                try:
+                    out[e.name] = e.stat().st_mtime
+                except OSError:
+                    continue
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        pass
+    return out
+
+
+def _disk_cache_path(dirp: Path) -> Path:
+    return config.WORKSPACE / ".cache" / "kb" / f"{config.PLATFORM}_{dirp.name}.json"
+
+
+def _load_disk_cache(dirp: Path) -> dict[str, tuple[float, dict]]:
+    """Warm the in-memory cache from one consolidated file instead of 27k opens.
+
+    Reading the shards individually cold is the round's real startup cost: measured
+    2026-07-31 at ~5m40s for 26,960 files / 73.4 MB, because it is 27k separate
+    opens, not because it is a lot of bytes.  One consolidated read is seconds.
+    This file is only ever a CACHE - the scandir pass below still decides what is
+    current, so a stale or corrupt cache costs a re-parse, never a wrong answer.
+    """
+    p = _disk_cache_path(dirp)
+    try:
+        blob = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out: dict[str, tuple[float, dict]] = {}
+    for name, pair in (blob.get("records") or {}).items():
+        try:
+            out[name] = (float(pair[0]), pair[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+    return out
+
+
+def _save_disk_cache(dirp: Path, cached: dict[str, tuple[float, dict]]) -> None:
+    p = _disk_cache_path(dirp)
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".tmp.{os.getpid()}")
+        tmp.write_text(
+            json.dumps({"records": {k: [m, r] for k, (m, r) in cached.items()}}),
+            encoding="utf-8",
+        )
+        os.replace(tmp, p)
+    except (OSError, TypeError, ValueError):
+        pass  # a cache we cannot write is not an error; the next call re-parses
+
+
 def _load_all(dirp: Path) -> list[dict]:
-    """All records in a shard dir (falls back to the legacy monolith pre-migration)."""
-    recs: list[dict] = []
-    if dirp.exists():
-        for p in sorted(dirp.glob("*.json")):
-            r = _read_json(p)
-            if r:
-                recs.append(r)
+    """All records in a shard dir (falls back to the legacy monolith pre-migration).
+
+    Incrementally cached: re-parses only shards whose mtime changed since the last
+    call, and forgets ones that disappeared.
+    """
+    if not dirp.exists():
+        return _legacy_entries(dirp)
+
+    current = _scan_dir(dirp)
+    key = str(dirp)
+    first_touch = key not in _REC_CACHE
+    cached = _REC_CACHE.setdefault(key, {})
+    if first_touch and not cached:
+        cached.update(_load_disk_cache(dirp))
+
+    changed = False
+    for name in cached.keys() - current.keys():   # deleted since last call
+        cached.pop(name, None)
+        changed = True
+
+    for name, mtime in current.items():
+        hit = cached.get(name)
+        if hit is not None and hit[0] == mtime:
+            continue
+        r = _read_json(dirp / name)
+        if r:
+            cached[name] = (mtime, r)
+        else:
+            cached.pop(name, None)
+        changed = True
+
+    # Rewrite the consolidated cache at most ONCE per process per dir.  A round keeps
+    # writing records, and re-serializing 73 MB after every one of them would cost more
+    # than it saves; letting the file lag is harmless because the scandir pass above
+    # re-parses whatever drifted (a round moves only a few hundred records).
+    if changed and key not in _DISK_CACHE_WRITTEN:
+        _DISK_CACHE_WRITTEN.add(key)
+        _save_disk_cache(dirp, cached)
+
+    # Hand out shallow copies: callers (mark_manual_fp, apply_dynamic) set top-level
+    # keys on the records they get back, and before the cache existed that could not
+    # affect anyone else.  Copying keeps that true.  Measured 0.05s for 27k records.
+    recs = [dict(rec) for _, rec in cached.values()]
     if not recs:
         recs = _legacy_entries(dirp)
     return recs
+
+
+def invalidate_cache() -> None:
+    """Drop the parsed-record cache (tests, and any caller doing out-of-band writes)."""
+    _REC_CACHE.clear()
+    _DISK_CACHE_WRITTEN.clear()
 
 
 def _read_record(dirp: Path, key: str) -> dict | None:
@@ -138,7 +259,15 @@ def _read_record(dirp: Path, key: str) -> dict | None:
 
 
 def _write_record(dirp: Path, key: str, record: dict) -> None:
-    _atomic_write(dirp / f"{key}.json", record)
+    path = dirp / f"{key}.json"
+    _atomic_write(path, record)
+    # Keep the cache honest without waiting for an mtime tick (see _REC_CACHE).
+    cached = _REC_CACHE.get(str(dirp))
+    if cached is not None:
+        try:
+            cached[path.name] = (path.stat().st_mtime, json.loads(json.dumps(record)))
+        except (OSError, TypeError, ValueError):
+            cached.pop(path.name, None)
 
 
 def _delete_record(dirp: Path, key: str) -> None:
@@ -146,6 +275,9 @@ def _delete_record(dirp: Path, key: str) -> None:
         (dirp / f"{key}.json").unlink()
     except OSError:
         pass
+    cached = _REC_CACHE.get(str(dirp))
+    if cached is not None:
+        cached.pop(f"{key}.json", None)
 
 
 def _catalog_key(key_fields: dict) -> str:
