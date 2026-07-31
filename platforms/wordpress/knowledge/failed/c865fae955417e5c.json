@@ -1,0 +1,60 @@
+{
+  "id": "c865fae955417e5c",
+  "target": "loco-translate",
+  "version": "2.8.7",
+  "vuln_class": "xxe",
+  "finding": "XXE via DOMDocument_load",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/compiled/phpunit.php",
+  "line": 13,
+  "code": "{ $dom = new DOMDocument('1.0', 'UTF-8' ); $source = '<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" /></head><body>'.$source.'</body></html>'; $used_errors = libxml_use_internal_errors(true); $opts = LIBXML_HTML_NODEFDTD; $parsed = $dom->loadHTML( $source, $opts ); $errors = libxml_get_errors(); $used_errors || libxml_use_internal_errors(false); libxml_clear_errors(); if( $errors || ! $parsed ){ $e = new Loco_error_ParseException('Unknown parse error'); foreach( $errors as $error ){ $e = new Loco_error_ParseException( trim($error->message) ); $e->setContext( $error->line, $error->column, $source ); if( LIBXML_ERR_FATAL === $error->level ){ throw $e; } } if( ! $parsed ){ throw $e; } } return $dom; }",
+  "source": "",
+  "sink": "DOMDocument_load",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XXE candidate via dataflow [interprocedural (param $source)]: taint reaches DOMDocument_load",
+  "diff": "--- a/lib/compiled/phpunit.php\n+++ b/lib/compiled/phpunit.php\n@@ -13 +13 @@\n+// FIX: libxml_disable_entity_loader(true) / pass LIBXML_NONET|LIBXML_NOENT-free flags and reject DOCTYPE declarations\n { $dom = new DOMDocument('1.0', 'UTF-8' ); $source = '<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" /></head><body>'.$source.'</body></html>'; $used_errors = libxml_use_internal_errors(true); $opts = LIBXML_HTML_NODEFDTD; $parsed = $dom->loadHTML( $source, $opts ); $errors = libxml_get_errors(); $used_errors || libxml_use_internal_errors(false); libxml_clear_errors(); if( $errors || ! $parsed ){ $e = new Loco_error_ParseException('Unknown parse error'); foreach( $errors as $error ){ $e = new Loco_error_ParseException( trim($error->message) ); $e->setContext( $error->line, $error->column, $source ); if( LIBXML_ERR_FATAL === $error->level ){ throw $e; } } if( ! $parsed ){ throw $e; } } return $dom; }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XXE candidate via dataflow [interprocedural (param $source)]: taint reaches DOMDocument_load"
+    }
+  ],
+  "dynamic": null,
+  "patch": "libxml_disable_entity_loader(true) / pass LIBXML_NONET|LIBXML_NOENT-free flags and reject DOCTYPE declarations",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8f87c3c5b767d6bdd462c3a76e26ba89f5299919f3b67952a0bb0e1529b6da13",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T13:47:17.407167+00:00",
+  "updated_at": "2026-07-31T13:57:07.665998+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T13:57:07.666022+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "loco-translate 2.8.7. Clears two needs_review carried from an earlier round, both mislabels.\nsrc/mvc/PostParams.php:46 is file_get_contents('php://input') + parse_str — reading the request body, a literal stream wrapper, nothing path-steerable.\nsrc/admin/file/HeadController.php:97 is wp_redirect($_SERVER['REQUEST_URI']), the post/redirect/get after a file save. It is self-referential (the path of the request being handled), and the whole controller is admin-only: AdminRouter registers every page with the 'loco_admin' capability and only calls add_menu_page/add_submenu_page inside if ($user->has_cap($cap)), while AdminController::__construct() calls $this->auth() as well. Worth one line of hardening debt: wp_redirect rather than wp_safe_redirect on a value derived from the request is the shape that becomes an open redirect the moment the surrounding capability check moves."
+    }
+  ],
+  "manual_review": "loco-translate 2.8.7. Clears two needs_review carried from an earlier round, both mislabels.\nsrc/mvc/PostParams.php:46 is file_get_contents('php://input') + parse_str — reading the request body, a literal stream wrapper, nothing path-steerable.\nsrc/admin/file/HeadController.php:97 is wp_redirect($_SERVER['REQUEST_URI']), the post/redirect/get after a file save. It is self-referential (the path of the request being handled), and the whole controller is admin-only: AdminRouter registers every page with the 'loco_admin' capability and only calls add_menu_page/add_submenu_page inside if ($user->has_cap($cap)), while AdminController::__construct() calls $this->auth() as well. Worth one line of hardening debt: wp_redirect rather than wp_safe_redirect on a value derived from the request is the shape that becomes an open redirect the moment the surrounding capability check moves."
+}

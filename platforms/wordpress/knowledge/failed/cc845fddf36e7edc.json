@@ -1,0 +1,55 @@
+{
+  "id": "cc845fddf36e7edc",
+  "target": "loco-translate",
+  "version": "2.8.7",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "src/admin/file/HeadController.php",
+  "line": 97,
+  "code": "if( wp_redirect($_SERVER['REQUEST_URI']) ){",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.",
+  "diff": "--- a/src/admin/file/HeadController.php\n+++ b/src/admin/file/HeadController.php\n@@ -97 +97 @@\n+                // FIX: wp_safe_redirect( wp_validate_redirect( $_SERVER['REQUEST_URI'], home_url() ) )\n                 if( wp_redirect($_SERVER['REQUEST_URI']) ){\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8f87c3c5b767d6bdd462c3a76e26ba89f5299919f3b67952a0bb0e1529b6da13",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T02:39:56.212253+00:00",
+  "updated_at": "2026-07-31T13:57:05.397244+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T13:57:05.397260+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "loco-translate 2.8.7. Clears two needs_review carried from an earlier round, both mislabels.\nsrc/mvc/PostParams.php:46 is file_get_contents('php://input') + parse_str — reading the request body, a literal stream wrapper, nothing path-steerable.\nsrc/admin/file/HeadController.php:97 is wp_redirect($_SERVER['REQUEST_URI']), the post/redirect/get after a file save. It is self-referential (the path of the request being handled), and the whole controller is admin-only: AdminRouter registers every page with the 'loco_admin' capability and only calls add_menu_page/add_submenu_page inside if ($user->has_cap($cap)), while AdminController::__construct() calls $this->auth() as well. Worth one line of hardening debt: wp_redirect rather than wp_safe_redirect on a value derived from the request is the shape that becomes an open redirect the moment the surrounding capability check moves."
+    }
+  ],
+  "manual_review": "loco-translate 2.8.7. Clears two needs_review carried from an earlier round, both mislabels.\nsrc/mvc/PostParams.php:46 is file_get_contents('php://input') + parse_str — reading the request body, a literal stream wrapper, nothing path-steerable.\nsrc/admin/file/HeadController.php:97 is wp_redirect($_SERVER['REQUEST_URI']), the post/redirect/get after a file save. It is self-referential (the path of the request being handled), and the whole controller is admin-only: AdminRouter registers every page with the 'loco_admin' capability and only calls add_menu_page/add_submenu_page inside if ($user->has_cap($cap)), while AdminController::__construct() calls $this->auth() as well. Worth one line of hardening debt: wp_redirect rather than wp_safe_redirect on a value derived from the request is the shape that becomes an open redirect the moment the surrounding capability check moves."
+}

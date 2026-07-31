@@ -1,0 +1,60 @@
+{
+  "id": "244ba444d254b468",
+  "target": "zapier",
+  "version": "1.5.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "trunk/zapier.php",
+  "line": 374,
+  "code": "update_option($option_key, $hooks);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/trunk/zapier.php\n+++ b/trunk/zapier.php\n@@ -374 +374 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option($option_key, $hooks);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ba965630bf5c47b35e284e0e012fe5b8bdb9136aa02c4fe907ad136934b18c7c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:59:32.180802+00:00",
+  "updated_at": "2026-07-31T13:57:05.684511+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T13:57:05.684531+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "zapier 1.5.3. The [OPEN] /token route is the credential-exchange endpoint and must be public: generate_token() calls wp_authenticate($username,$password) and returns WP_Error(401) before issuing anything. The issued JWT is signed with get_option('zapier_secret'), which activation sets to bin2hex(random_bytes(128)) — 256 hex chars from a CSPRNG.\nVerification is sound: get_user_from_token() calls JWT::decode(..., new Key($secret,'HS256')) with the algorithm pinned in code (no alg confusion, no alg:none) and checks iss against get_bloginfo('url'); determine_current_user() only consults it when User-Agent is exactly 'Zapier', the X-Zapier-Auth header is present and the URI is a REST URI other than /token, and it returns the original $user untouched on any failure.\nPackaging note, not a vulnerability: the shipped package contains a complete second copy of itself under trunk/ (trunk/zapier.php + trunk/vendor/). trunk/zapier.php has no ABSPATH guard, but requesting it directly cannot do anything useful — it immediately require_once's the autoloader and then calls WordPress functions that do not exist outside WP, so the request ends in a fatal."
+    }
+  ],
+  "manual_review": "zapier 1.5.3. The [OPEN] /token route is the credential-exchange endpoint and must be public: generate_token() calls wp_authenticate($username,$password) and returns WP_Error(401) before issuing anything. The issued JWT is signed with get_option('zapier_secret'), which activation sets to bin2hex(random_bytes(128)) — 256 hex chars from a CSPRNG.\nVerification is sound: get_user_from_token() calls JWT::decode(..., new Key($secret,'HS256')) with the algorithm pinned in code (no alg confusion, no alg:none) and checks iss against get_bloginfo('url'); determine_current_user() only consults it when User-Agent is exactly 'Zapier', the X-Zapier-Auth header is present and the URI is a REST URI other than /token, and it returns the original $user untouched on any failure.\nPackaging note, not a vulnerability: the shipped package contains a complete second copy of itself under trunk/ (trunk/zapier.php + trunk/vendor/). trunk/zapier.php has no ABSPATH guard, but requesting it directly cannot do anything useful — it immediately require_once's the autoloader and then calls WordPress functions that do not exist outside WP, so the request ends in a fatal."
+}

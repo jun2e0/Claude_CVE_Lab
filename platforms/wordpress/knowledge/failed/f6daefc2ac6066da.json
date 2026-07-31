@@ -1,0 +1,66 @@
+{
+  "id": "f6daefc2ac6066da",
+  "target": "worker",
+  "version": "4.9.35",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "init.php",
+  "line": 134,
+  "code": "header('Location: '.htmlspecialchars($siteUrl, ENT_QUOTES));",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/init.php\n+++ b/init.php\n@@ -134 +134 @@\n+            // FIX: strip CR/LF and sanitize before header( $siteUrl )\n             header('Location: '.htmlspecialchars($siteUrl, ENT_QUOTES));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dbc7169826190fcda3d75afbb279daa509d406263b93e120ed91b97309cd238a",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T11:39:09.250666+00:00",
+  "updated_at": "2026-07-31T13:57:05.454701+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T13:41:11.039474+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-31T13:57:05.454728+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "worker (ManageWP Worker) 4.9.35. The plugin's whole purpose is remote administration, so it genuinely contains an RCE primitive — mmb_execute_php_code() at functions.php:443 is a bare eval($params['code']), dispatched from the 'execute_php_code' action (src/MWP/ServiceContainer/Production.php:88). The in-source comment claims it 'is not a security issue'; that claim was checked rather than accepted, and the gate holds: master requests run through MWP/EventListener/MasterRequest/AuthenticateRequest.php:68, which does $this->signer->verify($messageId, $signature, $publicKey) against the ManageWP public key stored at pairing time, and throws when no public key exists. The interactive pairing path (EventListener/PublicRequest/CommandListener.php:109-124) additionally requires a valid signature, current_user_can('activate_plugins'), a POST and a wp_create_nonce('sync-...') confirmation form.\ninit.php:134 is not an open redirect: the fail-safe builds $siteUrl from get_option('siteurl') and only appends the local path portion of REQUEST_URI, so the host cannot be moved off-site; it only runs from the shutdown handler on a corrupt install.\nLEAD RECORDED, NOT CLAIMED — the 'add_site' pairing handshake is unauthenticated by design in BOTH listeners: AuthenticateRequest.php:41-43 returns early for it, and AuthenticateLegacyRequest.php:41-48 returns early unless a secureKey already exists AND the presented public key mismatches. So on a site where Worker is active but has never been connected (no secureKey, no publicKey), an add_site master request is accepted from anyone. That is the documented pairing window rather than a defect on its face, it is a long-standing property of this plugin, and I did NOT confirm dynamically what add_site grants or run CVE due diligence on it. Written down with exact line references so a future round can pick it up properly instead of rediscovering it."
+    }
+  ],
+  "manual_review": "worker (ManageWP Worker) 4.9.35. The plugin's whole purpose is remote administration, so it genuinely contains an RCE primitive — mmb_execute_php_code() at functions.php:443 is a bare eval($params['code']), dispatched from the 'execute_php_code' action (src/MWP/ServiceContainer/Production.php:88). The in-source comment claims it 'is not a security issue'; that claim was checked rather than accepted, and the gate holds: master requests run through MWP/EventListener/MasterRequest/AuthenticateRequest.php:68, which does $this->signer->verify($messageId, $signature, $publicKey) against the ManageWP public key stored at pairing time, and throws when no public key exists. The interactive pairing path (EventListener/PublicRequest/CommandListener.php:109-124) additionally requires a valid signature, current_user_can('activate_plugins'), a POST and a wp_create_nonce('sync-...') confirmation form.\ninit.php:134 is not an open redirect: the fail-safe builds $siteUrl from get_option('siteurl') and only appends the local path portion of REQUEST_URI, so the host cannot be moved off-site; it only runs from the shutdown handler on a corrupt install.\nLEAD RECORDED, NOT CLAIMED — the 'add_site' pairing handshake is unauthenticated by design in BOTH listeners: AuthenticateRequest.php:41-43 returns early for it, and AuthenticateLegacyRequest.php:41-48 returns early unless a secureKey already exists AND the presented public key mismatches. So on a site where Worker is active but has never been connected (no secureKey, no publicKey), an add_site master request is accepted from anyone. That is the documented pairing window rather than a defect on its face, it is a long-standing property of this plugin, and I did NOT confirm dynamically what add_site grants or run CVE due diligence on it. Written down with exact line references so a future round can pick it up properly instead of rediscovering it."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-reviews-plugin-for-google` v13.3.1
 
-- Generated: 2026-07-22 12:13:18Z
+- Generated: 2026-07-31 13:44:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3f6199b43a759ae972a1c859f69da036af3215edd09c45bf9332ed0f2ec065b1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,17 +9,18 @@
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 1 |
-| ⚫ likely_false_positive | 9 |
+| ⚫ likely_false_positive | 7 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 10 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟡 LFI — `include/admin.php:240` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive_semgrep
+### ⚫ LFI — `include/admin.php:240` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-lfi-include`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-lfi-include`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -30,8 +31,6 @@
 +// FIX: use an allowlist; validate_file($selectedTab) and restrict to a known base dir
  <?php include(plugin_dir_path(__FILE__) . '../tabs' . DIRECTORY_SEPARATOR . $selectedTab . '.php'); ?>
 ```
-
-## Cross-verified false positives
 
 ### ⚫ OPEN_REDIRECT — `include/admin.php:46` (low confidence)
 
@@ -129,54 +128,6 @@
  <a href="<?php echo esc_url(wp_nonce_url('?page='. esc_attr(sanitize_text_field(wp_unslash($_GET['page']))) .'&tab='. esc_attr(sanitize_text_field(wp_unslash($_GET['tab']))) .'&test_proxy', 'ti-test-proxy')); ?>" class="ti-btn ti-btn-loading-on-click"><?php echo esc_html(__('Test again', 'wp-reviews-plugin-for-google')); ?></a>
 ```
 
-### ⚫ XSS — `tabs/free-widget-configurator.php:549` (low confidence)
-
-- **Verdict:** likely_false_positive
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
-
-**Suggested fix (diff):**
-
-```diff
---- a/tabs/free-widget-configurator.php
-+++ b/tabs/free-widget-configurator.php
-@@ -549 +549 @@
-+// FIX: esc_html( $pageDetails['avatar_url'] )   /* or esc_attr / wp_kses_post depending on context */
- <img src="<?php echo esc_url($pageDetails['avatar_url']); ?>" />
-```
-
-### ⚫ XSS — `tabs/free-widget-configurator.php:553` (low confidence)
-
-- **Verdict:** likely_false_positive
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
-
-**Suggested fix (diff):**
-
-```diff
---- a/tabs/free-widget-configurator.php
-+++ b/tabs/free-widget-configurator.php
-@@ -553 +553 @@
-+// FIX: esc_html( $pageDetails['name'] )   /* or esc_attr / wp_kses_post depending on context */
- <strong><?php echo esc_html($pageDetails['name']); ?></strong><br />
-```
-
-### ⚫ XSS — `tabs/free-widget-configurator.php:556` (low confidence)
-
-- **Verdict:** likely_false_positive
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
-
-**Suggested fix (diff):**
-
-```diff
---- a/tabs/free-widget-configurator.php
-+++ b/tabs/free-widget-configurator.php
-@@ -556 +556 @@
-+// FIX: esc_html( $pageDetails['address'] )   /* or esc_attr / wp_kses_post depending on context */
- <?php echo esc_html($pageDetails['address']); ?><br />
-```
-
 ---
 
 ```
@@ -185,11 +136,11 @@ Round Summary
 
 Target:          wp-reviews-plugin-for-google
 Version:         13.3.1
-Finding:         lfi via rt-wp-lfi-include
-Status:          likely_true_positive_semgrep
-Candidates:      1  FalsePositives(x-verified): 9
-Root Cause:      <?php include(plugin_dir_path(__FILE__) . '../tabs' . DIRECTORY_SEPARATOR . $sel
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 7
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

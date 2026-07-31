@@ -1,0 +1,60 @@
+{
+  "id": "675c5e36ec800b14",
+  "target": "metform",
+  "version": "4.1.8",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "utils/util.php",
+  "line": 24,
+  "code": "return update_option(  self::$key, $data_all );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option",
+  "diff": "--- a/utils/util.php\n+++ b/utils/util.php\n@@ -24 +24 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n return update_option(  self::$key, $data_all );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "80c1d411156743fdde61229f5827306ac9510c41e23fbca20bb7549cf6c4c3a6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T13:51:11.066475+00:00",
+  "updated_at": "2026-07-31T13:57:06.115347+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T13:57:06.115372+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "metform 4.1.8. Architectural note first, because it is the reason the individual methods matter: base/api.php:25-29 registers ONE REST route per subclass with 'methods' => WP_REST_Server::ALLMETHODS and 'permission_callback' => '__return_true', then action() dispatches to $this->{strtolower($method).'_'.$request['action']}() whenever method_exists() says so. Because the call is made from inside the class, private and protected methods are reachable too. Every get_*/post_* method on a subclass is therefore unauthenticated unless it checks for itself — the default is open, not closed.\nBoth subclasses were enumerated method by method. core/entries/api.php: 12 of the 16 handlers open with current_user_can('manage_options') (several also add wp_verify_nonce($nonce,'wp_rest')). The four that do not are benign in the free plugin — post_insert() is the public form submission the plugin exists for; get_paypal() and get_stripe() both fall through to \"return 'Pro needed'\" because \\MetForm_Pro\\Core\\Integrations\\Payment\\* is not shipped; get_views() is \"return $this->request->get_params()\", i.e. it echoes the caller's own input back.\ncore/forms/api.php: all handlers carry manage_options except get_builder() and post_views(). post_views() only increments a counter. get_builder() is the interesting one because its sibling get_form_content() IS capability-checked — but it resolves to Builder::get_editor() (core/forms/builder.php:9), whose entire body is a wp_safe_redirect() to the Elementor edit screen; the redirect target is an admin URL that still demands authentication, and no form data is returned. Its one real effect is that get_post($form_id) returns null for a non-existent id and ->ID then fatals on PHP 8, i.e. an unauthenticated error condition, not a disclosure."
+    }
+  ],
+  "manual_review": "metform 4.1.8. Architectural note first, because it is the reason the individual methods matter: base/api.php:25-29 registers ONE REST route per subclass with 'methods' => WP_REST_Server::ALLMETHODS and 'permission_callback' => '__return_true', then action() dispatches to $this->{strtolower($method).'_'.$request['action']}() whenever method_exists() says so. Because the call is made from inside the class, private and protected methods are reachable too. Every get_*/post_* method on a subclass is therefore unauthenticated unless it checks for itself — the default is open, not closed.\nBoth subclasses were enumerated method by method. core/entries/api.php: 12 of the 16 handlers open with current_user_can('manage_options') (several also add wp_verify_nonce($nonce,'wp_rest')). The four that do not are benign in the free plugin — post_insert() is the public form submission the plugin exists for; get_paypal() and get_stripe() both fall through to \"return 'Pro needed'\" because \\MetForm_Pro\\Core\\Integrations\\Payment\\* is not shipped; get_views() is \"return $this->request->get_params()\", i.e. it echoes the caller's own input back.\ncore/forms/api.php: all handlers carry manage_options except get_builder() and post_views(). post_views() only increments a counter. get_builder() is the interesting one because its sibling get_form_content() IS capability-checked — but it resolves to Builder::get_editor() (core/forms/builder.php:9), whose entire body is a wp_safe_redirect() to the Elementor edit screen; the redirect target is an admin URL that still demands authentication, and no form data is returned. Its one real effect is that get_post($form_id) returns null for a non-existent id and ->ID then fatals on PHP 8, i.e. an unauthenticated error condition, not a disclosure."
+}

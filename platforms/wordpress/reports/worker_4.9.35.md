@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `worker` v4.9.35
 
-- Generated: 2026-07-22 11:39:10Z
+- Generated: 2026-07-31 13:41:11Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dbc7169826190fcda3d75afbb279daa509d406263b93e120ed91b97309cd238a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +11,8 @@
 |---|---|
 | 🟠 likely_true_positive | 3 |
 | ⚫ likely_false_positive | 4 |
+
+> Knowledge base has 7 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
