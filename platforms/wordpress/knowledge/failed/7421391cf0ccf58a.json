@@ -1,0 +1,61 @@
+{
+  "id": "7421391cf0ccf58a",
+  "target": "themegrill-demo-importer",
+  "version": "2.1.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Controllers/ImportController.php",
+  "line": 110,
+  "code": "update_option( 'tdi_allow_contribution', $allow ? 'yes' : 'no' );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/src/Controllers/ImportController.php\n+++ b/src/Controllers/ImportController.php\n@@ -110 +110 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'tdi_allow_contribution', $allow ? 'yes' : 'no' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1d43ee795c88afcf3a52aa45a2df1855c2c06520e42a813a53dc1e3c3c2d95b4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:51:34.520620+00:00",
+  "updated_at": "2026-07-31T02:05:41.637659+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T02:05:41.637673+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 2): The only __return_true route is GET /data -> SiteController::get_sites, which builds THEMEGRILL_BASE_URL ('https://api.themegrill.com/demos') . '/' . $slug and fetches it. The HOST is fixed - $slug lands in the path, after a path segment, so no userinfo/host takeover is possible - making this a fixed-host fetch rather than SSRF (protocol note 4203d8d6). Sloppy (unsanitized path segment on an unauth route) but no demonstrable impact. All mutating routes, including save_tracking_consent's update_option, require current_user_can('install_themes'), and the bundled WXR importer runs behind edit_theme_options."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 2): The only __return_true route is GET /data -> SiteController::get_sites, which builds THEMEGRILL_BASE_URL ('https://api.themegrill.com/demos') . '/' . $slug and fetches it. The HOST is fixed - $slug lands in the path, after a path segment, so no userinfo/host takeover is possible - making this a fixed-host fetch rather than SSRF (protocol note 4203d8d6). Sloppy (unsanitized path segment on an unauth route) but no demonstrable impact. All mutating routes, including save_tracking_consent's update_option, require current_user_can('install_themes'), and the bundled WXR importer runs behind edit_theme_options."
+}

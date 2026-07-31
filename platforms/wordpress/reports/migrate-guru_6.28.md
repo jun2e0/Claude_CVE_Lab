@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `migrate-guru` v6.28
 
-- Generated: 2026-07-29 10:12:33Z
+- Generated: 2026-07-31 01:51:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5926e46f4e358356475b72577674f94cccebaa39be130a1a8c35330ada792fa2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| 🟡 likely_true_positive_semgrep | 1 |
+| ⚫ likely_false_positive | 2 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟠 FILE_UPLOAD — `callback/wings/fs_write.php:366` (high confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive
+### ⚫ FILE_UPLOAD — `callback/wings/fs_write.php:366` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `move_uploaded_file`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file
 
 **Suggested fix (diff):**
 
@@ -30,12 +31,12 @@
  				if (move_uploaded_file($myfile['tmp_name'], $ofile) === false) {
 ```
 
-### 🟡 SSRF — `wp_admin.php:342` (medium confidence)
+### ⚫ SSRF — `wp_admin.php:342` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -55,11 +56,11 @@ Round Summary
 
 Target:          migrate-guru
 Version:         6.28
-Finding:         file_upload via move_uploaded_file
-Status:          likely_true_positive
-Candidates:      2  FalsePositives(x-verified): 0
-Root Cause:      if (move_uploaded_file($myfile['tmp_name'], $ofile) === false) {
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 2
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

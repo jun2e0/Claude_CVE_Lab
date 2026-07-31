@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `head-footer-code` v1.5.7
 
-- Generated: 2026-07-29 05:21:28Z
+- Generated: 2026-07-31 01:50:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a7bc89a00363bf13a512c8ae8c9b8719bd6fb9c32c2dbdf2749aa719bbe173d4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

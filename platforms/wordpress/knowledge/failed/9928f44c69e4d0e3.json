@@ -1,0 +1,61 @@
+{
+  "id": "9928f44c69e4d0e3",
+  "target": "generateblocks",
+  "version": "2.4.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-rest.php",
+  "line": 181,
+  "code": "update_option( $name, $value );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/includes/class-rest.php\n+++ b/includes/class-rest.php\n@@ -181 +181 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( $name, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "30d93297c73fa0130831181d2aa210ba2385eefd61af03f4aa691d6cbdf23ccd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:54:45.763992+00:00",
+  "updated_at": "2026-07-31T02:05:41.902345+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T02:05:41.902358+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 2): GenerateBlocks REST routes are gated by GenerateBlocks_Dynamic_Tag_Security::user_can_author_dynamic_data() = current_user_can('unfiltered_html') || manage_options, with an explicit in-tree security note that it must only be granted to fully trusted roles; the get-option route additionally requires edit_posts."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 2): GenerateBlocks REST routes are gated by GenerateBlocks_Dynamic_Tag_Security::user_can_author_dynamic_data() = current_user_can('unfiltered_html') || manage_options, with an explicit in-tree security note that it must only be granted to fully trusted roles; the get-option route additionally requires edit_posts."
+}

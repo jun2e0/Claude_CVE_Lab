@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sierotki` v3.4.4
 
-- Generated: 2026-07-23 04:36:11Z
+- Generated: 2026-07-31 01:56:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3b02fe4c6e97543cfd67430876877adcd6f534db55b218e0fa62ef3ba93788ac`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | 🟠 likely_true_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

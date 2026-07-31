@@ -5,8 +5,8 @@
   "vuln_class": "deserialize",
   "finding": "DESERIALIZE via maybe_unserialize",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "high",
   "file": "includes/class-plugin-updater.php",
   "line": 463,
@@ -15,10 +15,11 @@
   "sink": "maybe_unserialize",
   "guards": [],
   "engines": [
-    "custom-df"
+    "custom-df",
+    "semgrep"
   ],
-  "agreement": false,
-  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [multi-hop]: taint reaches maybe_unserialize",
+  "agreement": true,
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom-df, semgrep) agree tainted input reaches maybe_unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches maybe_unserialize",
   "diff": "--- a/includes/class-plugin-updater.php\n+++ b/includes/class-plugin-updater.php\n@@ -463 +463 @@\n+// FIX: json_decode($version_info) OR unserialize($version_info, ['allowed_classes' => false])\n $version_info->sections = maybe_unserialize( $version_info->sections );\n",
   "verification": [
     {
@@ -29,7 +30,7 @@
     },
     {
       "method": "engine2_semgrep_taint",
-      "result": "miss"
+      "result": "hit"
     },
     {
       "method": "engine1b_dataflow_taint",
@@ -46,14 +47,19 @@
   "plugin_sha256": "aa3840cf930beb7a52d42f19640bebc789c361e37b059ec2ba3f6ad8d63f94ea",
   "os": "Windows 11",
   "first_seen": "2026-07-23T01:41:16.599977+00:00",
-  "updated_at": "2026-07-23T01:52:16.645600+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-31T01:53:35.743857+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-23T01:52:16.645630+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "maybe_unserialize FP: input is $version_info->sections from the EDD-SL update-server JSON response over HTTPS(sslverify). Classic EDD updater pattern -> object injection only via TLS MITM/vendor-server compromise + POP gadget. Vendor SDK code, very low practical risk."
+    },
+    {
+      "at": "2026-07-31T01:53:35.743863+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "maybe_unserialize FP: input is $version_info->sections from the EDD-SL update-server JSON response over HTTPS(sslverify). Classic EDD updater pattern -> object injection only via TLS MITM/vendor-server compromise + POP gadget. Vendor SDK code, very low practical risk."

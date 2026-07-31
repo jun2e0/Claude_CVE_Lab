@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `change-admin-email-setting-without-outbound-email` v5.0
 
-- Generated: 2026-07-29 05:45:16Z
+- Generated: 2026-07-31 01:56:06Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3a5d26ca958a3508bb25ff8c559e4d834837c7e1dc1a047746dc09d0dad874ab`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

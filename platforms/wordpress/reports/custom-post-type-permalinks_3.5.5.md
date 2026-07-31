@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-post-type-permalinks` v3.5.5
 
-- Generated: 2026-07-30 04:30:56Z
+- Generated: 2026-07-31 01:58:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d0e44d8d68377a29de6ef45ecd9fdc8a41c7728d9ed823b6b5c8cb254b90dffe`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

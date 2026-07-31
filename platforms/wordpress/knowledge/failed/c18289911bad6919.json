@@ -1,0 +1,60 @@
+{
+  "id": "c18289911bad6919",
+  "target": "generateblocks",
+  "version": "2.4.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-plugin-update.php",
+  "line": 70,
+  "code": "update_option( 'generateblocks', $settings );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/includes/class-plugin-update.php\n+++ b/includes/class-plugin-update.php\n@@ -70 +70 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'generateblocks', $settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "30d93297c73fa0130831181d2aa210ba2385eefd61af03f4aa691d6cbdf23ccd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:54:45.814666+00:00",
+  "updated_at": "2026-07-31T02:05:41.929529+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T02:05:41.929544+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 2): Update routine runs in the admin upgrade path, not from a request entry point."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 2): Update routine runs in the admin upgrade path, not from a request entry point."
+}

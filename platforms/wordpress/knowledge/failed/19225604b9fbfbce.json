@@ -1,0 +1,65 @@
+{
+  "id": "19225604b9fbfbce",
+  "target": "polldaddy",
+  "version": "3.1.8",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "polldaddy.php",
+  "line": 4249,
+  "code": "update_option( 'pd-rating-exclude-post-ids', $exclude_post_ids );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/polldaddy.php\n+++ b/polldaddy.php\n@@ -4249 +4249 @@\n+\t\t\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\t\t\tupdate_option( 'pd-rating-exclude-post-ids', $exclude_post_ids );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9981c2bfdbfe34ac64cf6ddacf0488f97000d82c5cd3722d22d10407c360f701",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:57:46.538879+00:00",
+  "updated_at": "2026-07-31T02:05:42.201944+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T02:05:42.201959+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 2): Settings writes happen on the plugin's admin screens; the AJAX entry points are wp_ajax_ only (no nopriv) and each calls check_admin_referer."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 2): Settings writes happen on the plugin's admin screens; the AJAX entry points are wp_ajax_ only (no nopriv) and each calls check_admin_referer."
+}

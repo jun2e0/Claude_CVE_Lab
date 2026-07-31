@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-whatsapp-chat` v8.6.1
 
-- Generated: 2026-07-30 04:32:11Z
+- Generated: 2026-07-31 01:56:22Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3bdaaf33d8965a61c87a7d38e270adfee18dcc8cc66e3fe5791430b36ec34dc1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

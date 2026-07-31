@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `mousewheel-smooth-scroll` v6.7.4
 
-- Generated: 2026-07-27 04:32:05Z
+- Generated: 2026-07-31 02:00:11Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `124bd618ad14f0bcdecb505d94bd75da7208b4efb36ca388bb1c40d4ec07f380`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🔵 inconclusive_authgated | 1 |
-| ⚪ needs_review | 1 |
+| ⚫ likely_false_positive | 2 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🔵 XSS — `mousewheel-smooth-scroll.php:200` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** inconclusive_authgated
+### ⚫ XSS — `mousewheel-smooth-scroll.php:200` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -30,11 +31,11 @@
  			<?php if( isset( $_POST['wpmss_nonce'] ) ) echo '<div id="message" class="below-h2 updated"><p>' . __('Settings saved.') . '</p></div>' ?>
 ```
 
-### ⚪ XSS — `mousewheel-smooth-scroll.php:128` (medium confidence)
+### ⚫ XSS — `mousewheel-smooth-scroll.php:128` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -54,11 +55,11 @@ Round Summary
 
 Target:          mousewheel-smooth-scroll
 Version:         6.7.4
-Finding:         xss via echo
-Status:          inconclusive_authgated
-Candidates:      2  FalsePositives(x-verified): 0
-Root Cause:      <?php if( isset( $_POST['wpmss_nonce'] ) ) echo '<div id="message" class="below-
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 2
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

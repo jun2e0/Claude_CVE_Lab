@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `latepoint` v5.6.9
 
-- Generated: 2026-07-30 08:30:59Z
+- Generated: 2026-07-31 01:54:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `08324b964cff9d2b82bcb6aba894cf8aac1f1fc6c18612aa21e8ea1b30c73f7d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,7 +11,7 @@
 |---|---|
 | ⚫ likely_false_positive | 6 |
 
-> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 7 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
