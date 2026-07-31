@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `shortpixel-image-optimiser` v6.5.5
 
-- Generated: 2026-07-30 04:37:27Z
+- Generated: 2026-07-31 11:50:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `18456d2524a9000a8c43b6e4807279b7101e7e4e118e369e32aa1e58117aff21`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

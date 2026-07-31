@@ -1,0 +1,60 @@
+{
+  "id": "4fdd9c983cf216f6",
+  "target": "ninja-forms",
+  "version": "3.14.11",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/Integrations/EDD/EDD_SL_Plugin_Updater.php",
+  "line": 510,
+  "code": "echo '<div style=\"background:#fff;padding:10px;\">' . $version_info->sections['changelog'] . '</div>';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/Integrations/EDD/EDD_SL_Plugin_Updater.php\n+++ b/includes/Integrations/EDD/EDD_SL_Plugin_Updater.php\n@@ -510 +510 @@\n+// FIX: esc_html( $version_info )   /* or esc_attr / wp_kses_post depending on context */\n echo '<div style=\"background:#fff;padding:10px;\">' . $version_info->sections['changelog'] . '</div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "82dfb05166efeeeed9301c1e62f7838232f751d3cdc1acfb02daed028de33c73",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:42:52.329013+00:00",
+  "updated_at": "2026-07-31T12:04:53.647749+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:53.647761+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ninja-forms 3.14.11. wp_ajax_nopriv_nf_ajax_get_new_nonce -> get_new_nonce() (includes/AJAX/Controllers/Form.php:184) mints ninja_forms_display_nonce_<ts> for anonymous callers, which reads like the inverse of the mint-site rule. It is by design: forms are submitted by logged-out visitors, so the token is a CSRF token for a public action, and its only consumers are the public submit path (Submission.php:74-96, which re-mints on expiry) and the JS error logger. Nothing privileged is behind it.\nwp_ajax_nf_hide_columns -> hide_columns() (includes/Admin/CPT/Submission.php:707) has no nonce and no capability check, but the write is update_user_option(wp_get_current_user()->ID, 'manageedit-nf_subcolumnshidden-form-'.absint($form_id), ...) - the target user is always the CALLER, the meta key is fully constrained by absint(), and the value is a filtered int/string list. A Subscriber can only rewrite their own column preference. CSRF-able, self-targeted, no cross-user reach."
+    }
+  ],
+  "manual_review": "ninja-forms 3.14.11. wp_ajax_nopriv_nf_ajax_get_new_nonce -> get_new_nonce() (includes/AJAX/Controllers/Form.php:184) mints ninja_forms_display_nonce_<ts> for anonymous callers, which reads like the inverse of the mint-site rule. It is by design: forms are submitted by logged-out visitors, so the token is a CSRF token for a public action, and its only consumers are the public submit path (Submission.php:74-96, which re-mints on expiry) and the JS error logger. Nothing privileged is behind it.\nwp_ajax_nf_hide_columns -> hide_columns() (includes/Admin/CPT/Submission.php:707) has no nonce and no capability check, but the write is update_user_option(wp_get_current_user()->ID, 'manageedit-nf_subcolumnshidden-form-'.absint($form_id), ...) - the target user is always the CALLER, the meta key is fully constrained by absint(), and the value is a filtered int/string list. A Subscriber can only rewrite their own column preference. CSRF-able, self-targeted, no cross-user reach."
+}

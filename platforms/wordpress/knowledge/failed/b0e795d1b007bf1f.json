@@ -1,0 +1,50 @@
+{
+  "id": "b0e795d1b007bf1f",
+  "target": "complianz-gdpr",
+  "version": "7.5.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cmplz_dismiss_review_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class-review.php",
+  "line": 33,
+  "code": "wp_ajax_cmplz_dismiss_review_notice -> dismiss_review_notice_callback()",
+  "source": "",
+  "sink": "authed-ajax:cmplz_dismiss_review_notice",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_review_notice_callback() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_review_notice_callback() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "829c96bca7245fda11f8af7dd5e4e7ea4c17bb14fdf5a94dfaaec3825910e0cc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:34:00.844687+00:00",
+  "updated_at": "2026-07-31T12:04:50.013892+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:50.013903+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "complianz-gdpr 7.5.1. Nine REST routes with permission_callback '__return_true'; all nine are public by design and individually gated:\n- consent-area/(?P<post_id>): returns '' unless the post has the complianz/consent-area block, and non-published posts require current_user_can('read_post') (rest-api.php:85).\n- datarequests/: a GDPR data-request form submit, which HAS to accept anonymous input. Honeypot + is_email() + length caps + sanitize_*; the email goes through $wpdb->prepare(). Noted but not attacker-controlled: $fieldname is interpolated into that SQL raw - its values come from apply_filters('cmplz_datarequest_options', array()) keys, i.e. plugin-defined, so it is a smell rather than an injection.\n- wsc-scan / wsc-checks webhooks: the strongest of the set. Require cmplz_wsc_status='enabled', an active scan_id + createdAt, header validation, HMAC-SHA256 over X-Radar-Timestamp + '.' + raw body with a per-scan secret, a 5-minute replay window, and the body's data.id must equal the stored scan id. The vendor documents the one gap themselves (HMAC skipped when no secret is stored yet, backward compat) and bounds it correctly: it still needs the active scan UUID.\n- banner/, cookie_data/, documents/, manage_consent_html/, track/: public banner assets and consent statistics; track/ sanitize_title()s every category and stores consent, which is the endpoint's purpose."
+    }
+  ],
+  "manual_review": "complianz-gdpr 7.5.1. Nine REST routes with permission_callback '__return_true'; all nine are public by design and individually gated:\n- consent-area/(?P<post_id>): returns '' unless the post has the complianz/consent-area block, and non-published posts require current_user_can('read_post') (rest-api.php:85).\n- datarequests/: a GDPR data-request form submit, which HAS to accept anonymous input. Honeypot + is_email() + length caps + sanitize_*; the email goes through $wpdb->prepare(). Noted but not attacker-controlled: $fieldname is interpolated into that SQL raw - its values come from apply_filters('cmplz_datarequest_options', array()) keys, i.e. plugin-defined, so it is a smell rather than an injection.\n- wsc-scan / wsc-checks webhooks: the strongest of the set. Require cmplz_wsc_status='enabled', an active scan_id + createdAt, header validation, HMAC-SHA256 over X-Radar-Timestamp + '.' + raw body with a per-scan secret, a 5-minute replay window, and the body's data.id must equal the stored scan id. The vendor documents the one gap themselves (HMAC skipped when no secret is stored yet, backward compat) and bounds it correctly: it still needs the active scan UUID.\n- banner/, cookie_data/, documents/, manage_consent_html/, track/: public banner assets and consent statistics; track/ sanitize_title()s every category and stores consent, which is the endpoint's purpose."
+}

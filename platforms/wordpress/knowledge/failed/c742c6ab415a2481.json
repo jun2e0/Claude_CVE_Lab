@@ -1,0 +1,60 @@
+{
+  "id": "c742c6ab415a2481",
+  "target": "wpvivid-backuprestore",
+  "version": "0.9.132",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/class-wpvivid-migrate.php",
+  "line": 588,
+  "code": "$response=wp_remote_post($url,$args);",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/class-wpvivid-migrate.php\n+++ b/includes/class-wpvivid-migrate.php\n@@ -588 +588 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response=wp_remote_post($url,$args);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5a5715a82f396a3b6616688f5d432a320453863ed99de3ec5372046e7bf4276e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:35:39.842016+00:00",
+  "updated_at": "2026-07-31T12:04:50.089199+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:50.089238+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wpvivid-backuprestore 0.9.132. 164 entry points, all guarded - guard_sweep reports 0 NO-GUARD hypotheses. The six wp_ajax_nopriv_ registrations look alarming for a backup plugin and are the interesting case: wpvivid_restore, wpvivid_get_restore_progress, wpvivid_do_restore_2, wpvivid_get_restore_progress_2, wpvivid_finish_restore_2, wpvivid_restore_failed_2. They exist because a restore can log the operator out mid-run (the source comment says so). Read every one: each opens with check_ajax_referer('wpvivid_ajax','nonce') followed by current_user_can('manage_options') and die() (class-wpvivid-restore2.php:604/906/1265/1501, class-wpvivid.php:4095/4307). The nopriv registration therefore adds no reachability.\nThe fopen/wp_delete_file/header/wp_set_auth_cookie candidates sit behind those same manage_options handlers. The one eval() in the tree (includes/zip/class-wpvivid-pclzip.php:4090) is inside a comment."
+    }
+  ],
+  "manual_review": "wpvivid-backuprestore 0.9.132. 164 entry points, all guarded - guard_sweep reports 0 NO-GUARD hypotheses. The six wp_ajax_nopriv_ registrations look alarming for a backup plugin and are the interesting case: wpvivid_restore, wpvivid_get_restore_progress, wpvivid_do_restore_2, wpvivid_get_restore_progress_2, wpvivid_finish_restore_2, wpvivid_restore_failed_2. They exist because a restore can log the operator out mid-run (the source comment says so). Read every one: each opens with check_ajax_referer('wpvivid_ajax','nonce') followed by current_user_can('manage_options') and die() (class-wpvivid-restore2.php:604/906/1265/1501, class-wpvivid.php:4095/4307). The nopriv registration therefore adds no reachability.\nThe fopen/wp_delete_file/header/wp_set_auth_cookie candidates sit behind those same manage_options handlers. The one eval() in the tree (includes/zip/class-wpvivid-pclzip.php:4090) is inside a comment."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "ed913864f535edcb",
+  "target": "forminator",
+  "version": "1.55.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:forminator_dismiss_welcome",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/classes/class-admin-ajax.php",
+  "line": 28,
+  "code": "forminator_dismiss_welcome -> dismiss_welcome()",
+  "source": "",
+  "sink": "unauth-ajax:forminator_dismiss_welcome",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler dismiss_welcome() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler dismiss_welcome() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4104e2a611a427a2a2c4fa9fab4ad6af71742b27adb1a22d857f40401cf1a0c2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T00:38:20.724666+00:00",
+  "updated_at": "2026-07-31T12:04:49.703652+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:49.703663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Helper-indirection blind spot. All 16 engine4 'Guards: none' hits route through forminator_validate_ajax() (library/helpers/helper-core.php:146), which is check_ajax_referer($action) AND forminator_is_user_allowed($page_slug). With the empty $page_slug these handlers pass, forminator_get_permission() returns forminator_get_admin_cap() = 'manage_options' (helper-core.php:14), so every one of them is nonce + manage_options. Checked the two that would matter most individually rather than trusting the pattern: save_permissions (class-admin-ajax.php:2896) - the capability-granting writer - opens with forminator_validate_ajax('forminator_permission_nonce'), and dismiss_welcome (:792) does too despite ALSO carrying a wp_ajax_nopriv_ registration (:28) - an anonymous caller has no caps, so the nopriv twin is a wart, not a hole.\nThe unauthenticated upload (wp_ajax_nopriv_forminator_multiple_file_upload, front-action.php:2313) is public BY DESIGN and its nonce is NOT an access control - wp_ajax_nopriv_forminator_get_nonce (abstract-class-front-action.php:1217) hands forminator_submit_form{form_id} to any anonymous caller. So the file-type policy is the only real control, and it holds: forminator_allowed_mime_types(..., false) (helper-fields.php:3520) applies a DENY list containing php/php3/php4/php5/phtml/htm/html/svg/js/exe/sh/asp/jsp, wp_check_filetype() runs on the generated name, check_mime_type() verifies actual content, is_uploaded_file() is required, and the target name is wp_unique_filename() + basename() inside wp_upload_dir() - no traversal, no extension control. Same policy on the second upload path (abstract-class-front-action.php:918).\nThe eval/proc_open hits are vendor libraries under addons/pro/googlesheet/lib/external/ (phpseclib Blowfish/SymmetricKey codegen, monolog ProcessHandler) - not request-reachable."
+    }
+  ],
+  "manual_review": "Helper-indirection blind spot. All 16 engine4 'Guards: none' hits route through forminator_validate_ajax() (library/helpers/helper-core.php:146), which is check_ajax_referer($action) AND forminator_is_user_allowed($page_slug). With the empty $page_slug these handlers pass, forminator_get_permission() returns forminator_get_admin_cap() = 'manage_options' (helper-core.php:14), so every one of them is nonce + manage_options. Checked the two that would matter most individually rather than trusting the pattern: save_permissions (class-admin-ajax.php:2896) - the capability-granting writer - opens with forminator_validate_ajax('forminator_permission_nonce'), and dismiss_welcome (:792) does too despite ALSO carrying a wp_ajax_nopriv_ registration (:28) - an anonymous caller has no caps, so the nopriv twin is a wart, not a hole.\nThe unauthenticated upload (wp_ajax_nopriv_forminator_multiple_file_upload, front-action.php:2313) is public BY DESIGN and its nonce is NOT an access control - wp_ajax_nopriv_forminator_get_nonce (abstract-class-front-action.php:1217) hands forminator_submit_form{form_id} to any anonymous caller. So the file-type policy is the only real control, and it holds: forminator_allowed_mime_types(..., false) (helper-fields.php:3520) applies a DENY list containing php/php3/php4/php5/phtml/htm/html/svg/js/exe/sh/asp/jsp, wp_check_filetype() runs on the generated name, check_mime_type() verifies actual content, is_uploaded_file() is required, and the target name is wp_unique_filename() + basename() inside wp_upload_dir() - no traversal, no extension control. Same policy on the second upload path (abstract-class-front-action.php:918).\nThe eval/proc_open hits are vendor libraries under addons/pro/googlesheet/lib/external/ (phpseclib Blowfish/SymmetricKey codegen, monolog ProcessHandler) - not request-reachable."
+}

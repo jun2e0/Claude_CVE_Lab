@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `addon-elements-for-elementor-page-builder` v1.14.5
 
-- Generated: 2026-07-28 04:22:01Z
+- Generated: 2026-07-31 11:49:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a0d51b969789fd98f8ffbc28efcd43145dd03217290da7d0d1d38f4df51a4d22`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

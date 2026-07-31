@@ -1,0 +1,101 @@
+{
+  "id": "67e5e41615e7488d",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/class.initiate-core.php",
+  "line": 205,
+  "code": "update_option( $plugin . '_latest_version', serialize( $response ) );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/core/class.initiate-core.php\n+++ b/core/class.initiate-core.php\n@@ -205 +205 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_option( $plugin . '_latest_version', serialize( $response ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "SAME DEFECT as c29ad63eddcc564d, recorded at the sink line rather than the registration line. core/class.initiate-core.php:205 is the update_option( $_POST['productslug'] . '_latest_version', serialize($response) ) that the unguarded handler at :180 — registered at :26 — reaches. Confirmed dynamically against the CURRENT release 4.9.7 (WP 7.0.1 / PHP 8.3.32, vendor hosts pinned to 127.0.0.1): Subscriber 'rtsub_wpgmp' POSTing action=check_products_updates with no nonce returned HTTP 200 and created wp_options rows rtpwned_latest_version and siteurl_latest_version (both deleted beforehand), while logged-out returned HTTP 400 and 'siteurl' itself stayed untouched.\n4.9.7 is the vendor's SECURITY release — it added check_ajax_referer + current_user_can('manage_options') to the sibling wpgmp_ajax_call and a nonce + edit_posts check to fc_load_template, and left this handler alone. Affected range is <= 4.9.7, not <= 4.9.6.\nChaining: negative and measured. '_latest_version' grep across the 4.9.7 tree returns only this write — the plugin never reads the option back, so there is no second-order chain; the fixed suffix keeps core switches out of reach (productslug=siteurl created siteurl_latest_version and left siteurl alone); the option value comes from the vendor response, not the attacker; and the outbound URL is a hardcoded literal, so there is no SSRF.",
+      "impact": "Authenticated (Subscriber) missing authorization: arbitrary-prefix WordPress option creation with a non-attacker-controlled value, a forced outbound vendor request, and a forced PHP fatal when the vendor host is unreachable. No privilege escalation.",
+      "root_cause": "core/class.initiate-core.php:26 registers wp_ajax_check_products_updates unconditionally; the handler at :180 has no nonce and no capability check before the update_option() at :205.",
+      "escalation_attempted": "Covered on the paired record c29ad63eddcc564d — escalation pass run, result NEGATIVE, bounds measured rather than asserted (no read site for the written option, fixed '_latest_version' suffix blocks core options, value not attacker-controlled, outbound URL hardcoded).",
+      "cve_due_diligence": "Covered on the paired record c29ad63eddcc564d — verdict probably_new (search depth). No advisory names an unauthorised option write via wp_ajax_check_products_updates; CVE-2026-8732 is the Pro temp-access handler, CVE-2026-9594 / CVE-2026-2580 / CVE-2026-3222 are other code fixed by 4.9.6.",
+      "cvss": "Claimed floor 4.3 CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N; 5.4 (A:L) defensible once the forced-fatal branch counts.",
+      "preconditions": "Plugin active and the attacker holds any account (Subscriber suffices).",
+      "method": "engine3-dynamic + escalation/chain pass + CVE due diligence (paired record)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "evidence": "SAME DEFECT as c29ad63eddcc564d, recorded at the sink line rather than the registration line. core/class.initiate-core.php:205 is the update_option( $_POST['productslug'] . '_latest_version', serialize($response) ) that the unguarded handler at :180 — registered at :26 — reaches. Confirmed dynamically against the CURRENT release 4.9.7 (WP 7.0.1 / PHP 8.3.32, vendor hosts pinned to 127.0.0.1): Subscriber 'rtsub_wpgmp' POSTing action=check_products_updates with no nonce returned HTTP 200 and created wp_options rows rtpwned_latest_version and siteurl_latest_version (both deleted beforehand), while logged-out returned HTTP 400 and 'siteurl' itself stayed untouched.\n4.9.7 is the vendor's SECURITY release — it added check_ajax_referer + current_user_can('manage_options') to the sibling wpgmp_ajax_call and a nonce + edit_posts check to fc_load_template, and left this handler alone. Affected range is <= 4.9.7, not <= 4.9.6.\nChaining: negative and measured. '_latest_version' grep across the 4.9.7 tree returns only this write — the plugin never reads the option back, so there is no second-order chain; the fixed suffix keeps core switches out of reach (productslug=siteurl created siteurl_latest_version and left siteurl alone); the option value comes from the vendor response, not the attacker; and the outbound URL is a hardcoded literal, so there is no SSRF.",
+    "impact": "Authenticated (Subscriber) missing authorization: arbitrary-prefix WordPress option creation with a non-attacker-controlled value, a forced outbound vendor request, and a forced PHP fatal when the vendor host is unreachable. No privilege escalation.",
+    "root_cause": "core/class.initiate-core.php:26 registers wp_ajax_check_products_updates unconditionally; the handler at :180 has no nonce and no capability check before the update_option() at :205.",
+    "escalation_attempted": "Covered on the paired record c29ad63eddcc564d — escalation pass run, result NEGATIVE, bounds measured rather than asserted (no read site for the written option, fixed '_latest_version' suffix blocks core options, value not attacker-controlled, outbound URL hardcoded).",
+    "cve_due_diligence": "Covered on the paired record c29ad63eddcc564d — verdict probably_new (search depth). No advisory names an unauthorised option write via wp_ajax_check_products_updates; CVE-2026-8732 is the Pro temp-access handler, CVE-2026-9594 / CVE-2026-2580 / CVE-2026-3222 are other code fixed by 4.9.6.",
+    "cvss": "Claimed floor 4.3 CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N; 5.4 (A:L) defensible once the forced-fatal branch counts.",
+    "preconditions": "Plugin active and the attacker holds any account (Subscriber suffices).",
+    "method": "engine3-dynamic + escalation/chain pass + CVE due diligence (paired record)"
+  },
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "80f9090cec952d95bb6249fc0db90ca4d9fdecfd2ef97cb4613d1669e8a7864b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:36:22.744760+00:00",
+  "updated_at": "2026-07-31T12:05:54.753801+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T12:05:54.356438+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "SAME DEFECT as c29ad63eddcc564d, recorded at the sink line rather than the registration line. core/class.initiate-core.php:205 is the update_option( $_POST['productslug'] . '_latest_version', serialize($response) ) that the unguarded handler at :180 — registered at :26 — reaches. Confirmed dynamically against the CURRENT release 4.9.7 (WP 7.0.1 / PHP 8.3.32, vendor hosts pinned to 127.0.0.1): Subscriber 'rtsub_wpgmp' POSTing action=check_products_updates with no nonce returned HTTP 200 and created wp_options rows rtpwned_latest_version and siteurl_latest_version (both deleted beforehand), while logged-out returned HTTP 400 and 'siteurl' itself stayed untouched.\n4.9.7 is the vendor's SECURITY release — it added check_ajax_referer + current_user_can('manage_options') to the sibling wpgmp_ajax_call and a nonce + edit_posts check to fc_load_template, and left this handler alone. Affected range is <= 4.9.7, not <= 4.9.6.\nChaining: negative and measured. '_latest_version' grep across the 4.9.7 tree returns only this write — the plugin never reads the option back, so there is no second-order chain; the fixed suffix keeps core switches out of reach (productslug=siteurl created siteurl_latest_version and left siteurl alone); the option value comes from the vendor response, not the attacker; and the outbound URL is a hardcoded literal, so there is no SSRF."
+    },
+    {
+      "at": "2026-07-31T12:05:54.753805+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'wp-google-map-plugin' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-31T12:05:54.753784+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'wp-google-map-plugin' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

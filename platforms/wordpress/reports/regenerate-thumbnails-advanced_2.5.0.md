@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `regenerate-thumbnails-advanced` v2.5.0
 
-- Generated: 2026-07-24 12:17:50Z
+- Generated: 2026-07-31 11:51:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `54115ecfbd5af005c3b6c7c07075c08002b6282fa8af44b131f6579ce848f245`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

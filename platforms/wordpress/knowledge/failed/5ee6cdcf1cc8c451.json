@@ -1,0 +1,52 @@
+{
+  "id": "5ee6cdcf1cc8c451",
+  "target": "better-wp-security",
+  "version": "10.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:itsec-set-user-setting",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/admin-pages/init.php",
+  "line": 17,
+  "code": "wp_ajax_itsec-set-user-setting -> handle_user_setting()",
+  "source": "",
+  "sink": "authed-ajax:itsec-set-user-setting",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax handle_user_setting() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax handle_user_setting() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "df019f8861f77bdc7b08939b9b4b6afb2b000d1a577ccacd8660c5fc2144f493",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:38:23.133593+00:00",
+  "updated_at": "2026-07-31T12:04:52.993006+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:52.993019+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "better-wp-security (iThemes/Solid Security) 10.0.3. Both open entry points are secret-gated, not capability-gated, and that is correct for what they are:\n- REST ithemes-security/v1 site-scanner/verify-scan (core/modules/site-scanner/REST/REST.php:38) resolves ITSEC_Site_Scanner_API::get_public_key($request['secret']) and returns WP_Error on a bad secret; the secret is a stored per-scan key pair, and it is cleared on use.\n- admin_post_nopriv_itsec-check-loopback (core/modules/global/active.php:123) recomputes hash_hmac('sha1', \"itsec-check-loopback|{$exp}\", wp_salt()) and compares with hash_equals(), then rejects expired timestamps. Unforgeable without wp_salt().\nThe remaining xss/high_risk candidates are settings screens behind the plugin's own capability layer."
+    }
+  ],
+  "manual_review": "better-wp-security (iThemes/Solid Security) 10.0.3. Both open entry points are secret-gated, not capability-gated, and that is correct for what they are:\n- REST ithemes-security/v1 site-scanner/verify-scan (core/modules/site-scanner/REST/REST.php:38) resolves ITSEC_Site_Scanner_API::get_public_key($request['secret']) and returns WP_Error on a bad secret; the secret is a stored per-scan key pair, and it is cleared on use.\n- admin_post_nopriv_itsec-check-loopback (core/modules/global/active.php:123) recomputes hash_hmac('sha1', \"itsec-check-loopback|{$exp}\", wp_salt()) and compares with hash_equals(), then rejects expired timestamps. Unforgeable without wp_salt().\nThe remaining xss/high_risk candidates are settings screens behind the plugin's own capability layer."
+}

@@ -1,0 +1,114 @@
+{
+  "id": "8ea774b89591e0a7",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/class.initiate-core.php",
+  "line": 205,
+  "code": "update_option( $plugin . '_latest_version', serialize( $response ) );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/core/class.initiate-core.php\n+++ b/core/class.initiate-core.php\n@@ -205 +205 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_option( $plugin . '_latest_version', serialize( $response ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    },
+    {
+      "status": "confirmed",
+      "escalation_attempted": true,
+      "method": "engine3 dynamic PoC + chaining, vendor host intercepted",
+      "detail": "add_action('wp_ajax_check_products_updates') registers the handler with NO nonce and NO capability check. Subscriber rt_sub_wpgmp POSTed action=check_products_updates with productslug=rtpwned / ../../evil / siteurl and each created the option '<slug>_latest_version' holding the serialized upstream payload. Logged out -> 400, so the defect is authenticated (Subscriber) only.\nCHAINING: the option NAME is attacker-controlled but the fixed '_latest_version' suffix means core switches such as users_can_register / default_role cannot be hit, so this does NOT chain into privilege escalation - checked, not assumed. What remains is unauthorised option creation plus a forced outbound request, and a second bug in the same handler: $response['body'] is dereferenced BEFORE is_wp_error($response), so when the vendor is unreachable a Subscriber can force a PHP fatal (measured: HTTP 500).\nSCOPE NOTE: this path calls the vendor over wp_remote_post. One probe left the lab before the host was blocked; afterwards www.flippercode.com/weplugins.com were pinned to 127.0.0.1 and a pre_http_request mu-plugin returned a canned response, so the three measured writes contacted nothing."
+    },
+    {
+      "verdict": "confirmed",
+      "escalation_attempted": true,
+      "method": "engine3 dynamic PoC + chain, vendor host intercepted",
+      "evidence": "add_action('wp_ajax_check_products_updates') registers the handler with NO nonce and NO capability check. Subscriber rt_sub_wpgmp POSTed action=check_products_updates with productslug=rtpwned / ../../evil / siteurl and each created the option '<slug>_latest_version' holding the serialized upstream payload (HTTP 200). Logged out -> 400, so the defect is authenticated (Subscriber) only.\nCHAINING: the option NAME is attacker-controlled but the fixed '_latest_version' suffix means core switches such as users_can_register / default_role cannot be reached, so this does NOT chain into privilege escalation - checked, not assumed. What remains is unauthorised option creation plus a forced outbound request, and a second bug in the same handler: $response['body'] is dereferenced BEFORE is_wp_error($response), so when the vendor is unreachable a Subscriber can force a PHP fatal (measured: HTTP 500).\nSCOPE NOTE: this path calls the vendor via wp_remote_post. One probe left the lab before the host was blocked; afterwards www.flippercode.com and weplugins.com were pinned to 127.0.0.1 and a pre_http_request mu-plugin returned a canned response, so the three measured writes contacted nothing."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": true,
+    "method": "engine3 dynamic PoC + chain, vendor host intercepted",
+    "evidence": "add_action('wp_ajax_check_products_updates') registers the handler with NO nonce and NO capability check. Subscriber rt_sub_wpgmp POSTed action=check_products_updates with productslug=rtpwned / ../../evil / siteurl and each created the option '<slug>_latest_version' holding the serialized upstream payload (HTTP 200). Logged out -> 400, so the defect is authenticated (Subscriber) only.\nCHAINING: the option NAME is attacker-controlled but the fixed '_latest_version' suffix means core switches such as users_can_register / default_role cannot be reached, so this does NOT chain into privilege escalation - checked, not assumed. What remains is unauthorised option creation plus a forced outbound request, and a second bug in the same handler: $response['body'] is dereferenced BEFORE is_wp_error($response), so when the vendor is unreachable a Subscriber can force a PHP fatal (measured: HTTP 500).\nSCOPE NOTE: this path calls the vendor via wp_remote_post. One probe left the lab before the host was blocked; afterwards www.flippercode.com and weplugins.com were pinned to 127.0.0.1 and a pre_http_request mu-plugin returned a canned response, so the three measured writes contacted nothing."
+  },
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "246e51acafa83767eae89586ab2164579f294a86c0e554b9041d503d9965cbcd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-30T08:21:06.108528+00:00",
+  "updated_at": "2026-07-31T12:04:50.961398+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-07-30T08:37:33.854727+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": ""
+    },
+    {
+      "at": "2026-07-30T08:38:24.171677+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "add_action('wp_ajax_check_products_updates') registers the handler with NO nonce and NO capability check. Subscriber rt_sub_wpgmp POSTed action=check_products_updates with productslug=rtpwned / ../../evil / siteurl and each created the option '<slug>_latest_version' holding the serialized upstream payload (HTTP 200). Logged out -> 400, so the defect is authenticated (Subscriber) only.\nCHAINING: the option NAME is attacker-controlled but the fixed '_latest_version' suffix means core switches such as users_can_register / default_role cannot be reached, so this does NOT chain into privilege escalation - checked, not assumed. What remains is unauthorised option creation plus a forced outbound request, and a second bug in the same handler: $response['body'] is dereferenced BEFORE is_wp_error($response), so when the vendor is unreachable a Subscriber can force a PHP fatal (measured: HTTP 500).\nSCOPE NOTE: this path calls the vendor via wp_remote_post. One probe left the lab before the host was blocked; afterwards www.flippercode.com and weplugins.com were pinned to 127.0.0.1 and a pre_http_request mu-plugin returned a canned response, so the three measured writes contacted nothing."
+    },
+    {
+      "at": "2026-07-30T08:39:22.676121+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 6 CVE(s) for 'wp-google-map-plugin' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-07-30T08:41:02.014860+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD search returned no collision for check_products_updates. Reviewed the public advisory record for this slug: CVE-2026-9594 (stored XSS <=4.9.4, location_messages), CVE-2026-2580 and CVE-2026-3222 (SQLi <=4.9.1, orderby / location_id) - all fixed in 4.9.6 and all in different code. CVE-2026-8732 is the Pro plugin's temp-access handler, unrelated to this one. No advisory names an unauthorised option write via wp_ajax_check_products_updates, and the handler still carries no nonce and no capability check in 4.9.6. Searched, not proven new - a human confirms with the vendor before submission."
+    },
+    {
+      "at": "2026-07-31T12:04:50.961410+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-google-map-plugin 4.9.7. The ONE real defect this round is recorded separately as Confirmed (check_products_updates, core/class.initiate-core.php:26/180/205) - these are the rest.\nThe module models (modules/location/model.location.php, modules/map/*, modules/settings/*) are reached through the wpgmp_ajax_call dispatcher, which 4.9.7 FIXED: it now opens with check_ajax_referer('fc-call-nonce') + current_user_can('manage_options') + an allow-list of 5 operations (wp-google-map-plugin.php:605-640). That is the patch for our own 4.9.6 LFI report, verified in the shipped package, so the deserialize/options_write/path_traversal/file_delete candidates behind it are now administrator-only.\nfc_load_template (class.initiate-core.php:32) also gained check_ajax_referer('fc-call-nonce') + current_user_can('edit_posts') in this release, plus a 3-value allow-list on template_type and sanitize_file_name() on the name.\nfc_communication (:115) is nonce-gated on 'fc_communication' - and that nonce is minted NOWHERE in the free plugin (grep across the tree returns only the registration), so the handler is unreachable rather than merely guarded.\nTwo unauthenticated registrations are live but inert: wp_ajax_nopriv_wpgmp_temp_access_ajax is the Pro-only handler from CVE-2026-8732 (class not shipped in free -> fatal), and wp_ajax_nopriv_wpgmp_submit_uninstall_reason_action (:105) points at a method 'wpgmp_submit_uninstall_reason_action' that DOES NOT EXIST anywhere in the plugin - only '..._perform' does - so an anonymous call is an uncaught Error, not a takeover.\nHARDENING DEBT recorded, not submitted: the authed twin wpgmp_submit_uninstall_reason_action_perform (:273) calls wp_verify_nonce($_REQUEST['wpgmp_ajax_nonce'],'wpgmp_ajax_nonce') and THROWS THE RESULT AWAY - a fourth distinct shape of 'nonce present but not load-bearing'. With no capability check either, any Subscriber can make the site POST to weplugins.com carrying site URL, WP/plugin version and THEIR OWN e-mail ($current_user, so no cross-user disclosure). Forced outbound request + self-referential data only; below every venue's bar."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-30T08:41:02.014838+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD search returned no collision for check_products_updates. Reviewed the public advisory record for this slug: CVE-2026-9594 (stored XSS <=4.9.4, location_messages), CVE-2026-2580 and CVE-2026-3222 (SQLi <=4.9.1, orderby / location_id) - all fixed in 4.9.6 and all in different code. CVE-2026-8732 is the Pro plugin's temp-access handler, unrelated to this one. No advisory names an unauthorised option write via wp_ajax_check_products_updates, and the handler still carries no nonce and no capability check in 4.9.6. Searched, not proven new - a human confirms with the vendor before submission.",
+    "candidates": []
+  },
+  "manual_review": "wp-google-map-plugin 4.9.7. The ONE real defect this round is recorded separately as Confirmed (check_products_updates, core/class.initiate-core.php:26/180/205) - these are the rest.\nThe module models (modules/location/model.location.php, modules/map/*, modules/settings/*) are reached through the wpgmp_ajax_call dispatcher, which 4.9.7 FIXED: it now opens with check_ajax_referer('fc-call-nonce') + current_user_can('manage_options') + an allow-list of 5 operations (wp-google-map-plugin.php:605-640). That is the patch for our own 4.9.6 LFI report, verified in the shipped package, so the deserialize/options_write/path_traversal/file_delete candidates behind it are now administrator-only.\nfc_load_template (class.initiate-core.php:32) also gained check_ajax_referer('fc-call-nonce') + current_user_can('edit_posts') in this release, plus a 3-value allow-list on template_type and sanitize_file_name() on the name.\nfc_communication (:115) is nonce-gated on 'fc_communication' - and that nonce is minted NOWHERE in the free plugin (grep across the tree returns only the registration), so the handler is unreachable rather than merely guarded.\nTwo unauthenticated registrations are live but inert: wp_ajax_nopriv_wpgmp_temp_access_ajax is the Pro-only handler from CVE-2026-8732 (class not shipped in free -> fatal), and wp_ajax_nopriv_wpgmp_submit_uninstall_reason_action (:105) points at a method 'wpgmp_submit_uninstall_reason_action' that DOES NOT EXIST anywhere in the plugin - only '..._perform' does - so an anonymous call is an uncaught Error, not a takeover.\nHARDENING DEBT recorded, not submitted: the authed twin wpgmp_submit_uninstall_reason_action_perform (:273) calls wp_verify_nonce($_REQUEST['wpgmp_ajax_nonce'],'wpgmp_ajax_nonce') and THROWS THE RESULT AWAY - a fourth distinct shape of 'nonce present but not load-bearing'. With no capability check either, any Subscriber can make the site POST to weplugins.com carrying site URL, WP/plugin version and THEIR OWN e-mail ($current_user, so no cross-user disclosure). Forced outbound request + self-referential data only; below every venue's bar."
+}

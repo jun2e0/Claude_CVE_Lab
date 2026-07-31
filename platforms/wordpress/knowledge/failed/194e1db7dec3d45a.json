@@ -1,0 +1,60 @@
+{
+  "id": "194e1db7dec3d45a",
+  "target": "forminator",
+  "version": "1.56.2",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "library/lib/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php",
+  "line": 106,
+  "code": "$activate = $this->activate_plugin( $plugin_path );",
+  "source": "",
+  "sink": "activate_plugin",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin",
+  "diff": "--- a/library/lib/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php\n+++ b/library/lib/plugins-cross-sell-page/app/rest-endpoints/class-activate-plugin.php\n@@ -106 +106 @@\n+// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n $activate = $this->activate_plugin( $plugin_path );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin"
+    }
+  ],
+  "dynamic": null,
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60807f24444d24c458e8e12561bc6dc9b65d2f6d282f93eda83746a2c655defa",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:47:52.179238+00:00",
+  "updated_at": "2026-07-31T12:04:53.982588+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:53.982601+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Helper-indirection blind spot. All 16 engine4 'Guards: none' hits route through forminator_validate_ajax() (library/helpers/helper-core.php:146), which is check_ajax_referer($action) AND forminator_is_user_allowed($page_slug). With the empty $page_slug these handlers pass, forminator_get_permission() returns forminator_get_admin_cap() = 'manage_options' (helper-core.php:14), so every one of them is nonce + manage_options. Checked the two that would matter most individually rather than trusting the pattern: save_permissions (class-admin-ajax.php:2896) - the capability-granting writer - opens with forminator_validate_ajax('forminator_permission_nonce'), and dismiss_welcome (:792) does too despite ALSO carrying a wp_ajax_nopriv_ registration (:28) - an anonymous caller has no caps, so the nopriv twin is a wart, not a hole.\nThe unauthenticated upload (wp_ajax_nopriv_forminator_multiple_file_upload, front-action.php:2313) is public BY DESIGN and its nonce is NOT an access control - wp_ajax_nopriv_forminator_get_nonce (abstract-class-front-action.php:1217) hands forminator_submit_form{form_id} to any anonymous caller. So the file-type policy is the only real control, and it holds: forminator_allowed_mime_types(..., false) (helper-fields.php:3520) applies a DENY list containing php/php3/php4/php5/phtml/htm/html/svg/js/exe/sh/asp/jsp, wp_check_filetype() runs on the generated name, check_mime_type() verifies actual content, is_uploaded_file() is required, and the target name is wp_unique_filename() + basename() inside wp_upload_dir() - no traversal, no extension control. Same policy on the second upload path (abstract-class-front-action.php:918).\nThe eval/proc_open hits are vendor libraries under addons/pro/googlesheet/lib/external/ (phpseclib Blowfish/SymmetricKey codegen, monolog ProcessHandler) - not request-reachable."
+    }
+  ],
+  "manual_review": "Helper-indirection blind spot. All 16 engine4 'Guards: none' hits route through forminator_validate_ajax() (library/helpers/helper-core.php:146), which is check_ajax_referer($action) AND forminator_is_user_allowed($page_slug). With the empty $page_slug these handlers pass, forminator_get_permission() returns forminator_get_admin_cap() = 'manage_options' (helper-core.php:14), so every one of them is nonce + manage_options. Checked the two that would matter most individually rather than trusting the pattern: save_permissions (class-admin-ajax.php:2896) - the capability-granting writer - opens with forminator_validate_ajax('forminator_permission_nonce'), and dismiss_welcome (:792) does too despite ALSO carrying a wp_ajax_nopriv_ registration (:28) - an anonymous caller has no caps, so the nopriv twin is a wart, not a hole.\nThe unauthenticated upload (wp_ajax_nopriv_forminator_multiple_file_upload, front-action.php:2313) is public BY DESIGN and its nonce is NOT an access control - wp_ajax_nopriv_forminator_get_nonce (abstract-class-front-action.php:1217) hands forminator_submit_form{form_id} to any anonymous caller. So the file-type policy is the only real control, and it holds: forminator_allowed_mime_types(..., false) (helper-fields.php:3520) applies a DENY list containing php/php3/php4/php5/phtml/htm/html/svg/js/exe/sh/asp/jsp, wp_check_filetype() runs on the generated name, check_mime_type() verifies actual content, is_uploaded_file() is required, and the target name is wp_unique_filename() + basename() inside wp_upload_dir() - no traversal, no extension control. Same policy on the second upload path (abstract-class-front-action.php:918).\nThe eval/proc_open hits are vendor libraries under addons/pro/googlesheet/lib/external/ (phpseclib Blowfish/SymmetricKey codegen, monolog ProcessHandler) - not request-reachable."
+}

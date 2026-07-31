@@ -1,0 +1,52 @@
+{
+  "id": "5ee4a81ef60e1c21",
+  "target": "wordpress-popular-posts",
+  "version": "7.4.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpp_update_chart",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Admin/Admin.php",
+  "line": 116,
+  "code": "wp_ajax_wpp_update_chart -> update_chart()",
+  "source": "",
+  "sink": "authed-ajax:wpp_update_chart",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax update_chart() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax update_chart() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "98033245a8100df510a5450b75199417ff05b2c9912b954cc2af57776c2d6c6d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:49:07.072593+00:00",
+  "updated_at": "2026-07-31T12:04:55.180169+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:55.180186+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wordpress-popular-posts 7.4.0. The interesting one is REST wordpress-popular-posts/v2/views/(?P<id>[\\d]+) GET, permission_callback '__return_true' (src/Rest/ViewLoggerEndpoint.php:21), whose callback CONCATENATES request parameters into a shortcode string and calls do_shortcode() on it (:52-60) - \"[wpp_views_count post_id=... time_quantity=\" . $time_quantity . \"]\". If time_quantity were free text this would be arbitrary shortcode execution with the output returned to the caller. It is not: get_views_params() (:334) declares time_quantity as type integer with sanitize_callback 'absint' and validate_callback 'rest_validate_request_arg', and core runs those BEFORE the callback. Measured rather than assumed - GET /wp-json/wordpress-popular-posts/v2/views/1?range=custom&time_quantity=1][wpp_views_count post_id=1 returns HTTP 400 rest_invalid_param 'time_quantity is not of type integer', while the benign request returns {\"text\":\"0 views\"}. REST args specs are a guard layer the scanner does not model.\nwp_ajax_wpp_reset_thumbnail -> get_default_thumbnail() (src/Admin/Admin.php:1017) only echoes esc_url() of the plugin's own bundled no_thumb.jpg."
+    }
+  ],
+  "manual_review": "wordpress-popular-posts 7.4.0. The interesting one is REST wordpress-popular-posts/v2/views/(?P<id>[\\d]+) GET, permission_callback '__return_true' (src/Rest/ViewLoggerEndpoint.php:21), whose callback CONCATENATES request parameters into a shortcode string and calls do_shortcode() on it (:52-60) - \"[wpp_views_count post_id=... time_quantity=\" . $time_quantity . \"]\". If time_quantity were free text this would be arbitrary shortcode execution with the output returned to the caller. It is not: get_views_params() (:334) declares time_quantity as type integer with sanitize_callback 'absint' and validate_callback 'rest_validate_request_arg', and core runs those BEFORE the callback. Measured rather than assumed - GET /wp-json/wordpress-popular-posts/v2/views/1?range=custom&time_quantity=1][wpp_views_count post_id=1 returns HTTP 400 rest_invalid_param 'time_quantity is not of type integer', while the benign request returns {\"text\":\"0 views\"}. REST args specs are a guard layer the scanner does not model.\nwp_ajax_wpp_reset_thumbnail -> get_default_thumbnail() (src/Admin/Admin.php:1017) only echoes esc_url() of the plugin's own bundled no_thumb.jpg."
+}

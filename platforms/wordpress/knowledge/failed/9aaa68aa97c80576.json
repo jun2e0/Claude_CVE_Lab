@@ -1,0 +1,60 @@
+{
+  "id": "9aaa68aa97c80576",
+  "target": "better-wp-security",
+  "version": "10.0.3",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/modules/file-change/lib/package-theme.php",
+  "line": 122,
+  "code": "$data = unserialize( $serialized );",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $serialized)]: taint reaches unserialize",
+  "diff": "--- a/core/modules/file-change/lib/package-theme.php\n+++ b/core/modules/file-change/lib/package-theme.php\n@@ -122 +122 @@\n+// FIX: json_decode($data) OR unserialize($data, ['allowed_classes' => false])\n $data = unserialize( $serialized );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $serialized)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "df019f8861f77bdc7b08939b9b4b6afb2b000d1a577ccacd8660c5fc2144f493",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:38:22.857943+00:00",
+  "updated_at": "2026-07-31T12:04:52.853534+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:52.853556+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "better-wp-security (iThemes/Solid Security) 10.0.3. Both open entry points are secret-gated, not capability-gated, and that is correct for what they are:\n- REST ithemes-security/v1 site-scanner/verify-scan (core/modules/site-scanner/REST/REST.php:38) resolves ITSEC_Site_Scanner_API::get_public_key($request['secret']) and returns WP_Error on a bad secret; the secret is a stored per-scan key pair, and it is cleared on use.\n- admin_post_nopriv_itsec-check-loopback (core/modules/global/active.php:123) recomputes hash_hmac('sha1', \"itsec-check-loopback|{$exp}\", wp_salt()) and compares with hash_equals(), then rejects expired timestamps. Unforgeable without wp_salt().\nThe remaining xss/high_risk candidates are settings screens behind the plugin's own capability layer."
+    }
+  ],
+  "manual_review": "better-wp-security (iThemes/Solid Security) 10.0.3. Both open entry points are secret-gated, not capability-gated, and that is correct for what they are:\n- REST ithemes-security/v1 site-scanner/verify-scan (core/modules/site-scanner/REST/REST.php:38) resolves ITSEC_Site_Scanner_API::get_public_key($request['secret']) and returns WP_Error on a bad secret; the secret is a stored per-scan key pair, and it is cleared on use.\n- admin_post_nopriv_itsec-check-loopback (core/modules/global/active.php:123) recomputes hash_hmac('sha1', \"itsec-check-loopback|{$exp}\", wp_salt()) and compares with hash_equals(), then rejects expired timestamps. Unforgeable without wp_salt().\nThe remaining xss/high_risk candidates are settings screens behind the plugin's own capability layer."
+}

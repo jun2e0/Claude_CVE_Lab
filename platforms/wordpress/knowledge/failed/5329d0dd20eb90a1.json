@@ -1,0 +1,65 @@
+{
+  "id": "5329d0dd20eb90a1",
+  "target": "real-time-find-and-replace",
+  "version": "4.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "real-time-find-and-replace.php",
+  "line": 87,
+  "code": "update_option( 'far_plugin_settings', $_POST );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/real-time-find-and-replace.php\n+++ b/real-time-find-and-replace.php\n@@ -87 +87 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'far_plugin_settings', $_POST );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f8761d40e9e716181a134a04e24cd0b5b4c2d6b79fedb5b25de2cd2fca6c4e46",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:51:47.878009+00:00",
+  "updated_at": "2026-07-31T12:04:55.145840+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:55.145854+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "real-time-find-and-replace 4.3. far_options_page() writes update_option('far_plugin_settings', $_POST) at real-time-find-and-replace.php:87 with only check_admin_referer('far_rules_form') inline - and this plugin rewrites front-end output, so a reachable write would be site-wide stored XSS. It is not reachable: far_options_page is the render callback of a submenu registered with the 'activate_plugins' capability (:48), and the nonce it checks is minted by wp_nonce_field('far_rules_form') on that same page (:100). Administrator-only both ways."
+    }
+  ],
+  "manual_review": "real-time-find-and-replace 4.3. far_options_page() writes update_option('far_plugin_settings', $_POST) at real-time-find-and-replace.php:87 with only check_admin_referer('far_rules_form') inline - and this plugin rewrites front-end output, so a reachable write would be site-wide stored XSS. It is not reachable: far_options_page is the render callback of a submenu registered with the 'activate_plugins' capability (:48), and the nonce it checks is minted by wp_nonce_field('far_rules_form') on that same page (:100). Administrator-only both ways."
+}

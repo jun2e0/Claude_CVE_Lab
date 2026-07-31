@@ -1,0 +1,64 @@
+{
+  "id": "fc68c8908d9e9036",
+  "target": "google-listings-and-ads",
+  "version": "3.7.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/ConnectionTest.php",
+  "line": 392,
+  "code": ") ); ?>\" <?php echo ( ($_GET['account_id'] ?? false) || $merchant_id ) ? '' : 'disabled=\"disabled\" title=\"Missing account ID\"' ?>>Switch URL</a>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/src/ConnectionTest.php\n+++ b/src/ConnectionTest.php\n@@ -392 +392 @@\n+\t\t\t\t\t\t\t\t\t\t// FIX: esc_html( $_GET['account_id'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t\t\t\t\t) ); ?>\" <?php echo ( ($_GET['account_id'] ?? false) || $merchant_id ) ? '' : 'disabled=\"disabled\" title=\"Missing account ID\"' ?>>Switch URL</a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a11305fa337abffa3968b87a323a127fda3d2a1058cb8aeded7db343befa9e7d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T12:48:57.584789+00:00",
+  "updated_at": "2026-07-31T12:04:49.773392+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:49.773404+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "google-listings-and-ads 3.8.1. Registration-site blind spot, twice over.\nAll 14 ConnectionTest.php candidates (12 xss + 2 ssrf) are in a screen whose menu is registered only when apply_filters('woocommerce_gla_enable_connection_test', false) returns true - DEFAULT FALSE (src/ConnectionTest.php:91), and the pages themselves ask for 'manage_woocommerce'. Worth stating precisely because the class IS instantiated by default (AdminServiceProvider.php:109) and its handle_actions() is hooked to admin_init unconditionally: a Subscriber can reach the function. Every action branch inside it is however gated on check_admin_referer('connect'|'disconnect'|'wp-status'|'wcs-test'|'wcs-auth-test'|'wcs-google-manager'), and those nonces are printed only on the default-disabled, manage_woocommerce-gated page - so they cannot be obtained. HARDENING DEBT: handle_actions() has no current_user_can() of its own and is not behind the same filter as its page; the nonce is carrying the whole boundary.\nPriceBenchmarksController.php:122 is not an LFI - $id goes into an 'include' => [$id] query arg, not a path, and all three routes use get_permission_callback() -> can_manage()."
+    }
+  ],
+  "manual_review": "google-listings-and-ads 3.8.1. Registration-site blind spot, twice over.\nAll 14 ConnectionTest.php candidates (12 xss + 2 ssrf) are in a screen whose menu is registered only when apply_filters('woocommerce_gla_enable_connection_test', false) returns true - DEFAULT FALSE (src/ConnectionTest.php:91), and the pages themselves ask for 'manage_woocommerce'. Worth stating precisely because the class IS instantiated by default (AdminServiceProvider.php:109) and its handle_actions() is hooked to admin_init unconditionally: a Subscriber can reach the function. Every action branch inside it is however gated on check_admin_referer('connect'|'disconnect'|'wp-status'|'wcs-test'|'wcs-auth-test'|'wcs-google-manager'), and those nonces are printed only on the default-disabled, manage_woocommerce-gated page - so they cannot be obtained. HARDENING DEBT: handle_actions() has no current_user_can() of its own and is not behind the same filter as its page; the nonce is carrying the whole boundary.\nPriceBenchmarksController.php:122 is not an LFI - $id goes into an 'include' => [$id] query arg, not a path, and all three routes use get_permission_callback() -> can_manage()."
+}

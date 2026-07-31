@@ -1,0 +1,60 @@
+{
+  "id": "1201e22525665b81",
+  "target": "wp-google-map-plugin",
+  "version": "4.9.7",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "modules/map/views/form.php",
+  "line": 44,
+  "code": "$map->map_polyline_setting        = maybe_unserialize( $map->map_polyline_setting );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/modules/map/views/form.php\n+++ b/modules/map/views/form.php\n@@ -44 +44 @@\n+// FIX: json_decode($map) OR unserialize($map, ['allowed_classes' => false])\n $map->map_polyline_setting        = maybe_unserialize( $map->map_polyline_setting );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "80f9090cec952d95bb6249fc0db90ca4d9fdecfd2ef97cb4613d1669e8a7864b",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T11:36:22.971461+00:00",
+  "updated_at": "2026-07-31T12:04:51.267148+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:04:51.267161+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-google-map-plugin 4.9.7. The ONE real defect this round is recorded separately as Confirmed (check_products_updates, core/class.initiate-core.php:26/180/205) - these are the rest.\nThe module models (modules/location/model.location.php, modules/map/*, modules/settings/*) are reached through the wpgmp_ajax_call dispatcher, which 4.9.7 FIXED: it now opens with check_ajax_referer('fc-call-nonce') + current_user_can('manage_options') + an allow-list of 5 operations (wp-google-map-plugin.php:605-640). That is the patch for our own 4.9.6 LFI report, verified in the shipped package, so the deserialize/options_write/path_traversal/file_delete candidates behind it are now administrator-only.\nfc_load_template (class.initiate-core.php:32) also gained check_ajax_referer('fc-call-nonce') + current_user_can('edit_posts') in this release, plus a 3-value allow-list on template_type and sanitize_file_name() on the name.\nfc_communication (:115) is nonce-gated on 'fc_communication' - and that nonce is minted NOWHERE in the free plugin (grep across the tree returns only the registration), so the handler is unreachable rather than merely guarded.\nTwo unauthenticated registrations are live but inert: wp_ajax_nopriv_wpgmp_temp_access_ajax is the Pro-only handler from CVE-2026-8732 (class not shipped in free -> fatal), and wp_ajax_nopriv_wpgmp_submit_uninstall_reason_action (:105) points at a method 'wpgmp_submit_uninstall_reason_action' that DOES NOT EXIST anywhere in the plugin - only '..._perform' does - so an anonymous call is an uncaught Error, not a takeover.\nHARDENING DEBT recorded, not submitted: the authed twin wpgmp_submit_uninstall_reason_action_perform (:273) calls wp_verify_nonce($_REQUEST['wpgmp_ajax_nonce'],'wpgmp_ajax_nonce') and THROWS THE RESULT AWAY - a fourth distinct shape of 'nonce present but not load-bearing'. With no capability check either, any Subscriber can make the site POST to weplugins.com carrying site URL, WP/plugin version and THEIR OWN e-mail ($current_user, so no cross-user disclosure). Forced outbound request + self-referential data only; below every venue's bar."
+    }
+  ],
+  "manual_review": "wp-google-map-plugin 4.9.7. The ONE real defect this round is recorded separately as Confirmed (check_products_updates, core/class.initiate-core.php:26/180/205) - these are the rest.\nThe module models (modules/location/model.location.php, modules/map/*, modules/settings/*) are reached through the wpgmp_ajax_call dispatcher, which 4.9.7 FIXED: it now opens with check_ajax_referer('fc-call-nonce') + current_user_can('manage_options') + an allow-list of 5 operations (wp-google-map-plugin.php:605-640). That is the patch for our own 4.9.6 LFI report, verified in the shipped package, so the deserialize/options_write/path_traversal/file_delete candidates behind it are now administrator-only.\nfc_load_template (class.initiate-core.php:32) also gained check_ajax_referer('fc-call-nonce') + current_user_can('edit_posts') in this release, plus a 3-value allow-list on template_type and sanitize_file_name() on the name.\nfc_communication (:115) is nonce-gated on 'fc_communication' - and that nonce is minted NOWHERE in the free plugin (grep across the tree returns only the registration), so the handler is unreachable rather than merely guarded.\nTwo unauthenticated registrations are live but inert: wp_ajax_nopriv_wpgmp_temp_access_ajax is the Pro-only handler from CVE-2026-8732 (class not shipped in free -> fatal), and wp_ajax_nopriv_wpgmp_submit_uninstall_reason_action (:105) points at a method 'wpgmp_submit_uninstall_reason_action' that DOES NOT EXIST anywhere in the plugin - only '..._perform' does - so an anonymous call is an uncaught Error, not a takeover.\nHARDENING DEBT recorded, not submitted: the authed twin wpgmp_submit_uninstall_reason_action_perform (:273) calls wp_verify_nonce($_REQUEST['wpgmp_ajax_nonce'],'wpgmp_ajax_nonce') and THROWS THE RESULT AWAY - a fourth distinct shape of 'nonce present but not load-bearing'. With no capability check either, any Subscriber can make the site POST to weplugins.com carrying site URL, WP/plugin version and THEIR OWN e-mail ($current_user, so no cross-user disclosure). Forced outbound request + self-referential data only; below every venue's bar."
+}
