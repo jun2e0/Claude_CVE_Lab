@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `call-now-button` v2.0.2
 
-- Generated: 2026-07-30 04:56:29Z
+- Generated: 2026-07-31 13:23:16Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7b868d496dcdab03488180654ea26b72304c25a1af09e288c0fdfdd8da07efda`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

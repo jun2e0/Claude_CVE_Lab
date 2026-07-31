@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hostinger-reach` v1.7.0
 
-- Generated: 2026-07-30 04:31:21Z
+- Generated: 2026-07-31 13:36:10Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `540fc52cda09e16fe8b38d8a689567b38ae1aab416712126d80e1b243f118878`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-direct-checkout` v3.6.8
 
-- Generated: 2026-07-27 02:45:38Z
+- Generated: 2026-07-31 13:00:56Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9b30902055795c4e08346d0fa2a78bb3794e7952743c450d185f29cdfb9b0e9f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
