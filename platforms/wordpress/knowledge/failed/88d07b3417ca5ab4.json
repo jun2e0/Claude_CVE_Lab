@@ -1,0 +1,60 @@
+{
+  "id": "88d07b3417ca5ab4",
+  "target": "rest-api",
+  "version": "2.0-beta15",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/endpoints/class-wp-rest-attachments-controller.php",
+  "line": 580,
+  "code": "$file = wp_handle_upload( $files['file'], $overrides );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/lib/endpoints/class-wp-rest-attachments-controller.php\n+++ b/lib/endpoints/class-wp-rest-attachments-controller.php\n@@ -580 +580 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$file = wp_handle_upload( $files['file'], $overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fe7d7060765a8964a7d9e9c50ba3006e03b88867659a5ad10db68ec024e65603",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T14:13:12.957721+00:00",
+  "updated_at": "2026-07-31T14:34:54.085462+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T14:34:54.085477+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "rest-api 2.0-beta15 ships the 2016 WP-API controllers, but every file is required behind `if (!class_exists('WP_REST_*_Controller'))` and create_initial_rest_routes() behind `if (!function_exists(...))`. Core has defined all of them since WP 4.7, so the plugin's copies are never loaded. Measured in the lab with the plugin ACTIVE (WP 7.0.1): reflection resolves WP_REST_Posts_Controller to /var/www/html/wp-includes/rest-api/endpoints/..., create_initial_rest_routes to wp-includes/rest-api.php, and method_exists('WP_REST_Controller','get_post') is NO. Dead code on any WP >= 4.7."
+    }
+  ],
+  "manual_review": "rest-api 2.0-beta15 ships the 2016 WP-API controllers, but every file is required behind `if (!class_exists('WP_REST_*_Controller'))` and create_initial_rest_routes() behind `if (!function_exists(...))`. Core has defined all of them since WP 4.7, so the plugin's copies are never loaded. Measured in the lab with the plugin ACTIVE (WP 7.0.1): reflection resolves WP_REST_Posts_Controller to /var/www/html/wp-includes/rest-api/endpoints/..., create_initial_rest_routes to wp-includes/rest-api.php, and method_exists('WP_REST_Controller','get_post') is NO. Dead code on any WP >= 4.7."
+}

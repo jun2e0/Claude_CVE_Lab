@@ -1,0 +1,74 @@
+{
+  "id": "1482f3805abdf845",
+  "target": "wpzoom-elementor-addons",
+  "version": "1.4.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_get_wpzoom_* (10 handlers)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/wpzoom-template-manager.php",
+  "line": 64,
+  "code": "add_action('wp_ajax_get_wpzoom_templates_library_view', array($this,'get_wpzoom_templates_library_view'));",
+  "source": "",
+  "sink": "wp_ajax_get_wpzoom_* (10 handlers)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Ten wp_ajax_ handlers registered in WPZOOM_Elementor_Library_Manager::__construct() have neither current_user_can() nor check_ajax_referer(): get_wpzoom_templates_library_view, get_wpzoom_pages_library_view, get_wpzoom_preview, get_filter_options, get_wpzoom_sections_library_view, get_wpzoom_section_preview, get_sections_filter_options, get_wpzoom_wireframes_library_view, get_wpzoom_wireframe_preview, get_wireframes_filter_options. Any authenticated user down to Subscriber can invoke them. ajax_get_wpzoom_preview() also passes raw $_POST['data'] into get_preview_template() with no type check.",
+  "diff": "--- a/includes/wpzoom-template-manager.php\n+++ b/includes/wpzoom-template-manager.php\n@@\n+// FIX: each handler must start with\n+//   check_ajax_referer('wpzoom_template_library');\n+//   if (!current_user_can('edit_posts')) wp_send_json_error(null, 403);\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "authenticated subscriber probe (engine3) + escalation pass",
+      "evidence": "Lab WP 7.0.1 with elementor + wpzoom-elementor-addons 1.4.9 active. Created subscriber rt_sub_probe (uid 92) and minted its auth cookies with wp_generate_auth_cookie(). With those cookies: get_wpzoom_sections_library_view -> HTTP 200, 166,578 bytes; get_wireframes_filter_options -> HTTP 200; get_wpzoom_preview -> HTTP 200, 1,184 bytes of preview markup. Negative control: the same get_wpzoom_preview call with NO cookies -> HTTP 400 body '0' (wp_ajax_ only), which proves the 200s came from the subscriber session and not from an open endpoint.",
+      "escalation_attempted": "Could not raise it. (1) XSS: get_preview_template() prints esc_url($thumb_url.'-full.png') and esc_attr($data['name']) - both escaped; measured with data[thumbnail]=https://rt-attacker.example.net/track and the value landed inside src=\"\" concatenated after the S3 prefix, still escaped. (2) SSRF: the thumbnail only reaches an <img src> rendered in the CALLER's browser, never a server-side fetch. (3) Sensitive-object reach: guard_sweep --sensitive reports 0 credential/hash/backup reachable entry points, and the handlers only read the bundled JSON catalogs plus wp_remote_get() of the hardcoded https://api.wpzoom.com/elementor/templates/. Impact stays 'subscriber reads the template catalogue'."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authenticated subscriber probe (engine3) + escalation pass",
+    "evidence": "Lab WP 7.0.1 with elementor + wpzoom-elementor-addons 1.4.9 active. Created subscriber rt_sub_probe (uid 92) and minted its auth cookies with wp_generate_auth_cookie(). With those cookies: get_wpzoom_sections_library_view -> HTTP 200, 166,578 bytes; get_wireframes_filter_options -> HTTP 200; get_wpzoom_preview -> HTTP 200, 1,184 bytes of preview markup. Negative control: the same get_wpzoom_preview call with NO cookies -> HTTP 400 body '0' (wp_ajax_ only), which proves the 200s came from the subscriber session and not from an open endpoint.",
+    "escalation_attempted": "Could not raise it. (1) XSS: get_preview_template() prints esc_url($thumb_url.'-full.png') and esc_attr($data['name']) - both escaped; measured with data[thumbnail]=https://rt-attacker.example.net/track and the value landed inside src=\"\" concatenated after the S3 prefix, still escaped. (2) SSRF: the thumbnail only reaches an <img src> rendered in the CALLER's browser, never a server-side fetch. (3) Sensitive-object reach: guard_sweep --sensitive reports 0 credential/hash/backup reachable entry points, and the handlers only read the bundled JSON catalogs plus wp_remote_get() of the hardcoded https://api.wpzoom.com/elementor/templates/. Impact stays 'subscriber reads the template catalogue'."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-31T14:34:54.294176+00:00",
+  "updated_at": "2026-07-31T14:35:28.755046+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T14:34:54.323470+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1 with elementor + wpzoom-elementor-addons 1.4.9 active. Created subscriber rt_sub_probe (uid 92) and minted its auth cookies with wp_generate_auth_cookie(). With those cookies: get_wpzoom_sections_library_view -> HTTP 200, 166,578 bytes; get_wireframes_filter_options -> HTTP 200; get_wpzoom_preview -> HTTP 200, 1,184 bytes of preview markup. Negative control: the same get_wpzoom_preview call with NO cookies -> HTTP 400 body '0' (wp_ajax_ only), which proves the 200s came from the subscriber session and not from an open endpoint."
+    },
+    {
+      "at": "2026-07-31T14:35:28.755051+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'wpzoom-elementor-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-31T14:35:28.755031+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'wpzoom-elementor-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

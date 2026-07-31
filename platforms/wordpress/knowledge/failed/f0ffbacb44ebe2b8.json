@@ -1,0 +1,60 @@
+{
+  "id": "f0ffbacb44ebe2b8",
+  "target": "rest-api",
+  "version": "2.0-beta15",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/endpoints/class-wp-rest-attachments-controller.php",
+  "line": 145,
+  "code": "$response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $id ) ) );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/lib/endpoints/class-wp-rest-attachments-controller.php\n+++ b/lib/endpoints/class-wp-rest-attachments-controller.php\n@@ -145 +145 @@\n+// FIX: strip CR/LF and sanitize before header( $response )\n $response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $id ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fe7d7060765a8964a7d9e9c50ba3006e03b88867659a5ad10db68ec024e65603",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T14:13:12.938863+00:00",
+  "updated_at": "2026-07-31T14:34:54.212432+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T14:34:54.212446+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "rest-api 2.0-beta15 ships the 2016 WP-API controllers, but every file is required behind `if (!class_exists('WP_REST_*_Controller'))` and create_initial_rest_routes() behind `if (!function_exists(...))`. Core has defined all of them since WP 4.7, so the plugin's copies are never loaded. Measured in the lab with the plugin ACTIVE (WP 7.0.1): reflection resolves WP_REST_Posts_Controller to /var/www/html/wp-includes/rest-api/endpoints/..., create_initial_rest_routes to wp-includes/rest-api.php, and method_exists('WP_REST_Controller','get_post') is NO. Dead code on any WP >= 4.7."
+    }
+  ],
+  "manual_review": "rest-api 2.0-beta15 ships the 2016 WP-API controllers, but every file is required behind `if (!class_exists('WP_REST_*_Controller'))` and create_initial_rest_routes() behind `if (!function_exists(...))`. Core has defined all of them since WP 4.7, so the plugin's copies are never loaded. Measured in the lab with the plugin ACTIVE (WP 7.0.1): reflection resolves WP_REST_Posts_Controller to /var/www/html/wp-includes/rest-api/endpoints/..., create_initial_rest_routes to wp-includes/rest-api.php, and method_exists('WP_REST_Controller','get_post') is NO. Dead code on any WP >= 4.7."
+}
