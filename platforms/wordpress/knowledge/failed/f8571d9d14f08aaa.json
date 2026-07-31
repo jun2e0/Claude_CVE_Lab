@@ -5,8 +5,8 @@
   "vuln_class": "lfi",
   "finding": "LFI via file_get_contents",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "high",
   "file": "inc/admin-layouts.php",
   "line": 530,
@@ -17,10 +17,11 @@
     "nonce"
   ],
   "engines": [
-    "custom"
+    "custom",
+    "semgrep"
   ],
-  "agreement": false,
-  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "agreement": true,
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
   "diff": "--- a/inc/admin-layouts.php\n+++ b/inc/admin-layouts.php\n@@ -530 +530 @@\n+\t\t\t\t\t// FIX: use an allowlist; validate_file($panels_data) and restrict to a known base dir\n \t\t\t\t\t$panels_data = json_decode( file_get_contents( $filename ), true );\n",
   "verification": [
     {
@@ -33,7 +34,7 @@
     },
     {
       "method": "engine2_semgrep_taint",
-      "result": "miss"
+      "result": "hit"
     },
     {
       "method": "engine1b_dataflow_taint",
@@ -50,14 +51,19 @@
   "plugin_sha256": "19cec23aff10266ff1ec9baf46c87b5d509124ddc8a6d79617d71b8b181263cf",
   "os": "Windows 11",
   "first_seen": "2026-07-23T01:42:13.670370+00:00",
-  "updated_at": "2026-07-23T01:52:15.976301+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-31T07:25:07.939449+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-23T01:52:15.976336+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "LFI FP: $filename = $layout['filename'] where $layout comes from apply_filters('siteorigin_panels_prebuilt_layouts') registered layouts (trusted, not user input); .json suffix + file_exists checked; panels_action nonce gated."
+    },
+    {
+      "at": "2026-07-31T07:25:07.939454+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "LFI FP: $filename = $layout['filename'] where $layout comes from apply_filters('siteorigin_panels_prebuilt_layouts') registered layouts (trusted, not user input); .json suffix + file_exists checked; panels_action nonce gated."

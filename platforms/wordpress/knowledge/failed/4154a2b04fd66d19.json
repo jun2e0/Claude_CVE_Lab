@@ -1,0 +1,65 @@
+{
+  "id": "4154a2b04fd66d19",
+  "target": "ga-google-analytics",
+  "version": "20260421",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/settings-display.php",
+  "line": 103,
+  "code": "<div class=\"toggle<?php if (!isset($_GET['settings-updated'])) echo ' default-hidden'; ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/settings-display.php\n+++ b/inc/settings-display.php\n@@ -103 +103 @@\n+\t\t\t\t\t// FIX: esc_html( $_GET['settings-updated'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t<div class=\"toggle<?php if (!isset($_GET['settings-updated'])) echo ' default-hidden'; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1a0a23b957a097216f1a8b188a29a29278be07ce72fa0fd5c1b008888c08db57",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:21:38.065523+00:00",
+  "updated_at": "2026-07-31T07:40:02.436896+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T07:19:28.920681+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-31T07:40:02.436908+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "inc/settings-display.php is the settings screen rendered by the plugin's options page, registered with manage_options; the flagged lines echo the plugin's own stored options through esc_attr/esc_html and the register_setting sanitize callbacks. No AJAX, REST or admin-post endpoint is registered anywhere in the plugin."
+    }
+  ],
+  "manual_review": "inc/settings-display.php is the settings screen rendered by the plugin's options page, registered with manage_options; the flagged lines echo the plugin's own stored options through esc_attr/esc_html and the register_setting sanitize callbacks. No AJAX, REST or admin-post endpoint is registered anywhere in the plugin."
+}

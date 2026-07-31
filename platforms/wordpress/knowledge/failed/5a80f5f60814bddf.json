@@ -1,0 +1,55 @@
+{
+  "id": "5a80f5f60814bddf",
+  "target": "easy-wp-smtp",
+  "version": "2.15.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:easy_wp_smtp_connect_process",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Connect.php",
+  "line": 29,
+  "code": "easy_wp_smtp_connect_process -> process()",
+  "source": "",
+  "sink": "unauth-ajax:easy_wp_smtp_connect_process",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler process() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler process() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abb80b64be24dc80a01f4cfc1c214d43b8669f768b3eb9a057a6611831ae66fd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T01:37:10.274195+00:00",
+  "updated_at": "2026-07-31T07:40:02.819320+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T07:25:31.298194+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-31T07:40:02.819336+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Connect::process() is registered for nopriv by design (the vendor's connect flow returns to the site), but it is gated on a secret: it recomputes hash_hmac('sha512', get_option('easy_wp_smtp_connect_token'), wp_salt()) and refuses unless the caller's 'oth' matches, then deletes the token so it cannot be replayed, and additionally requires the one-shot 'easy_wp_smtp_connect' license option to be present. The token is hash('sha512', wp_rand()) written only by ajax_generate_url(), which itself requires a 'easy-wp-smtp-connect' nonce plus current_user_can('install_plugins'). Migrations::init_migrations_ajax_handler() likewise compares hash_equals() against wp_hash('easy_wp_smtp_init_migrations' . wp_salt()). The SetupWizard and QuickConnect writes are behind the wizard's own capability checks. Design note recorded: the oth comparison uses !== rather than hash_equals(), a timing-comparison nit on a 128-hex-char digest, and the install URL in process() is request-supplied - so the whole flow's safety rests on that secret."
+    }
+  ],
+  "manual_review": "Connect::process() is registered for nopriv by design (the vendor's connect flow returns to the site), but it is gated on a secret: it recomputes hash_hmac('sha512', get_option('easy_wp_smtp_connect_token'), wp_salt()) and refuses unless the caller's 'oth' matches, then deletes the token so it cannot be replayed, and additionally requires the one-shot 'easy_wp_smtp_connect' license option to be present. The token is hash('sha512', wp_rand()) written only by ajax_generate_url(), which itself requires a 'easy-wp-smtp-connect' nonce plus current_user_can('install_plugins'). Migrations::init_migrations_ajax_handler() likewise compares hash_equals() against wp_hash('easy_wp_smtp_init_migrations' . wp_salt()). The SetupWizard and QuickConnect writes are behind the wizard's own capability checks. Design note recorded: the oth comparison uses !== rather than hash_equals(), a timing-comparison nit on a 128-hex-char digest, and the install URL in process() is request-supplied - so the whole flow's safety rests on that secret."
+}

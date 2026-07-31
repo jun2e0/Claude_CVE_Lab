@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ultimate-dashboard` v3.8.17
 
-- Generated: 2026-07-24 11:03:59Z
+- Generated: 2026-07-31 07:19:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `49e74165a7ae1edd946c8f00cd95c7a67cca45f1af8cc42492a687235b1701cc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,36 @@
 
 | Verdict | Count |
 |---|---|
-| 🔵 inconclusive_authgated | 2 |
-| ⚫ likely_false_positive | 10 |
+| ⚪ needs_review | 1 |
+| ⚫ likely_false_positive | 12 |
+
+> Knowledge base has 12 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🔵 HEADER_INJECTION — `modules/login-customizer/templates/udb-login-page.php:836` (medium confidence)
+### ⚪ OPTIONS_WRITE — `modules/login-customizer/templates/udb-login-page.php:587` (medium confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** needs_review
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/login-customizer/templates/udb-login-page.php
++++ b/modules/login-customizer/templates/udb-login-page.php
+@@ -587 +587 @@
++		// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 		update_option( 'siteurl', $url );
+```
+
+## Cross-verified false positives
+
+### ⚫ HEADER_INJECTION — `modules/login-customizer/templates/udb-login-page.php:836` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability, nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (auth, capability, nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (auth, capability, nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -30,11 +50,11 @@
  		setcookie( 'wp-postpass_' . COOKIEHASH, $hasher->HashPassword( wp_unslash( $_POST['post_password'] ) ), $expire, COOKIEPATH, COOKIE_DOMAIN, $secure );
 ```
 
-### 🔵 HEADER_INJECTION — `modules/login-customizer/templates/udb-login-page.php:976` (medium confidence)
+### ⚫ HEADER_INJECTION — `modules/login-customizer/templates/udb-login-page.php:976` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** auth, capability, nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (auth, capability, nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (auth, capability, nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -45,8 +65,6 @@
 +			// FIX: strip CR/LF and sanitize before header( $rp_cookie )
  			setcookie( $rp_cookie, $value, 0, $rp_path, COOKIE_DOMAIN, is_ssl(), true );
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `modules/login-customizer/templates/udb-login-page.php:366` (low confidence)
 
@@ -216,10 +234,10 @@ Round Summary
 
 Target:          ultimate-dashboard
 Version:         3.8.17
-Finding:         header_injection via setcookie
-Status:          inconclusive_authgated
-Candidates:      2  FalsePositives(x-verified): 10
-Root Cause:      setcookie( 'wp-postpass_' . COOKIEHASH, $hasher->HashPassword( wp_unslash( $_POS
+Finding:         options_write via update_option
+Status:          needs_review
+Candidates:      1  FalsePositives(x-verified): 12
+Root Cause:      update_option( 'siteurl', $url );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

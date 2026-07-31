@@ -1,0 +1,60 @@
+{
+  "id": "3ff20de9769ef99a",
+  "target": "woocommerce-pdf-invoices-packing-slips",
+  "version": "5.15.2",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/Settings/SettingsDebug.php",
+  "line": 481,
+  "code": "extract( $data );",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/Settings/SettingsDebug.php\n+++ b/includes/Settings/SettingsDebug.php\n@@ -481 +481 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data ) + allowlist\n \t\textract( $data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f2a7ee5097146ac5b91ac0f736b2cae4bb5af7db5f2e9c46d189089c074cbbb5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:18:46.446086+00:00",
+  "updated_at": "2026-07-31T07:40:02.406770+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:02.406786+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The document endpoint's access model is explicit and correct. generate_document_ajax() resolves an access_type (default 'logged_in') and, for a non-full-permission user, requires is_user_logged_in() AND a valid nonce AND a my-account/shortcode context AND current_user_can('view_order', $order_ids[0]) - the WooCommerce meta capability that checks order ownership. The 'full' branch requires hash_equals($order->get_order_key(), $access_key). Multi-order and bulk requests are refused unless user_can_manage_document() passes. The SettingsDebug writes sit behind the plugin's settings screen and the NumberStore list table is an admin table over the plugin's own numbering table. The one nopriv handler, wpo_ips_get_refund_order_ids, returns refund post IDs only and requires the 'generate_wpo_wcpdf' nonce, which is minted solely in Assets.php:87 on admin_enqueue_scripts."
+    }
+  ],
+  "manual_review": "The document endpoint's access model is explicit and correct. generate_document_ajax() resolves an access_type (default 'logged_in') and, for a non-full-permission user, requires is_user_logged_in() AND a valid nonce AND a my-account/shortcode context AND current_user_can('view_order', $order_ids[0]) - the WooCommerce meta capability that checks order ownership. The 'full' branch requires hash_equals($order->get_order_key(), $access_key). Multi-order and bulk requests are refused unless user_can_manage_document() passes. The SettingsDebug writes sit behind the plugin's settings screen and the NumberStore list table is an admin table over the plugin's own numbering table. The one nopriv handler, wpo_ips_get_refund_order_ids, returns refund post IDs only and requires the 'generate_wpo_wcpdf' nonce, which is minted solely in Assets.php:87 on admin_enqueue_scripts."
+}

@@ -5,8 +5,8 @@
   "vuln_class": "lfi",
   "finding": "LFI via file_get_contents",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "high",
   "file": "index.php",
   "line": 1667,
@@ -16,10 +16,11 @@
   "guards": [],
   "engines": [
     "custom",
+    "custom-df",
     "semgrep"
   ],
   "agreement": true,
-  "rationale": "Both independent engines agree tainted input reaches file_get_contents with no sanitizer/guard on the path.",
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
   "diff": "--- a/index.php\n+++ b/index.php\n@@ -1667 +1667 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($chksum[0]) and restrict to a known base dir\n \t\t\t\tif (GOTMLS_strlen($chksum[0]) == 32 && GOTMLS_strlen($chksum[1]) == 32 && is_file($file) && (($filesize = @filesize($file)) == GOTMLS_load_contents($TXT = @file_get_contents($file))) && md5($TXT) == $chksum[0] && GOTMLS_write_quarantine($file, \"whitelist\", \"pending\"))\n",
   "verification": [
     {
@@ -31,6 +32,11 @@
     {
       "method": "engine2_semgrep_taint",
       "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
     }
   ],
   "dynamic": null,
@@ -42,8 +48,8 @@
   "plugin_sha256": "2faa1ba00cd998689724999672db43b1fac81bdc4f98e56de0823bcfc51d0ded",
   "os": "Windows 11",
   "first_seen": "2026-07-17T08:30:08.298232+00:00",
-  "updated_at": "2026-07-17T09:05:52.919407+00:00",
-  "attempts": 2,
+  "updated_at": "2026-07-31T07:24:06.245117+00:00",
+  "attempts": 3,
   "history": [
     {
       "at": "2026-07-17T08:38:15.145833+00:00",
@@ -55,6 +61,11 @@
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "FP: file_get_contents($file) with user path BUT gated by md5(contents)==user-supplied chksum (attacker must already know target md5 -> circular) and contents are NOT returned (only whitelist-added message). Nonce + capability gated. Not an arbitrary file read."
+    },
+    {
+      "at": "2026-07-31T07:24:06.245122+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "FP: file_get_contents($file) with user path BUT gated by md5(contents)==user-supplied chksum (attacker must already know target md5 -> circular) and contents are NOT returned (only whitelist-added message). Nonce + capability gated. Not an arbitrary file read."

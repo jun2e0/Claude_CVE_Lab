@@ -1,0 +1,52 @@
+{
+  "id": "e71e070911af1fa5",
+  "target": "gotmls",
+  "version": "4.23.90",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "index.php",
+  "line": 1788,
+  "code": "die($lt.'div id=\"check_site_warning\" style=\"background-color: #F00;\"'.$gt.sprintf(__(\"Because some changes were made we need to check to make sure it did not break your site. If this stays Red and the frame below does not load please %srevert the changes%s made during this automated fix process\",'gotmls'), $lt.'a href=\"'.GOTMLS_images_path.'?page=GOTMLS_View_Quarantine&'.GOTMLS_set_nonce(GOTMLS_update_home).'\"'.$gt, \"$lt/a$gt\").'... '.$lt.'span style=\"color: #F00;\"'.$gt.__(\"Never mind, it worked!\",'gotmls').\"$lt/span$gt$lt/div$gt$lt\".'br /'.$gt.$lt.'iframe id=\"test_frame\" name=\"test_frame\" src=\"'.GOTMLS_admin_url('GOTMLS_View_Quarantine', 'check_site=1&'.$nonce).'\" style=\"width: 100%; height: 200px\"'.\"$gt$lt/iframe$gt$li_js/*--$gt*\".\"/\\nalert_repaired(0);\\n$lt/script$gt\\n$HTML_safe[1]\");",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -1788 +1788 @@\n+// FIX: esc_html( $lt )   /* or esc_attr / wp_kses_post depending on context */\n die($lt.'div id=\"check_site_warning\" style=\"background-color: #F00;\"'.$gt.sprintf(__(\"Because some changes were made we need to check to make sure it did not break your site. If this stays Red and the frame below does not load please %srevert the changes%s made during this automated fix process\",'gotmls'), $lt.'a href=\"'.GOTMLS_images_path.'?page=GOTMLS_View_Quarantine&'.GOTMLS_set_nonce(GOTMLS_update_home).'\"'.$gt, \"$lt/a$gt\").'... '.$lt.'span style=\"color: #F00;\"'.$gt.__(\"Never mind, it worked!\",'gotmls').\"$lt/span$gt$lt/div$gt$lt\".'br /'.$gt.$lt.'iframe id=\"test_frame\" name=\"test_frame\" src=\"'.GOTMLS_admin_url('GOTMLS_View_Quarantine', 'check_site=1&'.$nonce).'\" style=\"width: 100%; height: 200px\"'.\"$gt$lt/iframe$gt$li_js/*--$gt*\".\"/\\nalert_repaired(0);\\n$lt/script$gt\\n$HTML_safe[1]\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2faa1ba00cd998689724999672db43b1fac81bdc4f98e56de0823bcfc51d0ded",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:24:06.592736+00:00",
+  "updated_at": "2026-07-31T07:24:06.592746+00:00",
+  "attempts": 1,
+  "history": []
+}

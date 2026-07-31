@@ -1,0 +1,64 @@
+{
+  "id": "aec7380a94b42f07",
+  "target": "wp-maintenance",
+  "version": "6.1.10.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "views/wp-maintenance-css.php",
+  "line": 9,
+  "code": "update_option('wp_maintenance_settings_css', sanitize_textarea_field(stripslashes($_POST[\"wp_maintenance_settings_css\"])));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/views/wp-maintenance-css.php\n+++ b/views/wp-maintenance-css.php\n@@ -9 +9 @@\n+    // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n     update_option('wp_maintenance_settings_css', sanitize_textarea_field(stripslashes($_POST[\"wp_maintenance_settings_css\"])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32cbbdcd62b3ef46fb2d1c9da6010a351523d4e2fcd4787a7fbf24d21c613b9d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:18:08.186252+00:00",
+  "updated_at": "2026-07-31T07:40:03.707135+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:03.707149+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "views/wp-maintenance-css.php is included only from wpm_css_page(), the callback of a submenu registered with the manage_options capability, and its settings write is gated by wp_verify_nonce($_POST['security-css'], 'valid-css'). Recorded in the round report as a minor gap: the sibling 'wpm_initcss' branch (line 15) writes the option with no nonce, so an administrator can be CSRF'd into resetting the maintenance-page stylesheet to its default - no cross-user data and no privilege crossing, so it is a note rather than a submission."
+    }
+  ],
+  "manual_review": "views/wp-maintenance-css.php is included only from wpm_css_page(), the callback of a submenu registered with the manage_options capability, and its settings write is gated by wp_verify_nonce($_POST['security-css'], 'valid-css'). Recorded in the round report as a minor gap: the sibling 'wpm_initcss' branch (line 15) writes the option with no nonce, so an administrator can be CSRF'd into resetting the maintenance-page stylesheet to its default - no cross-user data and no privilege crossing, so it is a note rather than a submission."
+}

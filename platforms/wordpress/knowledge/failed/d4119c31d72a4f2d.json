@@ -1,0 +1,55 @@
+{
+  "id": "d4119c31d72a4f2d",
+  "target": "gotmls",
+  "version": "4.23.90",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "images/index.php",
+  "line": 1557,
+  "code": "echo GOTMLS_return_threat(\"db_scan\", \"question\", (print_r(array(\"post_id\"=>$frow[\"ID\"], \"scan_regex:\"=>$scan_regex,\"SQL:\"=>$SQL),1)), GOTMLS_error_link(\"No preg_match\", 0));//debug",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/images/index.php\n+++ b/images/index.php\n@@ -1557 +1557 @@\n+// FIX: esc_html( $frow[\"ID\"] )   /* or esc_attr / wp_kses_post depending on context */\n echo GOTMLS_return_threat(\"db_scan\", \"question\", (print_r(array(\"post_id\"=>$frow[\"ID\"], \"scan_regex:\"=>$scan_regex,\"SQL:\"=>$SQL),1)), GOTMLS_error_link(\"No preg_match\", 0));//debug\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2faa1ba00cd998689724999672db43b1fac81bdc4f98e56de0823bcfc51d0ded",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:38:22.346672+00:00",
+  "updated_at": "2026-07-31T07:40:04.133932+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:04.133946+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every request-reachable GOTMLS handler opens with GOTMLS_kill_invalid_user(), which is GOTMLS_user_can() (images/index.php:85-94) = current_user_can('activate_plugins'), or 'manage_network' on multisite. The scan/fix/quarantine/whitelist/empty_trash file and DB operations therefore run only for an administrator, who can already edit plugin files. The wp_ajax_nopriv_ registrations are real but the loop at index.php:1473-1474 routes every non-'log*' action to GOTMLS_ajax_nopriv(), which dies with 'User not authenticated'. The three log* actions that ARE reachable unauthenticated do nothing privileged: logintime returns a JS snippet for the login form, log_session probes whether PHP sessions work, and lognewkey requires both the custom GOTMLS nonce and a match against the secret GOTMLS_installation_key before adding the site's own key to its own option. safe-load/trace.php has no ABSPATH guard, but I read it standalone: it only defines constants and functions plus a $GOTMLS_mu string template - requesting it directly produces no output, no writes and no side effects beyond defining GOTMLS_REMOTEADDR from sanitised headers."
+    }
+  ],
+  "manual_review": "Every request-reachable GOTMLS handler opens with GOTMLS_kill_invalid_user(), which is GOTMLS_user_can() (images/index.php:85-94) = current_user_can('activate_plugins'), or 'manage_network' on multisite. The scan/fix/quarantine/whitelist/empty_trash file and DB operations therefore run only for an administrator, who can already edit plugin files. The wp_ajax_nopriv_ registrations are real but the loop at index.php:1473-1474 routes every non-'log*' action to GOTMLS_ajax_nopriv(), which dies with 'User not authenticated'. The three log* actions that ARE reachable unauthenticated do nothing privileged: logintime returns a JS snippet for the login form, log_session probes whether PHP sessions work, and lognewkey requires both the custom GOTMLS nonce and a match against the secret GOTMLS_installation_key before adding the site's own key to its own option. safe-load/trace.php has no ABSPATH guard, but I read it standalone: it only defines constants and functions plus a $GOTMLS_mu string template - requesting it directly produces no output, no writes and no side effects beyond defining GOTMLS_REMOTEADDR from sanitised headers."
+}

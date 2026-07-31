@@ -5,8 +5,8 @@
   "vuln_class": "xss",
   "finding": "XSS via printf",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "medium",
   "file": "classes/class-aal-activity-log-list-table.php",
   "line": 606,
@@ -16,10 +16,11 @@
   "guards": [],
   "engines": [
     "custom",
-    "custom-df"
+    "custom-df",
+    "semgrep"
   ],
   "agreement": true,
-  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches printf with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches printf",
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches printf with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches printf",
   "diff": "--- a/classes/class-aal-activity-log-list-table.php\n+++ b/classes/class-aal-activity-log-list-table.php\n@@ -606 +606 @@\n+\t\t\t\t\t// FIX: esc_html( $key )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\tprintf( '<option value=\"%s\"%s>%s</option>', $key, selected( $_REQUEST['capshow'], $key, false ), $value );\n",
   "verification": [
     {
@@ -30,7 +31,7 @@
     },
     {
       "method": "engine2_semgrep_taint",
-      "result": "miss"
+      "result": "hit"
     },
     {
       "method": "engine1b_dataflow_taint",
@@ -47,14 +48,19 @@
   "plugin_sha256": "a21599fa06503fc0455d7963754806a411a9717067588b06b2ad8a6b088c722c",
   "os": "Windows 11",
   "first_seen": "2026-07-24T15:55:12.895798+00:00",
-  "updated_at": "2026-07-24T16:06:10.280953+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-31T07:18:55.484667+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-24T16:06:10.280962+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "R36: the printf/selected($_REQUEST['dateshow'|'usershow'|'capshow'], $key, false) does NOT echo the request value -- selected() only emits ' selected=..' when it equals $key, so the raw request never "
+    },
+    {
+      "at": "2026-07-31T07:18:55.484673+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "R36: the printf/selected($_REQUEST['dateshow'|'usershow'|'capshow'], $key, false) does NOT echo the request value -- selected() only emits ' selected=..' when it equals $key, so the raw request never reaches output (no reflected XSS); the implode($output) rows are built from stored log data; the whole list-table is the cap-gated Activity Log admin page. promotion_dismiss = nil. FP."

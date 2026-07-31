@@ -1,0 +1,60 @@
+{
+  "id": "67f1e774cc52b298",
+  "target": "easy-wp-smtp",
+  "version": "2.15.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "src/Providers/Sendlayer/QuickConnect.php",
+  "line": 154,
+  "code": "$response = wp_remote_post(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/src/Providers/Sendlayer/QuickConnect.php\n+++ b/src/Providers/Sendlayer/QuickConnect.php\n@@ -154 +154 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abb80b64be24dc80a01f4cfc1c214d43b8669f768b3eb9a057a6611831ae66fd",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:25:31.259330+00:00",
+  "updated_at": "2026-07-31T07:40:02.961764+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:02.961777+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Connect::process() is registered for nopriv by design (the vendor's connect flow returns to the site), but it is gated on a secret: it recomputes hash_hmac('sha512', get_option('easy_wp_smtp_connect_token'), wp_salt()) and refuses unless the caller's 'oth' matches, then deletes the token so it cannot be replayed, and additionally requires the one-shot 'easy_wp_smtp_connect' license option to be present. The token is hash('sha512', wp_rand()) written only by ajax_generate_url(), which itself requires a 'easy-wp-smtp-connect' nonce plus current_user_can('install_plugins'). Migrations::init_migrations_ajax_handler() likewise compares hash_equals() against wp_hash('easy_wp_smtp_init_migrations' . wp_salt()). The SetupWizard and QuickConnect writes are behind the wizard's own capability checks. Design note recorded: the oth comparison uses !== rather than hash_equals(), a timing-comparison nit on a 128-hex-char digest, and the install URL in process() is request-supplied - so the whole flow's safety rests on that secret."
+    }
+  ],
+  "manual_review": "Connect::process() is registered for nopriv by design (the vendor's connect flow returns to the site), but it is gated on a secret: it recomputes hash_hmac('sha512', get_option('easy_wp_smtp_connect_token'), wp_salt()) and refuses unless the caller's 'oth' matches, then deletes the token so it cannot be replayed, and additionally requires the one-shot 'easy_wp_smtp_connect' license option to be present. The token is hash('sha512', wp_rand()) written only by ajax_generate_url(), which itself requires a 'easy-wp-smtp-connect' nonce plus current_user_can('install_plugins'). Migrations::init_migrations_ajax_handler() likewise compares hash_equals() against wp_hash('easy_wp_smtp_init_migrations' . wp_salt()). The SetupWizard and QuickConnect writes are behind the wizard's own capability checks. Design note recorded: the oth comparison uses !== rather than hash_equals(), a timing-comparison nit on a 128-hex-char digest, and the install URL in process() is request-supplied - so the whole flow's safety rests on that secret."
+}

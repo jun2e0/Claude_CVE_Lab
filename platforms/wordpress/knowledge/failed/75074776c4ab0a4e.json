@@ -1,0 +1,60 @@
+{
+  "id": "75074776c4ab0a4e",
+  "target": "ultimate-dashboard",
+  "version": "3.8.17",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/login-customizer/templates/udb-login-page.php",
+  "line": 587,
+  "code": "update_option( 'siteurl', $url );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/modules/login-customizer/templates/udb-login-page.php\n+++ b/modules/login-customizer/templates/udb-login-page.php\n@@ -587 +587 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'siteurl', $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "49e74165a7ae1edd946c8f00cd95c7a67cca45f1af8cc42492a687235b1701cc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:19:20.835779+00:00",
+  "updated_at": "2026-07-31T07:40:03.151260+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:03.151273+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "modules/login-customizer/templates/udb-login-page.php is a fork of WordPress core's wp-login.php, and I read the security-relevant branches against core: 'resetpass'/'rp' keeps check_password_reset_key() plus hash_equals($rp_key, $_POST['rp_key']) and clears the cookie on failure; 'register' still short-circuits on get_option('users_can_register'); 'confirm_admin_email' only postpones admin_email_lifespan behind check_admin_referer(). The one deviation from core is a dropped isset($_GET['login']) in the resetpass cookie branch, which cannot bypass anything - the resulting ':key' cookie fails the 0 < strpos(...,':') test and lands on invalidkey. Separately, all 18 of the plugin's AJAX handlers verify a nonce and then current_user_can(apply_filters('udb_settings_capability', 'manage_options')); the two the automation called unguarded live in returned closures in modules/*/ajax/change-active-status.php and do carry that check."
+    }
+  ],
+  "manual_review": "modules/login-customizer/templates/udb-login-page.php is a fork of WordPress core's wp-login.php, and I read the security-relevant branches against core: 'resetpass'/'rp' keeps check_password_reset_key() plus hash_equals($rp_key, $_POST['rp_key']) and clears the cookie on failure; 'register' still short-circuits on get_option('users_can_register'); 'confirm_admin_email' only postpones admin_email_lifespan behind check_admin_referer(). The one deviation from core is a dropped isset($_GET['login']) in the resetpass cookie branch, which cannot bypass anything - the resulting ':key' cookie fails the 0 < strpos(...,':') test and lands on invalidkey. Separately, all 18 of the plugin's AJAX handlers verify a nonce and then current_user_can(apply_filters('udb_settings_capability', 'manage_options')); the two the automation called unguarded live in returned closures in modules/*/ajax/change-active-status.php and do carry that check."
+}

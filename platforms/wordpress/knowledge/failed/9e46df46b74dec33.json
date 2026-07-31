@@ -1,0 +1,60 @@
+{
+  "id": "9e46df46b74dec33",
+  "target": "ninjafirewall",
+  "version": "4.8.8",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/helpers.php",
+  "line": 1214,
+  "code": "update_site_option( $option, $new_value );",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $new_value)]: taint reaches update_site_option",
+  "diff": "--- a/lib/helpers.php\n+++ b/lib/helpers.php\n@@ -1214 +1214 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_site_option( $option, $new_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $new_value)]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5fcfa95005d4c031c799effb8d8b452b82b68f649d86b3545836db5a8cee5603",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:25:54.375651+00:00",
+  "updated_at": "2026-07-31T07:40:03.572895+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:03.572910+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All three AJAX actions open with nf_not_allowed('block', __LINE__, 'ajax'), which requires current_user_can('manage_options') AND current_user_can('unfiltered_html') (and manage_network on multisite), and additionally honours the NFW_ALLOWED_ADMIN allowlist; only then do they check their nonce. nfw_pluginupgrade also pins the download to https://downloads.wordpress.org/plugin/%s.%s.zip with the slug sanitize_title()'d and the version required to match the plugin's own stored nfw_checked list. The session and dashboard statistics hits are the firewall's own log rendering, behind the same gate."
+    }
+  ],
+  "manual_review": "All three AJAX actions open with nf_not_allowed('block', __LINE__, 'ajax'), which requires current_user_can('manage_options') AND current_user_can('unfiltered_html') (and manage_network on multisite), and additionally honours the NFW_ALLOWED_ADMIN allowlist; only then do they check their nonce. nfw_pluginupgrade also pins the download to https://downloads.wordpress.org/plugin/%s.%s.zip with the slug sanitize_title()'d and the version required to match the plugin's own stored nfw_checked list. The session and dashboard statistics hits are the firewall's own log rendering, behind the same gate."
+}

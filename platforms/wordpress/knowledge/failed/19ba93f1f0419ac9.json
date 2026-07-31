@@ -1,0 +1,60 @@
+{
+  "id": "19ba93f1f0419ac9",
+  "target": "official-mailerlite-sign-up-forms",
+  "version": "1.7.26",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Admin/Settings.php",
+  "line": 94,
+  "code": "update_option( 'account_id', $response->id );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/src/Admin/Settings.php\n+++ b/src/Admin/Settings.php\n@@ -94 +94 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'account_id', $response->id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "efe3b223606f73a6ac5cfd86fcfc545dc5a25c8de85e16d64ef96e03af60d4fa",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T07:24:27.657415+00:00",
+  "updated_at": "2026-07-31T07:40:02.103141+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:02.103155+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "src/Admin/Settings.php's three save handlers each open with current_user_can('manage_options') before wp_verify_nonce, so the API key write is administrator-only. I also read the two surfaces the sweep flagged. wp_ajax_nopriv_ml_create_nonce does hand a wp_create_nonce('mailerlite_form') to an unauthenticated caller, but that is the intended CSRF token for the public subscribe form: the only consumer is Form::save_form_data(), which is itself the public opt-in endpoint and does nothing but pass the submitted e-mail to the MailerLite API using the stored key - the key is never returned to the caller. wp_ajax_mailerlite_get_more_groups is nonce-only with no capability check, but its nonce ('mailerlite_load_more_groups') is minted only inside the Create/Edit form views, which run through AdminController::forms() behind RolePermissionController::isAllowed() (disabled by default) and current_user_can('manage_options') for the create view, and WordPress nonces are user-bound so a low-privileged user cannot replay an administrator's token. RolePermissionController::checkNonce() checks isAdmin() before the nonce, so the role-permission toggles cannot be self-granted."
+    }
+  ],
+  "manual_review": "src/Admin/Settings.php's three save handlers each open with current_user_can('manage_options') before wp_verify_nonce, so the API key write is administrator-only. I also read the two surfaces the sweep flagged. wp_ajax_nopriv_ml_create_nonce does hand a wp_create_nonce('mailerlite_form') to an unauthenticated caller, but that is the intended CSRF token for the public subscribe form: the only consumer is Form::save_form_data(), which is itself the public opt-in endpoint and does nothing but pass the submitted e-mail to the MailerLite API using the stored key - the key is never returned to the caller. wp_ajax_mailerlite_get_more_groups is nonce-only with no capability check, but its nonce ('mailerlite_load_more_groups') is minted only inside the Create/Edit form views, which run through AdminController::forms() behind RolePermissionController::isAllowed() (disabled by default) and current_user_can('manage_options') for the create view, and WordPress nonces are user-bound so a low-privileged user cannot replay an administrator's token. RolePermissionController::checkNonce() checks isAdmin() before the nonce, so the role-permission toggles cannot be self-granted."
+}

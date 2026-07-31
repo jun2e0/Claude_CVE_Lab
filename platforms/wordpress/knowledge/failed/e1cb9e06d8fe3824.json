@@ -1,0 +1,60 @@
+{
+  "id": "e1cb9e06d8fe3824",
+  "target": "webp-express",
+  "version": "0.25.15",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/classes/WCFMApi.php",
+  "line": 647,
+  "code": "if (@!unlink($destinationPath)) {",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/lib/classes/WCFMApi.php\n+++ b/lib/classes/WCFMApi.php\n@@ -647 +647 @@\n+// FIX: sanitize_file_name( basename( $destinationPath ) ) + base-dir containment check\n if (@!unlink($destinationPath)) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "04f761cf421f2895bf2ec00a743deb30412229a1e9b7f0b546defbd9662a0ef5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:25:57.288356+00:00",
+  "updated_at": "2026-07-31T07:40:04.240069+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T07:40:04.240083+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every WebP Express admin surface - admin_post_webpexpress_settings_submit and all nine wp_ajax_ actions including webpexpress-wcfm-api and convert_file - is registered inside AdminInit::addHooksAfterAdminInit(), whose entire body is wrapped in if (current_user_can('manage_options')) (lib/classes/AdminInit.php:49-51). For any lower role the action is never registered, so admin-ajax.php returns 0 and admin-post.php dies; lib/options/submit.php's check_admin_referer('webpexpress-save-settings-nonce') is the second layer, not the only one. This is the engine-4 loader-registration blind spot, not a missing capability check."
+    }
+  ],
+  "manual_review": "Every WebP Express admin surface - admin_post_webpexpress_settings_submit and all nine wp_ajax_ actions including webpexpress-wcfm-api and convert_file - is registered inside AdminInit::addHooksAfterAdminInit(), whose entire body is wrapped in if (current_user_can('manage_options')) (lib/classes/AdminInit.php:49-51). For any lower role the action is never registered, so admin-ajax.php returns 0 and admin-post.php dies; lib/options/submit.php's check_admin_referer('webpexpress-save-settings-nonce') is the second layer, not the only one. This is the engine-4 loader-registration blind spot, not a missing capability check."
+}

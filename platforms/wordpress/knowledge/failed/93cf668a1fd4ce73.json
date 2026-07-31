@@ -1,0 +1,57 @@
+{
+  "id": "93cf668a1fd4ce73",
+  "target": "siteorigin-panels",
+  "version": "2.35.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:so_installer_dismiss",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/installer/inc/admin.php",
+  "line": 7,
+  "code": "wp_ajax_so_installer_dismiss -> dismiss_notice()",
+  "source": "",
+  "sink": "authed-ajax:so_installer_dismiss",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19cec23aff10266ff1ec9baf46c87b5d509124ddc8a6d79617d71b8b181263cf",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T01:42:13.840191+00:00",
+  "updated_at": "2026-07-31T07:40:03.455622+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T07:25:08.110278+00:00",
+      "verdict": "authz_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-31T07:40:03.455634+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Page Builder's nonce-only AJAX handlers ('panels_action') are by design reachable to anyone who can open a Page Builder screen: the nonce is minted in enqueue_admin_scripts() gated by SiteOrigin_Panels_Admin::is_admin() (inc/admin.php:124-131), i.e. a post-edit screen for an enabled post type, the widgets screen or the customizer - all of which already require edit_posts. Inside that boundary the ownership checks are present where they matter: action_builder_content and action_builder_content_json both call current_user_can('edit_post', $_POST['post_id']), and action_get_prebuilt_layout falls through to current_user_can('edit_post', $layout_id) before reading a post's panels_data. The installer's manage_product() checks a nonce AND maps each task to its own capability (install_plugins / update_plugins / activate_plugins / install_themes / switch_themes) before running WP_Upgrader, and its download URL is built from sanitize_file_name()+urlencode() against wordpress.org. action_widget_form does not instantiate arbitrary classes: SiteOrigin_Panels::get_widget_instance() (siteorigin-panels.php:723-737) only ever returns an object already registered in $wp_widget_factory and returns null otherwise. Design note kept in the round report: action_builder_content_json skips the capability check when post_id is empty, but that grants nothing the nonce holder does not already have."
+    }
+  ],
+  "manual_review": "Page Builder's nonce-only AJAX handlers ('panels_action') are by design reachable to anyone who can open a Page Builder screen: the nonce is minted in enqueue_admin_scripts() gated by SiteOrigin_Panels_Admin::is_admin() (inc/admin.php:124-131), i.e. a post-edit screen for an enabled post type, the widgets screen or the customizer - all of which already require edit_posts. Inside that boundary the ownership checks are present where they matter: action_builder_content and action_builder_content_json both call current_user_can('edit_post', $_POST['post_id']), and action_get_prebuilt_layout falls through to current_user_can('edit_post', $layout_id) before reading a post's panels_data. The installer's manage_product() checks a nonce AND maps each task to its own capability (install_plugins / update_plugins / activate_plugins / install_themes / switch_themes) before running WP_Upgrader, and its download URL is built from sanitize_file_name()+urlencode() against wordpress.org. action_widget_form does not instantiate arbitrary classes: SiteOrigin_Panels::get_widget_instance() (siteorigin-panels.php:723-737) only ever returns an object already registered in $wp_widget_factory and returns null otherwise. Design note kept in the round report: action_builder_content_json skips the capability check when post_id is empty, but that grants nothing the nonce holder does not already have."
+}

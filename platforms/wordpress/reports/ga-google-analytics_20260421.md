@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ga-google-analytics` v20260421
 
-- Generated: 2026-07-23 02:21:38Z
+- Generated: 2026-07-31 07:19:28Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1a0a23b957a097216f1a8b188a29a29278be07ce72fa0fd5c1b008888c08db57`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚪ needs_review | 3 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
