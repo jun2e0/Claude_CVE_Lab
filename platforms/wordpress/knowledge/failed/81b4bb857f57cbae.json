@@ -1,0 +1,65 @@
+{
+  "id": "81b4bb857f57cbae",
+  "target": "imagify",
+  "version": "2.3.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/classes/class-imagify-settings.php",
+  "line": 409,
+  "code": "update_site_option( $option, $value );",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_site_option, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/classes/class-imagify-settings.php\n+++ b/inc/classes/class-imagify-settings.php\n@@ -409 +409 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_site_option( $option, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "55a2b75e1e68fc1a55947ce0565af4024af2396919c064c5b9d4fba2f08b6558",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:43:41.319026+00:00",
+  "updated_at": "2026-07-31T12:50:09.433205+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:50:09.433228+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "imagify 2.3.1. The options_write candidate (inc/classes/class-imagify-settings.php:409) is the Settings API sanitize callback, reached through WordPress's own options.php flow, which enforces the registered capability and the settings-group nonce before any callback runs. guard_sweep reports 12/12 entry points guarded and no unauthenticated surface."
+    }
+  ],
+  "manual_review": "imagify 2.3.1. The options_write candidate (inc/classes/class-imagify-settings.php:409) is the Settings API sanitize callback, reached through WordPress's own options.php flow, which enforces the registered capability and the settings-group nonce before any callback runs. guard_sweep reports 12/12 entry points guarded and no unauthenticated surface."
+}

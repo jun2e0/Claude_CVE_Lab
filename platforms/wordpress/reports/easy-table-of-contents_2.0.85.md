@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `easy-table-of-contents` v2.0.85
 
-- Generated: 2026-07-30 04:55:45Z
+- Generated: 2026-07-31 12:40:53Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fd57b557f6401ec2e3daefe5a62a801740ffc103d00573d9f084bff19f2f7f6c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

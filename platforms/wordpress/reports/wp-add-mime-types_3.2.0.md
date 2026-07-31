@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-add-mime-types` v3.2.0
 
-- Generated: 2026-07-28 12:50:17Z
+- Generated: 2026-07-31 12:45:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `431620bed25e1fb6676937de429717d8543e32f1f905fbaefe04e698dec89140`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

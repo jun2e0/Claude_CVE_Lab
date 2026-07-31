@@ -1,0 +1,60 @@
+{
+  "id": "4252dcb8315ffa62",
+  "target": "real-cookie-banner",
+  "version": "5.2.28",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/rest/Templates.php",
+  "line": 102,
+  "code": "\\header('Retry-After: ' . $retryIn);",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/inc/rest/Templates.php\n+++ b/inc/rest/Templates.php\n@@ -102 +102 @@\n+// FIX: strip CR/LF and sanitize before header( $retryIn )\n \\header('Retry-After: ' . $retryIn);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c88ad03c8c1c5f0f2e2e332076ef92839de6a1c393fc6d082e87bf25dfa9bc89",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:40:34.176939+00:00",
+  "updated_at": "2026-07-31T12:50:09.373009+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:50:09.373030+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "real-cookie-banner 5.2.28. Clears the SSRF candidate at inc/rest/Scanner.php:233 that an earlier round left as needs_review with no conclusion.\nThe route IS a read-SSRF shape — routeScanWithoutLogin does wp_remote_get($url) and returns the full response as ['body' => base64_encode(...)] plus status and headers, i.e. the fetched content comes back to the caller (§H-7b's qualifier). Two things close it. (a) There is an explicit same-host check: wp_parse_url($url)['host'] must equal the host of $job->data->url, and the job is looked up by jobId. (b) More decisively, the whole Scanner controller is administrator-only — every route uses permission_callback() = current_user_can(Core::MANAGE_MIN_CAPABILITY), and MANAGE_MIN_CAPABILITY is 'manage_real_cookie_banner' (inc/Core.php:89), a custom cap that Activator.php:77 grants only to roles already holding ADD_MANAGE_MIN_CAPABILITY_TO_ALL_USERS_WITH = 'manage_options' (Core.php:85). An administrator making the server fetch a URL is not a privilege crossing.\nThe other candidates: routeDelete (Consent.php:311) deletes a consent row via $wpdb->delete(..., ['id' => %d]) and its route registration at :70 uses the same admin permission_callback — the five '__return_true' routes in that file are the visitor-facing consent endpoints (/consent GET+POST, /consent/clear, /consent/dynamic-predecision) which must accept anonymous callers to record a visitor's own consent. Templates.php and Config.php candidates are behind permission_callback / permission_callback_customize."
+    }
+  ],
+  "manual_review": "real-cookie-banner 5.2.28. Clears the SSRF candidate at inc/rest/Scanner.php:233 that an earlier round left as needs_review with no conclusion.\nThe route IS a read-SSRF shape — routeScanWithoutLogin does wp_remote_get($url) and returns the full response as ['body' => base64_encode(...)] plus status and headers, i.e. the fetched content comes back to the caller (§H-7b's qualifier). Two things close it. (a) There is an explicit same-host check: wp_parse_url($url)['host'] must equal the host of $job->data->url, and the job is looked up by jobId. (b) More decisively, the whole Scanner controller is administrator-only — every route uses permission_callback() = current_user_can(Core::MANAGE_MIN_CAPABILITY), and MANAGE_MIN_CAPABILITY is 'manage_real_cookie_banner' (inc/Core.php:89), a custom cap that Activator.php:77 grants only to roles already holding ADD_MANAGE_MIN_CAPABILITY_TO_ALL_USERS_WITH = 'manage_options' (Core.php:85). An administrator making the server fetch a URL is not a privilege crossing.\nThe other candidates: routeDelete (Consent.php:311) deletes a consent row via $wpdb->delete(..., ['id' => %d]) and its route registration at :70 uses the same admin permission_callback — the five '__return_true' routes in that file are the visitor-facing consent endpoints (/consent GET+POST, /consent/clear, /consent/dynamic-predecision) which must accept anonymous callers to record a visitor's own consent. Templates.php and Config.php candidates are behind permission_callback / permission_callback_customize."
+}

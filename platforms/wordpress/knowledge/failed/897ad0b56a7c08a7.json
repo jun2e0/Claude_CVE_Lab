@@ -1,0 +1,61 @@
+{
+  "id": "897ad0b56a7c08a7",
+  "target": "tinymce-advanced",
+  "version": "5.9.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "tinymce-advanced.php",
+  "line": 1031,
+  "code": "update_option( 'tadv_settings', $settings );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/tinymce-advanced.php\n+++ b/tinymce-advanced.php\n@@ -1031 +1031 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'tadv_settings', $settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec4c6635dc9d0f9c27d0256d7b83b3655b5904c936748604c698d256fbfd69c7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:44:09.255846+00:00",
+  "updated_at": "2026-07-31T12:50:09.538202+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:50:09.538218+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "tinymce-advanced 5.9.2. The options_write and 'LFI' candidates are the settings save and the settings import.\nsave_settings() (tinymce-advanced.php:966, sink at :1031) has no inline guard, but its only request-reachable caller is import_from_file() -> import_export_settings_file(), which is hooked to admin_init and opens with if ( ! current_user_can('manage_options') ) return; (:1103) followed by wp_verify_nonce('tadv-import-settings'). The settings screen itself is add_options_page(..., 'manage_options', ...) at :1160.\nThe file_get_contents() at :1086 is NOT an LFI: the argument is $_FILES['tadv-import']['tmp_name'], i.e. the PHP-managed upload temp path, and it is preceded by wp_check_filetype(..., ['json' => 'application/json']) with an early return unless the extension is json. No request-controlled path reaches it."
+    }
+  ],
+  "manual_review": "tinymce-advanced 5.9.2. The options_write and 'LFI' candidates are the settings save and the settings import.\nsave_settings() (tinymce-advanced.php:966, sink at :1031) has no inline guard, but its only request-reachable caller is import_from_file() -> import_export_settings_file(), which is hooked to admin_init and opens with if ( ! current_user_can('manage_options') ) return; (:1103) followed by wp_verify_nonce('tadv-import-settings'). The settings screen itself is add_options_page(..., 'manage_options', ...) at :1160.\nThe file_get_contents() at :1086 is NOT an LFI: the argument is $_FILES['tadv-import']['tmp_name'], i.e. the PHP-managed upload temp path, and it is preceded by wp_check_filetype(..., ['json' => 'application/json']) with an early return unless the extension is json. No request-controlled path reaches it."
+}

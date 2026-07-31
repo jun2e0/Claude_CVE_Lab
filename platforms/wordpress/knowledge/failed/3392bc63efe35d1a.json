@@ -1,0 +1,60 @@
+{
+  "id": "3392bc63efe35d1a",
+  "target": "wp-migrate-db",
+  "version": "2.7.10",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class/Common/MigrationPersistence/Persistence.php",
+  "line": 181,
+  "code": "update_site_option($key, $state_data);",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option",
+  "diff": "--- a/class/Common/MigrationPersistence/Persistence.php\n+++ b/class/Common/MigrationPersistence/Persistence.php\n@@ -181 +181 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_site_option($key, $state_data);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d36eeea29fdd52d580648cf8cb2b5c3af127d1706749924cbfc91ef6ae4f1241",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:40:00.629605+00:00",
+  "updated_at": "2026-07-31T12:50:09.319184+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:50:09.319203+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-migrate-db 2.7.10. Everything is administrator-only through two shared guards.\nREST: all 15 routes go through WPMDBRestAPIServer::registerRestRoute(), which sets permission_callback to WPMDBRestAPIServer::permission_callback() = current_user_can('export') on single site / 'manage_network_options' on multisite. 'export' is an administrator-only core capability.\nAJAX: the four wp_ajax_wpmdb_* handlers each open with $this->http->check_ajax_referer(...), and that wrapper (class/Common/Http/Http.php:123) verifies the nonce AND re-checks the same 'export' capability, ending the request on either failure.\nLATENT HARDENING DEBT worth recording even though it is currently inert: registerRestRoute guards on the MISSPELLED key — if ( ! isset( $args['permissions_callback'] ) ) — while assigning the correctly spelled $args['permission_callback']. Today no route in the plugin passes either key, so the default always applies and everything is admin-gated. But a future route that passes 'permissions_callback' would suppress the default AND leave 'permission_callback' unset, and register_rest_route() with no permission_callback is effectively public. A one-character typo away from an unauthenticated DB-migration API."
+    }
+  ],
+  "manual_review": "wp-migrate-db 2.7.10. Everything is administrator-only through two shared guards.\nREST: all 15 routes go through WPMDBRestAPIServer::registerRestRoute(), which sets permission_callback to WPMDBRestAPIServer::permission_callback() = current_user_can('export') on single site / 'manage_network_options' on multisite. 'export' is an administrator-only core capability.\nAJAX: the four wp_ajax_wpmdb_* handlers each open with $this->http->check_ajax_referer(...), and that wrapper (class/Common/Http/Http.php:123) verifies the nonce AND re-checks the same 'export' capability, ending the request on either failure.\nLATENT HARDENING DEBT worth recording even though it is currently inert: registerRestRoute guards on the MISSPELLED key — if ( ! isset( $args['permissions_callback'] ) ) — while assigning the correctly spelled $args['permission_callback']. Today no route in the plugin passes either key, so the default always applies and everything is admin-gated. But a future route that passes 'permissions_callback' would suppress the default AND leave 'permission_callback' unset, and register_rest_route() with no permission_callback is effectively public. A one-character typo away from an unauthenticated DB-migration API."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `official-statcounter-plugin-for-wordpress` v2.1.2
 
-- Generated: 2026-07-28 14:33:22Z
+- Generated: 2026-07-31 12:43:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d1caf82103a97d652714bf343459a43251358777cc87c64892e3f7f39ab36105`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

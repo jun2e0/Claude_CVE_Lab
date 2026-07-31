@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ultimate-blocks` v3.5.8
 
-- Generated: 2026-07-28 12:38:32Z
+- Generated: 2026-07-31 12:41:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d0c670ce10c2d772f0a9dc97af6f2057b85f1f14b4dadcca33acf13d1c096db8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,7 +9,28 @@
 
 | Verdict | Count |
 |---|---|
+| 🟢 likely_true_positive_dataflow | 1 |
 | ⚫ likely_false_positive | 26 |
+
+> Knowledge base has 26 prior record(s) for this plugin (consulted to avoid repeat false positives).
+
+## Findings (candidates / confirmed)
+
+### 🟢 PLUGIN_INSTALL — `includes/Ultimate_Blocks_Version_Control.php:91` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `install_plugin`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches install_plugin
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/Ultimate_Blocks_Version_Control.php
++++ b/includes/Ultimate_Blocks_Version_Control.php
+@@ -91 +91 @@
++// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request
+ $install_result = $upgrader->install( $download_url, [ 'overwrite_package' => true ] );
+```
 
 ## Cross-verified false positives
 
@@ -461,11 +482,11 @@ Round Summary
 
 Target:          ultimate-blocks
 Version:         3.5.8
-Finding:         none
-Status:          clean
-Candidates:      0  FalsePositives(x-verified): 26
-Root Cause:      -
+Finding:         plugin_install via install_plugin
+Status:          likely_true_positive_dataflow
+Candidates:      1  FalsePositives(x-verified): 26
+Root Cause:      $install_result = $upgrader->install( $download_url, [ 'overwrite_package' => tr
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       no candidates; move on
+Next Step:       dynamic PoC on top candidate
 ======================================
 ```
