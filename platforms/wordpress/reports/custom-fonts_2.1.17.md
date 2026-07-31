@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-fonts` v2.1.17
 
-- Generated: 2026-07-23 02:22:52Z
+- Generated: 2026-07-31 12:27:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `31b9d7e7b96ddb251e3f45ca9b0f8ea2a07caa13fe087957cc7c08205c72a120`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,7 +9,45 @@
 
 | Verdict | Count |
 |---|---|
+| 🟢 likely_true_positive_dataflow | 1 |
+| 🔵 inconclusive_authgated | 1 |
 | ⚫ likely_false_positive | 8 |
+
+> Knowledge base has 8 prior record(s) for this plugin (consulted to avoid repeat false positives).
+
+## Findings (candidates / confirmed)
+
+### 🟢 OPTIONS_WRITE — `includes/class-bsf-custom-fonts-taxonomy.php:219` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $posted)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/class-bsf-custom-fonts-taxonomy.php
++++ b/includes/class-bsf-custom-fonts-taxonomy.php
+@@ -219 +219 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ update_option( 'taxonomy_' . self::$register_taxonomy_slug . "_{$term_id}", $links );
+```
+
+### 🔵 OPTIONS_WRITE — `admin/dashboard/includes/class-bsf-custom-fonts-admin-ajax.php:341` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/admin/dashboard/includes/class-bsf-custom-fonts-admin-ajax.php
++++ b/admin/dashboard/includes/class-bsf-custom-fonts-admin-ajax.php
+@@ -341 +341 @@
++		// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 		update_option( 'bcf_preloading_fonts', $checked );
+```
 
 ## Cross-verified false positives
 
@@ -149,11 +187,11 @@ Round Summary
 
 Target:          custom-fonts
 Version:         2.1.17
-Finding:         none
-Status:          clean
-Candidates:      0  FalsePositives(x-verified): 8
-Root Cause:      -
+Finding:         options_write via update_option
+Status:          likely_true_positive_dataflow
+Candidates:      2  FalsePositives(x-verified): 8
+Root Cause:      update_option( 'taxonomy_' . self::$register_taxonomy_slug . "_{$term_id}", $lin
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       no candidates; move on
+Next Step:       dynamic PoC on top candidate
 ======================================
 ```

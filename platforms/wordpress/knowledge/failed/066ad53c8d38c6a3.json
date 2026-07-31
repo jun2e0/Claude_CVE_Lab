@@ -1,0 +1,60 @@
+{
+  "id": "066ad53c8d38c6a3",
+  "target": "custom-fonts",
+  "version": "2.1.17",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-bsf-custom-fonts-taxonomy.php",
+  "line": 219,
+  "code": "update_option( 'taxonomy_' . self::$register_taxonomy_slug . \"_{$term_id}\", $links );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $posted)]: taint reaches update_option",
+  "diff": "--- a/includes/class-bsf-custom-fonts-taxonomy.php\n+++ b/includes/class-bsf-custom-fonts-taxonomy.php\n@@ -219 +219 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'taxonomy_' . self::$register_taxonomy_slug . \"_{$term_id}\", $links );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $posted)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "31b9d7e7b96ddb251e3f45ca9b0f8ea2a07caa13fe087957cc7c08205c72a120",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T12:27:34.553161+00:00",
+  "updated_at": "2026-07-31T12:35:38.052732+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T12:35:38.052746+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "custom-fonts 2.1.17. Bsf_Custom_Fonts_Taxonomy::update_font_links() writes update_option('taxonomy_bsf_custom_fonts_{term_id}', $posted) with $posted unfiltered (class-bsf-custom-fonts-taxonomy.php:216). Its only request-reachable caller is Bsf_Custom_Fonts_Admin::save_metadata() (class-bsf-custom-fonts-admin.php:523), which opens with wp_verify_nonce($_POST['bsf_custom_font_nonce'], basename(__FILE__)) and returns on failure, and is hooked to created_/edited_ term actions (:70-71) — so WordPress has already enforced the taxonomy's edit_terms capability before it runs. The other two callers are one-time upgrade routines in plugin-update/.\nHARDENING DEBT worth recording: the taxonomy is registered with 'capabilities' => array( self::$capability ) (class-bsf-custom-fonts-taxonomy.php:104) — a NUMERICALLY INDEXED array. register_taxonomy() merges capabilities by STRING KEY (manage_terms/edit_terms/delete_terms/assign_terms), so the intended 'edit_theme_options' (:41, administrator) is never applied and the core defaults stand, which puts edit_terms at manage_categories = Editor. Not submitted: on single-site WordPress an Editor holds unfiltered_html, so anything they could inject through a font URL they can already inject through a post. The defect is that the plugin's stated capability is silently not in force."
+    }
+  ],
+  "manual_review": "custom-fonts 2.1.17. Bsf_Custom_Fonts_Taxonomy::update_font_links() writes update_option('taxonomy_bsf_custom_fonts_{term_id}', $posted) with $posted unfiltered (class-bsf-custom-fonts-taxonomy.php:216). Its only request-reachable caller is Bsf_Custom_Fonts_Admin::save_metadata() (class-bsf-custom-fonts-admin.php:523), which opens with wp_verify_nonce($_POST['bsf_custom_font_nonce'], basename(__FILE__)) and returns on failure, and is hooked to created_/edited_ term actions (:70-71) — so WordPress has already enforced the taxonomy's edit_terms capability before it runs. The other two callers are one-time upgrade routines in plugin-update/.\nHARDENING DEBT worth recording: the taxonomy is registered with 'capabilities' => array( self::$capability ) (class-bsf-custom-fonts-taxonomy.php:104) — a NUMERICALLY INDEXED array. register_taxonomy() merges capabilities by STRING KEY (manage_terms/edit_terms/delete_terms/assign_terms), so the intended 'edit_theme_options' (:41, administrator) is never applied and the core defaults stand, which puts edit_terms at manage_categories = Editor. Not submitted: on single-site WordPress an Editor holds unfiltered_html, so anything they could inject through a font URL they can already inject through a post. The defect is that the plugin's stated capability is silently not in force."
+}

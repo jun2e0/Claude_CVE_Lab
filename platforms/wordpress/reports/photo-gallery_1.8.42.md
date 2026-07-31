@@ -1,42 +1,27 @@
 # Vulnerability Scan Report — `photo-gallery` v1.8.42
 
-- Generated: 2026-07-17 08:24:44Z
+- Generated: 2026-07-31 12:28:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5c628f72d3530abc05c2773919b2b98f04d658b6e249ea68d8d9fc28a76df028`
-- Engines: engine1=custom-taint (main), engine2=semgrep (cross-check)
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 1 |
-| ⚪ needs_review | 8 |
-| ⚫ likely_false_positive | 57 |
+| 🟠 likely_true_positive | 1 |
+| ⚪ needs_review | 5 |
+| ⚫ likely_false_positive | 61 |
+
+> Knowledge base has 66 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟡 SSRF — `booster/controller.php:521` (medium confidence)
+### 🟠 XSS — `admin/views/AdminView.php:34` (high confidence)
 
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/booster/controller.php
-+++ b/booster/controller.php
-@@ -521 +521 @@
-+// FIX: wp_http_validate_url( $result ) + host allowlist before the request
- $result = wp_remote_post( $url, $args );
-```
-
-### ⚪ XSS — `admin/views/AdminView.php:34` (medium confidence)
-
-- **Verdict:** needs_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Verdict:** likely_true_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo
 
 **Suggested fix (diff):**
 
@@ -52,7 +37,7 @@
 
 - **Verdict:** needs_review
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -64,43 +49,11 @@
      <div class="<?php echo (isset($_GET['callback']) && $_GET['callback'] == 'wdg_cb_tw/bwg') ? 'bwg_tw-container' : '' ?>">
 ```
 
-### ⚪ LFI — `filemanager/UploadHandler.php:736` (medium confidence)
-
-- **Verdict:** needs_review
-- **Sink:** `fopen`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
-
-**Suggested fix (diff):**
-
-```diff
---- a/filemanager/UploadHandler.php
-+++ b/filemanager/UploadHandler.php
-@@ -736 +736 @@
-+        // FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir
-         file_put_contents($file_path, fopen('php://input', 'r'), $append_file ? FILE_APPEND : 0);
-```
-
-### ⚪ PATH_TRAVERSAL — `filemanager/UploadHandler.php:736` (medium confidence)
-
-- **Verdict:** needs_review
-- **Sink:** `file_put_contents`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
-
-**Suggested fix (diff):**
-
-```diff
---- a/filemanager/UploadHandler.php
-+++ b/filemanager/UploadHandler.php
-@@ -736 +736 @@
-+        // FIX: sanitize_file_name( basename( $file_path ) ) + base-dir containment check
-         file_put_contents($file_path, fopen('php://input', 'r'), $append_file ? FILE_APPEND : 0);
-```
-
 ### ⚪ HEADER_INJECTION — `filemanager/UploadHandler.php:838` (medium confidence)
 
 - **Verdict:** needs_review
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -116,7 +69,7 @@
 
 - **Verdict:** needs_review
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -132,7 +85,7 @@
 
 - **Verdict:** needs_review
 - **Sink:** `unlink`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -144,11 +97,61 @@
      $success = is_file($file_path) && $file_name[0] !== '.' && unlink($file_path);
 ```
 
-### ⚪ SSRF — `wd/includes/api.php:38` (medium confidence)
+### ⚪ FILE_DELETE — `filemanager/UploadHandler.php:1004` (medium confidence)
 
 - **Verdict:** needs_review
-- **Sink:** `wp_remote`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.
+- **Sink:** `unlink`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
+- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/filemanager/UploadHandler.php
++++ b/filemanager/UploadHandler.php
+@@ -1004 +1004 @@
++    // FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check
+     $success = is_file($file_path) && $file_name[0] !== '.' && unlink($file_path);
+```
+
+## Cross-verified false positives
+
+### ⚫ LFI — `filemanager/UploadHandler.php:736` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `fopen`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches fopen
+
+**Suggested fix (diff):**
+
+```diff
+--- a/filemanager/UploadHandler.php
++++ b/filemanager/UploadHandler.php
+@@ -736 +736 @@
++        // FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir
+         file_put_contents($file_path, fopen('php://input', 'r'), $append_file ? FILE_APPEND : 0);
+```
+
+### ⚫ PATH_TRAVERSAL — `filemanager/UploadHandler.php:736` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `file_put_contents`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_put_contents with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents
+
+**Suggested fix (diff):**
+
+```diff
+--- a/filemanager/UploadHandler.php
++++ b/filemanager/UploadHandler.php
+@@ -736 +736 @@
++        // FIX: sanitize_file_name( basename( $file_path ) ) + base-dir containment check
+         file_put_contents($file_path, fopen('php://input', 'r'), $append_file ? FILE_APPEND : 0);
+```
+
+### ⚫ SSRF — `wd/includes/api.php:38` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `wp_remote`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote
 
 **Suggested fix (diff):**
 
@@ -160,13 +163,28 @@
      $response = wp_remote_get("https://api.web-dorado.com/hash/" . $_SERVER['REMOTE_ADDR'] . "/" . $_SERVER['HTTP_HOST']);
 ```
 
-## Cross-verified false positives
+### ⚫ SSRF — `booster/controller.php:521` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
+- **Rationale (cross-verification):** [precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/booster/controller.php
++++ b/booster/controller.php
+@@ -521 +521 @@
++// FIX: wp_http_validate_url( $result ) + host allowlist before the request
+ $result = wp_remote_post( $url, $args );
+```
 
 ### ⚫ SQLI — `admin/models/Galleries.php:597` (low confidence)
 
 - **Verdict:** likely_false_positive
 - **Sink:** `wpdb->get_var`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -182,7 +200,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `wpdb->get_var`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -198,7 +216,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -214,7 +232,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -230,7 +248,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -246,7 +264,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -262,7 +280,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -278,7 +296,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -294,7 +312,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -310,7 +328,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -326,7 +344,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -342,7 +360,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -358,7 +376,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -374,7 +392,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -390,7 +408,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -406,7 +424,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -422,7 +440,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -438,7 +456,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -454,7 +472,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -470,7 +488,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -486,7 +504,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -502,7 +520,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -518,7 +536,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -534,7 +552,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -550,7 +568,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -566,7 +584,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -582,7 +600,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -598,7 +616,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -614,7 +632,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -630,7 +648,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -646,7 +664,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -662,7 +680,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -678,7 +696,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -694,7 +712,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -710,7 +728,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -726,7 +744,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -742,7 +760,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -758,7 +776,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -774,7 +792,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -790,7 +808,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -806,7 +824,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -822,7 +840,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -838,7 +856,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -854,7 +872,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -870,7 +888,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -886,7 +904,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -902,7 +920,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -918,7 +936,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -934,7 +952,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -950,7 +968,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -966,7 +984,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -982,7 +1000,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -998,7 +1016,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -1014,7 +1032,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -1030,7 +1048,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -1046,7 +1064,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -1062,7 +1080,7 @@
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path and semgrep did not corroborate a tainted flow.
+- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
 
 **Suggested fix (diff):**
 
@@ -1082,11 +1100,11 @@ Round Summary
 
 Target:          photo-gallery
 Version:         1.8.42
-Finding:         ssrf via rt-wp-ssrf-remote
-Status:          likely_true_positive_semgrep
-Candidates:      9  FalsePositives(x-verified): 57
-Root Cause:      $result = wp_remote_post( $url, $args );
-Knowledge:       findings/failed.json updated
+Finding:         xss via echo
+Status:          likely_true_positive
+Candidates:      6  FalsePositives(x-verified): 61
+Root Cause:      ?><div class="wrap<?php echo (isset($_GET['action']) ? ' wd-wrap-ajax' : ''); ?>
+Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================
 ```

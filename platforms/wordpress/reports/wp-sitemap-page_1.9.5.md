@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-sitemap-page` v1.9.5
 
-- Generated: 2026-07-30 05:00:48Z
+- Generated: 2026-07-31 12:29:35Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4b19b129d18d2fb2ff03502bc0558f8110ae4949899f176475185b60593f5b45`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

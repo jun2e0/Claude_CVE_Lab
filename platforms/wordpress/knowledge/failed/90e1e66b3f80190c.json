@@ -1,0 +1,65 @@
+{
+  "id": "90e1e66b3f80190c",
+  "target": "photo-gallery",
+  "version": "1.8.42",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/views/Shortcode.php",
+  "line": 57,
+  "code": "<div class=\"<?php echo (isset($_GET['callback']) && $_GET['callback'] == 'wdg_cb_tw/bwg') ? 'bwg_tw-container' : '' ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/views/Shortcode.php\n+++ b/admin/views/Shortcode.php\n@@ -57 +57 @@\n+    // FIX: esc_html( $_GET['callback'] )   /* or esc_attr / wp_kses_post depending on context */\n     <div class=\"<?php echo (isset($_GET['callback']) && $_GET['callback'] == 'wdg_cb_tw/bwg') ? 'bwg_tw-container' : '' ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5c628f72d3530abc05c2773919b2b98f04d658b6e249ea68d8d9fc28a76df028",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:23:19.725145+00:00",
+  "updated_at": "2026-07-31T12:35:37.937371+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T12:28:36.162443+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-31T12:35:37.937384+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "photo-gallery 1.8.42. The 6 filemanager/UploadHandler.php candidates left over as needs_review by an earlier round are administrator-level, closed at the MINT SITE.\nUploadHandler.php instantiates the uploader at FILE SCOPE (line 23), so the first question was direct requestability — it is guarded: the file opens with if (function_exists('current_user_can')) { if (!current_user_can(BWG()->options->permissions)) die('Access Denied'); } else { die('Access Denied'); }, so a request that does not go through WordPress dies on the else branch.\nThe only in-WP route is bwg_upl() (photo-gallery.php:949, registered wp_ajax_bwg_upl at :157 — authenticated, NO nopriv twin), which checks WDWLibrary::verify_nonce('bwg_upl') and no capability. That helper is a real check (framework/WDWLibrary.php:723 returns a bool and the caller does if(!...) die()) — not the 'nonce called, result discarded' shape seen elsewhere today. The bwg_upl nonce is minted in three places (photo-gallery.php:681, filemanager/controller.php:741, filemanager/view.php:251); the first rides the bwg_admin script, which register_admin_scripts() only REGISTERS — it is enqueued solely by admin/views/AdminView.php:11 and admin/views/Options.php:8, i.e. the plugin's own admin pages, and in the FREE version admin_menu() forces $permissions = 'manage_options' (photo-gallery.php:470). WordPress nonces are user-bound, so no lower role can replay it. BWGOptions.php:308 defaults permissions to 'manage_options' and :380 clamps any other value to that unless it is moderate_comments/publish_posts/edit_posts, which only Pro exposes.\nHardening note, not a finding: accept_file_types allows svg and zip. Administrator-only, and administrators can upload SVG through other means anyway.\nThe unauthenticated entry points are benign: wp_ajax_nopriv_bwg_captcha renders a captcha image, and wp_ajax_nopriv_bwg_frontend_data (frontend_data(), :717) renders the public gallery shortcode with every id intval()'d; its one string parameter, current_url, is sanitize_url()'d on input, has quotes stripped (BWGViewGalleryBox.php:16) and is esc_url()'d on output."
+    }
+  ],
+  "manual_review": "photo-gallery 1.8.42. The 6 filemanager/UploadHandler.php candidates left over as needs_review by an earlier round are administrator-level, closed at the MINT SITE.\nUploadHandler.php instantiates the uploader at FILE SCOPE (line 23), so the first question was direct requestability — it is guarded: the file opens with if (function_exists('current_user_can')) { if (!current_user_can(BWG()->options->permissions)) die('Access Denied'); } else { die('Access Denied'); }, so a request that does not go through WordPress dies on the else branch.\nThe only in-WP route is bwg_upl() (photo-gallery.php:949, registered wp_ajax_bwg_upl at :157 — authenticated, NO nopriv twin), which checks WDWLibrary::verify_nonce('bwg_upl') and no capability. That helper is a real check (framework/WDWLibrary.php:723 returns a bool and the caller does if(!...) die()) — not the 'nonce called, result discarded' shape seen elsewhere today. The bwg_upl nonce is minted in three places (photo-gallery.php:681, filemanager/controller.php:741, filemanager/view.php:251); the first rides the bwg_admin script, which register_admin_scripts() only REGISTERS — it is enqueued solely by admin/views/AdminView.php:11 and admin/views/Options.php:8, i.e. the plugin's own admin pages, and in the FREE version admin_menu() forces $permissions = 'manage_options' (photo-gallery.php:470). WordPress nonces are user-bound, so no lower role can replay it. BWGOptions.php:308 defaults permissions to 'manage_options' and :380 clamps any other value to that unless it is moderate_comments/publish_posts/edit_posts, which only Pro exposes.\nHardening note, not a finding: accept_file_types allows svg and zip. Administrator-only, and administrators can upload SVG through other means anyway.\nThe unauthenticated entry points are benign: wp_ajax_nopriv_bwg_captcha renders a captcha image, and wp_ajax_nopriv_bwg_frontend_data (frontend_data(), :717) renders the public gallery shortcode with every id intval()'d; its one string parameter, current_url, is sanitize_url()'d on input, has quotes stripped (BWGViewGalleryBox.php:16) and is esc_url()'d on output."
+}

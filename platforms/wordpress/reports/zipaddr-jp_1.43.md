@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `zipaddr-jp` v1.43
 
-- Generated: 2026-07-29 02:28:15Z
+- Generated: 2026-07-31 12:31:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `746a4a1f5a0ea2f0b1012cb2844af0042dd8c20fe388b16695579444dd31a6f5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

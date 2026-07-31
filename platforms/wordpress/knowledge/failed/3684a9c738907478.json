@@ -5,8 +5,8 @@
   "vuln_class": "ssrf",
   "finding": "SSRF via wp_remote",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "medium",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "medium",
   "file": "wd/includes/api.php",
   "line": 38,
@@ -15,10 +15,11 @@
   "sink": "wp_remote",
   "guards": [],
   "engines": [
-    "custom"
+    "custom",
+    "custom-df"
   ],
-  "agreement": false,
-  "rationale": "Only the custom regex engine flagged this; semgrep did not corroborate. Could be a real flow it can't model, or a false positive.",
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
   "diff": "--- a/wd/includes/api.php\n+++ b/wd/includes/api.php\n@@ -38 +38 @@\n+    // FIX: wp_http_validate_url( $response ) + host allowlist before the request\n     $response = wp_remote_get(\"https://api.web-dorado.com/hash/\" . $_SERVER['REMOTE_ADDR'] . \"/\" . $_SERVER['HTTP_HOST']);\n",
   "verification": [
     {
@@ -30,6 +31,11 @@
     {
       "method": "engine2_semgrep_taint",
       "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
     }
   ],
   "dynamic": null,
@@ -41,8 +47,14 @@
   "plugin_sha256": "5c628f72d3530abc05c2773919b2b98f04d658b6e249ea68d8d9fc28a76df028",
   "os": "Windows 11",
   "first_seen": "2026-07-17T08:23:24.258242+00:00",
-  "updated_at": "2026-07-17T09:20:22.177901+00:00",
-  "attempts": 1,
-  "history": [],
+  "updated_at": "2026-07-31T12:28:36.131231+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T12:28:36.131244+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
+    }
+  ],
   "manual_review": "wp_remote_get/post to a FIXED vendor/API/self host (hardcoded URL or class constant); request data only flows into body/query params, not the host -> attacker cannot redirect the request -> not SSRF. WP HTTP API is http(s)-only (no gopher/file)."
 }
