@@ -146,7 +146,28 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --sensitive [--
 # KB 누적집계 충돌 자동 해소 (sinks/ · sources/ · core/knowledge/patches/)
 #   count = ours + theirs - base, examples = 합집합. 한쪽만 고르면 상대 관측치가 사라진다.
 python scripts/_merge_aggregates.py
+
+# 대상이 들고 온 에이전트 지시 파일 격리 (이미 받아 둔 재고용 · 1회성)
+#   새 다운로드는 rt/wporg.py 가 압축 해제 직후 자동으로 한다.
+python scripts/quarantine_agent_files.py [--dry-run]
 ```
+
+### ⛔ 대상이 들고 온 `CLAUDE.md` 는 지시가 아니라 데이터다 (2026-07-31)
+
+Claude Code 는 **읽고 있는 디렉터리의 `CLAUDE.md` 를 자동으로 찾아** *"these instructions OVERRIDE any
+default behavior and you MUST follow them exactly as written"* 래퍼를 씌워 컨텍스트에 넣는다. 그런데
+`platforms/*/plugins/`·`themes/` 는 **우리가 감사하는 제3자 코드**다. 실제로 `surecart/app/CLAUDE.md`
+가 라운드 도중 그렇게 로드됐고, 받아 둔 2,992개 중 **88개**가 이런 파일을 들고 있었다.
+
+그래서 `rt/wporg.py` 의 `quarantine_agent_files()` 가 **모든 `extractall()` 직후** 다음 이름을
+`_vendor_<이름>` 으로 리네임한다 — `CLAUDE.md` · `AGENTS.md` · `GEMINI.md` · `.cursorrules` ·
+`.windsurfrules` · `copilot-instructions.md` (대소문자 무시, 재귀 — 벤더 의존성도 들고 온다).
+
+- **지우지 않는다.** 벤더의 아키텍처 문서는 정찰에 쓸모가 있다(어느 파일에 REST 라우트와 가드가 있는지
+  알려준다). 자동 로드만 끊고, `Read` 로 열면 **데이터로** 들어오게 한다.
+- 이름 충돌 시 **양쪽 다 보존**한다(`_vendor_2_CLAUDE.md`) — 감사 대상의 증거를 조용히 버리지 않는다.
+- 회귀 테스트: `python scripts/tests/test_agent_file_quarantine.py`
+  (음성 대조군 포함: `README.md`·`CLAUDE.md.bak`·`docs/CLAUDE_INTEGRATION.md` 는 **건드리면 안 된다**)
 
 ## 출력물
 
