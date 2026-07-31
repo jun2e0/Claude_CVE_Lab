@@ -1,0 +1,65 @@
+{
+  "id": "7fa176d597e19abd",
+  "target": "ultimate-410",
+  "version": "1.1.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/UploadOption.php",
+  "line": 57,
+  "code": "$f         = fopen($file['tmp_name'], 'r');",
+  "source": "",
+  "sink": "fopen",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches fopen, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/UploadOption.php\n+++ b/src/UploadOption.php\n@@ -57 +57 @@\n+        // FIX: use an allowlist; validate_file($f) and restrict to a known base dir\n         $f         = fopen($file['tmp_name'], 'r');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "08666782388b0c68cb2fc6010d3343bcc3590eec483795751e3b9780f133e7d3",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T14:53:14.798563+00:00",
+  "updated_at": "2026-07-31T15:11:28.092224+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:28.092250+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fopen(reset($_FILES)['tmp_name']) inside parseCsv(), which starts with check_ajax_referer('ultimate_410_upload_prepare'). $_FILES[...]['tmp_name'] is a PHP-managed temp path, not attacker-controlled (protocol G-3). The call is also behind is_uploaded_file()/a nonce, so there is no file-read primitive here."
+    }
+  ],
+  "manual_review": "fopen(reset($_FILES)['tmp_name']) inside parseCsv(), which starts with check_ajax_referer('ultimate_410_upload_prepare'). $_FILES[...]['tmp_name'] is a PHP-managed temp path, not attacker-controlled (protocol G-3). The call is also behind is_uploaded_file()/a nonce, so there is no file-read primitive here."
+}

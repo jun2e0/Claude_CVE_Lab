@@ -1,0 +1,74 @@
+{
+  "id": "64cf967efdf54144",
+  "target": "mailjet-for-wordpress",
+  "version": "6.2.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_resync_mailjet / wp_ajax_get_contact_lists_menu",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/includes/SettingsPages/SubscriptionOptionsSettings.php",
+  "line": 30,
+  "code": "add_action('wp_ajax_resync_mailjet', array($this,'ajaxResync')); add_action('wp_ajax_get_contact_lists_menu', array($this,'getContactListsMenu'));",
+  "source": "",
+  "sink": "wp_ajax_resync_mailjet / wp_ajax_get_contact_lists_menu",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Both handlers run with NO capability check and NO nonce, so any authenticated user down to Subscriber can invoke them. getContactListsMenu() returns the site's Mailjet contact lists (fetched with the site's API credentials), the total WordPress user count and the sync settings. ajaxResync() calls syncAllWpUsers(), which iterates get_users() and pushes EVERY WordPress user's e-mail address to the configured Mailjet contact list, additionally issuing 'unsub' for every user whose first role is 'customer'. guard_sweep --sensitive reports 'guarded: 0 NO-GUARD hypotheses: 5' for this plugin; the other three open actions (mj_ajax_subscribe incl. its nopriv twin, and get_contact_lists) route to WooCommerceSettings::subscribeViaAjax(), which takes an arbitrary orderId and echoes the order's billing e-mail back in its success message - an unauthenticated order-PII enumeration, analysed statically only because it additionally needs WooCommerce plus the Woo integration option.",
+  "diff": "--- a/src/includes/SettingsPages/SubscriptionOptionsSettings.php\n+++ b/src/includes/SettingsPages/SubscriptionOptionsSettings.php\n@@\n+// FIX: both handlers must start with\n+//   check_ajax_referer('mailjet_subscription_options');\n+//   if (!current_user_can(UserAccessSettings::ACCESS_CAP_NAME)) wp_send_json_error(null, 403);\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "authenticated subscriber probe (engine3) + escalation pass",
+      "evidence": "Lab WP 7.0.1, mailjet-for-wordpress 6.2.0 the only active plugin, api.mailjet.com and in-v3.mailjet.com pinned to 127.0.0.1 in the container's /etc/hosts first so no request could reach the vendor. Subscriber rt_sub_probe (uid 93), cookies minted with wp_generate_auth_cookie(). First attempt returned 400/'0' for both actions: the handlers are registered inside MailjetSettings::addMailjetActions() behind `if (!empty(activate_mailjet_sync) && !empty(mailjet_sync_list))`, so an UNCONFIGURED site does not expose them (§E-1 - this is the plugin's primary feature, not an exotic setup). After `wp option update activate_mailjet_sync 1` and `mailjet_sync_list 12345`, the same subscriber request with NO nonce returned: get_contact_lists_menu -> HTTP 200 {\"success\":true,\"data\":{\"wpUsersCount\":3,\"mailjetContactLists\":[],\"mailjetSyncActivated\":\"1\",\"mailjetSyncList\":12345}}, and resync_mailjet -> HTTP 200 {\"success\":false} (false only because the null-routed API call failed - reaching that return means syncAllWpUsers() had already walked get_users() and attempted the push). Negative control: the identical requests with NO cookies return HTTP 400 body '0' for both, which proves the 200s came from the subscriber session and not from an open endpoint.",
+      "escalation_attempted": "Tried to chain Subscriber -> Mailjet API key and it does NOT work; measured, not reasoned. The plugin has two more handlers with no capability check - admin_post_user_access_settings_custom_hook (user_access_post_handler(), which calls $role->add_cap('mailjet_plugin_access') on any non-administrator role) and admin_post_integrationsSettings_custom_hook (toggleCF7Feature(), which does update_option($key, ...) with a fully attacker-chosen option NAME). Either would be a privilege-escalation / arbitrary settings-change primitive, and the API key + secret are printed in plaintext as value=\"\" on InitialSettings/ConnectAccountSettings. Both are gated by static nonces ('mailjet_user_access_page_html', 'mailjet_integrations_page_html') minted ONLY inside page callbacks that MailjetMenu::display_menu() registers exclusively for holders of 'mailjet_plugin_access' (administrator only, MailjetActivator.php:27). Measured with the subscriber cookies: admin.php?page=mailjet_user_access_page, admin.php?page=mailjet_connect_account_page and index.php?page=mailjet_user_access_page all return 403 len=2567 with 0 occurrences of custom_nonce/mailjet_apisecret; POSTing admin-post.php?action=user_access_settings_custom_hook with a forged nonce is rejected with 'Your permissions don't match'; and afterwards get_role('subscriber')->has_cap('mailjet_plugin_access') is still false. So the escalation stops at the nonce and the impact stays 'Subscriber reads the Mailjet contact lists and can force a full push of every WordPress user's e-mail address to the external list'. No CVSS uplift."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authenticated subscriber probe (engine3) + escalation pass",
+    "evidence": "Lab WP 7.0.1, mailjet-for-wordpress 6.2.0 the only active plugin, api.mailjet.com and in-v3.mailjet.com pinned to 127.0.0.1 in the container's /etc/hosts first so no request could reach the vendor. Subscriber rt_sub_probe (uid 93), cookies minted with wp_generate_auth_cookie(). First attempt returned 400/'0' for both actions: the handlers are registered inside MailjetSettings::addMailjetActions() behind `if (!empty(activate_mailjet_sync) && !empty(mailjet_sync_list))`, so an UNCONFIGURED site does not expose them (§E-1 - this is the plugin's primary feature, not an exotic setup). After `wp option update activate_mailjet_sync 1` and `mailjet_sync_list 12345`, the same subscriber request with NO nonce returned: get_contact_lists_menu -> HTTP 200 {\"success\":true,\"data\":{\"wpUsersCount\":3,\"mailjetContactLists\":[],\"mailjetSyncActivated\":\"1\",\"mailjetSyncList\":12345}}, and resync_mailjet -> HTTP 200 {\"success\":false} (false only because the null-routed API call failed - reaching that return means syncAllWpUsers() had already walked get_users() and attempted the push). Negative control: the identical requests with NO cookies return HTTP 400 body '0' for both, which proves the 200s came from the subscriber session and not from an open endpoint.",
+    "escalation_attempted": "Tried to chain Subscriber -> Mailjet API key and it does NOT work; measured, not reasoned. The plugin has two more handlers with no capability check - admin_post_user_access_settings_custom_hook (user_access_post_handler(), which calls $role->add_cap('mailjet_plugin_access') on any non-administrator role) and admin_post_integrationsSettings_custom_hook (toggleCF7Feature(), which does update_option($key, ...) with a fully attacker-chosen option NAME). Either would be a privilege-escalation / arbitrary settings-change primitive, and the API key + secret are printed in plaintext as value=\"\" on InitialSettings/ConnectAccountSettings. Both are gated by static nonces ('mailjet_user_access_page_html', 'mailjet_integrations_page_html') minted ONLY inside page callbacks that MailjetMenu::display_menu() registers exclusively for holders of 'mailjet_plugin_access' (administrator only, MailjetActivator.php:27). Measured with the subscriber cookies: admin.php?page=mailjet_user_access_page, admin.php?page=mailjet_connect_account_page and index.php?page=mailjet_user_access_page all return 403 len=2567 with 0 occurrences of custom_nonce/mailjet_apisecret; POSTing admin-post.php?action=user_access_settings_custom_hook with a forged nonce is rejected with 'Your permissions don't match'; and afterwards get_role('subscriber')->has_cap('mailjet_plugin_access') is still false. So the escalation stops at the nonce and the impact stays 'Subscriber reads the Mailjet contact lists and can force a full push of every WordPress user's e-mail address to the external list'. No CVSS uplift."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-07-31T15:11:31.937009+00:00",
+  "updated_at": "2026-07-31T15:11:48.383784+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:31.971874+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, mailjet-for-wordpress 6.2.0 the only active plugin, api.mailjet.com and in-v3.mailjet.com pinned to 127.0.0.1 in the container's /etc/hosts first so no request could reach the vendor. Subscriber rt_sub_probe (uid 93), cookies minted with wp_generate_auth_cookie(). First attempt returned 400/'0' for both actions: the handlers are registered inside MailjetSettings::addMailjetActions() behind `if (!empty(activate_mailjet_sync) && !empty(mailjet_sync_list))`, so an UNCONFIGURED site does not expose them (§E-1 - this is the plugin's primary feature, not an exotic setup). After `wp option update activate_mailjet_sync 1` and `mailjet_sync_list 12345`, the same subscriber request with NO nonce returned: get_contact_lists_menu -> HTTP 200 {\"success\":true,\"data\":{\"wpUsersCount\":3,\"mailjetContactLists\":[],\"mailjetSyncActivated\":\"1\",\"mailjetSyncList\":12345}}, and resync_mailjet -> HTTP 200 {\"success\":false} (false only because the null-routed API call failed - reaching that return means syncAllWpUsers() had already walked get_users() and attempted the push). Negative control: the identical requests with NO cookies return HTTP 400 body '0' for both, which proves the 200s came from the subscriber session and not from an open endpoint."
+    },
+    {
+      "at": "2026-07-31T15:11:48.383788+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'mailjet-for-wordpress' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-07-31T15:11:48.383773+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'mailjet-for-wordpress' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

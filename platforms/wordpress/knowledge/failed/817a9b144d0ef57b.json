@@ -1,0 +1,61 @@
+{
+  "id": "817a9b144d0ef57b",
+  "target": "user-submitted-posts",
+  "version": "20260608",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "user-submitted-posts.php",
+  "line": 1183,
+  "code": "$file_local = file_get_contents($files['tmp_name'][$i]);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [interprocedural (param $file_count/$files/$newPost/$post_id)]: taint reaches file_get_contents",
+  "diff": "--- a/user-submitted-posts.php\n+++ b/user-submitted-posts.php\n@@ -1183 +1183 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($file_local) and restrict to a known base dir\n \t\t\t\t$file_local = file_get_contents($files['tmp_name'][$i]);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file_count/$files/$newPost/$post_id)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e51fe08e5a5183c25e572027f6896a469256bbcaf1c8ac4a83d649e9e62b19ab",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:01:40.615831+00:00",
+  "updated_at": "2026-07-31T15:11:30.398400+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:30.398413+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$_FILES[...]['tmp_name'] is a PHP-managed temp path, not attacker-controlled (protocol G-3). The call is also behind is_uploaded_file()/a nonce, so there is no file-read primitive here."
+    }
+  ],
+  "manual_review": "$_FILES[...]['tmp_name'] is a PHP-managed temp path, not attacker-controlled (protocol G-3). The call is also behind is_uploaded_file()/a nonce, so there is no file-read primitive here."
+}

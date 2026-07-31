@@ -1,0 +1,61 @@
+{
+  "id": "611716455d693be4",
+  "target": "woocommerce-sendinblue-newsletter-subscription",
+  "version": "4.0.55",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/managers/cart-events-manager.php",
+  "line": 159,
+  "code": "setcookie('email_id', $_COOKIE['email_id'] = $email, time() + 86400, '/');",
+  "source": "$_COOKIE",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/src/managers/cart-events-manager.php\n+++ b/src/managers/cart-events-manager.php\n@@ -159 +159 @@\n+            // FIX: strip CR/LF and sanitize before header( $_COOKIE['email_id'] )\n             setcookie('email_id', $_COOKIE['email_id'] = $email, time() + 86400, '/');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "343115140b0e1b2fab272a1c4734e61decc4d382cd7ace538cbfa7bae8615f89",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:02:02.568557+00:00",
+  "updated_at": "2026-07-31T15:11:31.428248+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:31.428270+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "setcookie('email_id', $email, ...) where $email is $obj_WP_User->data->user_email or wp_get_current_user()->user_email - a stored, validated address, not request input. No header injection primitive."
+    }
+  ],
+  "manual_review": "setcookie('email_id', $email, ...) where $email is $obj_WP_User->data->user_email or wp_get_current_user()->user_email - a stored, validated address, not request input. No header injection primitive."
+}

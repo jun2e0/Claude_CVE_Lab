@@ -1,0 +1,60 @@
+{
+  "id": "697529e1c54df6ba",
+  "target": "mailjet-for-wordpress",
+  "version": "6.2.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/includes/SettingsPages/IntegrationsSettings.php",
+  "line": 602,
+  "code": "update_option('mailjet_post_update_message', $response);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/src/includes/SettingsPages/IntegrationsSettings.php\n+++ b/src/includes/SettingsPages/IntegrationsSettings.php\n@@ -602 +602 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option('mailjet_post_update_message', $response);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b10e6fa1eaa140001ba12c13dbc7a3b0eba8e915ef32a0a61dd670b2cf60a336",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T14:57:56.440953+00:00",
+  "updated_at": "2026-07-31T15:11:29.355694+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:29.355711+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REAL DEFECT but not reachable below administrator, so filed as vendor hardening rather than a vulnerability. toggleCF7Feature() does update_option($key, ...) with $key taken from the POST array, i.e. a fully attacker-chosen option NAME - the §H-7-0 'arbitrary options update' shape. integrations_post_handler() has NO current_user_can(); its only guard is wp_verify_nonce($_POST['custom_nonce'],'mailjet_integrations_page_html'). That nonce is printed only by mailjet_integrations_page_html(), the callback of a page MailjetMenu::display_menu() registers exclusively for holders of 'mailjet_plugin_access' (granted to administrator only, MailjetActivator.php:27). Measured in the lab: a subscriber GET of admin.php?page=mailjet_user_access_page / mailjet_connect_account_page / index.php?page=... all return 403 len=2567 with zero custom_nonce/mailjet_apisecret hits, and POSTing the sibling admin_post handler with a forged nonce is rejected ('Your permissions don't match'). Same shape as user_access_post_handler(), which can add_cap('mailjet_plugin_access') to any non-admin role."
+    }
+  ],
+  "manual_review": "REAL DEFECT but not reachable below administrator, so filed as vendor hardening rather than a vulnerability. toggleCF7Feature() does update_option($key, ...) with $key taken from the POST array, i.e. a fully attacker-chosen option NAME - the §H-7-0 'arbitrary options update' shape. integrations_post_handler() has NO current_user_can(); its only guard is wp_verify_nonce($_POST['custom_nonce'],'mailjet_integrations_page_html'). That nonce is printed only by mailjet_integrations_page_html(), the callback of a page MailjetMenu::display_menu() registers exclusively for holders of 'mailjet_plugin_access' (granted to administrator only, MailjetActivator.php:27). Measured in the lab: a subscriber GET of admin.php?page=mailjet_user_access_page / mailjet_connect_account_page / index.php?page=... all return 403 len=2567 with zero custom_nonce/mailjet_apisecret hits, and POSTing the sibling admin_post handler with a forged nonce is rejected ('Your permissions don't match'). Same shape as user_access_post_handler(), which can add_cap('mailjet_plugin_access') to any non-admin role."
+}

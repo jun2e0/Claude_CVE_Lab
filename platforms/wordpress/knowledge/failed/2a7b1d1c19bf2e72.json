@@ -1,0 +1,61 @@
+{
+  "id": "2a7b1d1c19bf2e72",
+  "target": "user-submitted-posts",
+  "version": "20260608",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "user-submitted-posts.php",
+  "line": 569,
+  "code": "if (isset($_POST['g-recaptcha-response'])) return require_once(USP_PATH .'recaptcha/connect.php');",
+  "source": "$_POST",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/user-submitted-posts.php\n+++ b/user-submitted-posts.php\n@@ -569 +569 @@\n+\t\t// FIX: use an allowlist; validate_file($_POST['g-recaptcha-response']) and restrict to a known base dir\n \t\tif (isset($_POST['g-recaptcha-response'])) return require_once(USP_PATH .'recaptcha/connect.php');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e51fe08e5a5183c25e572027f6896a469256bbcaf1c8ac4a83d649e9e62b19ab",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:01:40.566465+00:00",
+  "updated_at": "2026-07-31T15:11:30.283854+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:30.283871+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "require_once(USP_PATH .'recaptcha/connect.php') - USP_PATH is a plugin constant and the rest is a literal. Engine artifact, no variable in the path."
+    }
+  ],
+  "manual_review": "require_once(USP_PATH .'recaptcha/connect.php') - USP_PATH is a plugin constant and the rest is a literal. Engine artifact, no variable in the path."
+}

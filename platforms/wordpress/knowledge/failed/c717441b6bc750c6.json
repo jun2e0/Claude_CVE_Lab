@@ -1,0 +1,60 @@
+{
+  "id": "c717441b6bc750c6",
+  "target": "woo-satispay",
+  "version": "2.2.9",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via header_location",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "wc-satispay.php",
+  "line": 160,
+  "code": "header('Location: '.$this->get_return_url($order));",
+  "source": "",
+  "sink": "header_location",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location",
+  "diff": "--- a/wc-satispay.php\n+++ b/wc-satispay.php\n@@ -160 +160 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $this, home_url() ) )\n header('Location: '.$this->get_return_url($order));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7734ccc953ba70693062e9b87cfdb0cc3d9bd09370a9d39e5833eb574b42f1d2",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:00:56.600373+00:00",
+  "updated_at": "2026-07-31T15:11:29.939269+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:29.939290+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "header('Location: '.$this->get_return_url($order)) - get_return_url() is WooCommerce's own method and returns the site's order-received/checkout URL. The request only chooses which branch runs; it never supplies the location string."
+    }
+  ],
+  "manual_review": "header('Location: '.$this->get_return_url($order)) - get_return_url() is WooCommerce's own method and returns the site's order-received/checkout URL. The request only chooses which branch runs; it never supplies the location string."
+}

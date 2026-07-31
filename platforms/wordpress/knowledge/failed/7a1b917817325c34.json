@@ -1,0 +1,60 @@
+{
+  "id": "7a1b917817325c34",
+  "target": "user-submitted-posts",
+  "version": "20260608",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "user-submitted-posts.php",
+  "line": 1295,
+  "code": "wp_delete_post($post_id, true);",
+  "source": "",
+  "sink": "wp_delete_post",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [interprocedural (param $file_count/$files/$newPost/$post_id)]: taint reaches wp_delete_post",
+  "diff": "--- a/user-submitted-posts.php\n+++ b/user-submitted-posts.php\n@@ -1295 +1295 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n wp_delete_post($post_id, true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [interprocedural (param $file_count/$files/$newPost/$post_id)]: taint reaches wp_delete_post"
+    }
+  ],
+  "dynamic": null,
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e51fe08e5a5183c25e572027f6896a469256bbcaf1c8ac4a83d649e9e62b19ab",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T15:01:40.759548+00:00",
+  "updated_at": "2026-07-31T15:11:30.929073+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T15:11:30.929091+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_delete_post() on the post this same request just inserted (rollback path). No caller-supplied id."
+    }
+  ],
+  "manual_review": "wp_delete_post() on the post this same request just inserted (rollback path). No caller-supplied id."
+}
