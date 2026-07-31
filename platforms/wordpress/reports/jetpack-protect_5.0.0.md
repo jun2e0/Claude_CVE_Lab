@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `jetpack-protect` v5.0.0
 
-- Generated: 2026-07-28 12:39:37Z
+- Generated: 2026-07-31 03:07:35Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7e97d857733ae85f7657e69adc35f1a1cc95b95e7831862ae4a8035bc772fe03`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,7 +9,9 @@
 
 | Verdict | Count |
 |---|---|
-| ⚫ likely_false_positive | 13 |
+| ⚫ likely_false_positive | 19 |
+
+> Knowledge base has 13 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -77,6 +79,22 @@
  			if ( 'POST' !== $_SERVER['REQUEST_METHOD'] && ! empty( file_get_contents( 'php://input' ) ) ) {
 ```
 
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-my-jetpack/src/class-rest-recommendations-evaluation.php:127` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-my-jetpack/src/class-rest-recommendations-evaluation.php
++++ b/jetpack_vendor/automattic/jetpack-my-jetpack/src/class-rest-recommendations-evaluation.php
+@@ -127 +127 @@
++		// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 		\Jetpack_Options::update_option( 'recommendations_evaluation', $json['recommendations'] );
+```
+
 ### ⚫ LFI — `jetpack_vendor/automattic/jetpack-sync/src/modules/class-plugins.php:324` (low confidence)
 
 - **Verdict:** likely_false_positive
@@ -111,6 +129,22 @@
  $file_pointer = fopen( $real_file, 'w+' );
 ```
 
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-waf/src/class-rest-controller.php:114` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-waf/src/class-rest-controller.php
++++ b/jetpack_vendor/automattic/jetpack-waf/src/class-rest-controller.php
+@@ -114 +114 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME, $request->get_param( Waf_Rules_Manager::AUTOMATIC_RULES_ENABLED_OPTION_NAME ) ? '1' : '' );
+```
+
 ### ⚫ LFI — `jetpack_vendor/automattic/jetpack-waf/src/class-waf-request.php:303` (low confidence)
 
 - **Verdict:** likely_false_positive
@@ -125,6 +159,38 @@
 @@ -303 +303 @@
 +		// FIX: use an allowlist; validate_file($body) and restrict to a known base dir
  		$body = file_get_contents( 'php://input' );
+```
+
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php:319` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php
++++ b/jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php
+@@ -319 +319 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ return update_option( self::$grouped_options[ $group ], $options );
+```
+
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php:344` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_site_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_site_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php
++++ b/jetpack_vendor/automattic/jetpack-connection/legacy/class-jetpack-options.php
+@@ -344 +344 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ return update_site_option( "jetpack_$name", $value );
 ```
 
 ### ⚫ SSRF — `jetpack_vendor/automattic/jetpack-connection/src/class-client.php:268` (low confidence)
@@ -173,6 +239,38 @@
 @@ -313 +313 @@
 +// FIX: wp_http_validate_url( $response ) + host allowlist before the request
  $response          = wp_remote_request( $url, $args );
+```
+
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php:546` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php
++++ b/jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php
+@@ -546 +546 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ return update_option( $option, $value );
+```
+
+### ⚫ OPTIONS_WRITE — `jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php:847` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('jetpack_vendor'), not plugin-authored attack surface. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php
++++ b/jetpack_vendor/automattic/jetpack-sync/src/class-replicastore.php
+@@ -847 +847 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ return update_option( 'jetpack_network_' . $option, $value );
 ```
 
 ### ⚫ LFI — `jetpack_vendor/automattic/jetpack-connection/src/identity-crisis/class-identity-crisis.php:931` (low confidence)
@@ -233,7 +331,7 @@ Target:          jetpack-protect
 Version:         5.0.0
 Finding:         none
 Status:          clean
-Candidates:      0  FalsePositives(x-verified): 13
+Candidates:      0  FalsePositives(x-verified): 19
 Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       no candidates; move on

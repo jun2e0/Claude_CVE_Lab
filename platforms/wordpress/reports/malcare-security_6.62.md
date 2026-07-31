@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `malcare-security` v6.62
 
-- Generated: 2026-07-30 11:58:14Z
+- Generated: 2026-07-31 03:06:55Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `558234ac9593fd7879c70638e92bca4346301fff76fc77622248725c539040ef`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,7 +11,7 @@
 |---|---|
 | ⚫ likely_false_positive | 1 |
 
-> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

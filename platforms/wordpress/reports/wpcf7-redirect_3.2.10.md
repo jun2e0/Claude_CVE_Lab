@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wpcf7-redirect` v3.2.10
 
-- Generated: 2026-07-24 15:54:01Z
+- Generated: 2026-07-31 03:08:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8dd3b6b3f25f81de8da4c732110e9cb0486afe34c60bed5592ecded49228de90`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,54 @@
 
 | Verdict | Count |
 |---|---|
-| 🟢 likely_true_positive_dataflow | 2 |
-| ⚫ likely_false_positive | 3 |
+| 🟠 likely_true_positive | 1 |
+| 🟡 likely_true_positive_semgrep | 1 |
+| ⚫ likely_false_positive | 5 |
+
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟢 HEADER_INJECTION — `classes/class-wpcf7r-save-files.php:166` (medium confidence)
+### 🟠 OPTIONS_WRITE — `classes/aff/class-ext-accessibe.php:108` (high confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/classes/aff/class-ext-accessibe.php
++++ b/classes/aff/class-ext-accessibe.php
+@@ -108 +108 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( $key, $data );
+```
+
+### 🟡 SSRF — `classes/aff/class-ext-accessibe.php:564` (medium confidence)
+
+- **Verdict:** likely_true_positive_semgrep
+- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
+- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/classes/aff/class-ext-accessibe.php
++++ b/classes/aff/class-ext-accessibe.php
+@@ -564 +564 @@
++// FIX: wp_http_validate_url( $response ) + host allowlist before the request
+ $response  = wp_remote_post( $this->api_url, $post_args );
+```
+
+## Cross-verified false positives
+
+### ⚫ HEADER_INJECTION — `classes/class-wpcf7r-save-files.php:166` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
 
 **Suggested fix (diff):**
 
@@ -30,11 +68,11 @@
  header( 'Content-Length: ' . filesize( $file_path ) );
 ```
 
-### 🟢 LFI — `classes/class-wpcf7r-save-files.php:170` (medium confidence)
+### ⚫ LFI — `classes/class-wpcf7r-save-files.php:170` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `readfile`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches readfile
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches readfile
 
 **Suggested fix (diff):**
 
@@ -45,8 +83,6 @@
 +// FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir
  readfile( $file_path );
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `classes/class-wpcf7r-leads-manager.php:413` (low confidence)
 
@@ -104,10 +140,10 @@ Round Summary
 
 Target:          wpcf7-redirect
 Version:         3.2.10
-Finding:         header_injection via header
-Status:          likely_true_positive_dataflow
-Candidates:      2  FalsePositives(x-verified): 3
-Root Cause:      header( 'Content-Length: ' . filesize( $file_path ) );
+Finding:         options_write via update_option
+Status:          likely_true_positive
+Candidates:      2  FalsePositives(x-verified): 5
+Root Cause:      update_option( $key, $data );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

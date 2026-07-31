@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `koko-analytics` v2.5.1
 
-- Generated: 2026-07-28 12:53:14Z
+- Generated: 2026-07-31 03:02:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f047d036fabaab5499bbde4baa5fde8209f31aee24aafe75da236a16046b4f73`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,18 +9,85 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 2 |
-| 🟢 likely_true_positive_dataflow | 2 |
+| 🟢 likely_true_positive_dataflow | 1 |
 | 🔵 inconclusive_authgated | 3 |
-| ⚫ likely_false_positive | 9 |
+| ⚫ likely_false_positive | 16 |
+
+> Knowledge base has 16 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟠 HEADER_INJECTION — `src/Resources/functions/collect.php:330` (high confidence)
+### 🟢 FILE_DELETE — `src/Resources/functions/collect.php:366` (medium confidence)
 
-- **Verdict:** likely_true_positive
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `unlink`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_DELETE candidate via dataflow [multi-hop]: taint reaches unlink
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Resources/functions/collect.php
++++ b/src/Resources/functions/collect.php
+@@ -366 +366 @@
++// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check
+ \unlink($session_file);
+```
+
+### 🔵 OPTIONS_WRITE — `src/Admin/Actions.php:112` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Admin/Actions.php
++++ b/src/Admin/Actions.php
+@@ -112 +112 @@
++        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+         update_option('koko_analytics_settings', $settings, true);
+```
+
+### 🔵 OPTIONS_WRITE — `src/Admin/Actions.php:142` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** nonce
+- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Admin/Actions.php
++++ b/src/Admin/Actions.php
+@@ -142 +142 @@
++        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+         update_option('koko_analytics_settings', $settings, true);
+```
+
+### 🔵 FILE_DELETE — `src/Admin/Data_Import.php:38` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `unlink`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
+- **Rationale (cross-verification):** 2 engines agree input reaches unlink, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/src/Admin/Data_Import.php
++++ b/src/Admin/Data_Import.php
+@@ -38 +38 @@
++        // FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check
+         unlink($import_file['tmp_name']);
+```
+
+## Cross-verified false positives
+
+### ⚫ HEADER_INJECTION — `src/Resources/functions/collect.php:330` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie
 
 **Suggested fix (diff):**
 
@@ -32,11 +99,11 @@
          \setcookie('_koko_analytics_pages_viewed', \join('-', $things), (new DateTimeImmutable('tomorrow, midnight', get_site_timezone()))->getTimestamp(), '/', "", false, true);
 ```
 
-### 🟠 LFI — `src/Resources/functions/collect.php:368` (high confidence)
+### ⚫ LFI — `src/Resources/functions/collect.php:368` (low confidence)
 
-- **Verdict:** likely_true_positive
+- **Verdict:** likely_false_positive
 - **Sink:** `file`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches file with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches file with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file
 
 **Suggested fix (diff):**
 
@@ -48,11 +115,11 @@
              $things = \file($session_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
 ```
 
-### 🟢 PATH_TRAVERSAL — `src/Resources/functions/collect.php:366` (medium confidence)
+### ⚫ PATH_TRAVERSAL — `src/Resources/functions/collect.php:366` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `unlink`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches unlink
 
 **Suggested fix (diff):**
 
@@ -64,11 +131,11 @@
  \unlink($session_file);
 ```
 
-### 🟢 PATH_TRAVERSAL — `src/Resources/functions/collect.php:387` (medium confidence)
+### ⚫ PATH_TRAVERSAL — `src/Resources/functions/collect.php:387` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `file_put_contents`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents
 
 **Suggested fix (diff):**
 
@@ -80,11 +147,11 @@
  \file_put_contents($session_file, $append, FILE_APPEND | LOCK_EX);
 ```
 
-### 🔵 RCE — `src/Admin/Actions.php:75` (medium confidence)
+### ⚫ RCE — `src/Admin/Actions.php:75` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom, custom-df  |  **Guards:** capability
-- **Rationale (cross-verification):** 2 engines agree input reaches call_user_func, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches call_user_func, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -96,11 +163,11 @@
              call_user_func($map[$action]);
 ```
 
-### 🔵 PATH_TRAVERSAL — `src/Admin/Data_Import.php:38` (medium confidence)
+### ⚫ PATH_TRAVERSAL — `src/Admin/Data_Import.php:38` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `unlink`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches unlink, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches unlink, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -112,11 +179,11 @@
          unlink($import_file['tmp_name']);
 ```
 
-### 🔵 LFI — `src/Import/Plausible_Importer.php:37` (medium confidence)
+### ⚫ LFI — `src/Import/Plausible_Importer.php:37` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `fopen`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches fopen, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches fopen, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -127,8 +194,6 @@
 +        // FIX: use an allowlist; validate_file($fh) and restrict to a known base dir
          $fh         = fopen($export_file['tmp_name'], "r");
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `src/Dashboard.php:282` (low confidence)
 
@@ -282,10 +347,10 @@ Round Summary
 
 Target:          koko-analytics
 Version:         2.5.1
-Finding:         header_injection via setcookie
-Status:          likely_true_positive
-Candidates:      7  FalsePositives(x-verified): 9
-Root Cause:      \setcookie('_koko_analytics_pages_viewed', \join('-', $things), (new DateTimeImm
+Finding:         file_delete via unlink
+Status:          likely_true_positive_dataflow
+Candidates:      4  FalsePositives(x-verified): 16
+Root Cause:      \unlink($session_file);
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

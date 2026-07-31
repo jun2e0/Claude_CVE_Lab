@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `google-captcha` v1.87
 
-- Generated: 2026-07-28 14:39:30Z
+- Generated: 2026-07-31 03:00:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d37b3bb35f443ef1ab463168e1a971fedd5610e8fda4690d096602bdfd381ae7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,150 +9,9 @@
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 5 |
-| 🔵 inconclusive_authgated | 1 |
-| 🟣 authz_review | 3 |
-| ⚫ likely_false_positive | 14 |
+| ⚫ likely_false_positive | 22 |
 
-## Findings (candidates / confirmed)
-
-### 🟡 DESERIALIZE — `bws_menu/bws_menu.php:149` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/bws_menu/bws_menu.php
-+++ b/bws_menu/bws_menu.php
-@@ -149 +149 @@
-+// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
- $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
-```
-
-### 🟡 SSRF — `bws_menu/class-bws-settings.php:1442` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/bws_menu/class-bws-settings.php
-+++ b/bws_menu/class-bws-settings.php
-@@ -1442 +1442 @@
-+// FIX: wp_http_validate_url( $raw_response ) + host allowlist before the request
- $raw_response = wp_remote_post(
-```
-
-### 🟡 DESERIALIZE — `bws_menu/class-bws-settings.php:1453` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/bws_menu/class-bws-settings.php
-+++ b/bws_menu/class-bws-settings.php
-@@ -1453 +1453 @@
-+// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
- $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
-```
-
-### 🟡 SSRF — `bws_menu/deactivation-form.php:400` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/bws_menu/deactivation-form.php
-+++ b/bws_menu/deactivation-form.php
-@@ -400 +400 @@
-+// FIX: wp_http_validate_url( $raw_response ) + host allowlist before the request
- $raw_response = wp_remote_post(
-```
-
-### 🟡 DESERIALIZE — `bws_menu/deactivation-form.php:411` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/bws_menu/deactivation-form.php
-+++ b/bws_menu/deactivation-form.php
-@@ -411 +411 @@
-+// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
- $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
-```
-
-### 🔵 SQLI — `includes/allowlist.php:390` (medium confidence)
-
-- **Verdict:** inconclusive_authgated
-- **Sink:** `wpdb->query`  |  **Severity hint:** high  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** nonce
-- **Semgrep rule:** `rules.rt-wp-sqli-wpdb`
-- **Rationale (cross-verification):** 3 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
-
-**Suggested fix (diff):**
-
-```diff
---- a/includes/allowlist.php
-+++ b/includes/allowlist.php
-@@ -390 +390 @@
-+					// FIX: $wpdb->prepare( "... WHERE col = %s", $result )   /* never interpolate raw */
- 					$result = $wpdb->query( 'DELETE FROM `' . $wpdb->prefix . 'gglcptch_allowlist` WHERE `id` IN (' . $list . ');' );
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `google-captcha.php:1628` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:gglcptch_test_keys_verification`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** Authenticated ajax gglcptch_test_keys_verification() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `bws_menu/class-bws-settings.php:1475` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:bws_submit_request_feature_action`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Authenticated ajax bws_submit_request_feature_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `bws_menu/deactivation-form.php:433` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:bws_submit_uninstall_reason_action`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Authenticated ajax bws_submit_uninstall_reason_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
+> Knowledge base has 23 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -173,6 +32,91 @@
  $raw_response = wp_remote_post( 'https://bestwebsoft.com/wp-content/plugins/paid-products/plugins/pro-license-check/1.0/', $options );
 ```
 
+### ⚫ DESERIALIZE — `bws_menu/bws_menu.php:149` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bws_menu/bws_menu.php
++++ b/bws_menu/bws_menu.php
+@@ -149 +149 @@
++// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
+ $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
+```
+
+### ⚫ SSRF — `bws_menu/class-bws-settings.php:1442` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bws_menu/class-bws-settings.php
++++ b/bws_menu/class-bws-settings.php
+@@ -1442 +1442 @@
++// FIX: wp_http_validate_url( $raw_response ) + host allowlist before the request
+ $raw_response = wp_remote_post(
+```
+
+### ⚫ DESERIALIZE — `bws_menu/class-bws-settings.php:1453` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bws_menu/class-bws-settings.php
++++ b/bws_menu/class-bws-settings.php
+@@ -1453 +1453 @@
++// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
+ $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
+```
+
+### ⚫ SSRF — `bws_menu/deactivation-form.php:400` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-ssrf-remote`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bws_menu/deactivation-form.php
++++ b/bws_menu/deactivation-form.php
+@@ -400 +400 @@
++// FIX: wp_http_validate_url( $raw_response ) + host allowlist before the request
+ $raw_response = wp_remote_post(
+```
+
+### ⚫ DESERIALIZE — `bws_menu/deactivation-form.php:411` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-object-injection-unserialize`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bws_menu/deactivation-form.php
++++ b/bws_menu/deactivation-form.php
+@@ -411 +411 @@
++// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])
+ $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
+```
+
 ### ⚫ SSRF — `google-captcha.php:1045` (low confidence)
 
 - **Verdict:** likely_false_positive
@@ -190,20 +134,21 @@
  $resp = wp_remote_post( 'https://www.google.com/recaptcha/api/siteverify', $args );
 ```
 
-### ⚫ XSS — `bws_menu/bws_menu.php:328` (low confidence)
+### ⚫ SQLI — `includes/allowlist.php:390` (low confidence)
 
 - **Verdict:** likely_false_positive
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.
+- **Sink:** `wpdb->query`  |  **Severity hint:** high  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** nonce
+- **Semgrep rule:** `rules.rt-wp-sqli-wpdb`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 3 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
 ```diff
---- a/bws_menu/bws_menu.php
-+++ b/bws_menu/bws_menu.php
-@@ -328 +328 @@
-+					// FIX: esc_html( $is_main_page )   /* or esc_attr / wp_kses_post depending on context */
- 					<a href="<?php echo esc_url( ( $is_main_page ) ? self_admin_url( 'admin.php?page=bws_panel' ) : self_admin_url( 'admin.php?page=' . $page ) ); ?>">
+--- a/includes/allowlist.php
++++ b/includes/allowlist.php
+@@ -390 +390 @@
++					// FIX: $wpdb->prepare( "... WHERE col = %s", $result )   /* never interpolate raw */
+ 					$result = $wpdb->query( 'DELETE FROM `' . $wpdb->prefix . 'gglcptch_allowlist` WHERE `id` IN (' . $list . ');' );
 ```
 
 ### ⚫ XSS — `bws_menu/bws_menu.php:534` (low confidence)
@@ -382,6 +327,42 @@
  				$this->options['fsp_error_message'] = isset( $_POST['gglcptch_fsp_error_message'] ) ? sanitize_text_field( wp_unslash( $_POST['gglcptch_fsp_error_message'] ) ) : __( 'Password must be at least {min_length} characters long and include uppercase and lowercase letters and numbers.', 'google-captcha' );
 ```
 
+### ⚫ BROKEN_ACCESS_CONTROL — `google-captcha.php:1628` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:gglcptch_test_keys_verification`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax gglcptch_test_keys_verification() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ BROKEN_ACCESS_CONTROL — `bws_menu/class-bws-settings.php:1475` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:bws_submit_request_feature_action`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Authenticated ajax bws_submit_request_feature_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ BROKEN_ACCESS_CONTROL — `bws_menu/deactivation-form.php:433` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:bws_submit_uninstall_reason_action`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Authenticated ajax bws_submit_uninstall_reason_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -390,11 +371,11 @@ Round Summary
 
 Target:          google-captcha
 Version:         1.87
-Finding:         deserialize via rt-wp-object-injection-unserialize
-Status:          likely_true_positive_semgrep
-Candidates:      9  FalsePositives(x-verified): 14
-Root Cause:      $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 22
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

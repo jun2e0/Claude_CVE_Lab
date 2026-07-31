@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `accessibility-onetap` v2.13.0
 
-- Generated: 2026-07-26 04:10:42Z
+- Generated: 2026-07-31 03:03:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0aa3c8fe8ce4af619d4502c7604f6451d7159c35c6549a3f5683e4bbabe1105e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

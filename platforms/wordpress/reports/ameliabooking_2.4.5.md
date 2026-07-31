@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ameliabooking` v2.4.5
 
-- Generated: 2026-07-30 08:29:51Z
+- Generated: 2026-07-31 03:10:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e57d3a009a84b3a7374baf86d64c1401ea648ef4e35917ccfaf7975db8619232`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,7 +11,7 @@
 |---|---|
 | ⚫ likely_false_positive | 1 |
 
-> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

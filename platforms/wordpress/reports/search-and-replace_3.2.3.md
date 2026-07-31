@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `search-and-replace` v3.2.3
 
-- Generated: 2026-07-24 14:14:53Z
+- Generated: 2026-07-31 03:05:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6894e12a057666ffcf1f6d5751f1a6cd9e5f89d752ce85debe87bf0d6c89c6ed`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| ⚪ needs_review | 3 |
+| ⚫ likely_false_positive | 4 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 4 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟠 LFI — `inc/Page/SqlImport.php:79` (high confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive
+### ⚫ LFI — `inc/Page/SqlImport.php:79` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `file_get_contents`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents
 
 **Suggested fix (diff):**
 
@@ -30,11 +31,11 @@
  					$sql_source = file_get_contents( $tempfile );
 ```
 
-### ⚪ XSS — `inc/Page/SearchReplace.php:289` (medium confidence)
+### ⚫ XSS — `inc/Page/SearchReplace.php:289` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -46,11 +47,11 @@
  			echo $search;
 ```
 
-### ⚪ XSS — `inc/Page/SearchReplace.php:304` (medium confidence)
+### ⚫ XSS — `inc/Page/SearchReplace.php:304` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -62,11 +63,11 @@
  			echo $replace;
 ```
 
-### ⚪ XSS — `inc/Page/SearchReplace.php:319` (medium confidence)
+### ⚫ XSS — `inc/Page/SearchReplace.php:319` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -86,11 +87,11 @@ Round Summary
 
 Target:          search-and-replace
 Version:         3.2.3
-Finding:         lfi via file_get_contents
-Status:          likely_true_positive
-Candidates:      4  FalsePositives(x-verified): 0
-Root Cause:      $sql_source = file_get_contents( $tempfile );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 4
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

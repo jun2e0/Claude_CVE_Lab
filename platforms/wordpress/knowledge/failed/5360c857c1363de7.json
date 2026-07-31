@@ -1,0 +1,65 @@
+{
+  "id": "5360c857c1363de7",
+  "target": "mw-wp-form",
+  "version": "5.1.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/controllers/class.chart.php",
+  "line": 121,
+  "code": "update_option( $option_name, $sanitized_values );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/controllers/class.chart.php\n+++ b/classes/controllers/class.chart.php\n@@ -121 +121 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( $option_name, $sanitized_values );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a5c12493c5d4ef25b61ae76f2c7be31bb975745cb259794db7971edfa39965e9",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T03:05:21.140993+00:00",
+  "updated_at": "2026-07-31T03:13:28.823235+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T03:13:28.823248+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 4): Chart controller save runs check_admin_referer(MWF_Config::NAME.'-chart-action', ...) and writes only its own namespaced per-form option from the plugin's admin screen."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 4): Chart controller save runs check_admin_referer(MWF_Config::NAME.'-chart-action', ...) and writes only its own namespaced per-form option from the plugin's admin screen."
+}

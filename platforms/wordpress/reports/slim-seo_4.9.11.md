@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `slim-seo` v4.9.11
 
-- Generated: 2026-07-30 08:21:55Z
+- Generated: 2026-07-31 03:05:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c09180e906b549b2eb90e37e10dbad3d0e9d974e1649f974f0a0f2e82de9fa36`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,20 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| 🟢 likely_true_positive_dataflow | 11 |
-| 🔵 inconclusive_authgated | 1 |
-| 🟣 authz_review | 1 |
+| ⚫ likely_false_positive | 14 |
 
-> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 19 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-## Findings (candidates / confirmed)
+## Cross-verified false positives
 
-### 🟠 CONTENT_DELETE — `src/Redirection/Api/Redirects.php:92` (high confidence)
+### ⚫ CONTENT_DELETE — `src/Redirection/Api/Redirects.php:92` (low confidence)
 
-- **Verdict:** likely_true_positive
+- **Verdict:** likely_false_positive
 - **Sink:** `wpdb_delete`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches wpdb_delete with no sanitizer/guard on the path. Dataflow: CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches wpdb_delete with no sanitizer/guard on the path. Dataflow: CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete
 
 **Suggested fix (diff):**
 
@@ -34,11 +31,11 @@
  		$this->db_redirects->delete( $ids );
 ```
 
-### 🟢 XSS — `src/Code.php:44` (medium confidence)
+### ⚫ XSS — `src/Code.php:44` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo
 
 **Suggested fix (diff):**
 
@@ -50,11 +47,11 @@
  echo $code;
 ```
 
-### 🟢 OPTIONS_WRITE — `src/NoCategoryBase.php:28` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/NoCategoryBase.php:28` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -66,11 +63,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/NoCategoryBase.php:42` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/NoCategoryBase.php:42` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -82,11 +79,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/Notification.php:27` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/Notification.php:27` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -98,11 +95,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPEN_REDIRECT — `src/Redirection/Redirection.php:109` (medium confidence)
+### ⚫ OPEN_REDIRECT — `src/Redirection/Redirection.php:109` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
 
 **Suggested fix (diff):**
 
@@ -114,11 +111,11 @@
  wp_redirect( $to, $status, 'Slim SEO' );
 ```
 
-### 🟢 OPEN_REDIRECT — `src/Redirection/Redirection.php:141` (medium confidence)
+### ⚫ OPEN_REDIRECT — `src/Redirection/Redirection.php:141` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `header_location`  |  **Severity hint:** low  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches header_location
 
 **Suggested fix (diff):**
 
@@ -130,11 +127,11 @@
  header( 'Location: ' . $redirect_url, true, 301 );
 ```
 
-### 🟢 HEADER_INJECTION — `src/Redirection/Redirection.php:141` (medium confidence)
+### ⚫ HEADER_INJECTION — `src/Redirection/Redirection.php:141` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
 
 **Suggested fix (diff):**
 
@@ -146,11 +143,11 @@
  header( 'Location: ' . $redirect_url, true, 301 );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/RobotsTxt/Settings.php:60` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/RobotsTxt/Settings.php:60` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -162,11 +159,11 @@
  return update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/Settings/Settings.php:104` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/Settings/Settings.php:104` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -178,11 +175,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/Upgrade.php:33` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/Upgrade.php:33` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -194,11 +191,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🟢 OPTIONS_WRITE — `src/Upgrade.php:49` (medium confidence)
+### ⚫ OPTIONS_WRITE — `src/Upgrade.php:49` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -210,11 +207,11 @@
  update_option( 'slim_seo', $option );
 ```
 
-### 🔵 CONTENT_DELETE — `src/Redirection/Post.php:100` (medium confidence)
+### ⚫ CONTENT_DELETE — `src/Redirection/Post.php:100` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `wpdb_delete`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -226,11 +223,11 @@
  				$this->db_redirects->delete( [ $redirect['id'] ] );
 ```
 
-### 🟣 BROKEN_ACCESS_CONTROL — `src/Notification.php:15` (medium confidence)
+### ⚫ BROKEN_ACCESS_CONTROL — `src/Notification.php:15` (low confidence)
 
-- **Verdict:** authz_review
+- **Verdict:** likely_false_positive
 - **Sink:** `authed-ajax:slim_seo_dismiss_notification`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** Authenticated ajax dismiss() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax dismiss() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
 
 **Suggested fix (diff):**
 
@@ -246,11 +243,11 @@ Round Summary
 
 Target:          slim-seo
 Version:         4.9.11
-Finding:         content_delete via wpdb_delete
-Status:          likely_true_positive
-Candidates:      14  FalsePositives(x-verified): 0
-Root Cause:      $this->db_redirects->delete( $ids );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 14
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```
