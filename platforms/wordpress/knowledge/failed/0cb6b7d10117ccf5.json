@@ -1,0 +1,50 @@
+{
+  "id": "0cb6b7d10117ccf5",
+  "target": "so-widgets-bundle",
+  "version": "1.74.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:so_widgets_preview",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "base/inc/actions.php",
+  "line": 72,
+  "code": "wp_ajax_so_widgets_preview -> siteorigin_widget_preview_widget_action()",
+  "source": "",
+  "sink": "authed-ajax:so_widgets_preview",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax siteorigin_widget_preview_widget_action() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax siteorigin_widget_preview_widget_action() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0bb26e66354c143995dc0aa210b58853166824136b4c441b3f5108416deb384d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:21:57.395901+00:00",
+  "updated_at": "2026-07-31T01:19:02.518826+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:19:02.518841+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: Every handler starts with siteorigin_verify_request_permissions() = wp_verify_nonce('widgets_action') + current_user_can('edit_posts'), and wp_die()s on failure (base/base.php:730). The search SQL binds via $wpdb->prepare and the post-type list / ORDER BY go through esc_sql."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: Every handler starts with siteorigin_verify_request_permissions() = wp_verify_nonce('widgets_action') + current_user_can('edit_posts'), and wp_die()s on failure (base/base.php:730). The search SQL binds via $wpdb->prepare and the post-type list / ORDER BY go through esc_sql."
+}

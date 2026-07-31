@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `password-protected` v2.8.4
 
-- Generated: 2026-07-29 03:16:49Z
+- Generated: 2026-07-31 00:54:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9dcb0c3ec3e901d9f577fdf879836d674bea53b3546cef9983d35c84d91960ef`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,17 +9,18 @@
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 2 |
-| ⚫ likely_false_positive | 27 |
+| ⚫ likely_false_positive | 29 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 29 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟡 SSRF — `admin/class-recaptcha.php:576` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive_semgrep
+### ⚫ SSRF — `admin/class-recaptcha.php:576` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -31,12 +32,12 @@
  $response = wp_remote_post(
 ```
 
-### 🟡 SSRF — `admin/class-recaptcha.php:615` (medium confidence)
+### ⚫ SSRF — `admin/class-recaptcha.php:615` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -47,8 +48,6 @@
 +// FIX: wp_http_validate_url( $response ) + host allowlist before the request
  $response = wp_remote_post(
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `freemius/includes/fs-plugin-info-dialog.php:1058` (low confidence)
 
@@ -514,11 +513,11 @@ Round Summary
 
 Target:          password-protected
 Version:         2.8.4
-Finding:         ssrf via rt-wp-ssrf-remote
-Status:          likely_true_positive_semgrep
-Candidates:      2  FalsePositives(x-verified): 27
-Root Cause:      $response = wp_remote_post(
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 29
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

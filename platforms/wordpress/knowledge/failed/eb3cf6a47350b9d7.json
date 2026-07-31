@@ -1,0 +1,60 @@
+{
+  "id": "eb3cf6a47350b9d7",
+  "target": "simple-custom-post-order",
+  "version": "2.8.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "simple-custom-post-order.php",
+  "line": 1974,
+  "code": "update_option( 'scporder_options', $scpo_options );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/simple-custom-post-order.php\n+++ b/simple-custom-post-order.php\n@@ -1974 +1974 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'scporder_options', $scpo_options );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aa4daa980c0e990c150e713a6e39af3eafb6dbdc88b4ab6e686aa33514ae5463",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T00:54:42.233592+00:00",
+  "updated_at": "2026-07-31T01:18:57.840260+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:18:57.840273+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: Reorder endpoints check_ajax_referer('scporder_nonce_action') AND current_user_can('edit_post',$id) / the configured reorder capability; refresh_nonce() itself calls scporder_user_can_reorder() before handing out a nonce; dismiss_notices() only flips the scporder_notice option."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: Reorder endpoints check_ajax_referer('scporder_nonce_action') AND current_user_can('edit_post',$id) / the configured reorder capability; refresh_nonce() itself calls scporder_user_can_reorder() before handing out a nonce; dismiss_notices() only flips the scporder_notice option."
+}

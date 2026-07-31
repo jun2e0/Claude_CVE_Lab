@@ -1,0 +1,60 @@
+{
+  "id": "449603d04df9c02b",
+  "target": "so-widgets-bundle",
+  "version": "1.74.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "base/inc/actions.php",
+  "line": 245,
+  "code": "$query_results = $wpdb->get_results( $query );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/base/inc/actions.php\n+++ b/base/inc/actions.php\n@@ -245 +245 @@\n+\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $query_results )   /* never interpolate raw */\n \t$query_results = $wpdb->get_results( $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0bb26e66354c143995dc0aa210b58853166824136b4c441b3f5108416deb384d",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T02:21:57.359259+00:00",
+  "updated_at": "2026-07-31T01:19:05.638302+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:19:05.638317+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: Every handler starts with siteorigin_verify_request_permissions() = wp_verify_nonce('widgets_action') + current_user_can('edit_posts'), and wp_die()s on failure (base/base.php:730). The search SQL binds via $wpdb->prepare and the post-type list / ORDER BY go through esc_sql."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: Every handler starts with siteorigin_verify_request_permissions() = wp_verify_nonce('widgets_action') + current_user_can('edit_posts'), and wp_die()s on failure (base/base.php:730). The search SQL binds via $wpdb->prepare and the post-type list / ORDER BY go through esc_sql."
+}

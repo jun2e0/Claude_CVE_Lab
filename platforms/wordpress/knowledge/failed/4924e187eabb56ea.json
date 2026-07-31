@@ -1,0 +1,61 @@
+{
+  "id": "4924e187eabb56ea",
+  "target": "jeg-elementor-kit",
+  "version": "3.2.10",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class/admin/class-api.php",
+  "line": 1246,
+  "code": "$updated  = update_option( $name, $option, $autoload );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [interprocedural (param $options/$version)]: taint reaches update_option",
+  "diff": "--- a/class/admin/class-api.php\n+++ b/class/admin/class-api.php\n@@ -1246 +1246 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t$updated  = update_option( $name, $option, $autoload );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $options/$version)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c055c5b184e00b7b59597b36f5a96aabc3e0e403f22366e17c52e86ffdb57a45",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T00:53:51.178360+00:00",
+  "updated_at": "2026-07-31T01:18:44.533477+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:18:44.533490+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: Every route in register_routes() uses permission_callback 'jkit_permission_check_admin' (current_user_can('manage_options')) except the pricing-modal route (edit_posts + jkit-banner nonce) and utm-proxy. So update_option()/wp_delete_post() at 1246/1093/1818 are admin-only. Verified by reading helper.php:1461 and each registration."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: Every route in register_routes() uses permission_callback 'jkit_permission_check_admin' (current_user_can('manage_options')) except the pricing-modal route (edit_posts + jkit-banner nonce) and utm-proxy. So update_option()/wp_delete_post() at 1246/1093/1818 are admin-only. Verified by reading helper.php:1461 and each registration."
+}

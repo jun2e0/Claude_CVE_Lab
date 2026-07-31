@@ -1,0 +1,61 @@
+{
+  "id": "5f710d309ee8766a",
+  "target": "meta-box",
+  "version": "5.14.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/fields/file.php",
+  "line": 541,
+  "code": "$file_info = wp_handle_upload( $file, $overrides );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/inc/fields/file.php\n+++ b/inc/fields/file.php\n@@ -541 +541 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$file_info = wp_handle_upload( $file, $overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "27ee86db02d4d7018e1c87c8260729e732aeaf0b7dd85f1bc58248c459a72312",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:01:43.560224+00:00",
+  "updated_at": "2026-07-31T01:22:25.592900+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:22:25.592914+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: handle_upload_custom_dir() is reached only from RWMB_File_Field::value(), the save filter that runs on the post-save path (requires the post's edit capability). $field['upload_dir'] comes from the site's own field definition, not the request, and is rejected unless it resolves inside ABSPATH; wp_handle_upload still applies WordPress's mime/extension checks (no 'mimes' override)."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: handle_upload_custom_dir() is reached only from RWMB_File_Field::value(), the save filter that runs on the post-save path (requires the post's edit capability). $field['upload_dir'] comes from the site's own field definition, not the request, and is rejected unless it resolves inside ABSPATH; wp_handle_upload still applies WordPress's mime/extension checks (no 'mimes' override)."
+}

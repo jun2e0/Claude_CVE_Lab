@@ -1,0 +1,61 @@
+{
+  "id": "6fb58178f358f103",
+  "target": "translatepress-multilingual",
+  "version": "3.2.6",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/compatibility-functions.php",
+  "line": 170,
+  "code": "if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && class_exists('\\WooCommerce_Print_Products') ) {",
+  "source": "$_REQUEST",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print",
+  "diff": "--- a/includes/compatibility-functions.php\n+++ b/includes/compatibility-functions.php\n@@ -170 +170 @@\n+    // FIX: esc_html( $_REQUEST['print-products'] )   /* or esc_attr / wp_kses_post depending on context */\n     if ( isset( $_REQUEST['print-products'] ) && $_REQUEST['print-products'] == 'pdf' && class_exists('\\WooCommerce_Print_Products') ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eb0a76b6cb3364b5984c1afa5d519d14927a88c1bda6c441f03ea266024a741e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T01:00:36.773699+00:00",
+  "updated_at": "2026-07-31T01:19:55.078963+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:19:55.078979+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: Compatibility shims invoked from the render filter chain; no request-reachable sink."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: Compatibility shims invoked from the render filter chain; no request-reachable sink."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "de94ab873aa269e7",
+  "target": "nextgen-gallery",
+  "version": "4.2.4",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/REST/DataMappers/ImageOperationsREST.php",
+  "line": 1107,
+  "code": "copy( $original_path, $backup_path );",
+  "source": "",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy",
+  "diff": "--- a/src/REST/DataMappers/ImageOperationsREST.php\n+++ b/src/REST/DataMappers/ImageOperationsREST.php\n@@ -1107 +1107 @@\n+// FIX: sanitize_file_name( basename( $original_path ) ) + base-dir containment check\n copy( $original_path, $backup_path );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bcaec9c672a9167e47ce331babe9a124a536829c5cbbd2e5127725688dd9c981",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T00:59:27.407049+00:00",
+  "updated_at": "2026-07-31T01:19:45.075249+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T01:19:45.075262+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31: REST route is gated by a named permission_callback -> Security::is_allowed() on NextGEN caps (overview/edit gallery/edit album) or current_user_can('install_plugins'|'manage_options'); AlbumREST/ImageREST additionally enforce per-object ownership. Verified by reading register_routes() + src/Util/Security.php. Taint engines do not model REST permission callbacks. SQL at GalleryREST 966/1014 is $wpdb->prepare with %d."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31: REST route is gated by a named permission_callback -> Security::is_allowed() on NextGEN caps (overview/edit gallery/edit album) or current_user_can('install_plugins'|'manage_options'); AlbumREST/ImageREST additionally enforce per-object ownership. Verified by reading register_routes() + src/Util/Security.php. Taint engines do not model REST permission callbacks. SQL at GalleryREST 966/1014 is $wpdb->prepare with %d."
+}
