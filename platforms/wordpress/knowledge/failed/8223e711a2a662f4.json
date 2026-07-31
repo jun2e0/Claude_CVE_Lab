@@ -1,0 +1,61 @@
+{
+  "id": "8223e711a2a662f4",
+  "target": "chaty",
+  "version": "3.5.9",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-admin-base.php",
+  "line": 1552,
+  "code": "$movefile  = wp_handle_upload($file, $overrides);",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload",
+  "diff": "--- a/admin/class-admin-base.php\n+++ b/admin/class-admin-base.php\n@@ -1552 +1552 @@\n+            // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n             $movefile  = wp_handle_upload($file, $overrides);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9e5443e2fe6b5455881b99d4e737edf42cd602c41145d9a1b2d42e6f6a29dfb8",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T06:45:16.686676+00:00",
+  "updated_at": "2026-07-31T06:54:36.039169+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T06:54:36.039183+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings upload handler: wp_check_filetype() against an extension allowlist before wp_handle_upload(), reached only through the manage_options settings screen. The wp_delete_file() acts on the previously stored value of the plugin's own option, not on a request-supplied path."
+    }
+  ],
+  "manual_review": "Settings upload handler: wp_check_filetype() against an extension allowlist before wp_handle_upload(), reached only through the manage_options settings screen. The wp_delete_file() acts on the previously stored value of the plugin's own option, not on a request-supplied path."
+}

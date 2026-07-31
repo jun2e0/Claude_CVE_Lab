@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simple-social-icons` v4.1.0
 
-- Generated: 2026-07-29 05:16:06Z
+- Generated: 2026-07-31 06:50:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9691ab27ac00336fe7d845364e8fb927d6b3db1a709dd22c3a2a009118d107ea`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

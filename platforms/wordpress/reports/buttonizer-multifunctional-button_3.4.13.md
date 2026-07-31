@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `buttonizer-multifunctional-button` v3.4.13
 
-- Generated: 2026-07-28 11:26:13Z
+- Generated: 2026-07-31 06:44:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `37cd50484505aa102d22d5c3ff52eb111a50e0bc753cca6bedfa1bc4812e22e9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,16 +10,35 @@
 | Verdict | Count |
 |---|---|
 | 🟠 likely_true_positive | 1 |
-| 🟣 authz_review | 1 |
-| ⚫ likely_false_positive | 26 |
+| ⚫ likely_false_positive | 28 |
+
+> Knowledge base has 28 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟠 HEADER_INJECTION — `app/Legacy/Api/Buttons/ApiButtons.php:101` (high confidence)
+### 🟠 OPTIONS_WRITE — `app/Legacy/Api/Settings/ApiSettings.php:94` (high confidence)
 
 - **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [interprocedural (param $request)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/Legacy/Api/Settings/ApiSettings.php
++++ b/app/Legacy/Api/Settings/ApiSettings.php
+@@ -94 +94 @@
++        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+         update_option('buttonizer_settings', array_merge(get_option('buttonizer_settings'), $request->get_param('data')));
+```
+
+## Cross-verified false positives
+
+### ⚫ HEADER_INJECTION — `app/Legacy/Api/Buttons/ApiButtons.php:101` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** [authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
 
 **Suggested fix (diff):**
 
@@ -30,20 +49,6 @@
 +                // FIX: strip CR/LF and sanitize before header( $_SERVER['HTTP_ORIGIN'] )
                  header("Access-Control-Allow-Origin: " . $_SERVER['HTTP_ORIGIN']);
 ```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `app/Legacy/Admin/Admin.php:38` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:buttonizer_dismiss_legacy_notice`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** Authenticated ajax dismissLegacyNotice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `freemius/includes/fs-plugin-info-dialog.php:1058` (low confidence)
 
@@ -485,6 +490,18 @@
  					src = base_url + '/contact/?<?php echo http_build_query($query_params) ?>#' + encodeURIComponent(document.location.href),
 ```
 
+### ⚫ BROKEN_ACCESS_CONTROL — `app/Legacy/Admin/Admin.php:38` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:buttonizer_dismiss_legacy_notice`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax dismissLegacyNotice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -493,10 +510,10 @@ Round Summary
 
 Target:          buttonizer-multifunctional-button
 Version:         3.4.13
-Finding:         header_injection via header
+Finding:         options_write via update_option
 Status:          likely_true_positive
-Candidates:      2  FalsePositives(x-verified): 26
-Root Cause:      header("Access-Control-Allow-Origin: " . $_SERVER['HTTP_ORIGIN']);
+Candidates:      1  FalsePositives(x-verified): 28
+Root Cause:      update_option('buttonizer_settings', array_merge(get_option('buttonizer_settings
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

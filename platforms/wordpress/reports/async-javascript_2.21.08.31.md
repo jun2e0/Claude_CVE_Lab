@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `async-javascript` v2.21.08.31
 
-- Generated: 2026-07-29 11:59:57Z
+- Generated: 2026-07-31 06:50:29Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `865017e4f773fb38ac935a71ce9d527e39d4acc1c24abf9fe754990ec1229fac`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

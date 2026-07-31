@@ -1,0 +1,52 @@
+{
+  "id": "15beb652fbb4f6f4",
+  "target": "facebook-for-woocommerce",
+  "version": "3.7.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wc_facebook_dismiss_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "facebook-commerce-admin-notice.php",
+  "line": 27,
+  "code": "wp_ajax_wc_facebook_dismiss_notice -> ajax_dismiss_notice()",
+  "source": "",
+  "sink": "authed-ajax:wc_facebook_dismiss_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_dismiss_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_dismiss_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4136e23ad0731db4fd3fca195684e272645056aa4100b2182556aad0e67a18db",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T06:48:47.499253+00:00",
+  "updated_at": "2026-07-31T06:54:37.241949+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T06:54:37.241962+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The five wp_ajax_nopriv_wc_banner_* / wc_facebook_* handlers are admin-notice dismissals and sync toggles; each calls check_ajax_referer(). Separately I read the one OPEN REST surface, OfferManagementEndpointBase (permission_callback __return_true), and it is sound: it requires a Meta-signed JWT, and JWTCodec::decode() takes the expected algorithm from the STORED public-key object and throws JWTAlgorithmMismatchException when the token's own alg differs - i.e. the opposite of the algorithm-confusion pattern - then checks the aud claim against the site's configured catalog id."
+    }
+  ],
+  "manual_review": "The five wp_ajax_nopriv_wc_banner_* / wc_facebook_* handlers are admin-notice dismissals and sync toggles; each calls check_ajax_referer(). Separately I read the one OPEN REST surface, OfferManagementEndpointBase (permission_callback __return_true), and it is sound: it requires a Meta-signed JWT, and JWTCodec::decode() takes the expected algorithm from the STORED public-key object and throws JWTAlgorithmMismatchException when the token's own alg differs - i.e. the opposite of the algorithm-confusion pattern - then checks the aud claim against the site's configured catalog id."
+}

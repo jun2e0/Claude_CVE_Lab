@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `tracking-code-manager` v2.6.0
 
-- Generated: 2026-07-24 13:26:11Z
+- Generated: 2026-07-31 06:49:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9729cb00be7465a9229b5c9fefb20bd1441dc4e064b9458d30016d47c5ba96d7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🔵 inconclusive_authgated | 4 |
-| ⚫ likely_false_positive | 1 |
+| ⚫ likely_false_positive | 5 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🔵 LFI — `includes/admin/metabox.php:195` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** inconclusive_authgated
+### ⚫ LFI — `includes/admin/metabox.php:195` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `include/require`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -30,11 +31,11 @@
  			$snippet = tcmp_edit_snippet_array( $_POST, $snippet, 'include', true );
 ```
 
-### 🔵 LFI — `includes/admin/metabox.php:198` (medium confidence)
+### ⚫ LFI — `includes/admin/metabox.php:198` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `include/require`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -46,11 +47,11 @@
  				$snippet = tcmp_edit_snippet_array( $_POST, $snippet, 'include', false );
 ```
 
-### 🔵 LFI — `includes/admin/metabox.php:220` (medium confidence)
+### ⚫ LFI — `includes/admin/metabox.php:220` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `include/require`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -62,11 +63,11 @@
  		$snippet[ 'include' . $key_active ] = 1;
 ```
 
-### 🔵 LFI — `includes/admin/metabox.php:221` (medium confidence)
+### ⚫ LFI — `includes/admin/metabox.php:221` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `include/require`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 engines agree input reaches include/require, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -77,8 +78,6 @@
 +		// FIX: use an allowlist; validate_file($snippet[ 'include' . $key_array ]) and restrict to a known base dir
  		$snippet[ 'include' . $key_array ]  = array( $post_id );
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `includes/admin/metabox.php:51` (low confidence)
 
@@ -104,11 +103,11 @@ Round Summary
 
 Target:          tracking-code-manager
 Version:         2.6.0
-Finding:         lfi via include/require
-Status:          inconclusive_authgated
-Candidates:      4  FalsePositives(x-verified): 1
-Root Cause:      $snippet = tcmp_edit_snippet_array( $_POST, $snippet, 'include', true );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 5
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

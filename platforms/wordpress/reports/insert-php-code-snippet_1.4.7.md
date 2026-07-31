@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `insert-php-code-snippet` v1.4.7
 
-- Generated: 2026-07-24 13:26:21Z
+- Generated: 2026-07-31 06:50:22Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `aa467b6348e7d2e81136959752fd00c6c540d5df9701202aae923773ad8a45c6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🔵 inconclusive_authgated | 7 |
-| ⚫ likely_false_positive | 12 |
+| ⚫ likely_false_positive | 19 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 19 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🔵 XSS — `admin/settings.php:116` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** inconclusive_authgated
+### ⚫ XSS — `admin/settings.php:116` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -30,11 +31,11 @@
                                  <option value="id" <?php if(isset($_POST['xyz_ips_sort_by_field']) && $_POST['xyz_ips_sort_by_field']=='id'){echo 'selected';} else if(get_option('xyz_ips_sort_field_name')=="id"){echo 'selected';} ?>>Based on create time</option>
 ```
 
-### 🔵 XSS — `admin/settings.php:117` (medium confidence)
+### ⚫ XSS — `admin/settings.php:117` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -46,11 +47,11 @@
                                  <option value="title" <?php if(isset($_POST['xyz_ips_sort_by_field']) && $_POST['xyz_ips_sort_by_field']=='title'){ echo 'selected';}else if(get_option('xyz_ips_sort_field_name')=="title"){echo 'selected';} ?>>Based on name</option>
 ```
 
-### 🔵 XSS — `admin/settings.php:121` (medium confidence)
+### ⚫ XSS — `admin/settings.php:121` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -62,11 +63,11 @@
                                  <option value="desc" <?php if(isset($_POST['xyz_ips_sort_by_order']) && $_POST['xyz_ips_sort_by_order']=='desc'){echo 'selected';} else if(get_option('xyz_ips_sort_order')=="desc"){echo 'selected';} ?>>Descending</option>
 ```
 
-### 🔵 XSS — `admin/settings.php:122` (medium confidence)
+### ⚫ XSS — `admin/settings.php:122` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -78,11 +79,11 @@
                                  <option value="asc" <?php if(isset($_POST['xyz_ips_sort_by_order']) && $_POST['xyz_ips_sort_by_order']=='asc'){ echo 'selected';}else if(get_option('xyz_ips_sort_order')=="asc"){echo 'selected';} ?>>Ascending</option>
 ```
 
-### 🔵 XSS — `admin/snippet-add.php:140` (medium confidence)
+### ⚫ XSS — `admin/snippet-add.php:140` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -94,11 +95,11 @@
  								<option value="<?php echo XYZ_IPS_INSERTION_METHOD['AUTOMATIC']; ?>" <?php if (isset($_POST['xyz_ips_insertionMethod']) && $_POST['xyz_ips_insertionMethod'] == XYZ_IPS_INSERTION_METHOD['AUTOMATIC']) {
 ```
 
-### 🔵 XSS — `admin/snippet-add.php:143` (medium confidence)
+### ⚫ XSS — `admin/snippet-add.php:143` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -110,11 +111,11 @@
  								<option value="<?php echo XYZ_IPS_INSERTION_METHOD['SHORT_CODE']; ?>" <?php if (isset($_POST['xyz_ips_insertionMethod']) && $_POST['xyz_ips_insertionMethod'] == XYZ_IPS_INSERTION_METHOD['SHORT_CODE']) {
 ```
 
-### 🔵 XSS — `admin/snippet-add.php:146` (medium confidence)
+### ⚫ XSS — `admin/snippet-add.php:146` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
 
 **Suggested fix (diff):**
 
@@ -125,8 +126,6 @@
 +								// FIX: esc_html( $_POST['xyz_ips_insertionMethod'] )   /* or esc_attr / wp_kses_post depending on context */
  								<option value="<?php echo XYZ_IPS_INSERTION_METHOD['EXECUTE_ON_DEMAND']; ?>" <?php if (isset($_POST['xyz_ips_insertionMethod']) && $_POST['xyz_ips_insertionMethod'] == XYZ_IPS_INSERTION_METHOD['EXECUTE_ON_DEMAND']) {
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `admin/settings.php:145` (low confidence)
 
@@ -329,11 +328,11 @@ Round Summary
 
 Target:          insert-php-code-snippet
 Version:         1.4.7
-Finding:         xss via echo
-Status:          inconclusive_authgated
-Candidates:      7  FalsePositives(x-verified): 12
-Root Cause:      <option value="id" <?php if(isset($_POST['xyz_ips_sort_by_field']) && $_POST['xy
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 19
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

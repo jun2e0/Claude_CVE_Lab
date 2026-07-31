@@ -1,0 +1,60 @@
+{
+  "id": "04b576c42ced518e",
+  "target": "yet-another-related-posts-plugin",
+  "version": "5.30.11",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/YARPP_Admin.php",
+  "line": 979,
+  "code": "update_option( 'yarpp_pro', $yarppPro );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/classes/YARPP_Admin.php\n+++ b/classes/YARPP_Admin.php\n@@ -979 +979 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'yarpp_pro', $yarppPro );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3dbcf0a1ff08e294dfac56ba039da97efe3bba9fa4f2e35f7fb20e8d41fa2270",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T06:44:27.665594+00:00",
+  "updated_at": "2026-07-31T06:54:35.546819+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T06:54:35.546837+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings/opt-in writes behind the YARPP options page, registered with add_options_page(..., 'manage_options', 'yarpp', ...) at YARPP_Admin.php:272, and each AJAX handler additionally calls check_ajax_referer(). Option names are literals. SEPARATE HARDENING NOTE recorded in the round report (not a vulnerability, so not reported): ajax_display_exclude_terms() passes $_REQUEST['taxonomy'] unsanitised into get_term_ids_from_tt_ids(), which interpolates it straight into \"select term_id from {$wpdb->term_taxonomy} where taxonomy = '{$taxonomy}' ...\" with no prepare() and no escaping. It is genuinely unprepared SQL, but the only request-reachable caller is that handler, its nonce (yarpp_display_exclude_terms) is minted only in includes/yarpp_options.php:185 on the manage_options options page, and it needs a non-empty 'exclude' option to get past the early return. The second caller, YARPP_Meta_Box_Pool::exclude(), passes a registered taxonomy name from the render loop, not request input. Admin-only SQL is not a privilege boundary in the WordPress threat model."
+    }
+  ],
+  "manual_review": "Settings/opt-in writes behind the YARPP options page, registered with add_options_page(..., 'manage_options', 'yarpp', ...) at YARPP_Admin.php:272, and each AJAX handler additionally calls check_ajax_referer(). Option names are literals. SEPARATE HARDENING NOTE recorded in the round report (not a vulnerability, so not reported): ajax_display_exclude_terms() passes $_REQUEST['taxonomy'] unsanitised into get_term_ids_from_tt_ids(), which interpolates it straight into \"select term_id from {$wpdb->term_taxonomy} where taxonomy = '{$taxonomy}' ...\" with no prepare() and no escaping. It is genuinely unprepared SQL, but the only request-reachable caller is that handler, its nonce (yarpp_display_exclude_terms) is minted only in includes/yarpp_options.php:185 on the manage_options options page, and it needs a non-empty 'exclude' option to get past the early return. The second caller, YARPP_Meta_Box_Pool::exclude(), passes a registered taxonomy name from the render loop, not request input. Admin-only SQL is not a privilege boundary in the WordPress threat model."
+}

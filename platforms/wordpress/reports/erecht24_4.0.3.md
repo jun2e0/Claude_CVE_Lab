@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `erecht24` v4.0.3
 
-- Generated: 2026-07-26 07:33:58Z
+- Generated: 2026-07-31 06:48:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9a406908204033d9273f2dc8b61e9b862379cf51dd787a8c2eec38d7828b0145`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

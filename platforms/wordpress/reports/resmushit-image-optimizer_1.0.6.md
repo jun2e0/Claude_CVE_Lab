@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `resmushit-image-optimizer` v1.0.6
 
-- Generated: 2026-07-24 14:09:22Z
+- Generated: 2026-07-31 06:50:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a7ecff9e2684286cb4c75cf2ba64c5037a2bc7ec61112d740b9648a5e3ab348a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cloudflare-flexible-ssl` v1.3.1
 
-- Generated: 2026-07-29 09:50:18Z
+- Generated: 2026-07-31 06:50:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `977b5bddec1a3af6274c18449a342ca943190622d9f004d5d11c481aa858e2db`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
