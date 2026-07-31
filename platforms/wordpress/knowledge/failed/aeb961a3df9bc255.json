@@ -1,0 +1,69 @@
+{
+  "id": "aeb961a3df9bc255",
+  "target": "vk-all-in-one-expansion-unit",
+  "version": "9.118.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "inc/call-to-action/package/class-vk-call-to-action.php",
+  "line": 205,
+  "code": "$data = call_user_func( $escape, $data );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/call-to-action/package/class-vk-call-to-action.php\n+++ b/inc/call-to-action/package/class-vk-call-to-action.php\n@@ -205 +205 @@\n+\t\t\t\t\t\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data ) + allowlist\n \t\t\t\t\t\t\t\t\t$data = call_user_func( $escape, $data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7248e33985cfedd49ea3ca8f08da8861bd7800cf81e663d2ed5e7526ff76fc02",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:26:48.309381+00:00",
+  "updated_at": "2026-07-31T04:30:22.980467+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T04:05:40.685407+00:00",
+      "verdict": "inconclusive_authgated",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-07-31T04:30:22.980478+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_custom_field() is a save_post hook that returns early unless wp_verify_nonce($_POST['_nonce_vkExUnit_custom_cta'], plugin_basename(__FILE__)) passes and DOING_AUTOSAVE is unset. The flagged call_user_func($escape, $_POST[$field]) takes $escape from the hardcoded $custom_fields escape map ('esc_url', 'wp_kses_post', 'stripslashes'), never from the request, so it is not a dynamic-callable sink."
+    }
+  ],
+  "manual_review": "save_custom_field() is a save_post hook that returns early unless wp_verify_nonce($_POST['_nonce_vkExUnit_custom_cta'], plugin_basename(__FILE__)) passes and DOING_AUTOSAVE is unset. The flagged call_user_func($escape, $_POST[$field]) takes $escape from the hardcoded $custom_fields escape map ('esc_url', 'wp_kses_post', 'stripslashes'), never from the request, so it is not a dynamic-callable sink."
+}

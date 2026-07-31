@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `surecart` v4.6.2
 
-- Generated: 2026-07-28 14:37:01Z
+- Generated: 2026-07-31 04:03:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `764635801b968c212c217e674194b5dd9ca773962d4c41661830b9a442667532`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,18 +9,148 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 2 |
-| 🟢 likely_true_positive_dataflow | 1 |
-| 🟣 authz_review | 1 |
-| ⚫ likely_false_positive | 40 |
+| 🟠 likely_true_positive | 8 |
+| ⚫ likely_false_positive | 44 |
+
+> Knowledge base has 44 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟠 HEADER_INJECTION — `app/src/Controllers/Rest/IncomingWebhooksController.php:87` (high confidence)
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:61` (high confidence)
 
 - **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -61 +61 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'sc_uninstall', $request->get_param( 'uninstall' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:66` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -66 +66 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'sc_stripe_payment_element', $request->get_param( 'stripe_payment_element' ) === false ? 0 : 1 );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:71` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -71 +71 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'surecart_use_esm_loader', $request->get_param( 'use_esm_loader' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:76` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -76 +76 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'sc_slide_out_cart_disabled', (bool) $request->get_param( 'slide_out_cart_disabled' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:80` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -80 +80 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'surecart_auto_sync_user_to_customer', (bool) $request->get_param( 'auto_sync_user_to_customer' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:84` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -84 +84 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'surecart_checkout_show_login_prompt', (bool) $request->get_param( 'checkout_show_login_prompt' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:89` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -89 +89 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'surecart_load_block_assets_on_demand', $request->get_param( 'load_block_assets_on_demand' ) );
+```
+
+### 🟠 OPTIONS_WRITE — `app/src/Controllers/Rest/SettingsController.php:94` (high confidence)
+
+- **Verdict:** likely_true_positive
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/src/Controllers/Rest/SettingsController.php
++++ b/app/src/Controllers/Rest/SettingsController.php
+@@ -94 +94 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( 'surecart_order_bump_design', (bool) $request->get_param( 'modern_order_bump' ) ? 'modern' : 'classic' );
+```
+
+## Cross-verified false positives
+
+### ⚫ HEADER_INJECTION — `app/src/Controllers/Rest/IncomingWebhooksController.php:87` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
 
 **Suggested fix (diff):**
 
@@ -32,11 +162,11 @@
  		$response->header( 'X-WP-TotalPages', (int) ceil( $total / (int) $per_page ) );
 ```
 
-### 🟠 HEADER_INJECTION — `app/src/Controllers/Rest/IntegrationsController.php:69` (high confidence)
+### ⚫ HEADER_INJECTION — `app/src/Controllers/Rest/IntegrationsController.php:69` (low confidence)
 
-- **Verdict:** likely_true_positive
+- **Verdict:** likely_false_positive
 - **Sink:** `header`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header
 
 **Suggested fix (diff):**
 
@@ -47,36 +177,6 @@
 +		// FIX: strip CR/LF and sanitize before header( $response )
  		$response->header( 'X-WP-TotalPages', (int) ceil( $total / (int) $per_page ) );
 ```
-
-### 🟢 HEADER_INJECTION — `app/helpers/cookie-helpers.php:65` (medium confidence)
-
-- **Verdict:** likely_true_positive_dataflow
-- **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [interprocedural (param $value)]: taint reaches setcookie
-
-**Suggested fix (diff):**
-
-```diff
---- a/app/helpers/cookie-helpers.php
-+++ b/app/helpers/cookie-helpers.php
-@@ -65 +65 @@
-+// FIX: strip CR/LF and sanitize before header( $name )
- setcookie( $name, $value, $options );
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `app/src/Settings/SettingService.php:27` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:sc_dismiss_modern_view_intro`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** logged_in, nonce
-- **Rationale (cross-verification):** Authenticated ajax handleDismissModernViewIntro() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-## Cross-verified false positives
 
 ### ⚫ LFI — `app/src/Middleware/WebhooksMiddleware.php:82` (low confidence)
 
@@ -92,6 +192,22 @@
 @@ -82 +82 @@
 +		// FIX: use an allowlist; validate_file($input) and restrict to a known base dir
  		return file_get_contents( 'php://input' );
+```
+
+### ⚫ HEADER_INJECTION — `app/helpers/cookie-helpers.php:65` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [interprocedural (param $value)]: taint reaches setcookie
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/helpers/cookie-helpers.php
++++ b/app/helpers/cookie-helpers.php
+@@ -65 +65 @@
++// FIX: strip CR/LF and sanitize before header( $name )
+ setcookie( $name, $value, $options );
 ```
 
 ### ⚫ XSS — `app/src/Controllers/Admin/AffiliationClicks/AffiliationClicksListTable.php:240` (low confidence)
@@ -718,6 +834,18 @@
  				<sc-breadcrumb href="<?php echo esc_url( $back ); ?>">
 ```
 
+### ⚫ BROKEN_ACCESS_CONTROL — `app/src/Settings/SettingService.php:27` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:sc_dismiss_modern_view_intro`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** logged_in, nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax handleDismissModernViewIntro() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -726,10 +854,10 @@ Round Summary
 
 Target:          surecart
 Version:         4.6.2
-Finding:         header_injection via header
+Finding:         options_write via update_option
 Status:          likely_true_positive
-Candidates:      4  FalsePositives(x-verified): 40
-Root Cause:      $response->header( 'X-WP-TotalPages', (int) ceil( $total / (int) $per_page ) );
+Candidates:      8  FalsePositives(x-verified): 44
+Root Cause:      update_option( 'sc_uninstall', $request->get_param( 'uninstall' ) );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

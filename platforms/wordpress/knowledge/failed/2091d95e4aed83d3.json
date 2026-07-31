@@ -1,0 +1,61 @@
+{
+  "id": "2091d95e4aed83d3",
+  "target": "print-invoices-packing-slip-labels-for-woocommerce",
+  "version": "4.9.8",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-wf-woocommerce-packing-list-admin.php",
+  "line": 960,
+  "code": "if ( isset( $_REQUEST['print_packinglist'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.MissingUnslash,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized reason : guest users also need to print the document from the mail link",
+  "source": "$_REQUEST",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print",
+  "diff": "--- a/admin/class-wf-woocommerce-packing-list-admin.php\n+++ b/admin/class-wf-woocommerce-packing-list-admin.php\n@@ -960 +960 @@\n+\t\t// FIX: esc_html( $_REQUEST['print_packinglist'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\tif ( isset( $_REQUEST['print_packinglist'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.MissingUnslash,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized reason : guest users also need to print the document from the mail link\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "37721385a16a2e54dc6724dd4596f720a7c54d6213dffd1c52771536f6064c0f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:00:38.739492+00:00",
+  "updated_at": "2026-07-31T04:30:46.719088+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:46.719111+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "print_window() is the plugin's front-door and I read all three branches. The option wt_pklist_print_button_access_for defaults to 'logged_in' (defaults array in includes/class-wf-woocommerce-packing-list.php:691), so a guest is redirected out. Both document handlers below it enforce access: print_document_from_the_admin_link() requires wp_verify_nonce(WF_PKLIST_PLUGIN_NAME) plus, for non-shop-manager users, order ownership or product authorship; print_document_from_the_mail_link() requires hash_equals() against $order->get_order_key() or a matching billing email. Design note recorded separately: the email-equality branch treats an email address as an access token and wf_encode/wf_decode is plain base64url, but that branch is only reachable for guests when an administrator opts out of the 'logged_in' default, so it is a configuration-gated design weakness, not a defect in the default build."
+    }
+  ],
+  "manual_review": "print_window() is the plugin's front-door and I read all three branches. The option wt_pklist_print_button_access_for defaults to 'logged_in' (defaults array in includes/class-wf-woocommerce-packing-list.php:691), so a guest is redirected out. Both document handlers below it enforce access: print_document_from_the_admin_link() requires wp_verify_nonce(WF_PKLIST_PLUGIN_NAME) plus, for non-shop-manager users, order ownership or product authorship; print_document_from_the_mail_link() requires hash_equals() against $order->get_order_key() or a matching billing email. Design note recorded separately: the email-equality branch treats an email address as an access token and wf_encode/wf_decode is plain base64url, but that branch is only reachable for guests when an administrator opts out of the 'logged_in' default, so it is a configuration-gated design weakness, not a defect in the default build."
+}

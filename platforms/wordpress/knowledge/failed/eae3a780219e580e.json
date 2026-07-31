@@ -1,0 +1,60 @@
+{
+  "id": "eae3a780219e580e",
+  "target": "hcaptcha-for-forms-and-more",
+  "version": "5.1.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/php/Settings/AntiSpamPage.php",
+  "line": 583,
+  "code": "update_option( $this->option_name(), $settings );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/php/Settings/AntiSpamPage.php\n+++ b/src/php/Settings/AntiSpamPage.php\n@@ -583 +583 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( $this->option_name(), $settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "11e62b2284772d16ccd88a6315ac2280daaf2c20d4e96b580f65ef5ff16f3636",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:04:18.606923+00:00",
+  "updated_at": "2026-07-31T04:30:22.616713+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.616725+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_stored_settings() is a private method; its only caller (line 551) is inside the same settings page, which inherits PluginSettingsBase::run_checks() (nonce + manage_options). The option name comes from $this->option_name(), not the request."
+    }
+  ],
+  "manual_review": "update_stored_settings() is a private method; its only caller (line 551) is inside the same settings page, which inherits PluginSettingsBase::run_checks() (nonce + manage_options). The option name comes from $this->option_name(), not the request."
+}

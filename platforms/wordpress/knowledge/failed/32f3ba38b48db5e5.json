@@ -1,0 +1,50 @@
+{
+  "id": "32f3ba38b48db5e5",
+  "target": "searchwp-live-ajax-search",
+  "version": "1.8.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:searchwp_live_search",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-client.php",
+  "line": 30,
+  "code": "searchwp_live_search -> search()",
+  "source": "",
+  "sink": "unauth-ajax:searchwp_live_search",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler search() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler search() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8e4c03d54fe4cac8c6ebd17887229d4bb41aa5edc85515c768a7aaafa2a57ee4",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T03:59:56.614420+00:00",
+  "updated_at": "2026-07-31T04:30:21.388171+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:21.388194+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "By design a public search endpoint (wp_ajax_nopriv_searchwp_live_search). Read the whole flow: get_wp_query_args() pins post_status => 'publish' and restricts post_type to types registered public + not exclude_from_search, so nothing non-public is reachable. The rendered field is get_the_excerpt(), which core short-circuits for password-protected posts, and the template wp_kses_post()s title/content. Not a BAC. Separately noted (not a vulnerability, reported as a robustness defect): get_posts_per_page() takes $_REQUEST['posts_per_page'] through intval() with no upper bound or floor, so an unauthenticated caller can request -1 and force an unbounded query."
+    }
+  ],
+  "manual_review": "By design a public search endpoint (wp_ajax_nopriv_searchwp_live_search). Read the whole flow: get_wp_query_args() pins post_status => 'publish' and restricts post_type to types registered public + not exclude_from_search, so nothing non-public is reachable. The rendered field is get_the_excerpt(), which core short-circuits for password-protected posts, and the template wp_kses_post()s title/content. Not a BAC. Separately noted (not a vulnerability, reported as a robustness defect): get_posts_per_page() takes $_REQUEST['posts_per_page'] through intval() with no upper bound or floor, so an unauthenticated caller can request -1 and force an unbounded query."
+}

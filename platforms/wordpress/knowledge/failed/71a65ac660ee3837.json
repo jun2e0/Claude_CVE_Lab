@@ -1,0 +1,60 @@
+{
+  "id": "71a65ac660ee3837",
+  "target": "vk-all-in-one-expansion-unit",
+  "version": "9.118.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "admin/admin-main-setting-page.php",
+  "line": 126,
+  "code": "$option = call_user_func_array( $veu_option['callback'], array( $before ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $_post)]: taint reaches call_user_func",
+  "diff": "--- a/admin/admin-main-setting-page.php\n+++ b/admin/admin-main-setting-page.php\n@@ -126 +126 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $option ) + allowlist\n $option = call_user_func_array( $veu_option['callback'], array( $before ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $_post)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7248e33985cfedd49ea3ca8f08da8861bd7800cf81e663d2ed5e7526ff76fc02",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:05:40.619729+00:00",
+  "updated_at": "2026-07-31T04:30:22.926894+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.926906+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "veu_main_sanitaize_and_update() is called from line 40, immediately inside `if ( isset($_POST['_nonce_vkExUnit']) && wp_verify_nonce($_POST['_nonce_vkExUnit'], 'standing_on_the_shoulder_of_giants') )`, on the plugin's own admin settings screen. The 'rce' flag is call_user_func_array($veu_option['callback'], ...) but $veu_option comes from the global $vkExUnit_options registry populated by vkExUnit_register_setting() at load time -- the callback name is never request-derived. Likewise update_option()'s name is $veu_option['option_name'] from that registry, not from $_POST."
+    }
+  ],
+  "manual_review": "veu_main_sanitaize_and_update() is called from line 40, immediately inside `if ( isset($_POST['_nonce_vkExUnit']) && wp_verify_nonce($_POST['_nonce_vkExUnit'], 'standing_on_the_shoulder_of_giants') )`, on the plugin's own admin settings screen. The 'rce' flag is call_user_func_array($veu_option['callback'], ...) but $veu_option comes from the global $vkExUnit_options registry populated by vkExUnit_register_setting() at load time -- the callback name is never request-derived. Likewise update_option()'s name is $veu_option['option_name'] from that registry, not from $_POST."
+}

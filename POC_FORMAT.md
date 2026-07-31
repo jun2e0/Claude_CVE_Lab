@@ -85,6 +85,21 @@ poc/
     **왜 규격에서 벗어났는지 helper 주석과 VERIFY.md 방법 A 에 같이 적는다**(조용한 방법 전환 금지).
 - **인증** 취약점: 버튼이 서버측 `wp_remote_*`로 공격자 로그인→세션 nonce→익스플로잇 수행
   - ⚠ 컨테이너 내부 루프백은 **`http://host.docker.internal:8080`** 사용(포트매핑 `8080:80`이라 `localhost:8080`은 컨테이너 안에서 안 닿음)
+  - **⚠ 세션 쿠키는 `AUTH_COOKIE` 와 `LOGGED_IN_COOKIE` 를 둘 다 실어야 한다 (2026-07-31 실측, 버튼을 눌러서 발견).**
+    `admin-ajax.php` 는 **LOGGED_IN 쿠키만으로** 인증되지만 `/wp-admin/*.php` 는 `auth_redirect()` 가
+    **AUTH 쿠키**(`'auth'` scheme)를 본다. LOGGED_IN 만 실으면 관리화면이 `wp-login.php` 로 302 하고,
+    `wp_remote_get` 이 그 리다이렉트(= `siteurl` 인 `http://localhost:8080`, 컨테이너 안에서 안 닿음)를
+    따라가다 **`cURL error 7`** 로 죽는다. 증상은 **"nonce 를 못 얻음 → 모든 공격이 Invalid Nonce → 상태 🟢"**
+    라서 **취약점이 재현 안 되는 것처럼 보인다**(§3-2 의 "시드 매번 실행"·HPOS 버그와 증상이 똑같다).
+    ```php
+    $exp = time() + 3600;
+    $cookie = AUTH_COOKIE . '=' . wp_generate_auth_cookie( $id, $exp, 'auth' )
+        . '; ' . LOGGED_IN_COOKIE . '=' . wp_generate_auth_cookie( $id, $exp, 'logged_in' );
+    ```
+  - **⚠ WP HTTP API 에 `Host` 헤더를 넘기지 말 것 (같은 날 같은 건에서 확인).** 위 증상을 고치려고
+    `'headers' => array('Host' => 'localhost:8080')` 을 붙였더니 Requests 가 **그 값으로 접속을 시도해**
+    `cURL error 7: Failed to connect to localhost port 8080` 이 났다. curl 의 `-H 'Host: ...'` 와 동작이
+    다르다 — 랩 안에서는 그냥 `host.docker.internal:8080` 으로 붙인다.
 - 파일명 관례: mu-plugin은 `rt_<slug>_verify_helper.php`
 - **⚠ 시드는 "최초 1회"여야 한다 — 매 로드마다 시드하면 🔴 가 절대 안 뜬다 (2026-07-27 실측 버그).**
   헬퍼는 페이지를 열 때 시나리오를 자동 시드하는데, 그 시드가 `update_option()` 을 **무조건** 부르면

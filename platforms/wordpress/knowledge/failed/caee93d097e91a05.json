@@ -1,0 +1,60 @@
+{
+  "id": "caee93d097e91a05",
+  "target": "print-invoices-packing-slip-labels-for-woocommerce",
+  "version": "4.9.8",
+  "vuln_class": "file_delete",
+  "finding": "FILE_DELETE via wp_delete_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-wf-woocommerce-packing-list-admin.php",
+  "line": 4844,
+  "code": "wp_delete_file( $file );",
+  "source": "",
+  "sink": "wp_delete_file",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/class-wf-woocommerce-packing-list-admin.php\n+++ b/admin/class-wf-woocommerce-packing-list-admin.php\n@@ -4844 +4844 @@\n+\t\t\t\t\t\t// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check\n \t\t\t\t\t\twp_delete_file( $file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "37721385a16a2e54dc6724dd4596f720a7c54d6213dffd1c52771536f6064c0f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:00:39.063953+00:00",
+  "updated_at": "2026-07-31T04:30:21.697948+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:21.697960+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Temp/backup cleanup. Deletion is confined to the plugin's own directories and gated by an extension allowlist (pdf/zip/html, and zip only for the backup dir) via RecursiveDirectoryIterator; no path component comes from the request. Reached only through the manage_options/manage_woocommerce admin flow."
+    }
+  ],
+  "manual_review": "Temp/backup cleanup. Deletion is confined to the plugin's own directories and gated by an extension allowlist (pdf/zip/html, and zip only for the backup dir) via RecursiveDirectoryIterator; no path component comes from the request. Reached only through the manage_options/manage_woocommerce admin flow."
+}

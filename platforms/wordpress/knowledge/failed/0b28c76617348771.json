@@ -5,8 +5,8 @@
   "vuln_class": "open_redirect",
   "finding": "OPEN_REDIRECT via wp_redirect",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "low",
   "file": "app/Redirects.php",
   "line": 79,
@@ -18,7 +18,7 @@
     "custom-df"
   ],
   "agreement": false,
-  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
   "diff": "--- a/app/Redirects.php\n+++ b/app/Redirects.php\n@@ -79 +79 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $redirect, home_url() ) )\n wp_redirect($redirect);\n",
   "verification": [
     {
@@ -46,14 +46,19 @@
   "plugin_sha256": "fc5f398721255892f207a60e920f3ab8aa32bc9c18dc1eaedc36c1e6d4e8d3d2",
   "os": "Windows 11",
   "first_seen": "2026-07-29T09:46:46.482808+00:00",
-  "updated_at": "2026-07-29T09:55:47.493154+00:00",
-  "attempts": 1,
+  "updated_at": "2026-07-31T04:00:54.690859+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-29T09:55:47.493168+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "Not an open redirect: the target is built with add_query_arg() from the CURRENT admin URL, so the host is always the site's own; $_GET['parent_post_type'] only becomes part of the 'page' query value. NOTE worth keeping about this plugin: its 24 AJAX actions are registered dynamically (array of names -> Listener class), which is why guard_sweep sees zero entry points, and only 7 of 26 listeners call current_user_can. That is not a gap: the capability checks live one layer down in the repositories - PostRepository::emptyTrash() does current_user_can('delete_page'/'delete_posts', $id) per post and PostUpdateRepository::updateOrder() returns early unless UserRepository::canSortPosts(). Guards can live in the data layer; grep there before calling a listener unguarded."
+    },
+    {
+      "at": "2026-07-31T04:00:54.690872+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "Not an open redirect: the target is built with add_query_arg() from the CURRENT admin URL, so the host is always the site's own; $_GET['parent_post_type'] only becomes part of the 'page' query value. NOTE worth keeping about this plugin: its 24 AJAX actions are registered dynamically (array of names -> Listener class), which is why guard_sweep sees zero entry points, and only 7 of 26 listeners call current_user_can. That is not a gap: the capability checks live one layer down in the repositories - PostRepository::emptyTrash() does current_user_can('delete_page'/'delete_posts', $id) per post and PostUpdateRepository::updateOrder() returns early unless UserRepository::canSortPosts(). Guards can live in the data layer; grep there before calling a listener unguarded."

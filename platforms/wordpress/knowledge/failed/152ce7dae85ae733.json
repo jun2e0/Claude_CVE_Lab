@@ -1,0 +1,61 @@
+{
+  "id": "152ce7dae85ae733",
+  "target": "surecart",
+  "version": "4.6.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/src/Controllers/Rest/SettingsController.php",
+  "line": 66,
+  "code": "update_option( 'sc_stripe_payment_element', $request->get_param( 'stripe_payment_element' ) === false ? 0 : 1 );",
+  "source": "->get_param(",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/app/src/Controllers/Rest/SettingsController.php\n+++ b/app/src/Controllers/Rest/SettingsController.php\n@@ -66 +66 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'sc_stripe_payment_element', $request->get_param( 'stripe_payment_element' ) === false ? 0 : 1 );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "764635801b968c212c217e674194b5dd9ca773962d4c41661830b9a442667532",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:03:49.602356+00:00",
+  "updated_at": "2026-07-31T04:30:22.354943+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.354957+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SettingsController::edit() is bound in SettingsRestServiceProvider::registerRoutes() with 'permission_callback' => [$this,'update_item_permissions_check'], which returns current_user_can('manage_options') (the READ route uses get_item_permissions_check, same capability). Every update_option() name is a literal; only the value comes from the request, and the booleans are cast. The engine flagged the sinks without resolving the permission callback on the route registration."
+    }
+  ],
+  "manual_review": "SettingsController::edit() is bound in SettingsRestServiceProvider::registerRoutes() with 'permission_callback' => [$this,'update_item_permissions_check'], which returns current_user_can('manage_options') (the READ route uses get_item_permissions_check, same capability). Every update_option() name is a literal; only the value comes from the request, and the booleans are cast. The engine flagged the sinks without resolving the permission callback on the route registration."
+}

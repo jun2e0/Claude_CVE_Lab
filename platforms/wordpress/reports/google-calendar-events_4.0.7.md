@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `google-calendar-events` v4.0.7
 
-- Generated: 2026-07-28 08:29:07Z
+- Generated: 2026-07-31 03:59:43Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `abfde55f65eb26bec2e8e12615c4c8117c4b1fe2c2a6f8f9798045692e127643`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,20 +9,18 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| 🟡 likely_true_positive_semgrep | 3 |
-| 🔵 inconclusive_authgated | 2 |
-| 🟣 authz_review | 1 |
-| ⚫ likely_false_positive | 1 |
+| ⚫ likely_false_positive | 8 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 8 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟠 XSS — `includes/admin/bulk-actions.php:229` (high confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive
+### ⚫ XSS — `includes/admin/bulk-actions.php:229` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-xss-echo`
-- **Rationale (cross-verification):** 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo
 
 **Suggested fix (diff):**
 
@@ -34,12 +32,12 @@
  					echo "<div class=\"{$class}\"><p>{$message}</p></div>";
 ```
 
-### 🟡 SSRF — `includes/admin/ajax.php:239` (medium confidence)
+### ⚫ SSRF — `includes/admin/ajax.php:239` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-ssrf-remote`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-ssrf-remote`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -51,12 +49,12 @@
  $response = wp_remote_post(
 ```
 
-### 🟡 XSS — `includes/admin/pages/system-status.php:602` (medium confidence)
+### ⚫ XSS — `includes/admin/pages/system-status.php:602` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-xss-echo`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-xss-echo`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -68,12 +66,12 @@
  <td class="tooltip"><?php echo isset($cell['tooltip'])
 ```
 
-### 🟡 XSS — `includes/admin/pages/system-status.php:606` (medium confidence)
+### ⚫ XSS — `includes/admin/pages/system-status.php:606` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-xss-echo`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-xss-echo`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -84,53 +82,6 @@
 +// FIX: esc_html( $result_export )   /* or esc_attr / wp_kses_post depending on context */
  <td class="result" data-export="<?php echo trim($result_export); ?>"><?php echo $cell['result']; ?></td>
 ```
-
-### 🔵 RCE — `includes/admin/bulk-actions.php:166` (medium confidence)
-
-- **Verdict:** inconclusive_authgated
-- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom  |  **Guards:** nonce
-- **Rationale (cross-verification):** Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
-
-**Suggested fix (diff):**
-
-```diff
---- a/includes/admin/bulk-actions.php
-+++ b/includes/admin/bulk-actions.php
-@@ -166 +166 @@
-+				// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist
- 				call_user_func($this->actions[$action]['callback'], $post_ids);
-```
-
-### 🔵 XSS — `includes/admin/updater.php:384` (medium confidence)
-
-- **Verdict:** inconclusive_authgated
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** capability
-- **Semgrep rule:** `rules.rt-wp-xss-echo`
-- **Rationale (cross-verification):** 3 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.
-
-**Suggested fix (diff):**
-
-```diff
---- a/includes/admin/updater.php
-+++ b/includes/admin/updater.php
-@@ -384 +384 @@
-+			// FIX: esc_html( $response )   /* or esc_attr / wp_kses_post depending on context */
- 			echo '<div style="background:#fff;padding:10px;">' . $response->sections['changelog'] . '</div>';
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `includes/admin/ajax.php:28` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:simcal_rated`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** Authenticated ajax rate_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `third-party/symfony/translation/Resources/bin/translation-status.php:52` (low confidence)
 
@@ -149,6 +100,51 @@
  echo \str_replace('translation-status.php', $argv[0], $usageInstructions);
 ```
 
+### ⚫ RCE — `includes/admin/bulk-actions.php:166` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/bulk-actions.php
++++ b/includes/admin/bulk-actions.php
+@@ -166 +166 @@
++				// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist
+ 				call_user_func($this->actions[$action]['callback'], $post_ids);
+```
+
+### ⚫ XSS — `includes/admin/updater.php:384` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** capability
+- **Semgrep rule:** `rules.rt-wp-xss-echo`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 3 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/updater.php
++++ b/includes/admin/updater.php
+@@ -384 +384 @@
++			// FIX: esc_html( $response )   /* or esc_attr / wp_kses_post depending on context */
+ 			echo '<div style="background:#fff;padding:10px;">' . $response->sections['changelog'] . '</div>';
+```
+
+### ⚫ BROKEN_ACCESS_CONTROL — `includes/admin/ajax.php:28` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:simcal_rated`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax rate_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -157,11 +153,11 @@ Round Summary
 
 Target:          google-calendar-events
 Version:         4.0.7
-Finding:         xss via echo
-Status:          likely_true_positive
-Candidates:      7  FalsePositives(x-verified): 1
-Root Cause:      echo "<div class=\"{$class}\"><p>{$message}</p></div>";
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 8
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

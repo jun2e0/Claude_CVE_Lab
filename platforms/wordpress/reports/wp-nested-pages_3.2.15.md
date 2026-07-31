@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-nested-pages` v3.2.15
 
-- Generated: 2026-07-29 09:46:46Z
+- Generated: 2026-07-31 04:00:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fc5f398721255892f207a60e920f3ab8aa32bc9c18dc1eaedc36c1e6d4e8d3d2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟢 likely_true_positive_dataflow | 1 |
-| ⚫ likely_false_positive | 1 |
+| ⚫ likely_false_positive | 2 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟢 OPEN_REDIRECT — `app/Redirects.php:79` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive_dataflow
+### ⚫ OPEN_REDIRECT — `app/Redirects.php:79` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
 
 **Suggested fix (diff):**
 
@@ -29,8 +30,6 @@
 +// FIX: wp_safe_redirect( wp_validate_redirect( $redirect, home_url() ) )
  wp_redirect($redirect);
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `app/Views/partials/tool-list.php:192` (low confidence)
 
@@ -56,11 +55,11 @@ Round Summary
 
 Target:          wp-nested-pages
 Version:         3.2.15
-Finding:         open_redirect via wp_redirect
-Status:          likely_true_positive_dataflow
-Candidates:      1  FalsePositives(x-verified): 1
-Root Cause:      wp_redirect($redirect);
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 2
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

@@ -1,0 +1,67 @@
+{
+  "id": "6c7800a2bb4501c8",
+  "target": "manage-notification-emails",
+  "version": "1.8.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/settings-page/class.FAMNESettingsPage.php",
+  "line": 234,
+  "code": "FAMNE::update_option( 'famne_network_managed', $network_managed );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modules/settings-page/class.FAMNESettingsPage.php\n+++ b/modules/settings-page/class.FAMNESettingsPage.php\n@@ -234 +234 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tFAMNE::update_option( 'famne_network_managed', $network_managed );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c5f58a866b22621fc207e91259fd29324941699a9fc884f04911c8ee63ea5ccb",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:02:11.270098+00:00",
+  "updated_at": "2026-07-31T04:30:22.276928+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.276945+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_networksettings() opens with `if ( ! current_user_can('manage_network_options') ) { check_admin_referer('fake_info_action','fake_info'); exit; }` and then requires check_admin_referer('famnenetwork_save','famnenetwork'). Values pass through $this->sanitize(), which coerces each field to '1' or ''. Separate note recorded in the round report (defence-in-depth, not exploitable): FAMNESettingsPage::reset_settings() runs on admin_init with a nonce but no capability check; the 'famne_reset' nonce is minted only in views/settings.php, which is rendered by print_admin_page(), reachable only via add_options_page(..., 'manage_options', ...), so no lower-privileged user can obtain it."
+    }
+  ],
+  "manual_review": "save_networksettings() opens with `if ( ! current_user_can('manage_network_options') ) { check_admin_referer('fake_info_action','fake_info'); exit; }` and then requires check_admin_referer('famnenetwork_save','famnenetwork'). Values pass through $this->sanitize(), which coerces each field to '1' or ''. Separate note recorded in the round report (defence-in-depth, not exploitable): FAMNESettingsPage::reset_settings() runs on admin_init with a nonce but no capability check; the 'famne_reset' nonce is minted only in views/settings.php, which is rendered by print_admin_page(), reachable only via add_options_page(..., 'manage_options', ...), so no lower-privileged user can obtain it."
+}

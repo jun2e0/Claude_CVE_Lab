@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `backwpup` v5.7.5
 
-- Generated: 2026-07-23 01:41:43Z
+- Generated: 2026-07-31 04:06:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `670a7ac6f5bd12acb38a42fc3f47ac65bb44891165e4fa060f37abdd68cc9b70`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

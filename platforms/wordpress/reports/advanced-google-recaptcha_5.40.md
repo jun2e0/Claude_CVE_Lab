@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `advanced-google-recaptcha` v5.40
 
-- Generated: 2026-07-29 08:24:01Z
+- Generated: 2026-07-31 04:05:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c832283de57b4e47ccf48d89765649a9474f404612f1dc98731e47f17c3ca808`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 

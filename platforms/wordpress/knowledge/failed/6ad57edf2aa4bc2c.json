@@ -1,0 +1,52 @@
+{
+  "id": "6ad57edf2aa4bc2c",
+  "target": "woocommerce-products-filter",
+  "version": "1.4.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:woof_text_search",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "ext/by_text/index.php",
+  "line": 74,
+  "code": "woof_text_search -> ajax_search()",
+  "source": "",
+  "sink": "unauth-ajax:woof_text_search",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_search() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['text_search_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_search() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['text_search_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "821f92f6c81ad4fd352c1ed339de1d39a882b8d3281b3b24ac02294961a88572",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:05:00.514291+00:00",
+  "updated_at": "2026-07-31T04:30:22.723845+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.723857+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_nopriv_woof_text_search -> ajax_search() is a public product search by design. I read the SQL builder it feeds (create_where_query / posts_where): the searched columns come from a literal whitelist selected by $this->options['behavior'] (an admin setting), every user term goes through $wpdb->esc_like() and $wpdb->prepare(), and the newer ext/by_text_2 builder is prepared throughout with preg_quote() on the REGEXP branch. No injection reachable from the request."
+    }
+  ],
+  "manual_review": "wp_ajax_nopriv_woof_text_search -> ajax_search() is a public product search by design. I read the SQL builder it feeds (create_where_query / posts_where): the searched columns come from a literal whitelist selected by $this->options['behavior'] (an admin setting), every user term goes through $wpdb->esc_like() and $wpdb->prepare(), and the newer ext/by_text_2 builder is prepared throughout with preg_quote() on the REGEXP branch. No injection reachable from the request."
+}

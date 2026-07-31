@@ -1,0 +1,65 @@
+{
+  "id": "ecd0bb9377d967a7",
+  "target": "print-invoices-packing-slip-labels-for-woocommerce",
+  "version": "4.9.8",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-wf-woocommerce-packing-list-admin.php",
+  "line": 4478,
+  "code": "$error_message = __( 'Imported successfully', 'print-invoices-packing-slip-labels-for-woocommerce' );",
+  "source": "",
+  "sink": "print",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches print, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/class-wf-woocommerce-packing-list-admin.php\n+++ b/admin/class-wf-woocommerce-packing-list-admin.php\n@@ -4478 +4478 @@\n+\t\t\t\t\t\t\t\t\t\t// FIX: esc_html( $error_message )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t\t\t\t\t$error_message = __( 'Imported successfully', 'print-invoices-packing-slip-labels-for-woocommerce' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "37721385a16a2e54dc6724dd4596f720a7c54d6213dffd1c52771536f6064c0f",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:00:38.928338+00:00",
+  "updated_at": "2026-07-31T04:30:46.801827+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:46.801843+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wt_pklist_import_settings()/reset flow. Guarded at the top of the enclosing function by wp_verify_nonce($_POST['_wtpdf_debug_settings_import_nonce'], WF_PKLIST_PLUGIN_NAME.'_debug_import_form') && self::check_role_access(), where check_role_access() is current_user_can('manage_options') or current_user_can('manage_woocommerce'). The imported option keys are additionally filtered through an in_array() against get_all_option_of_this_plugin(), so the update_option() name is not caller-chosen. file_get_contents() reads $_FILES[...]['tmp_name'], not a caller-supplied path, so the LFI flag is wrong."
+    }
+  ],
+  "manual_review": "wt_pklist_import_settings()/reset flow. Guarded at the top of the enclosing function by wp_verify_nonce($_POST['_wtpdf_debug_settings_import_nonce'], WF_PKLIST_PLUGIN_NAME.'_debug_import_form') && self::check_role_access(), where check_role_access() is current_user_can('manage_options') or current_user_can('manage_woocommerce'). The imported option keys are additionally filtered through an in_array() against get_all_option_of_this_plugin(), so the update_option() name is not caller-chosen. file_get_contents() reads $_FILES[...]['tmp_name'], not a caller-supplied path, so the LFI flag is wrong."
+}

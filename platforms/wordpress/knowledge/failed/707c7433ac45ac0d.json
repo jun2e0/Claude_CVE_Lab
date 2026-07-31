@@ -1,0 +1,52 @@
+{
+  "id": "707c7433ac45ac0d",
+  "target": "print-invoices-packing-slip-labels-for-woocommerce",
+  "version": "4.9.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wt_pklist_dismiss_mpdf_banner",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/modules/banner/class-wt-mpdf-language-banner.php",
+  "line": 17,
+  "code": "wp_ajax_wt_pklist_dismiss_mpdf_banner -> dismiss_banner()",
+  "source": "",
+  "sink": "authed-ajax:wt_pklist_dismiss_mpdf_banner",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_banner() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_banner() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4e7c6ec6bc22c323eafc16bb0fb3bd8bafa8d712e57a0c5e986b718a9d24ba63",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T03:23:20.055133+00:00",
+  "updated_at": "2026-07-31T04:30:21.831295+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:21.831307+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_wt_pklist_dismiss_mpdf_banner (authenticated only, no nopriv). dismiss_banner() calls check_ajax_referer('wt_pklist_dismiss_mpdf_banner') and then writes update_user_meta() keyed on get_current_user_id() -- a user can only dismiss their own notice. No cross-user write, no caller-controlled meta key."
+    }
+  ],
+  "manual_review": "wp_ajax_wt_pklist_dismiss_mpdf_banner (authenticated only, no nopriv). dismiss_banner() calls check_ajax_referer('wt_pklist_dismiss_mpdf_banner') and then writes update_user_meta() keyed on get_current_user_id() -- a user can only dismiss their own notice. No cross-user write, no caller-controlled meta key."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "972e8b936f9209b6",
+  "target": "featured-image-from-url",
+  "version": "5.3.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/menu.php",
+  "line": 541,
+  "code": "update_option($field, esc_url_raw($value));",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/admin/menu.php\n+++ b/admin/menu.php\n@@ -541 +541 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option($field, esc_url_raw($value));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "24a8e188aba7afacd04de08c6e4f1638b3cb7b4da2f3f31c06a2137aa3c6cd83",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T04:05:13.921945+00:00",
+  "updated_at": "2026-07-31T04:30:22.872024+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T04:30:22.872037+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fifu_update_option() is called only from fifu_update_menu_options(), which is invoked at line 341 inside fifu_get_menu_html() -- the render callback of the page registered by fifu_insert_menu_common('manage_options', false) (or 'manage_network_options' on multisite). Each individual write is additionally wrapped in fifu_is_valid_nonce(...). The option NAME is a literal passed by the caller, and the value is validated per type (boolean on/off allowlist, FILTER_VALIDATE_INT, FILTER_VALIDATE_URL + esc_url_raw, or sanitize_text_field). Also read the plugin's whole REST surface: every route uses fifu_get_private_data_permissions_check() = current_user_can('manage_options'), except /rest_url_api/ whose handler returns only get_rest_url(), and /metain//metaout/ which compare a single-use server-generated transient token."
+    }
+  ],
+  "manual_review": "fifu_update_option() is called only from fifu_update_menu_options(), which is invoked at line 341 inside fifu_get_menu_html() -- the render callback of the page registered by fifu_insert_menu_common('manage_options', false) (or 'manage_network_options' on multisite). Each individual write is additionally wrapped in fifu_is_valid_nonce(...). The option NAME is a literal passed by the caller, and the value is validated per type (boolean on/off allowlist, FILTER_VALIDATE_INT, FILTER_VALIDATE_URL + esc_url_raw, or sanitize_text_field). Also read the plugin's whole REST surface: every route uses fifu_get_private_data_permissions_check() = current_user_can('manage_options'), except /rest_url_api/ whose handler returns only get_rest_url(), and /metain//metaout/ which compare a single-use server-generated transient token."
+}

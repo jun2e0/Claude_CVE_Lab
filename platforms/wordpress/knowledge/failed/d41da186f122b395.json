@@ -1,0 +1,67 @@
+{
+  "id": "d41da186f122b395",
+  "target": "blogger-importer",
+  "version": "0.9.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "blogger-importer.php",
+  "line": 352,
+  "code": "echo ' ' . $user_id->get_error_message();",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/blogger-importer.php\n+++ b/blogger-importer.php\n@@ -352 +352 @@\n+\t\t\t\t\t\t// FIX: esc_html( $user_id )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\techo ' ' . $user_id->get_error_message();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c4c22b79cc29473290a7542b1afc477e604a6963ed03ecfac59043e9be04ef6c",
+  "os": "Windows 11",
+  "first_seen": "2026-07-23T03:22:53.536865+00:00",
+  "updated_at": "2026-07-31T04:30:22.063456+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T04:02:03.246977+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-31T04:30:22.063471+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_author_mapping() is reached only through Blogger_Importer::dispatch(), which is registered with register_importer() and therefore dispatched by wp-admin/admin.php behind current_user_can('import'); dispatch() itself calls check_admin_referer('import-blogger') before this step runs. wp_create_user()/wp_insert_user() therefore require the import capability, which is administrator-level. The echoed strings at 352 are error text passed through esc_html() for the attacker-influenced part."
+    }
+  ],
+  "manual_review": "get_author_mapping() is reached only through Blogger_Importer::dispatch(), which is registered with register_importer() and therefore dispatched by wp-admin/admin.php behind current_user_can('import'); dispatch() itself calls check_admin_referer('import-blogger') before this step runs. wp_create_user()/wp_insert_user() therefore require the import capability, which is administrator-level. The echoed strings at 352 are error text passed through esc_html() for the attacker-influenced part."
+}

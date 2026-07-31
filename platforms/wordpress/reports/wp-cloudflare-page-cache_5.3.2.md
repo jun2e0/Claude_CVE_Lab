@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-cloudflare-page-cache` v5.3.2
 
-- Generated: 2026-07-24 11:00:56Z
+- Generated: 2026-07-31 04:01:47Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5034927073cae9af73e54869a5d9d54af2fa1d56f7c666f836caf2f6fd0c1449`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,15 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟢 likely_true_positive_dataflow | 1 |
+| ⚫ likely_false_positive | 1 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟢 PATH_TRAVERSAL — `assets/advanced-cache.php:1128` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive_dataflow
+### ⚫ PATH_TRAVERSAL — `assets/advanced-cache.php:1128` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `fwrite`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches fwrite
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches fwrite
 
 **Suggested fix (diff):**
 
@@ -37,11 +39,11 @@ Round Summary
 
 Target:          wp-cloudflare-page-cache
 Version:         5.3.2
-Finding:         path_traversal via fwrite
-Status:          likely_true_positive_dataflow
-Candidates:      1  FalsePositives(x-verified): 0
-Root Cause:      $bytes_written = fwrite( $socket, $request );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 1
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```
