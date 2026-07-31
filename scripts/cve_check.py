@@ -178,6 +178,9 @@ def main() -> int:
                     help="source=옛 버전 소스까지 읽음(기본) / search=검색만")
     ap.add_argument("--cve", default="", help="incomplete_fix / duplicate 일 때 필수")
     ap.add_argument("--evidence", default="", help="실제로 무엇을 확인했는지 (필수)")
+    ap.add_argument("--force", action="store_true",
+                    help="이미 기록된 CVE 결론을 덮어쓴다. 기본은 거부 — 한 슬러그에 확정건이 "
+                         "여러 개일 때 엉뚱한 id 로 남의 실사 근거를 지우는 사고를 막는다.")
     args = ap.parse_args()
 
     if args.versions:
@@ -200,7 +203,7 @@ def main() -> int:
             ap.error("--resolve 는 --verdict 가 필요하다")
         try:
             r = cvecheck.record(args.resolve, args.verdict, args.evidence, args.cve,
-                                depth=args.depth)
+                                depth=args.depth, force=args.force)
         except ValueError as e:
             ap.error(str(e))
         print(f"[{r}] {args.resolve} -> {args.verdict}" + (f" ({args.cve})" if args.cve else ""))

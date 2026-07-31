@@ -275,7 +275,17 @@ def is_resolved(entry: dict) -> bool:
 
 
 def record(entry_id: str, verdict: str, evidence: str, cve: str = "",
-           candidates: list[dict] | None = None, depth: str = "source") -> str:
+           candidates: list[dict] | None = None, depth: str = "source",
+           force: bool = False) -> str:
+    """Write a CVE due-diligence conclusion onto a confirmed finding.
+
+    Refuses to overwrite an existing conclusion unless force=True.  A plugin can
+    have SEVERAL confirmed records, and picking the wrong id off a list silently
+    replaced a collaborator's deeper evidence (2026-07-31: their conclusion came
+    from fetching the pre-patch 1.16.13 and diffing it; the accidental overwrite
+    had only read the current version).  Losing someone else's verification work
+    is worse than a duplicate record, so this now fails loudly.
+    """
     if verdict not in VERDICTS:
         raise ValueError(f"verdict must be one of {VERDICTS}")
     if depth not in DEPTHS:
@@ -292,6 +302,18 @@ def record(entry_id: str, verdict: str, evidence: str, cve: str = "",
     rec = kb._read_record(kb.FINDINGS_DIR, entry_id)
     if rec is None:
         return "not_found"
+    # A provisional 'probably_new' is MEANT to be upgraded once someone reads the
+    # old source, so that is not a clobber - it is the intended workflow.  What must
+    # not vanish silently is a settled conclusion someone already did the deep work for.
+    prior = rec.get("cve_due_diligence")
+    if prior and prior.get("verdict") != "probably_new" and not force:
+        raise ValueError(
+            f"{entry_id} already has a settled CVE conclusion: "
+            f"{prior.get('verdict')} {prior.get('cve', '')} (depth={prior.get('depth')}, "
+            f"recorded {prior.get('checked_at')}).\n"
+            f"  Evidence on file: {str(prior.get('evidence', ''))[:160]}...\n"
+            "Refusing to overwrite. Check you passed the right finding id — a plugin can have "
+            "several confirmed records. Pass force=True only if you intend to replace it.")
     rec["cve_due_diligence"] = {
         "checked_at": kb._now(),
         "sources": ["nvd"],

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gum-elementor-addon` v1.3.17
 
-- Generated: 2026-07-29 05:16:35Z
+- Generated: 2026-07-31 02:11:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2f2b98898d0040a0aeb40746c3c94c200a11916deb57c05dcf68e30c16a225f0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

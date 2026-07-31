@@ -1,0 +1,66 @@
+{
+  "id": "4d025473e192b8c4",
+  "target": "tiny-compress-images",
+  "version": "3.7.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/class-tiny-plugin.php",
+  "line": 431,
+  "code": "wp_remote_post( getenv( 'WORDPRESS_HOST' ) . '/wp-admin/admin-ajax.php', $args );",
+  "source": "getenv(",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/src/class-tiny-plugin.php\n+++ b/src/class-tiny-plugin.php\n@@ -431 +431 @@\n+\t\t\t// FIX: wp_http_validate_url( $args ) + host allowlist before the request\n \t\t\twp_remote_post( getenv( 'WORDPRESS_HOST' ) . '/wp-admin/admin-ajax.php', $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7549fdf69b65dea609fa67857a7a90369e4247db7993ea19196ba8bc8c20f826",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:43:37.896172+00:00",
+  "updated_at": "2026-07-31T02:25:50.209656+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T02:15:00.573848+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-31T02:25:50.209672+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 3): Not SSRF: the request target is the site's OWN admin-ajax.php, derived from admin_url() or the server-side getenv('WORDPRESS_HOST') environment variable. Neither is request-controlled. This is the plugin's internal async RPC dispatch."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 3): Not SSRF: the request target is the site's OWN admin-ajax.php, derived from admin_url() or the server-side getenv('WORDPRESS_HOST') environment variable. Neither is request-controlled. This is the plugin's internal async RPC dispatch."
+}

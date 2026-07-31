@@ -1,0 +1,52 @@
+{
+  "id": "c6d03052c9d791a4",
+  "target": "wp-job-manager",
+  "version": "2.4.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:job_manager_log_stat",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-stats-script.php",
+  "line": 29,
+  "code": "job_manager_log_stat -> ajax_log_stat()",
+  "source": "",
+  "sink": "unauth-ajax:job_manager_log_stat",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_log_stat() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpjm_log_stat_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_log_stat() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpjm_log_stat_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7cf7c5676c3fe56076027d4e52209c4bacf60a1c5c852e0bf07c7140832af569",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T02:16:42.854980+00:00",
+  "updated_at": "2026-07-31T02:25:50.310708+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T02:25:50.310725+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual review 2026-07-31 (round 3): ajax_log_stat() short-circuits unless wp_doing_ajax() and Stats::is_enabled(), then requires _ajax_nonce and a valid post id; it only increments view stats. The sibling unauth upload endpoint was also read: job_manager_upload_file() is gated by job_manager_user_can_upload_file_via_ajax() = is_user_logged_in() && job_manager_user_can_post_job(), plus a mime allowlist, so the nopriv registration is dead."
+    }
+  ],
+  "manual_review": "engine1 manual review 2026-07-31 (round 3): ajax_log_stat() short-circuits unless wp_doing_ajax() and Stats::is_enabled(), then requires _ajax_nonce and a valid post id; it only increments view stats. The sibling unauth upload endpoint was also read: job_manager_upload_file() is gated by job_manager_user_can_upload_file_via_ajax() = is_user_logged_in() && job_manager_user_can_post_job(), plus a mime allowlist, so the nopriv registration is dead."
+}

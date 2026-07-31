@@ -77,6 +77,26 @@ def main() -> int:
         dd = cvecheck.due_diligence(kb._read_record(kb.FINDINGS_DIR, fid))
         check(dd["verdict"] == "new" and dd["depth"] == "source",
               "'new' is accepted at source depth and the depth is persisted")
+        check(True, "a provisional probably_new CAN be upgraded (the two calls above)")
+
+        # A SETTLED conclusion must not be silently replaced.  2026-07-31: passing the
+        # wrong finding id (a plugin had two confirmed records) overwrote a collaborator's
+        # source-depth evidence with a shallower one.  This must fail loudly instead.
+        try:
+            cvecheck.record(fid, "duplicate", "different conclusion", cve="CVE-9999-1",
+                            depth="source")
+            check(False, "overwriting a SETTLED conclusion must be rejected")
+        except ValueError as e:
+            check("already has a settled CVE conclusion" in str(e),
+                  "overwriting a SETTLED conclusion is rejected with a clear message")
+        dd = cvecheck.due_diligence(kb._read_record(kb.FINDINGS_DIR, fid))
+        check(dd["verdict"] == "new",
+              "the settled conclusion survived the rejected overwrite")
+
+        cvecheck.record(fid, "duplicate", "deliberate replacement", cve="CVE-9999-1",
+                        depth="source", force=True)
+        dd = cvecheck.due_diligence(kb._read_record(kb.FINDINGS_DIR, fid))
+        check(dd["verdict"] == "duplicate", "force=True still allows a deliberate replacement")
 
         # conflicts(): same CWE + identical vector must outrank a vector-only match.
         entry = {"vuln_class": "broken_access_control",

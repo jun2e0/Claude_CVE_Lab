@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `dominant-color-images` v1.2.1
 
-- Generated: 2026-07-29 09:42:53Z
+- Generated: 2026-07-31 02:15:16Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `36406fcd077144e97c0d991eeaeb8d3e274de1993e70fbbc99322e7ce7d81cb2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

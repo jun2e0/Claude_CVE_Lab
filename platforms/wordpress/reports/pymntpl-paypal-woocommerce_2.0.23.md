@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `pymntpl-paypal-woocommerce` v2.0.23
 
-- Generated: 2026-07-26 11:37:34Z
+- Generated: 2026-07-31 02:15:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `37ff7b0a2043600b466fe68642212fbd3f159dc1ed7e34f5d1555aa2988e83d2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,26 +9,9 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
 | ⚫ likely_false_positive | 1 |
 
-## Findings (candidates / confirmed)
-
-### 🟠 XSS — `src/Rest/Routes/WebhookRoute.php:62` (high confidence)
-
-- **Verdict:** likely_true_positive
-- **Sink:** `print_r`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r
-
-**Suggested fix (diff):**
-
-```diff
---- a/src/Rest/Routes/WebhookRoute.php
-+++ b/src/Rest/Routes/WebhookRoute.php
-@@ -62 +62 @@
-+				// FIX: esc_html( $payload )   /* or esc_attr / wp_kses_post depending on context */
- 				sprintf( ' Payload: %s', print_r( $payload, true ) ),
-```
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -57,11 +40,11 @@ Round Summary
 
 Target:          pymntpl-paypal-woocommerce
 Version:         2.0.23
-Finding:         xss via print_r
-Status:          likely_true_positive
-Candidates:      1  FalsePositives(x-verified): 1
-Root Cause:      sprintf( ' Payload: %s', print_r( $payload, true ) ),
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 1
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

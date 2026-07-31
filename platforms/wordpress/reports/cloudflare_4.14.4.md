@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cloudflare` v4.14.4
 
-- Generated: 2026-07-29 07:00:15Z
+- Generated: 2026-07-31 02:12:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cd0db48347ed48c86f102cc35e9cb02d6d00423a48ebb094d4af9673d01f8859`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
