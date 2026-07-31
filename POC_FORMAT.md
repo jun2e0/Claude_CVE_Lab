@@ -113,7 +113,12 @@ poc/
   안에서 `wc_get_order($id)` 를 부르면 **주문이 실제로 존재하는데도 `false`** 가 돌아와, 공격이 성공했는데도
   상태표가 **언제나 🟢** 로 보인다(= §3-2 위의 "시드 매번 실행" 버그와 증상이 똑같다). 같은 이유로 시드에서
   `wc_create_order()` 는 되는데 다음 로드의 조회만 실패해 더 헷갈린다. **`wp_loaded`(priority 5)로 옮기면 해결된다.**
-- **⚠ `pre_http_request` 아웃바운드 차단기는 loopback 을 반드시 통과시킨다 (같은 날, 같은 방식으로 발견).**
+  - **⚠ 주문뿐 아니라 "무엇이 등록돼 있는지 세는" 헬퍼도 같다 (2026-07-31 실측, contextual-related-posts).**
+    WooCommerce 는 `product_visibility`·`product_type` 을 **`init` 안에서** 등록한다. 그래서 헬퍼가
+    `init`(5) 에서 `get_taxonomies()` 로 공격 전 스냅샷을 찍으면 **그 둘이 아직 없어서** "public=false
+    택소노미 2개"로 나온다 — 실제로 첫 실행에서 `nav_menu`·`wp_theme` 만 잡혔고, `wp_loaded` 로 옮기니
+    4개가 다 나왔다. 증상이 "터졌는데 안 터진 것처럼"이 아니라 **"임팩트가 실제보다 작아 보임"** 이라
+    더 조용하다. ⇒ **환경을 인벤토리하는 코드는 `wp_loaded` 이후에 돌린다.**
   제3자 API 를 건드리지 않으려고 헬퍼에 차단 필터를 걸 때 **조건 없이 전부 막으면**, 인증 취약점 헬퍼가
   §3-2 규격대로 서버측에서 `wp_remote_post` 로 로그인/공격을 수행하는 트래픽까지 막혀 **공격 자체가 안 돈다**
   ("쿠키 없음 — 실패"). `wp_parse_url($url, PHP_URL_HOST)` 가 `host.docker.internal`/`localhost`/`127.0.0.1`
