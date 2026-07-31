@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `performance-lab` v4.2.0
 
-- Generated: 2026-07-29 04:59:49Z
+- Generated: 2026-07-31 05:53:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fedb5ba3a370ef154acf2ef6030bd1f5e2036ae8f2538fbea2749da978ae1937`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

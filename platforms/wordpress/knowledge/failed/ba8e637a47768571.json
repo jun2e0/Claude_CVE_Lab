@@ -1,0 +1,61 @@
+{
+  "id": "ba8e637a47768571",
+  "target": "contact-form-7-image-captcha",
+  "version": "3.3.28",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/module-wpforms.php",
+  "line": 38,
+  "code": "$wpdb->delete(ai1ic_table_name_dup(), array('ai1ic_key' => $kc_key));",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wpdb_delete with no sanitizer/guard on the path. Dataflow: CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete",
+  "diff": "--- a/includes/module-wpforms.php\n+++ b/includes/module-wpforms.php\n@@ -38 +38 @@\n+        // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n         $wpdb->delete(ai1ic_table_name_dup(), array('ai1ic_key' => $kc_key));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": null,
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc4490ed3f32438e0b7949217d94f8ab8fbb476880de7c7f53a5507715a4f1da",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T05:56:17.739360+00:00",
+  "updated_at": "2026-07-31T06:11:16.656246+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T06:11:16.656259+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The $wpdb->delete() only runs in the final else branch, i.e. after the submitted key exists in the plugin's own captcha table AND $_POST['kc_captcha'] equals hash('sha256', NONCE_KEY . $kc_key). NONCE_KEY is a site secret, so an attacker cannot reach the delete for a key they did not legitimately receive, and the row being deleted is that same single-use captcha key -- which is the intended lifecycle, not arbitrary content deletion."
+    }
+  ],
+  "manual_review": "The $wpdb->delete() only runs in the final else branch, i.e. after the submitted key exists in the plugin's own captcha table AND $_POST['kc_captcha'] equals hash('sha256', NONCE_KEY . $kc_key). NONCE_KEY is a site secret, so an attacker cannot reach the delete for a key they did not legitimately receive, and the row being deleted is that same single-use captcha key -- which is the intended lifecycle, not arbitrary content deletion."
+}

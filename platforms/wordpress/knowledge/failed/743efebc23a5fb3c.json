@@ -1,0 +1,66 @@
+{
+  "id": "743efebc23a5fb3c",
+  "target": "ssl-insecure-content-fixer",
+  "version": "2.7.2",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "nowp/ajax.php",
+  "line": 253,
+  "code": "@header('Access-Control-Allow-Origin: ' . $_SERVER['HTTP_ORIGIN']);",
+  "source": "$_SERVER['HTTP_",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches header with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/nowp/ajax.php\n+++ b/nowp/ajax.php\n@@ -253 +253 @@\n+\t\t// FIX: strip CR/LF and sanitize before header( $_SERVER['HTTP_ORIGIN'] )\n \t\t@header('Access-Control-Allow-Origin: ' . $_SERVER['HTTP_ORIGIN']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5ccaedcc2950c05cbc9844e28885f71c2af89f78d979e17f297ff3f7c4a3bb6e",
+  "os": "Windows 11",
+  "first_seen": "2026-07-17T08:42:32.451543+00:00",
+  "updated_at": "2026-07-31T06:11:16.547997+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-31T05:54:42.634920+00:00",
+      "verdict": "likely_true_positive",
+      "confidence": "high"
+    },
+    {
+      "at": "2026-07-31T06:11:16.548012+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not header injection: PHP's header() has rejected CR/LF in the value since 5.1.2, so $_SERVER['HTTP_ORIGIN'] cannot split the response. What IS there is a CORS reflection -- Access-Control-Allow-Origin: <reflected origin> together with Allow-Credentials: true -- so it is worth stating why it is not reportable: the endpoint is gated by a token (ssl_insecure_content_fix_nonce_value) that must match before any data is returned, and the data itself is deliberately scrubbed -- sslfix_environment() applies an explicit blacklist that drops DOCUMENT_ROOT, HOME, script paths and the rest, leaving only which proxy/SSL header the site is behind. Recorded as a design weakness in the round report, not as a vulnerability: that token is hash_hmac('md5', <php_uname + ini paths + extension list + 6-hour tick>, 'ssl_insecure_content_fix') -- the HMAC key is a hardcoded public string, so the token is security-by-obscurity rather than a secret. It protects a low-value endpoint, which is why the verdict is 'weak design' and not 'finding'."
+    }
+  ],
+  "manual_review": "Not header injection: PHP's header() has rejected CR/LF in the value since 5.1.2, so $_SERVER['HTTP_ORIGIN'] cannot split the response. What IS there is a CORS reflection -- Access-Control-Allow-Origin: <reflected origin> together with Allow-Credentials: true -- so it is worth stating why it is not reportable: the endpoint is gated by a token (ssl_insecure_content_fix_nonce_value) that must match before any data is returned, and the data itself is deliberately scrubbed -- sslfix_environment() applies an explicit blacklist that drops DOCUMENT_ROOT, HOME, script paths and the rest, leaving only which proxy/SSL header the site is behind. Recorded as a design weakness in the round report, not as a vulnerability: that token is hash_hmac('md5', <php_uname + ini paths + extension list + 6-hour tick>, 'ssl_insecure_content_fix') -- the HMAC key is a hardcoded public string, so the token is security-by-obscurity rather than a secret. It protects a low-value endpoint, which is why the verdict is 'weak design' and not 'finding'."
+}

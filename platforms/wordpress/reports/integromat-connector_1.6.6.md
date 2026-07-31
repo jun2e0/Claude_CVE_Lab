@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `integromat-connector` v1.6.6
 
-- Generated: 2026-07-29 12:02:09Z
+- Generated: 2026-07-31 05:56:25Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d51e7b663d8fe830aa6569e49c36aa6951b1f977b357d34cd192441f9e5dc8a5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,27 +9,9 @@
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 1 |
-| ⚫ likely_false_positive | 2 |
+| ⚫ likely_false_positive | 3 |
 
-## Findings (candidates / confirmed)
-
-### 🟡 FILE_UPLOAD — `class/class-rest-request.php:247` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-file-upload`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-file-upload`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/class/class-rest-request.php
-+++ b/class/class-rest-request.php
-@@ -247 +247 @@
-+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension
- $movefile = wp_handle_upload( $uploaded_file, $upload_overrides );
-```
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -47,6 +29,23 @@
 @@ -152 +152 @@
 +			// FIX: use an allowlist; validate_file($post_data) and restrict to a known base dir
  			$post_data = file_get_contents( 'php://input', false, null, 0, $max_size + 1 );
+```
+
+### ⚫ FILE_UPLOAD — `class/class-rest-request.php:247` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-file-upload`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-file-upload`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/class/class-rest-request.php
++++ b/class/class-rest-request.php
+@@ -247 +247 @@
++// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension
+ $movefile = wp_handle_upload( $uploaded_file, $upload_overrides );
 ```
 
 ### ⚫ LFI — `class/class-rest-request.php:72` (low confidence)
@@ -73,11 +72,11 @@ Round Summary
 
 Target:          integromat-connector
 Version:         1.6.6
-Finding:         file_upload via rt-wp-file-upload
-Status:          likely_true_positive_semgrep
-Candidates:      1  FalsePositives(x-verified): 2
-Root Cause:      $movefile = wp_handle_upload( $uploaded_file, $upload_overrides );
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 3
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

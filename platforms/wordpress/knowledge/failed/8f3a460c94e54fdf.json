@@ -1,0 +1,64 @@
+{
+  "id": "8f3a460c94e54fdf",
+  "target": "custom-sidebars",
+  "version": "3.38",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-custom-sidebars-editor.php",
+  "line": 1455,
+  "code": "update_option( $name, $value );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/class-custom-sidebars-editor.php\n+++ b/inc/class-custom-sidebars-editor.php\n@@ -1455 +1455 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( $name, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9d0325b6622325a4345ae484fdcdee411467924fc851832f02cb71367694df5",
+  "os": "Windows 11",
+  "first_seen": "2026-07-31T05:56:45.724404+00:00",
+  "updated_at": "2026-07-31T06:11:16.747138+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-07-31T06:11:16.747155+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Genuine defence-in-depth gap, but not exploitable, and the reason is the nonce's mint site. update_option_field() and update_custom_sidebars_allow_author() verify a nonce and then write custom_sidebars_metabox_roles / custom_sidebars_custom_taxonomies / custom_sidebars_allow_author with NO current_user_can() -- and those options govern which roles may reconfigure sidebars, so the write is security-relevant. However both nonces are minted only in add_capabilities_select_box(), which renders inside `if ( 'widgets' == $screen->base && current_user_can('manage_options') )`. No lower-privileged user can obtain the token, so there is no privilege boundary to cross. Flagged to the vendor shape in the round report; the plugin's own ajax_handler() shows the right pattern (current_user_can(self::$cap_required) = edit_theme_options)."
+    }
+  ],
+  "manual_review": "Genuine defence-in-depth gap, but not exploitable, and the reason is the nonce's mint site. update_option_field() and update_custom_sidebars_allow_author() verify a nonce and then write custom_sidebars_metabox_roles / custom_sidebars_custom_taxonomies / custom_sidebars_allow_author with NO current_user_can() -- and those options govern which roles may reconfigure sidebars, so the write is security-relevant. However both nonces are minted only in add_capabilities_select_box(), which renders inside `if ( 'widgets' == $screen->base && current_user_can('manage_options') )`. No lower-privileged user can obtain the token, so there is no privilege boundary to cross. Flagged to the vendor shape in the round report; the plugin's own ajax_handler() shows the right pattern (current_user_can(self::$cap_required) = edit_theme_options)."
+}

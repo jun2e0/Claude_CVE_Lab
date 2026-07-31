@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `contextual-related-posts` v4.3.0
 
-- Generated: 2026-07-23 03:25:34Z
+- Generated: 2026-07-31 05:57:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `368ab4f22520601d301cdf2bb92fbb9ad8a9df5a47be0e2268c46a5f78104a73`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,27 +9,12 @@
 
 | Verdict | Count |
 |---|---|
-| 🟢 likely_true_positive_dataflow | 1 |
 | 🔵 inconclusive_authgated | 1 |
-| ⚫ likely_false_positive | 1 |
+| ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
-
-### 🟢 RCE — `includes/admin/settings/class-metabox-api.php:198` (medium confidence)
-
-- **Verdict:** likely_true_positive_dataflow
-- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func
-
-**Suggested fix (diff):**
-
-```diff
---- a/includes/admin/settings/class-metabox-api.php
-+++ b/includes/admin/settings/class-metabox-api.php
-@@ -198 +198 @@
-+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $post_meta[ $id ] ) + allowlist
- $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );
-```
 
 ### 🔵 LFI — `includes/admin/class-tools-page.php:371` (medium confidence)
 
@@ -48,6 +33,22 @@
 ```
 
 ## Cross-verified false positives
+
+### ⚫ RCE — `includes/admin/settings/class-metabox-api.php:198` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func
+
+**Suggested fix (diff):**
+
+```diff
+--- a/includes/admin/settings/class-metabox-api.php
++++ b/includes/admin/settings/class-metabox-api.php
+@@ -198 +198 @@
++// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $post_meta[ $id ] ) + allowlist
+ $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );
+```
 
 ### ⚫ XSS — `includes/admin/class-metabox.php:188` (low confidence)
 
@@ -73,10 +74,10 @@ Round Summary
 
 Target:          contextual-related-posts
 Version:         4.3.0
-Finding:         rce via call_user_func
-Status:          likely_true_positive_dataflow
-Candidates:      2  FalsePositives(x-verified): 1
-Root Cause:      $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );
+Finding:         lfi via file_get_contents
+Status:          inconclusive_authgated
+Candidates:      1  FalsePositives(x-verified): 2
+Root Cause:      $settings = (array) json_decode( file_get_contents( $import_file ), true ); // p
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

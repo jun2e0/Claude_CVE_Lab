@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `instagram-widget-by-wpzoom` v2.3.5
 
-- Generated: 2026-07-24 11:01:22Z
+- Generated: 2026-07-31 05:54:28Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8b808ecb20f764316ec8d2a4643cc1390c6aa500b7aea78f89558200aada80b1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,46 +9,9 @@
 
 | Verdict | Count |
 |---|---|
-| 🟣 authz_review | 3 |
-| ⚫ likely_false_positive | 9 |
+| ⚫ likely_false_positive | 12 |
 
-## Findings (candidates / confirmed)
-
-### 🟣 BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:344` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:wpz-insta_connect-user`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_connect_user() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:347` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:wpz-insta_connect_business-account`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_connect_business_account() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🟣 BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:350` (medium confidence)
-
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:wpz-insta_dismiss-cron-notice`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_dismiss_cron_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
+> Knowledge base has 12 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -196,6 +159,42 @@
  											<input type="text" name="_wpz-insta_buy-now-hover-bg" id="_wpz-insta_buy-now-hover-bg" value="<?php echo esc_attr( get_post_meta( $post->ID, '_wpz-insta_buy-now-hover-bg', true ) ?: get_post_meta( $post->ID, '_wpz-insta_add-to-cart-hover-bg', true ) ?: '#3496ff' ); ?>" size="8" class="wpz-insta_color-picker wp-color-picker preview-exclude" data-default-color="#3496ff" />
 ```
 
+### ⚫ BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:344` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:wpz-insta_connect-user`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_connect_user() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:347` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:wpz-insta_connect_business-account`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_connect_business_account() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ BROKEN_ACCESS_CONTROL — `includes/class-wpzoom-instagram-widget-settings.php:350` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:wpz-insta_dismiss-cron-notice`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax ajax_dismiss_cron_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -204,11 +203,11 @@ Round Summary
 
 Target:          instagram-widget-by-wpzoom
 Version:         2.3.5
-Finding:         broken_access_control via authed-ajax:wpz-insta_connect-user
-Status:          authz_review
-Candidates:      3  FalsePositives(x-verified): 9
-Root Cause:      wp_ajax_wpz-insta_connect-user -> ajax_connect_user()
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 12
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```
