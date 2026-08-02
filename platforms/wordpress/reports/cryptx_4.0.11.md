@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `cryptx` v4.0.11
 
-- Generated: 2026-08-02 04:39:28Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-02 07:19:55Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4c4689d43711417fa3928ee4029e6d51c2fb0ce80e3b779644d812b54623817f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
