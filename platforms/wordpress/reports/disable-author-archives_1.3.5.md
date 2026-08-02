@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `disable-author-archives` v1.3.5
 
-- Generated: 2026-07-24 05:39:17Z
+- Generated: 2026-08-02 07:17:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4a6722c4a7249354e934fed4ce5ed4db844b97eb58a74e617d668bd69c5ce7d4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
