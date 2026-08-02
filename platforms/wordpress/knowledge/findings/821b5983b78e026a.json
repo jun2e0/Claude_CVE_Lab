@@ -1,0 +1,52 @@
+{
+  "id": "821b5983b78e026a",
+  "target": "dashboard-notepad",
+  "version": "1.42",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "dashboard-notepad.php",
+  "line": 157,
+  "code": "<li><label><input type=\"checkbox\" name=\"read_dashboard_notes[]\" value=\"guest\" <?php if (in_array('guest', $options['read_dashboard_notes'])) echo 'checked=\"checked\"'; ?> /> <?php _e('The Public', 'dashboard-notepad'); ?><label></li>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/dashboard-notepad.php\n+++ b/dashboard-notepad.php\n@@ -157 +157 @@\n+// FIX: esc_html( $options['read_dashboard_notes'] )   /* or esc_attr / wp_kses_post depending on context */\n <li><label><input type=\"checkbox\" name=\"read_dashboard_notes[]\" value=\"guest\" <?php if (in_array('guest', $options['read_dashboard_notes'])) echo 'checked=\"checked\"'; ?> /> <?php _e('The Public', 'dashboard-notepad'); ?><label></li>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9f8cd418752835a232c3c106e1bf11ac147fcdba308394c1ec451eff0761530c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T07:20:46.981135+00:00",
+  "updated_at": "2026-08-02T07:20:46.981135+00:00",
+  "attempts": 1,
+  "history": []
+}
