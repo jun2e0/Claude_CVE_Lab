@@ -1,0 +1,64 @@
+{
+  "id": "f5db100fcb121560",
+  "target": "video-conferencing-with-zoom-api",
+  "version": "4.6.8",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/views/live/tpl-add-meetings.php",
+  "line": 48,
+  "code": "<option value=\"<?php echo $user->id; ?>\" <?php echo isset( $_GET['host_id'] ) && $_GET['host_id'] == $user->id ? 'selected' : null; ?>><?php echo $user->first_name . ' ( ' . $user->email . ' )'; ?></option>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/includes/views/live/tpl-add-meetings.php\n+++ b/includes/views/live/tpl-add-meetings.php\n@@ -48 +48 @@\n+                            // FIX: esc_html( $user )   /* or esc_attr / wp_kses_post depending on context */\n                             <option value=\"<?php echo $user->id; ?>\" <?php echo isset( $_GET['host_id'] ) && $_GET['host_id'] == $user->id ? 'selected' : null; ?>><?php echo $user->first_name . ' ( ' . $user->email . ' )'; ?></option>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a642fe1dcb3a0c9020e53a3b75aa3c2db19f00a129ef133572230b36c060c31",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T07:17:29.081627+00:00",
+  "updated_at": "2026-08-02T07:39:27.057063+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T07:39:27.057063+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin add-meeting form, nonce-gated, own Zoom data"
+    }
+  ],
+  "manual_review": "admin add-meeting form, nonce-gated, own Zoom data"
+}
