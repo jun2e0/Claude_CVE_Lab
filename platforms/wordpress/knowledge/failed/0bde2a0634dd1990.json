@@ -1,0 +1,58 @@
+{
+  "id": "0bde2a0634dd1990",
+  "target": "swift-performance-lite",
+  "version": "2.3.7.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "modules/image-optimizer/image-optimizer.php",
+  "line": 142,
+  "code": "$image \t\t= $wpdb->get_row($wpdb->prepare(\"SELECT * FROM \" . SWIFT_PERFORMANCE_IMAGE_TABLE . \" WHERE hash = %s\", $_REQUEST['hash']), ARRAY_A);",
+  "source": "$_REQUEST",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/modules/image-optimizer/image-optimizer.php\n+++ b/modules/image-optimizer/image-optimizer.php\n@@ -142 +142 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $image )   /* never interpolate raw */\n \t\t\t\t$image \t\t= $wpdb->get_row($wpdb->prepare(\"SELECT * FROM \" . SWIFT_PERFORMANCE_IMAGE_TABLE . \" WHERE hash = %s\", $_REQUEST['hash']), ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b081cf92016a57b7298b89dd3d0c4c898c747f93b5c983a1738ddea73db608d2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:40:58.100780+00:00",
+  "updated_at": "2026-08-02T04:40:58.100791+00:00",
+  "attempts": 1,
+  "history": []
+}

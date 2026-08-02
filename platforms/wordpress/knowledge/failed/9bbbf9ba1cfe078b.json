@@ -1,0 +1,60 @@
+{
+  "id": "9bbbf9ba1cfe078b",
+  "target": "molongui-authorship",
+  "version": "5.2.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/author-box-editor.php",
+  "line": 775,
+  "code": "<input type=\"text\" placeholder=\"-\" class=\"m-editor-spacing-input m-editor-padding-bottom\" value=\"<?php echo !empty( $options[$prefix.'padding_bottom'] ) ? $options[$prefix.'padding_bottom'] : ''; ?>\" id=\"<?php echo $prefix; ?>padding_bottom\" name=\"<?php echo $prefix; ?>padding_bottom\" title=\"padding-bottom\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/admin/author-box-editor.php\n+++ b/includes/admin/author-box-editor.php\n@@ -775 +775 @@\n+                        // FIX: esc_html( $options[$prefix.'padding_bottom'] )   /* or esc_attr / wp_kses_post depending on context */\n                         <input type=\"text\" placeholder=\"-\" class=\"m-editor-spacing-input m-editor-padding-bottom\" value=\"<?php echo !empty( $options[$prefix.'padding_bottom'] ) ? $options[$prefix.'padding_bottom'] : ''; ?>\" id=\"<?php echo $prefix; ?>padding_bottom\" name=\"<?php echo $prefix; ?>padding_bottom\" title=\"padding-bottom\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a366cd9196ffa6639a61dcb0e949fc6699b0a268e96a4e4fade6fa2d16cf8cdf",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:41:45.888282+00:00",
+  "updated_at": "2026-08-02T04:51:17.451594+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T04:51:17.451607+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All settings/author writers are gated: Settings::save() checks WP::verify_nonce('mfw_save_options_nonce') then current_user_can('manage_options'); save_wizard_settings() checks check_ajax_referer(..._setup_wizard) then current_user_can('manage_options'); quick_add_author() checks the nonce then current_user_can('create_users') for user-type authors. The XSS candidates are admin author-box editor/preview screens rendering the plugin's own stored option values."
+    }
+  ],
+  "manual_review": "All settings/author writers are gated: Settings::save() checks WP::verify_nonce('mfw_save_options_nonce') then current_user_can('manage_options'); save_wizard_settings() checks check_ajax_referer(..._setup_wizard) then current_user_can('manage_options'); quick_add_author() checks the nonce then current_user_can('create_users') for user-type authors. The XSS candidates are admin author-box editor/preview screens rendering the plugin's own stored option values."
+}

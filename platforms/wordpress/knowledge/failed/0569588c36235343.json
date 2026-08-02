@@ -1,0 +1,59 @@
+{
+  "id": "0569588c36235343",
+  "target": "swift-performance-lite",
+  "version": "2.3.7.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "modules/image-optimizer/image-optimizer.php",
+  "line": 253,
+  "code": "$images = $wpdb->get_results(\"SELECT hash, file, type, width, height, original, quality, status FROM \" . SWIFT_PERFORMANCE_IMAGE_TABLE, ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches wpdb->get_results, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modules/image-optimizer/image-optimizer.php\n+++ b/modules/image-optimizer/image-optimizer.php\n@@ -253 +253 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $images )   /* never interpolate raw */\n \t\t\t\t$images = $wpdb->get_results(\"SELECT hash, file, type, width, height, original, quality, status FROM \" . SWIFT_PERFORMANCE_IMAGE_TABLE, ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b081cf92016a57b7298b89dd3d0c4c898c747f93b5c983a1738ddea73db608d2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:40:57.675730+00:00",
+  "updated_at": "2026-08-02T04:40:57.675807+00:00",
+  "attempts": 1,
+  "history": []
+}

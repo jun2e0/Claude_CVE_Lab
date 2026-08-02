@@ -1,0 +1,74 @@
+{
+  "id": "a91f6fe2a9772a42",
+  "target": "boostify-header-footer-builder",
+  "version": "1.4.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via load_admin_style() leaks ht_hf_nonce -> 5 unguarded wp_ajax_ handlers",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "inc/admin/class-admin.php",
+  "line": 39,
+  "code": "add_action('admin_enqueue_scripts', array($this,'load_admin_style')); ... 'nonce' => wp_create_nonce('ht_hf_nonce')",
+  "source": "",
+  "sink": "load_admin_style() leaks ht_hf_nonce -> 5 unguarded wp_ajax_ handlers",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Boostify_Header_Footer_Admin::load_admin_style() is hooked on admin_enqueue_scripts with NO screen check of any kind, and it wp_localize_script()s 'nonce' => wp_create_nonce('ht_hf_nonce') (class-admin.php:71). admin_enqueue_scripts fires on every admin page, so any logged-in user down to Subscriber - who can load /wp-admin/profile.php - receives that nonce. The five AJAX handlers it unlocks verify only that nonce and never call current_user_can(): boostify_hf_post_admin, boostify_hf_input (wp_ajax_boostify_hf_load_autocomplate), boostify_hf_post_exclude (wp_ajax_boostify_hf_ex_auto), parent_rule (wp_ajax_bhf_more_rule) and display_setting (wp_ajax_boostify_hf_type), all in inc/admin/class-metabox.php. This is the same nonce-as-authorization shape rounds 1-3 kept finding, except here there is not even a fail-open screen check - there is no screen check at all.",
+  "diff": "--- a/inc/admin/class-admin.php\n+++ b/inc/admin/class-admin.php\n@@\n+// FIX 1: only localize on this plugin's own screens, e.g.\n+//   if (get_current_screen()->post_type !== 'btf_builder') { return; }\n--- a/inc/admin/class-metabox.php\n+++ b/inc/admin/class-metabox.php\n@@\n+// FIX 2: every handler needs a capability check next to the nonce, e.g.\n+//   if (!current_user_can('edit_posts')) { wp_send_json_error(null, 403); }\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "authenticated subscriber probe (engine3) with both controls",
+      "evidence": "Lab WP 7.0.1, theme phlox, boostify-header-footer-builder 1.4.1 the only active plugin. Subscriber rt_sub_probe (uid 95), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, 66,685 bytes, containing var admin = {\"url\":\"...admin-ajax.php\",\"nonce\":\"05cfe1925b\",\"edit\":\"...post_type=btf_builder\"}. USE: with that nonce the same Subscriber got HTTP 200 from all four probed handlers - boostify_hf_load_autocomplate (672 bytes), boostify_hf_ex_auto (679), bhf_more_rule (971) and boostify_hf_type (2,272) - each returning rendered admin metabox markup. CONTROL 1 (logged out, same nonce): HTTP 400 body '0' - these are wp_ajax_ only, so the nonce alone is not enough, which proves the 200s came from the subscriber session. CONTROL 2 (subscriber, forged nonce 'deadbeef'): HTTP 403 body '-1' - which proves the nonce is the ONLY guard standing between a Subscriber and these handlers. Note on method: the first attempt returned 403 for all four because my extraction grabbed the first \"nonce\": on the page (a different script's) rather than the one inside `var admin`; re-extracting from that block gave 05cfe1925b and the 200s. A 403 that is really your own extraction bug is rule 0-b in miniature.",
+      "escalation_attempted": "Could not raise it. (1) The four reachable handlers only echo metabox markup: parent_rule() prints $_GET['length'] and display_setting() prints $_GET['type'], but both go through esc_html()/esc_attr(), and esc_html() is _wp_specialchars(ENT_QUOTES) so it encodes both quote characters - no attribute breakout, no XSS. (2) boostify_hf_post_admin() looked like the content-disclosure branch but is dead: it builds $the_query and then returns `new WP_Query($args)` with $args undefined, and being an AJAX handler that returns instead of echoing it emits nothing. (3) The autocomplete branches list post titles for a requested post_type, but WP_Query for a subscriber still scopes private posts to their own, so no non-public content is exposed. (4) guard_sweep --sensitive reports 0 credential/hash/backup reaching entry points. Impact stays 'Subscriber reads admin builder UI markup and enumerates public post types'. No CVSS uplift."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "authenticated subscriber probe (engine3) with both controls",
+    "evidence": "Lab WP 7.0.1, theme phlox, boostify-header-footer-builder 1.4.1 the only active plugin. Subscriber rt_sub_probe (uid 95), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, 66,685 bytes, containing var admin = {\"url\":\"...admin-ajax.php\",\"nonce\":\"05cfe1925b\",\"edit\":\"...post_type=btf_builder\"}. USE: with that nonce the same Subscriber got HTTP 200 from all four probed handlers - boostify_hf_load_autocomplate (672 bytes), boostify_hf_ex_auto (679), bhf_more_rule (971) and boostify_hf_type (2,272) - each returning rendered admin metabox markup. CONTROL 1 (logged out, same nonce): HTTP 400 body '0' - these are wp_ajax_ only, so the nonce alone is not enough, which proves the 200s came from the subscriber session. CONTROL 2 (subscriber, forged nonce 'deadbeef'): HTTP 403 body '-1' - which proves the nonce is the ONLY guard standing between a Subscriber and these handlers. Note on method: the first attempt returned 403 for all four because my extraction grabbed the first \"nonce\": on the page (a different script's) rather than the one inside `var admin`; re-extracting from that block gave 05cfe1925b and the 200s. A 403 that is really your own extraction bug is rule 0-b in miniature.",
+    "escalation_attempted": "Could not raise it. (1) The four reachable handlers only echo metabox markup: parent_rule() prints $_GET['length'] and display_setting() prints $_GET['type'], but both go through esc_html()/esc_attr(), and esc_html() is _wp_specialchars(ENT_QUOTES) so it encodes both quote characters - no attribute breakout, no XSS. (2) boostify_hf_post_admin() looked like the content-disclosure branch but is dead: it builds $the_query and then returns `new WP_Query($args)` with $args undefined, and being an AJAX handler that returns instead of echoing it emits nothing. (3) The autocomplete branches list post titles for a requested post_type, but WP_Query for a subscriber still scopes private posts to their own, so no non-public content is exposed. (4) guard_sweep --sensitive reports 0 credential/hash/backup reaching entry points. Impact stays 'Subscriber reads admin builder UI markup and enumerates public post types'. No CVSS uplift."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-02T04:51:18.515593+00:00",
+  "updated_at": "2026-08-02T04:59:17.901600+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-02T04:51:18.537720+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, theme phlox, boostify-header-footer-builder 1.4.1 the only active plugin. Subscriber rt_sub_probe (uid 95), cookies from wp_generate_auth_cookie(). LEAK: GET /wp-admin/profile.php -> HTTP 200, 66,685 bytes, containing var admin = {\"url\":\"...admin-ajax.php\",\"nonce\":\"05cfe1925b\",\"edit\":\"...post_type=btf_builder\"}. USE: with that nonce the same Subscriber got HTTP 200 from all four probed handlers - boostify_hf_load_autocomplate (672 bytes), boostify_hf_ex_auto (679), bhf_more_rule (971) and boostify_hf_type (2,272) - each returning rendered admin metabox markup. CONTROL 1 (logged out, same nonce): HTTP 400 body '0' - these are wp_ajax_ only, so the nonce alone is not enough, which proves the 200s came from the subscriber session. CONTROL 2 (subscriber, forged nonce 'deadbeef'): HTTP 403 body '-1' - which proves the nonce is the ONLY guard standing between a Subscriber and these handlers. Note on method: the first attempt returned 403 for all four because my extraction grabbed the first \"nonce\": on the page (a different script's) rather than the one inside `var admin`; re-extracting from that block gave 05cfe1925b and the 200s. A 403 that is really your own extraction bug is rule 0-b in miniature."
+    },
+    {
+      "at": "2026-08-02T04:59:17.901604+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Full F-3 against all three known CVEs for this plugin, reading 1.4.1 source. CVE-2024-4788 (<=1.3.5, C:N/I:L) names create_bhf_post and is about CREATING posts; in 1.4.1 that function now opens with current_user_can('edit_posts') at inc/admin/class-admin.php:281, i.e. the vendor patched it, and it is a different function and the opposite impact vector from my finding. CVE-2024-10794 (<=1.3.6, C:L/I:N) is the bhf SHORTCODE exposing private/draft Elementor posts at Contributor level - different entry point and different privilege. CVE-2024-5006 (<=1.3.2) is stored XSS via a size parameter - unrelated. My finding is the load_admin_style() localize on admin_enqueue_scripts with no screen check leaking ht_hf_nonce to Subscribers, plus the five metabox read handlers (boostify_hf_post_admin, boostify_hf_input, boostify_hf_post_exclude, parent_rule, display_setting) that verify only that nonce and never call current_user_can. None of the three advisories names those. Recording as new; severity is low and it is not VDP-qualifying, and a human should still confirm against the Patchstack advisory bodies before any submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-02T04:59:17.901581+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Full F-3 against all three known CVEs for this plugin, reading 1.4.1 source. CVE-2024-4788 (<=1.3.5, C:N/I:L) names create_bhf_post and is about CREATING posts; in 1.4.1 that function now opens with current_user_can('edit_posts') at inc/admin/class-admin.php:281, i.e. the vendor patched it, and it is a different function and the opposite impact vector from my finding. CVE-2024-10794 (<=1.3.6, C:L/I:N) is the bhf SHORTCODE exposing private/draft Elementor posts at Contributor level - different entry point and different privilege. CVE-2024-5006 (<=1.3.2) is stored XSS via a size parameter - unrelated. My finding is the load_admin_style() localize on admin_enqueue_scripts with no screen check leaking ht_hf_nonce to Subscribers, plus the five metabox read handlers (boostify_hf_post_admin, boostify_hf_input, boostify_hf_post_exclude, parent_rule, display_setting) that verify only that nonce and never call current_user_can. None of the three advisories names those. Recording as new; severity is low and it is not VDP-qualifying, and a human should still confirm against the Patchstack advisory bodies before any submission.",
+    "candidates": []
+  }
+}

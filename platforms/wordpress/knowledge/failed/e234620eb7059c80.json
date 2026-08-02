@@ -1,0 +1,52 @@
+{
+  "id": "e234620eb7059c80",
+  "target": "swift-performance-lite",
+  "version": "2.3.7.3",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "performance.php",
+  "line": 2466,
+  "code": "$validate = wp_remote_get(SWIFT_PERFORMANCE_API_URL . 'user/validate/?purchase-key=' . $purchase_key . '&site=' . Swift_Performance::home_url(), array('timeout' => 300));",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $purchase_key); second-order stored->read]: taint reaches wp_remote",
+  "diff": "--- a/performance.php\n+++ b/performance.php\n@@ -2466 +2466 @@\n+// FIX: wp_http_validate_url( $validate ) + host allowlist before the request\n $validate = wp_remote_get(SWIFT_PERFORMANCE_API_URL . 'user/validate/?purchase-key=' . $purchase_key . '&site=' . Swift_Performance::home_url(), array('timeout' => 300));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $purchase_key); second-order stored->read]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b081cf92016a57b7298b89dd3d0c4c898c747f93b5c983a1738ddea73db608d2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:40:57.543758+00:00",
+  "updated_at": "2026-08-02T04:40:57.543769+00:00",
+  "attempts": 1,
+  "history": []
+}

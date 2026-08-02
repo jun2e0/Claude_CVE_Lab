@@ -1,0 +1,60 @@
+{
+  "id": "fe6ff04e6808e5e9",
+  "target": "swift-performance-lite",
+  "version": "2.3.7.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via scandir",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/cache/cache.php",
+  "line": 2176,
+  "code": "$dirlist = scandir($cache_dir . $dir);",
+  "source": "",
+  "sink": "scandir",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $dir)]: taint reaches scandir",
+  "diff": "--- a/modules/cache/cache.php\n+++ b/modules/cache/cache.php\n@@ -2176 +2176 @@\n+// FIX: sanitize_file_name( basename( $dirlist ) ) + base-dir containment check\n $dirlist = scandir($cache_dir . $dir);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $dir)]: taint reaches scandir"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b081cf92016a57b7298b89dd3d0c4c898c747f93b5c983a1738ddea73db608d2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:40:57.248222+00:00",
+  "updated_at": "2026-08-02T04:51:18.513553+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T04:51:18.513565+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every AJAX handler in Swift_Performance_Ajax except ajaxify() opens with $this->ajax_auth(), which is a REAL guard: `if (!current_user_can('manage_options') || !isset($_REQUEST['_wpnonce']) || !wp_verify_nonce($_REQUEST['_wpnonce'],'swift-performance-ajax-nonce')) { wp_send_json(...); die; }` (class.ajax.php:618) - capability AND nonce, and the ||-chain fails closed. Measured: 25 ajax_auth() calls against 28 wp_ajax_ registrations, the remainder being ajaxify() plus its nopriv twin. The setup wizard handlers (setup.php:119/135/179) carry their own nonce + current_user_can('manage_options') check at setup.php:101. Everything under modules/cache, modules/asset-manager, modules/image-optimizer and performance.php is reached from those admin handlers or from cron, so the SQLi/SSRF/path-traversal/file-delete/options-write candidates there are all administrator-gated. The genuinely unauthenticated entry point, wp_ajax_nopriv_swift_performance_ajaxify (class.ajax.php:36), is filed separately below as a hardening note - see that entry for why its dangerous branches are dead in Lite."
+    }
+  ],
+  "manual_review": "Every AJAX handler in Swift_Performance_Ajax except ajaxify() opens with $this->ajax_auth(), which is a REAL guard: `if (!current_user_can('manage_options') || !isset($_REQUEST['_wpnonce']) || !wp_verify_nonce($_REQUEST['_wpnonce'],'swift-performance-ajax-nonce')) { wp_send_json(...); die; }` (class.ajax.php:618) - capability AND nonce, and the ||-chain fails closed. Measured: 25 ajax_auth() calls against 28 wp_ajax_ registrations, the remainder being ajaxify() plus its nopriv twin. The setup wizard handlers (setup.php:119/135/179) carry their own nonce + current_user_can('manage_options') check at setup.php:101. Everything under modules/cache, modules/asset-manager, modules/image-optimizer and performance.php is reached from those admin handlers or from cron, so the SQLi/SSRF/path-traversal/file-delete/options-write candidates there are all administrator-gated. The genuinely unauthenticated entry point, wp_ajax_nopriv_swift_performance_ajaxify (class.ajax.php:36), is filed separately below as a hardening note - see that entry for why its dangerous branches are dead in Lite."
+}

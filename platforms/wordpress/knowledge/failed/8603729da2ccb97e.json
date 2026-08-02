@@ -1,0 +1,52 @@
+{
+  "id": "8603729da2ccb97e",
+  "target": "erident-custom-login-and-dashboard",
+  "version": "4.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:cldashboard_reset_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ajax/class-reset-settings.php",
+  "line": 22,
+  "code": "wp_ajax_cldashboard_reset_settings -> reset()",
+  "source": "",
+  "sink": "authed-ajax:cldashboard_reset_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax reset() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax reset() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19026ad81e60482cd97ba7522fa8014ef7444a89261c2160e370b44b72807174",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T04:40:01.839071+00:00",
+  "updated_at": "2026-08-02T04:51:17.328972+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T04:51:17.328987+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The four AJAX handlers (save/reset/load-default settings, migration) really do lack a current_user_can() call - only wp_verify_nonce - but the nonces are NOT reachable below administrator, which is the question that decides this class. admin_scripts() returns unless get_current_screen()->id === 'settings_page_erident-custom-login-and-dashboard' (class-setup.php:136-140), that page is registered with add_options_page(..., 'administrator', ...) (class-setup.php:117), and migration_notice_scripts() opens with `if (!current_user_can('manage_options')) return;` (class-setup.php:275). helpers/class-import.php:38 is file_get_contents($_FILES['import_file']['tmp_name']) - a PHP-managed temp path (G-3) behind a '.json' extension check. Filed as vendor hardening."
+    }
+  ],
+  "manual_review": "The four AJAX handlers (save/reset/load-default settings, migration) really do lack a current_user_can() call - only wp_verify_nonce - but the nonces are NOT reachable below administrator, which is the question that decides this class. admin_scripts() returns unless get_current_screen()->id === 'settings_page_erident-custom-login-and-dashboard' (class-setup.php:136-140), that page is registered with add_options_page(..., 'administrator', ...) (class-setup.php:117), and migration_notice_scripts() opens with `if (!current_user_can('manage_options')) return;` (class-setup.php:275). helpers/class-import.php:38 is file_get_contents($_FILES['import_file']['tmp_name']) - a PHP-managed temp path (G-3) behind a '.json' extension check. Filed as vendor hardening."
+}
