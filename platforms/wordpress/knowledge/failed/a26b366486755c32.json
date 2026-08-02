@@ -1,0 +1,50 @@
+{
+  "id": "a26b366486755c32",
+  "target": "ns-cloner-site-copier",
+  "version": "4.4.9.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ns_cloner_delete_options",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "class-ns-cloner-ajax.php",
+  "line": 30,
+  "code": "wp_ajax_ns_cloner_delete_options -> delete_options()",
+  "source": "",
+  "sink": "authed-ajax:ns_cloner_delete_options",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax delete_options() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax delete_options() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4bbf9585d1ee0265547730f91748eb6cf8718e9a7a75829ae29eddc7c07ef39b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:08:15.843717+00:00",
+  "updated_at": "2026-08-02T05:12:01.930326+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:01.930340+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Every AJAX handler routes through $this->check_nonce() -> ns_cloner()->check_permissions() -> current_user_can($required_capability) with wp_die(-1,403) on failure (class-ns-cloner.php:519). This is a two-hop custom guard wrapper - the protocol G-4 shape - and it is the reason the first cut of this round's write-axis script reported all six handlers as NO-GUARD before capability detection was made transitive."
+    }
+  ],
+  "manual_review": "Every AJAX handler routes through $this->check_nonce() -> ns_cloner()->check_permissions() -> current_user_can($required_capability) with wp_die(-1,403) on failure (class-ns-cloner.php:519). This is a two-hop custom guard wrapper - the protocol G-4 shape - and it is the reason the first cut of this round's write-axis script reported all six handlers as NO-GUARD before capability detection was made transitive."
+}

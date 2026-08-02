@@ -1,0 +1,60 @@
+{
+  "id": "6af64b04707d6afa",
+  "target": "visitors-traffic-real-time-statistics",
+  "version": "8.13",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "functions.php",
+  "line": 3608,
+  "code": "$result2 = $wpdb->get_results($sql2);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -3608 +3608 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result2 )   /* never interpolate raw */\n $result2 = $wpdb->get_results($sql2);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dd956b43898a1432a6611a17e34eeddfc544576c41545b8a97e925ecf6888f9d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:04:44.932331+00:00",
+  "updated_at": "2026-08-02T05:12:01.455835+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:01.455848+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_ahcfree_HideMessageAjaxFunction -> ahcfree_HideMessageAjaxFunction() has neither a nonce nor a capability check and does add_option('ahcfree_upgrade_message','yes'). Genuine missing authorization, but the option is a single upsell-notice dismissal flag with a literal name and literal value - no sensitive object, no privilege, no site impact. Filed as vendor hardening, below the VDP bar. The remaining candidates are the stats dashboard rendering its own aggregated tables on an admin screen."
+    }
+  ],
+  "manual_review": "wp_ajax_ahcfree_HideMessageAjaxFunction -> ahcfree_HideMessageAjaxFunction() has neither a nonce nor a capability check and does add_option('ahcfree_upgrade_message','yes'). Genuine missing authorization, but the option is a single upsell-notice dismissal flag with a literal name and literal value - no sensitive object, no privilege, no site impact. Filed as vendor hardening, below the VDP bar. The remaining candidates are the stats dashboard rendering its own aggregated tables on an admin screen."
+}

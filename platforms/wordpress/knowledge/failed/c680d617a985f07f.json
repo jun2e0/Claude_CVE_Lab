@@ -1,0 +1,60 @@
+{
+  "id": "c680d617a985f07f",
+  "target": "icegram",
+  "version": "3.1.43",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lite/class-icegram.php",
+  "line": 2909,
+  "code": "add_post_meta( $duplicate_id, $key, maybe_unserialize( $value[0] ) );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $original_id)]: taint reaches maybe_unserialize",
+  "diff": "--- a/lite/class-icegram.php\n+++ b/lite/class-icegram.php\n@@ -2909 +2909 @@\n+// FIX: json_decode($duplicate_id) OR unserialize($duplicate_id, ['allowed_classes' => false])\n add_post_meta( $duplicate_id, $key, maybe_unserialize( $value[0] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $original_id)]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f188a0ab421d36bc973da9add915fef3b76bb2c95468bb8d957d13c38a9a0bfe",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:05:55.478079+00:00",
+  "updated_at": "2026-08-02T05:12:02.387663+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:02.387675+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+    }
+  ],
+  "manual_review": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+}

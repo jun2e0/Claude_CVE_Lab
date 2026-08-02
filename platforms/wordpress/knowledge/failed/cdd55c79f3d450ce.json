@@ -1,0 +1,64 @@
+{
+  "id": "cdd55c79f3d450ce",
+  "target": "icegram",
+  "version": "3.1.43",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lite/settings.php",
+  "line": 13,
+  "code": "update_option( 'icegram_cache_compatibility', sanitize_text_field(wp_unslash( $_POST['icegram_cache_compatibility']) ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/lite/settings.php\n+++ b/lite/settings.php\n@@ -13 +13 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'icegram_cache_compatibility', sanitize_text_field(wp_unslash( $_POST['icegram_cache_compatibility']) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f188a0ab421d36bc973da9add915fef3b76bb2c95468bb8d957d13c38a9a0bfe",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:05:55.797663+00:00",
+  "updated_at": "2026-08-02T05:12:02.484432+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:02.484447+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+    }
+  ],
+  "manual_review": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+}

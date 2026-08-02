@@ -1,0 +1,52 @@
+{
+  "id": "c294021d67383954",
+  "target": "icegram",
+  "version": "3.1.43",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ig_unlock_discount_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lite/class-icegram.php",
+  "line": 77,
+  "code": "wp_ajax_ig_unlock_discount_notice -> unlock_discount_notice()",
+  "source": "",
+  "sink": "authed-ajax:ig_unlock_discount_notice",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax unlock_discount_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax unlock_discount_notice() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f188a0ab421d36bc973da9add915fef3b76bb2c95468bb8d957d13c38a9a0bfe",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:05:56.230489+00:00",
+  "updated_at": "2026-08-02T05:12:02.293916+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:02.293932+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+    }
+  ],
+  "manual_review": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+}

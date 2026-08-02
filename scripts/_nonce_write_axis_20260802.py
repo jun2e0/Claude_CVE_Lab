@@ -141,6 +141,26 @@ def classify_reach(func, hooks, callers, depth=0):
     return "unhooked/inline", []
 
 
+def has_cap(func, st, depth=0, seen=None):
+    """Does this handler reach a capability check - directly, or through the plugin's own guard
+    wrapper?  ns-cloner-site-copier does maybe_submit_review() -> check_nonce() ->
+    check_permissions() -> current_user_can(), i.e. TWO hops, and the first cut of this script only
+    looked at the handler body and therefore reported every ns-cloner handler as NO-GUARD.  That is
+    the protocol G-4 blind spot; guard_sweep.py already follows 3 hops for exactly this reason."""
+    seen = seen or set()
+    if not func or func in seen or depth > 2:
+        return False
+    seen.add(func)
+    if func in st["caps"]:
+        return True
+    for _rel, _ln, line in st["bodies"].get(func, []):
+        for mm in RE_CALL.finditer(line):
+            callee = mm.group(1)
+            if callee in st["bodies"] and has_cap(callee, st, depth + 1, seen):
+                return True
+    return False
+
+
 def writes_of(func, st, depth=0, seen=None):
     """Write sinks in this function, following calls one hop (handlers usually delegate)."""
     seen = seen or set()
@@ -178,7 +198,7 @@ def main(argv):
         # (a) handlers that verify a nonce but never check a capability
         seen = set()
         for act, rel, lineno, func in st["verifies"]:
-            if func in st["caps"] or (act, func) in seen:
+            if has_cap(func, st) or (act, func) in seen:
                 continue
             seen.add((act, func))
             sites = by_action.get(act, [])
@@ -190,7 +210,7 @@ def main(argv):
         # (b) entry points with NO guard at all - worse than a leaked nonce, and the round-4
         #     version of this script could not see them because it only walked verifies.
         for func, entries in st["entries"].items():
-            if func in st["caps"] or func in verified_funcs:
+            if has_cap(func, st) or func in verified_funcs:
                 continue
             # A callback whose body is not in this plugin (a WP core function aliased under a new
             # action, e.g. lws-tools doing add_action('wp_ajax_lws_tk_downloadPlugin',

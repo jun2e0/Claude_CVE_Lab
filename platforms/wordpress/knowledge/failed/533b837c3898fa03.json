@@ -1,0 +1,60 @@
+{
+  "id": "533b837c3898fa03",
+  "target": "vaultpress",
+  "version": "4.0.7",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "vaultpress.php",
+  "line": 1512,
+  "code": "$r = wp_remote_get( $url=sprintf( \"%s://%s/%s?cidr_ranges=1\", $protocol, $hostname, $path ), $args );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/vaultpress.php\n+++ b/vaultpress.php\n@@ -1512 +1512 @@\n+\t\t\t// FIX: wp_http_validate_url( $r ) + host allowlist before the request\n \t\t\t$r = wp_remote_get( $url=sprintf( \"%s://%s/%s?cidr_ranges=1\", $protocol, $hostname, $path ), $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "46dd4f447c3ae437849f63f133c9f15e56050a549acd107b4136c0022adb4ea4",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:03:53.897763+00:00",
+  "updated_at": "2026-08-02T05:12:01.300709+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:01.300724+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Automattic's backup agent. Its remote entry points are not nonce/capability gated because they are machine-to-machine: every one goes through validate_api_signature() (vaultpress.php:2324), an HMAC over a shared secret that rejects a missing signature and a missing secret BEFORE any comparison - so there is no G-6a empty-vs-empty fail-open - and additionally runs check_firewall() unless the admin disabled it. The high_risk/dataflow candidates are the backup/restore engine reached only behind that signature."
+    }
+  ],
+  "manual_review": "Automattic's backup agent. Its remote entry points are not nonce/capability gated because they are machine-to-machine: every one goes through validate_api_signature() (vaultpress.php:2324), an HMAC over a shared secret that rejects a missing signature and a missing secret BEFORE any comparison - so there is no G-6a empty-vs-empty fail-open - and additionally runs check_firewall() unless the admin disabled it. The high_risk/dataflow candidates are the backup/restore engine reached only behind that signature."
+}

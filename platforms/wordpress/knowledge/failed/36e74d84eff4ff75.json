@@ -1,0 +1,60 @@
+{
+  "id": "36e74d84eff4ff75",
+  "target": "icegram",
+  "version": "3.1.43",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lite/class-icegram.php",
+  "line": 2918,
+  "code": "header( 'Location:' . $location );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [interprocedural (param $original_id)]: taint reaches header",
+  "diff": "--- a/lite/class-icegram.php\n+++ b/lite/class-icegram.php\n@@ -2918 +2918 @@\n+// FIX: strip CR/LF and sanitize before header( $location )\n header( 'Location:' . $location );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [interprocedural (param $original_id)]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f188a0ab421d36bc973da9add915fef3b76bb2c95468bb8d957d13c38a9a0bfe",
+  "os": "Windows 11",
+  "first_seen": "2026-08-02T05:05:55.537970+00:00",
+  "updated_at": "2026-08-02T05:12:01.199931+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T05:12:01.199942+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+    }
+  ],
+  "manual_review": "Two shapes were surfaced by the write axis and both close on reading. (1) get_message_action_row (class-icegram-campaign-admin.php:862) really does wp_insert_post() with only check_ajax_referer('ig-nonce') and no capability call, but ig-nonce is localized solely by enqueue_admin_styles_and_scripts(), which returns unless get_current_screen()->id is ig_campaign / ig_message / edit-ig_campaign (class-icegram.php:1640). Both CPTs are registered capability_type => 'post', so reaching those screens needs Contributor, and creating an auto-draft of a capability_type=post CPT is inside Contributor's normal rights - not privilege escalation. (2) show_review_notice writes update_user_meta($current_user_id, ...), i.e. the CALLER's own meta, so there is no cross-user impact. (3) dismiss_admin_notice was flagged CRITICAL for update_option($variable) but has an in_array($allowed_options) allowlist three lines above the sink - a false positive of the new axis."
+}
