@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-hide-backed-notices` v1.4.9
 
-- Generated: 2026-07-24 08:08:15Z
+- Generated: 2026-08-02 08:56:56Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `51bdbf06363690b3cece41079dfd9aee36425ab1ff05649b0866249623157782`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

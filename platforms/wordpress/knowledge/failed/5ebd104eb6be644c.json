@@ -1,0 +1,60 @@
+{
+  "id": "5ebd104eb6be644c",
+  "target": "kt-tinymce-color-grid",
+  "version": "1.15.5",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "index.php",
+  "line": 1891,
+  "code": "$payload = call_user_func(array($this, \"export_$fn\"));",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -1891 +1891 @@\n+            // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $payload ) + allowlist\n             $payload = call_user_func(array($this, \"export_$fn\"));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bbd282f015e177c6648059f34e16a0a819d1a5b5bcdee76547f72058f8a169af",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T09:02:04.736436+00:00",
+  "updated_at": "2026-08-02T09:23:08.269665+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T09:23:08.269665+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "RCE FP: call_user_func([$this,\"export_$fn\"]) where $fn comes from the plugin's own $export_formats config (guarded by isset check), not user input"
+    }
+  ],
+  "manual_review": "RCE FP: call_user_func([$this,\"export_$fn\"]) where $fn comes from the plugin's own $export_formats config (guarded by isset check), not user input"
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `anywhere-elementor` v1.2.14
 
-- Generated: 2026-07-31 13:00:09Z
+- Generated: 2026-08-02 09:00:38Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e30f874b0ec858807ef8aef193127e535cb07eaca2e3492892d722fe1eb68256`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

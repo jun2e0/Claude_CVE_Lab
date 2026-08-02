@@ -1,0 +1,60 @@
+{
+  "id": "8e62e39e152eb114",
+  "target": "related-posts-by-taxonomy",
+  "version": "2.7.9",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/functions.php",
+  "line": 262,
+  "code": "require $template;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $related_posts/$rpbt_args)]: taint reaches include/require",
+  "diff": "--- a/includes/functions.php\n+++ b/includes/functions.php\n@@ -262 +262 @@\n+// FIX: use an allowlist; validate_file($template) and restrict to a known base dir\n require $template;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $related_posts/$rpbt_args)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "198f372d21e1b76dc08b04b5495af6d4a617d801a71c7754465004e87b18dd1a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T08:59:52.927019+00:00",
+  "updated_at": "2026-08-02T09:23:08.066613+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T09:23:08.066613+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "LFI FP: require $template where $template = km_rpbt_get_template() returns a fixed whitelist filename (related-posts-links/posts/excerpts/thumbnails.php)"
+    }
+  ],
+  "manual_review": "LFI FP: require $template where $template = km_rpbt_get_template() returns a fixed whitelist filename (related-posts-links/posts/excerpts/thumbnails.php)"
+}
