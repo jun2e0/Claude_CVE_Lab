@@ -1,0 +1,65 @@
+{
+  "id": "36383573bfc04dab",
+  "target": "wp-last-modified-info",
+  "version": "1.9.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/Core/Backend/DashboardWidget.php",
+  "line": 134,
+  "code": "update_option( 'lmt_dashboard_widget_options', array_map( 'intval', $_POST['wplmi_widget_options'] ), false );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/Core/Backend/DashboardWidget.php\n+++ b/inc/Core/Backend/DashboardWidget.php\n@@ -134 +134 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'lmt_dashboard_widget_options', array_map( 'intval', $_POST['wplmi_widget_options'] ), false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6b10916436147c7e21a4bdd506af8c10591a0526e16cb623d6387f61a40c216e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T12:30:18.465906+00:00",
+  "updated_at": "2026-08-02T12:45:03.517765+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T12:45:03.517765+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "widget_control_callback: check_admin_referer('wplmi-dashboard-widget') + update_option with array_map('intval',...); nonce-gated admin dashboard widget"
+    }
+  ],
+  "manual_review": "widget_control_callback: check_admin_referer('wplmi-dashboard-widget') + update_option with array_map('intval',...); nonce-gated admin dashboard widget"
+}

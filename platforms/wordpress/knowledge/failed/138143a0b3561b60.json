@@ -1,0 +1,60 @@
+{
+  "id": "138143a0b3561b60",
+  "target": "orbisius-child-theme-creator",
+  "version": "1.5.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "orbisius-child-theme-creator.php",
+  "line": 2822,
+  "code": "$status_rec['msg'] = \"Couldn't send email but was able to create zip file(s). Download it/them from the link(s) below.\";",
+  "source": "",
+  "sink": "file",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file",
+  "diff": "--- a/orbisius-child-theme-creator.php\n+++ b/orbisius-child-theme-creator.php\n@@ -2822 +2822 @@\n+// FIX: use an allowlist; validate_file($status_rec['msg']) and restrict to a known base dir\n $status_rec['msg'] = \"Couldn't send email but was able to create zip file(s). Download it/them from the link(s) below.\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c450771bfe2b30c657355daeafa4635fad4068d835b3b8687c521763c29384c2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T12:29:37.455740+00:00",
+  "updated_at": "2026-08-02T12:45:03.466732+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T12:45:03.466732+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "theme-file read inside orbisius_ctc_theme_editor_manage_file(), which begins with current_user_can('edit_themes'); nonce (orbisius_ctc_nonce) rendered only on manage_options theme pages"
+    }
+  ],
+  "manual_review": "theme-file read inside orbisius_ctc_theme_editor_manage_file(), which begins with current_user_can('edit_themes'); nonce (orbisius_ctc_nonce) rendered only on manage_options theme pages"
+}

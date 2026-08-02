@@ -1,0 +1,60 @@
+{
+  "id": "1c1868a74392d2e0",
+  "target": "comet-cache",
+  "version": "170220",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/includes/traits/Shared/TokenUtils.php",
+  "line": 189,
+  "code": "if (!is_file($blog_paths_file) || !in_array($token, unserialize(file_get_contents($blog_paths_file)), true)) {",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/includes/traits/Shared/TokenUtils.php\n+++ b/src/includes/traits/Shared/TokenUtils.php\n@@ -189 +189 @@\n+            // FIX: json_decode($blog_paths_file) OR unserialize($blog_paths_file, ['allowed_classes' => false])\n             if (!is_file($blog_paths_file) || !in_array($token, unserialize(file_get_contents($blog_paths_file)), true)) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "72ca20555498bc8ed9471a1f74e9c207a76215216eff0712914df51911d3c62b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T12:31:02.902583+00:00",
+  "updated_at": "2026-08-02T12:45:03.613201+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T12:45:03.613201+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unserialize(file_get_contents(<cacheDir>/<name>-blog-paths)): path is a FIXED internal cache file (plugin's own multisite blog-paths metadata), not user input -> no LFI, no object injection"
+    }
+  ],
+  "manual_review": "unserialize(file_get_contents(<cacheDir>/<name>-blog-paths)): path is a FIXED internal cache file (plugin's own multisite blog-paths metadata), not user input -> no LFI, no object injection"
+}

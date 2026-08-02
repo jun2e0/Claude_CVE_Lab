@@ -1,0 +1,61 @@
+{
+  "id": "bfcd5d10504809e9",
+  "target": "uicore-animate",
+  "version": "2.2.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-admin.php",
+  "line": 117,
+  "code": "update_option('uianim_connect', esc_attr(sanitize_text_field($_GET['connect'])));",
+  "source": "$_GET",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/includes/class-admin.php\n+++ b/includes/class-admin.php\n@@ -117 +117 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('uianim_connect', esc_attr(sanitize_text_field($_GET['connect'])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "268463d40d0c641628f1fc0a3dfd3ae43e66f276afdd68a2414897ced88e6d03",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T12:28:44.302935+00:00",
+  "updated_at": "2026-08-02T12:45:03.396257+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T12:45:03.396257+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "settings write in admin flow; the REST settings route permission_callback = current_user_can('manage_options')"
+    }
+  ],
+  "manual_review": "settings write in admin flow; the REST settings route permission_callback = current_user_can('manage_options')"
+}
