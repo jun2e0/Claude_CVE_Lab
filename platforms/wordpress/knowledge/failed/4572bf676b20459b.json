@@ -1,0 +1,60 @@
+{
+  "id": "4572bf676b20459b",
+  "target": "xcloner-backup-and-restore",
+  "version": "4.8.7",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "trunk/lib/Xcloner_Restore.php",
+  "line": 134,
+  "code": "$fp = fopen($target_file, \"wb+\");",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/trunk/lib/Xcloner_Restore.php\n+++ b/trunk/lib/Xcloner_Restore.php\n@@ -134 +134 @@\n+// FIX: use an allowlist; validate_file($fp) and restrict to a known base dir\n $fp = fopen($target_file, \"wb+\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "efed2c65e2dcf07a0d6a3a30d734dad3734598bd92c292b55217a590ec7ba1ff",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T07:54:01.559635+00:00",
+  "updated_at": "2026-08-02T08:18:17.077087+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T08:18:17.077087+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "restore/file op behind Xcloner::check_access() (wp_verify_nonce xcloner-api-nonce + current_user_can manage_options); admin-only, admin can restore/read files anyway. trunk/ is the bundled SVN duplicate of lib/."
+    }
+  ],
+  "manual_review": "restore/file op behind Xcloner::check_access() (wp_verify_nonce xcloner-api-nonce + current_user_can manage_options); admin-only, admin can restore/read files anyway. trunk/ is the bundled SVN duplicate of lib/."
+}

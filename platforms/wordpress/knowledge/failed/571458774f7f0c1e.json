@@ -1,0 +1,60 @@
+{
+  "id": "571458774f7f0c1e",
+  "target": "cookies-and-content-security-policy",
+  "version": "2.40",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/set-cacsp.php",
+  "line": 12,
+  "code": "setcookie( 'cookies_and_content_security_policy', $normalized_cookie_filter, $expires, COOKIEPATH ?: '/', COOKIE_DOMAIN, is_ssl(), false );",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [interprocedural (param $cookie_filter)]: taint reaches setcookie",
+  "diff": "--- a/inc/set-cacsp.php\n+++ b/inc/set-cacsp.php\n@@ -12 +12 @@\n+// FIX: strip CR/LF and sanitize before header( $normalized_cookie_filter )\n setcookie( 'cookies_and_content_security_policy', $normalized_cookie_filter, $expires, COOKIEPATH ?: '/', COOKIE_DOMAIN, is_ssl(), false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [interprocedural (param $cookie_filter)]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec52f836c27324292e5e306c465a00425ad0072b437cf19037d64e2cceab0e26",
+  "os": "Windows 10",
+  "first_seen": "2026-08-02T07:54:12.922834+00:00",
+  "updated_at": "2026-08-02T08:18:17.359428+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-02T08:18:17.359428+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "setcookie fires only when value contains literal 'markerting'; self-cookie reflect; PHP setcookie rejects CRLF -> no header injection"
+    }
+  ],
+  "manual_review": "setcookie fires only when value contains literal 'markerting'; self-cookie reflect; PHP setcookie rejects CRLF -> no header injection"
+}

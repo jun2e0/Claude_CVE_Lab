@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `jquery-smooth-scroll` v1.5.1
 
-- Generated: 2026-07-24 00:19:45Z
+- Generated: 2026-08-02 07:52:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c7ac3f0a784cacc36cbfa89c5501936b5c0b733056cdfafd2e066f2d74fc9c8a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
