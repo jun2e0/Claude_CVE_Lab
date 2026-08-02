@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `flexible-table-block` v3.9.0
 
-- Generated: 2026-07-27 02:42:28Z
+- Generated: 2026-08-02 07:16:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `49bdb2e773fae310c12b5be302d1a8f7d195fa3c7005578f2a95b94465839497`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
