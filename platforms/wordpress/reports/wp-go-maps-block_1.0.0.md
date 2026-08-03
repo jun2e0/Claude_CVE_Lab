@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `wp-go-maps-block` v1.0.0
 
-- Generated: 2026-07-25 01:42:58Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 10:11:32Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `465db912a4df79788693eb53063685696f45ab7ab15edc7ac7fbf7f60ed7455c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

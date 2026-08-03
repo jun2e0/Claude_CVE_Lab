@@ -1,0 +1,52 @@
+{
+  "id": "16850b7533f34c2c",
+  "target": "ajax-login-and-registration-modal-popup",
+  "version": "2.26",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_signon",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/class-ajax.php",
+  "line": 114,
+  "code": "$user_signon = wp_signon( $info, $secure_cookie );",
+  "source": "",
+  "sink": "wp_signon",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon",
+  "diff": "--- a/includes/class-ajax.php\n+++ b/includes/class-ajax.php\n@@ -114 +114 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n $user_signon = wp_signon( $info, $secure_cookie );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon"
+    }
+  ],
+  "dynamic": null,
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60944092a6272e2e9c6b8ef29b189fa4efb2606783cff34946168dd047740689",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:08:31.481884+00:00",
+  "updated_at": "2026-08-03T10:08:31.481884+00:00",
+  "attempts": 1,
+  "history": []
+}

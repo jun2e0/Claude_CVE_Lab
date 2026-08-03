@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `youtube-embed` v5.4
 
-- Generated: 2026-07-22 10:17:59Z
+- Generated: 2026-08-03 10:09:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e115c863bbb7700a95bae7d3aede8fae31c85f273f7d2ce368e1144f05459486`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

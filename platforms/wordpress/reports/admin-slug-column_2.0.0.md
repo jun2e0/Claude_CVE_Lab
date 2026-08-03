@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `admin-slug-column` v2.0.0
 
-- Generated: 2026-07-20 15:51:01Z
+- Generated: 2026-08-03 10:20:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `678e259881dbd9c81384f1377680f32b9096a6418bfedb904e9718008ed5fe69`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -22,7 +22,7 @@ Finding:         none
 Status:          clean
 Candidates:      0  FalsePositives(x-verified): 0
 Root Cause:      -
-Knowledge:       findings/failed.json updated
+Knowledge:       findings/ + failed/ shards updated
 Next Step:       no candidates; move on
 ======================================
 ```

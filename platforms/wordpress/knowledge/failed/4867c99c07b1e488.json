@@ -1,0 +1,60 @@
+{
+  "id": "4867c99c07b1e488",
+  "target": "codepeople-post-map",
+  "version": "1.2.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "include/functions.php",
+  "line": 461,
+  "code": "<option value=\"TERRAIN\" <?php echo ((isset($options['type']) && $options['type']=='TERRAIN') ? 'selected' : '');?>><?php _e('TERRAIN - Displays maps with physical features such as terrain and vegetation', 'codepeople-post-map');?></option>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/include/functions.php\n+++ b/include/functions.php\n@@ -461 +461 @@\n+\t\t\t\t\t\t// FIX: esc_html( $options['type'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t<option value=\"TERRAIN\" <?php echo ((isset($options['type']) && $options['type']=='TERRAIN') ? 'selected' : '');?>><?php _e('TERRAIN - Displays maps with physical features such as terrain and vegetation', 'codepeople-post-map');?></option>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fd7f3fc277095b50929feeacc79a9c6272c117d9c61689ef168999c9e42a9050",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:12:48.736036+00:00",
+  "updated_at": "2026-08-03T10:30:33.506663+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T10:30:33.506663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "map markers emitted via wp_json_encode($obj) with fields pre-escaped (esc_html title/address, wp_kses_post description/info, esc_url link); config outputs JSON-encoded -> FP"
+    }
+  ],
+  "manual_review": "map markers emitted via wp_json_encode($obj) with fields pre-escaped (esc_html title/address, wp_kses_post description/info, esc_url link); config outputs JSON-encoded -> FP"
+}

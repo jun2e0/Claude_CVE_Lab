@@ -1,0 +1,61 @@
+{
+  "id": "861156ba09041dd3",
+  "target": "grand-media",
+  "version": "1.25.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/admin.php",
+  "line": 67,
+  "code": "background: <?php echo isset( $_GET['gmediablank'] ) ? 'transparent' : '#708090'; ?>;",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/admin/admin.php\n+++ b/admin/admin.php\n@@ -67 +67 @@\n+                    // FIX: esc_html( $_GET['gmediablank'] )   /* or esc_attr / wp_kses_post depending on context */\n                     background: <?php echo isset( $_GET['gmediablank'] ) ? 'transparent' : '#708090'; ?>;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2ef22b95766707181dd1e57001a4e793aeeed80c557965c5131de983b82d44f7",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:20:08.068466+00:00",
+  "updated_at": "2026-08-03T10:30:34.039893+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T10:30:34.039893+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo of a fixed ternary ('transparent' vs '#708090') based on isset($_GET['gmediablank']); value not user-controlled -> FP"
+    }
+  ],
+  "manual_review": "echo of a fixed ternary ('transparent' vs '#708090') based on isset($_GET['gmediablank']); value not user-controlled -> FP"
+}

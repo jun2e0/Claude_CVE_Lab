@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `new-grid-gallery` v2.0.6
 
-- Generated: 2026-07-25 02:20:22Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 10:15:31Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `06176b7b42661d8190f417a36274d19bf7a5d81a5059f12ce4da8fa05a76e4ee`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

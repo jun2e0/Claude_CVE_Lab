@@ -1,0 +1,62 @@
+{
+  "id": "ae4b41f877e6d6d4",
+  "target": "custom-post-types",
+  "version": "5.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-cpt-ui.php",
+  "line": 165,
+  "code": "printf( '<h1 style=\"padding: 0;\">%s</h1>', $post->post_title ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped",
+  "source": "",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches printf with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches printf",
+  "diff": "--- a/includes/class-cpt-ui.php\n+++ b/includes/class-cpt-ui.php\n@@ -165 +165 @@\n+\t\t// FIX: esc_html( $post )   /* or esc_attr / wp_kses_post depending on context */\n \t\tprintf( '<h1 style=\"padding: 0;\">%s</h1>', $post->post_title ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches printf"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bbe6837985e428fee86927fbc6a0e33ffd7dc71326896b85afb044284757db9a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:17:05.488735+00:00",
+  "updated_at": "2026-08-03T10:30:34.373080+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T10:30:34.373080+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "printf post_title in admin edit screen (WP core kses-filters post_title for non-unfiltered_html users; text context) and page-tools admin output -> FP"
+    }
+  ],
+  "manual_review": "printf post_title in admin edit screen (WP core kses-filters post_title for non-unfiltered_html users; text context) and page-tools admin output -> FP"
+}

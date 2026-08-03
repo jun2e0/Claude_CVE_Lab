@@ -1,0 +1,52 @@
+{
+  "id": "9c2edee6c8502b19",
+  "target": "customize-my-account-for-woocommerce",
+  "version": "4.5.0",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_current_user",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "include/wcmamtx_extra_functions.php",
+  "line": 106,
+  "code": "wp_set_current_user( $user_id );",
+  "source": "",
+  "sink": "wp_set_current_user",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_current_user",
+  "diff": "--- a/include/wcmamtx_extra_functions.php\n+++ b/include/wcmamtx_extra_functions.php\n@@ -106 +106 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n wp_set_current_user( $user_id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_current_user"
+    }
+  ],
+  "dynamic": null,
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b9ea5f149271f86385655db65b939bb217accbfcbc00e8322973d4f442d430e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:12:30.009450+00:00",
+  "updated_at": "2026-08-03T10:12:30.009450+00:00",
+  "attempts": 1,
+  "history": []
+}

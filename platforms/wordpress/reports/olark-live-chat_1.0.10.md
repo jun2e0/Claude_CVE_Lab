@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `olark-live-chat` v1.0.10
 
-- Generated: 2026-07-25 02:39:36Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 10:18:44Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cedad6c2567a13bd810f743f44540052b301c3fb9a8c589250b78d61622ca44a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
