@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `mammoth-docx-converter` v1.22.0
 
-- Generated: 2026-07-23 05:16:50Z
+- Generated: 2026-08-03 05:25:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d01ccdf6fa53122f8632e0ddf941af27339ced6c71acc16c2517b9ef70423f00`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
