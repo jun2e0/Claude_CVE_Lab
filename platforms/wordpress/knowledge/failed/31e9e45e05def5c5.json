@@ -1,0 +1,60 @@
+{
+  "id": "31e9e45e05def5c5",
+  "target": "db-access-adminer",
+  "version": "3.1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "adminer.php",
+  "line": 22131,
+  "code": "<?php echo ($row[\"hashed\"] ? \"\" : script(\"typePassword(qs('#pass'));\"));  echo (min_version(8) ? \"\" : checkbox(\"hashed\", 1, $row[\"hashed\"], lang(239), \"typePassword(this.form['pass'], this.checked);\")); ?>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/adminer.php\n+++ b/adminer.php\n@@ -22131 +22131 @@\n+// FIX: esc_html( $row[\"hashed\"] )   /* or esc_attr / wp_kses_post depending on context */\n <?php echo ($row[\"hashed\"] ? \"\" : script(\"typePassword(qs('#pass'));\"));  echo (min_version(8) ? \"\" : checkbox(\"hashed\", 1, $row[\"hashed\"], lang(239), \"typePassword(this.form['pass'], this.checked);\")); ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f980cd199ae1ff0398553f495840c65161cfd410d1fa79fafe651340d675e0d5",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T06:27:00.991620+00:00",
+  "updated_at": "2026-08-03T06:33:36.971458+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T06:33:36.971458+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "third-party bundled Adminer library (adminer.php); entire tool reachable only after current_user_can('edit_plugins') gate (plugin's REST conduit + Tools/Settings pages all require edit_plugins) AND Adminer's own login; credentials shared only AES-encrypted with ephemeral keys -> not a novel plugin vuln, admin-only by design"
+    }
+  ],
+  "manual_review": "third-party bundled Adminer library (adminer.php); entire tool reachable only after current_user_can('edit_plugins') gate (plugin's REST conduit + Tools/Settings pages all require edit_plugins) AND Adminer's own login; credentials shared only AES-encrypted with ephemeral keys -> not a novel plugin vuln, admin-only by design"
+}

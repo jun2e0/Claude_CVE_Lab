@@ -1,0 +1,60 @@
+{
+  "id": "a0d3b0ec938b7ea5",
+  "target": "universal-honey-pot",
+  "version": "6.0.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-settings.php",
+  "line": 109,
+  "code": "update_option( 'universal_honey_pot_use_user_behaviour', $new_option );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/admin/class-settings.php\n+++ b/admin/class-settings.php\n@@ -109 +109 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'universal_honey_pot_use_user_behaviour', $new_option );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d1a6c6bcdbefdcc0a33f62c68f1260f77f411e907a2f1311c0b596bb7af3ed8e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T06:24:15.012775+00:00",
+  "updated_at": "2026-08-03T06:33:39.514592+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T06:33:39.514592+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option in manage_options settings page gated by wp_verify_nonce('universal_honey_pot_settings') (L93) + universal_honey_pot_clean input sanitizer -> admin-only, FP"
+    }
+  ],
+  "manual_review": "update_option in manage_options settings page gated by wp_verify_nonce('universal_honey_pot_settings') (L93) + universal_honey_pot_clean input sanitizer -> admin-only, FP"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "3b7cf96770ec3bc0",
+  "target": "open-graphite",
+  "version": "1.7.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "_open_graphite.php",
+  "line": 232,
+  "code": "<textarea id=\"_open_graph_description\" name=\"_open_graph_description\" maxlength=\"<?php if($description_char_limit) { echo $description_char_limit; } else { echo $the_ogvar['default_desc_chars']; } ?>\"><?php if ($open_graphite_description) { echo $open_graphite_description; } else { echo strip_tags(get_the_excerpt()); } ?></textarea>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/_open_graphite.php\n+++ b/_open_graphite.php\n@@ -232 +232 @@\n+// FIX: esc_html( $description_char_limit )   /* or esc_attr / wp_kses_post depending on context */\n <textarea id=\"_open_graph_description\" name=\"_open_graph_description\" maxlength=\"<?php if($description_char_limit) { echo $description_char_limit; } else { echo $the_ogvar['default_desc_chars']; } ?>\"><?php if ($open_graphite_description) { echo $open_graphite_description; } else { echo strip_tags(get_the_excerpt()); } ?></textarea>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8944f36d5eaf91a69864948f08558ddf6b58e34d555b6830b4783b2daecbf3ba",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T06:24:34.734855+00:00",
+  "updated_at": "2026-08-03T06:33:37.215149+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T06:33:37.215149+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "post-edit metabox echo; front-end og:/twitter: output all esc_attr(wp_strip_all_tags())/esc_url, metabox title esc_html (L133), description sanitize_text_field on save -> stored value cannot break out; hooked save_data lacks nonce (CSRF) but output-escaped so no XSS/impact -> FP"
+    }
+  ],
+  "manual_review": "post-edit metabox echo; front-end og:/twitter: output all esc_attr(wp_strip_all_tags())/esc_url, metabox title esc_html (L133), description sanitize_text_field on save -> stored value cannot break out; hooked save_data lacks nonce (CSRF) but output-escaped so no XSS/impact -> FP"
+}
