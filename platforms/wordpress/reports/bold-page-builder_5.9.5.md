@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `bold-page-builder` v5.9.5
 
-- Generated: 2026-07-27 00:20:39Z
+- Generated: 2026-08-03 06:44:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1b05a4fcd63072b1dc08fac59c8ebf5106a433cf0d54c4b431c441792a6b4c69`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,7 +10,10 @@
 | Verdict | Count |
 |---|---|
 | 🟡 likely_true_positive_semgrep | 2 |
+| 🟢 likely_true_positive_dataflow | 1 |
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
@@ -48,6 +51,22 @@
  $content = file_get_contents( plugin_dir_path( __FILE__ ) . '/templates/' . str_replace( '+', '_', $layout ) . '.txt' );
 ```
 
+### 🟢 OPTIONS_WRITE — `bold-builder.php:659` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/bold-builder.php
++++ b/bold-builder.php
+@@ -659 +659 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ update_option( 'bt_bb_custom_css', $opt_arr );
+```
+
 ## Cross-verified false positives
 
 ### ⚫ SSRF — `ai/ai.php:164` (low confidence)
@@ -77,7 +96,7 @@ Target:          bold-page-builder
 Version:         5.9.5
 Finding:         lfi via rt-wp-lfi-include
 Status:          likely_true_positive_semgrep
-Candidates:      2  FalsePositives(x-verified): 1
+Candidates:      3  FalsePositives(x-verified): 1
 Root Cause:      $content = @file_get_contents( get_stylesheet_directory() . '/bold-page-builder/
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate

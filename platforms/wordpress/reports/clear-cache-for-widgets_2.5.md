@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `clear-cache-for-widgets` v2.5
 
-- Generated: 2026-07-28 05:17:49Z
+- Generated: 2026-08-03 06:45:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `36eea4d476efc5ce6f77d8f181524059165aa32e49818a3c2c8552d12f6e966b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

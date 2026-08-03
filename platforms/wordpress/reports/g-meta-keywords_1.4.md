@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `g-meta-keywords` v1.4
 
-- Generated: 2026-08-03 00:06:16Z
+- Generated: 2026-08-03 06:47:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `44fc61f00e90bff0cce627586fe98383c6c1241fe820a7c3922124928e555b89`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +10,8 @@
 | Verdict | Count |
 |---|---|
 | 🟢 likely_true_positive_dataflow | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

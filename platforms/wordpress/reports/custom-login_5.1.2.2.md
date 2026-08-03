@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-login` v5.1.2.2
 
-- Generated: 2026-08-03 02:37:59Z
+- Generated: 2026-08-03 06:46:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cb598dcaad0fa9c094ab992c122d51f28dbc4ae281f56a2b7b65a1b002b878db`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

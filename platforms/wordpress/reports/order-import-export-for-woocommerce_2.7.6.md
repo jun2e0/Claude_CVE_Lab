@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `order-import-export-for-woocommerce` v2.7.6
 
-- Generated: 2026-07-31 07:20:12Z
+- Generated: 2026-08-03 06:47:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `502eb9c43a8a75b92c495d3c6b02ab0bbd593df3b8f5101e62774af3eb30d4c9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

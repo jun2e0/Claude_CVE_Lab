@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-save-abandoned-carts` v8.10.2
 
-- Generated: 2026-08-03 05:27:37Z
+- Generated: 2026-08-03 06:45:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0abb6ef6574d8c1d4974a33e63e4880bc5dc520463f2806ae3447d7217aa572c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,18 +9,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| 🟢 likely_true_positive_dataflow | 1 |
-| ⚪ needs_review | 9 |
-| ⚫ likely_false_positive | 10 |
+| ⚫ likely_false_positive | 21 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 21 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟠 OPTIONS_WRITE — `includes/class-cartbounty-wordpress.php:1022` (high confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive
+### ⚫ OPTIONS_WRITE — `includes/class-cartbounty-wordpress.php:1022` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -32,11 +31,11 @@
  		update_option('cartbounty_automation_steps', $steps);
 ```
 
-### 🟢 OPTIONS_WRITE — `includes/class-cartbounty-activator.php:124` (medium confidence)
+### ⚫ OPTIONS_WRITE — `includes/class-cartbounty-activator.php:124` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -48,11 +47,11 @@
  update_option( 'cartbounty_automation_steps', $wordpress_steps );
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:477` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:477` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -64,11 +63,11 @@
  											<input type="hidden" name="cartbounty_report_period" value="<?php echo $nonce; ?>">
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:641` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:641` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -80,11 +79,11 @@
  													<?php echo $this->get_connection( $item['connected'], true, $tab ); ?>
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:678` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:678` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -96,11 +95,11 @@
  													<?php echo $this->get_connection( $item['connected'], true, $tab ); ?>
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:1192` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:1192` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -112,11 +111,11 @@
  		echo '<label for="' . $option . $step_nr . '">' . $data['name'] . '</label>';
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:1193` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:1193` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -128,11 +127,11 @@
  		echo '<select id="' . $option . $step_nr . '" class="cartbounty-select" name="' . $option . $step_array . $storage_array .'" autocomplete="off" ' . $this->disable_field() . '>';
 ```
 
-### ⚪ XSS — `admin/class-cartbounty-admin.php:5109` (medium confidence)
+### ⚫ XSS — `admin/class-cartbounty-admin.php:5109` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -144,11 +143,11 @@
  								<?php echo $this->get_connection( $item['connected'], true, $section ); ?>
 ```
 
-### ⚪ OPTIONS_WRITE — `admin/class-cartbounty-admin.php:5520` (medium confidence)
+### ⚫ OPTIONS_WRITE — `admin/class-cartbounty-admin.php:5520` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -160,11 +159,11 @@
  		update_option( $id, $data, false );
 ```
 
-### ⚪ XSS — `includes/class-cartbounty-wordpress.php:417` (medium confidence)
+### ⚫ XSS — `includes/class-cartbounty-wordpress.php:417` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -176,11 +175,11 @@
  		echo $this->get_selected_template( $cart, $step_nr, $test, $preview_data );
 ```
 
-### ⚪ OPTIONS_WRITE — `includes/class-cartbounty-wordpress.php:1126` (medium confidence)
+### ⚫ OPTIONS_WRITE — `includes/class-cartbounty-wordpress.php:1126` (low confidence)
 
-- **Verdict:** needs_review
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom  |  **Guards:** none
-- **Rationale (cross-verification):** Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.
 
 **Suggested fix (diff):**
 
@@ -191,8 +190,6 @@
 +		// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
  		update_option( $option, $steps );
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `admin/class-cartbounty-admin.php:603` (low confidence)
 
@@ -362,11 +359,11 @@ Round Summary
 
 Target:          woo-save-abandoned-carts
 Version:         8.10.2
-Finding:         options_write via update_option
-Status:          likely_true_positive
-Candidates:      11  FalsePositives(x-verified): 10
-Root Cause:      update_option('cartbounty_automation_steps', $steps);
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 21
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

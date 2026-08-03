@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `the-post-grid` v7.9.3
 
-- Generated: 2026-07-28 14:34:39Z
+- Generated: 2026-08-03 06:47:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d0fd94d903910a194fd8a4cda62ca3bcbadb80b04f05560934bbd542557417c2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,25 +9,60 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
+| 🟢 likely_true_positive_dataflow | 2 |
+| 🔵 inconclusive_authgated | 1 |
 | ⚫ likely_false_positive | 5 |
+
+> Knowledge base has 6 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟠 HEADER_INJECTION — `app/Helpers/Fns.php:145` (high confidence)
+### 🟢 OPTIONS_WRITE — `app/Controllers/Admin/SetupWizardController.php:732` (medium confidence)
 
-- **Verdict:** likely_true_positive
-- **Sink:** `setcookie`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** 2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option
 
 **Suggested fix (diff):**
 
 ```diff
---- a/app/Helpers/Fns.php
-+++ b/app/Helpers/Fns.php
-@@ -145 +145 @@
-+		// FIX: strip CR/LF and sanitize before header( $cookie_name )
- 		setcookie( $cookie_name, wp_json_encode( $viewed_posts ), time() + $cookie_exprie_after, COOKIEPATH, COOKIE_DOMAIN, is_ssl() );
+--- a/app/Controllers/Admin/SetupWizardController.php
++++ b/app/Controllers/Admin/SetupWizardController.php
+@@ -732 +732 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ $saved = update_option( rtTPG()->options['settings'], $updated_settings );
+```
+
+### 🟢 PLUGIN_INSTALL — `app/Controllers/Admin/SetupWizardController.php:906` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `activate_plugin`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PLUGIN_INSTALL candidate via dataflow [interprocedural (param $request)]: taint reaches activate_plugin
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/Controllers/Admin/SetupWizardController.php
++++ b/app/Controllers/Admin/SetupWizardController.php
+@@ -906 +906 @@
++// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request
+ $result = activate_plugin( $plugin_file );
+```
+
+### 🔵 OPTIONS_WRITE — `app/Controllers/AjaxController.php:169` (medium confidence)
+
+- **Verdict:** inconclusive_authgated
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom, custom-df  |  **Guards:** capability
+- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/app/Controllers/AjaxController.php
++++ b/app/Controllers/AjaxController.php
+@@ -169 +169 @@
++			// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ 			update_option( rtTPG()->options['settings'], wp_unslash( $_REQUEST ) );
 ```
 
 ## Cross-verified false positives
@@ -124,10 +159,10 @@ Round Summary
 
 Target:          the-post-grid
 Version:         7.9.3
-Finding:         header_injection via setcookie
-Status:          likely_true_positive
-Candidates:      1  FalsePositives(x-verified): 5
-Root Cause:      setcookie( $cookie_name, wp_json_encode( $viewed_posts ), time() + $cookie_expri
+Finding:         options_write via update_option
+Status:          likely_true_positive_dataflow
+Candidates:      3  FalsePositives(x-verified): 5
+Root Cause:      $saved = update_option( rtTPG()->options['settings'], $updated_settings );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

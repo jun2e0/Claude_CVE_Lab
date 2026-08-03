@@ -1,0 +1,65 @@
+{
+  "id": "0ca7761a62597fdf",
+  "target": "the-post-grid",
+  "version": "7.9.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "app/Controllers/AjaxController.php",
+  "line": 169,
+  "code": "update_option( rtTPG()->options['settings'], wp_unslash( $_REQUEST ) );",
+  "source": "$_REQUEST",
+  "sink": "update_option",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/app/Controllers/AjaxController.php\n+++ b/app/Controllers/AjaxController.php\n@@ -169 +169 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( rtTPG()->options['settings'], wp_unslash( $_REQUEST ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d0fd94d903910a194fd8a4cda62ca3bcbadb80b04f05560934bbd542557417c2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T06:47:01.872371+00:00",
+  "updated_at": "2026-08-03T06:54:12.326524+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T06:54:12.326524+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "AJAX handlers are wp_ajax_* (authenticated); defaultFilterItem gated by current_user_can('edit_posts')+nonce, rtTPGSaveSettings by uid-match + manage_options + nonce, install_plugin/activate_plugin by current_user_can('install_plugins')+nonce -> all capability-gated, FP"
+    }
+  ],
+  "manual_review": "AJAX handlers are wp_ajax_* (authenticated); defaultFilterItem gated by current_user_can('edit_posts')+nonce, rtTPGSaveSettings by uid-match + manage_options + nonce, install_plugin/activate_plugin by current_user_can('install_plugins')+nonce -> all capability-gated, FP"
+}

@@ -1,0 +1,61 @@
+{
+  "id": "d3d7bc2b5a60307e",
+  "target": "ws-form",
+  "version": "1.12.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-ws-form-common.php",
+  "line": 5581,
+  "code": "$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/class-ws-form-common.php\n+++ b/includes/class-ws-form-common.php\n@@ -5581 +5581 @@\n+\t\t\t// FIX: use an allowlist; validate_file($file_string) and restrict to a known base dir\n \t\t\t$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "22a7312e09a7e57ac7755bc520c0c18fefca4b4e901e12e98acb7ea2a73eb9b5",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T06:45:09.675340+00:00",
+  "updated_at": "2026-08-03T06:54:13.265449+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T06:54:13.265449+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "csv_file_to_data_grid_meta_value LFI: only caller (data-source-preset) builds $file with tmp_name='' and string=$csv, so the file_get_contents(tmp_name) branch is dead; CSV comes from ws-form preset API; header_injection is admin form-builder context -> FP"
+    }
+  ],
+  "manual_review": "csv_file_to_data_grid_meta_value LFI: only caller (data-source-preset) builds $file with tmp_name='' and string=$csv, so the file_get_contents(tmp_name) branch is dead; CSV comes from ws-form preset API; header_injection is admin form-builder context -> FP"
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fluent-support` v2.3.1
 
-- Generated: 2026-07-26 03:26:40Z
+- Generated: 2026-08-03 06:45:55Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f5ae6157c76590f6a936ee93f67e99293232aa61df702668ae91e7a5ac8a3a40`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
