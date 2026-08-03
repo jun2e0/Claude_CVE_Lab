@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `aco-product-labels-for-woocommerce` v1.5.14
 
-- Generated: 2026-07-27 02:48:32Z
+- Generated: 2026-08-03 03:54:55Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5248aff2e5109d8d34a99b9223def45f1930814072936349f9a5aee4cf4e233a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

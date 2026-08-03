@@ -1,0 +1,60 @@
+{
+  "id": "db67cdfc5ffae83b",
+  "target": "wp-responsive-menu",
+  "version": "3.2.3",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "inc/class-wp-responsive-menu.php",
+  "line": 361,
+  "code": "$content = wp_remote_get($remoteLink);",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/class-wp-responsive-menu.php\n+++ b/inc/class-wp-responsive-menu.php\n@@ -361 +361 @@\n+// FIX: wp_http_validate_url( $content ) + host allowlist before the request\n $content = wp_remote_get($remoteLink);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ed943a84700ab71b4971a902158e91f51d17c7bae787e54f25d1c9dbac8b7cf1",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:56:34.027097+00:00",
+  "updated_at": "2026-08-03T04:04:49.903716+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T04:04:49.903716+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_remote_get($site_name.'wp-json/wprmenu-import/v2/...') where $site_name = WPRMENU_DEMO_SITE_URL (hardcoded vendor demo host); demo_type/demo_id/settings_id are path params on the fixed host. Admin demo-import. Not SSRF."
+    }
+  ],
+  "manual_review": "wp_remote_get($site_name.'wp-json/wprmenu-import/v2/...') where $site_name = WPRMENU_DEMO_SITE_URL (hardcoded vendor demo host); demo_type/demo_id/settings_id are path params on the fixed host. Admin demo-import. Not SSRF."
+}

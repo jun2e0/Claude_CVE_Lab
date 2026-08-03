@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `reveal-ids-for-wp-admin-25` v1.6.2
 
-- Generated: 2026-07-24 03:17:46Z
+- Generated: 2026-08-03 03:56:09Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `21936749ce776ab25d7dcb3f88869d44200361bb84c849a0bc8ad1d5572718cf`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

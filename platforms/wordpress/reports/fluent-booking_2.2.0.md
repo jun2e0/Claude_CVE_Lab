@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fluent-booking` v2.2.0
 
-- Generated: 2026-07-24 07:26:06Z
+- Generated: 2026-08-03 03:54:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3f1b5f6677ab790dd963b5599b9a54b06d7ab7e9fa4f31b692157e81fb6259c5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
