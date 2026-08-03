@@ -1,0 +1,67 @@
+{
+  "id": "70903105c0c771bb",
+  "target": "custom-css-and-javascript",
+  "version": "2.0.16",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "custom-css-and-javascript.php",
+  "line": 129,
+  "code": "update_option('hm_custom_'.$_POST['mode'].'_minify', false);",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/custom-css-and-javascript.php\n+++ b/custom-css-and-javascript.php\n@@ -129 +129 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option('hm_custom_'.$_POST['mode'].'_minify', false);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6f5a42108d652c290967f8383decab45a5942d0e51a89831ffe48955344a430f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T02:37:40.828966+00:00",
+  "updated_at": "2026-08-03T02:48:34.491963+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T02:48:34.491963+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin-by-design: custom CSS/JS plugin. save/publish handlers gated by current_user_can('wpz_custom_css_js') + nonce (admin capability); writing CSS/JS/options/files is the intended admin feature. Subscriber lacks the cap. dismiss-notice ajax (line 328) is cosmetic."
+    }
+  ],
+  "manual_review": "Admin-by-design: custom CSS/JS plugin. save/publish handlers gated by current_user_can('wpz_custom_css_js') + nonce (admin capability); writing CSS/JS/options/files is the intended admin feature. Subscriber lacks the cap. dismiss-notice ajax (line 328) is cosmetic."
+}

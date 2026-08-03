@@ -1,0 +1,62 @@
+{
+  "id": "1cbe00fbc177aa5a",
+  "target": "png-to-jpg",
+  "version": "4.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "png-to-jpg.php",
+  "line": 471,
+  "code": "echo '<a href=\"' . admin_url( sprintf( 'upload.php?%s', http_build_query( array_merge( $_GET, [ 'paged' => $i ] ) ) ) ) . '\" class=\"button button-' . ( $i == $paged ? 'primary' : 'default' ) . '\">' . $i . '</a>';",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/png-to-jpg.php\n+++ b/png-to-jpg.php\n@@ -471 +471 @@\n+\t\t\t\t\t\t// FIX: esc_html( $_GET )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\techo '<a href=\"' . admin_url( sprintf( 'upload.php?%s', http_build_query( array_merge( $_GET, [ 'paged' => $i ] ) ) ) ) . '\" class=\"button button-' . ( $i == $paged ? 'primary' : 'default' ) . '\">' . $i . '</a>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eb15a01711a73577e59b972a27d1ad0b46c63617365fa708a503d9d00f44e226",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T02:37:00.804660+00:00",
+  "updated_at": "2026-08-03T02:48:34.813780+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T02:48:34.813780+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo of $_GET reflected through http_build_query() which URL-encodes keys+values (\" -> %22) inside admin_url() href -> no attribute breakout."
+    }
+  ],
+  "manual_review": "echo of $_GET reflected through http_build_query() which URL-encodes keys+values (\" -> %22) inside admin_url() href -> no attribute breakout."
+}

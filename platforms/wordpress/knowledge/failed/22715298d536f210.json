@@ -1,0 +1,60 @@
+{
+  "id": "22715298d536f210",
+  "target": "bold-timeline-lite",
+  "version": "1.3.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "bold-builder-light/bold-builder-light.php",
+  "line": 731,
+  "code": "$r = wp_remote_get( $url, array( 'timeout' => 30 ) );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/bold-builder-light/bold-builder-light.php\n+++ b/bold-builder-light/bold-builder-light.php\n@@ -731 +731 @@\n+// FIX: wp_http_validate_url( $r ) + host allowlist before the request\n $r = wp_remote_get( $url, array( 'timeout' => 30 ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e22ff9ebe4ac4d8d84da2182dedc98c39e058f1174f73ce82a38fe749790b8d2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T02:40:17.821610+00:00",
+  "updated_at": "2026-08-03T02:48:34.432448+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T02:48:34.432448+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_remote_get($url) where $url = $this->license_server (hardcoded vendor license host) . route . purchase_code/email as PATH segments. Host is fixed; user input only affects path on the vendor server. Admin license action. Not SSRF."
+    }
+  ],
+  "manual_review": "wp_remote_get($url) where $url = $this->license_server (hardcoded vendor license host) . route . purchase_code/email as PATH segments. Host is fixed; user input only affects path on the vendor server. Admin license action. Not SSRF."
+}

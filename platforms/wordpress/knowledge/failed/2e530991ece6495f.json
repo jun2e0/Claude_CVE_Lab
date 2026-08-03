@@ -1,0 +1,61 @@
+{
+  "id": "2e530991ece6495f",
+  "target": "automatic-domain-changer",
+  "version": "3.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Domain/Backup/PhpBackup.php",
+  "line": 43,
+  "code": "echo str_replace( '%T%', $ident, $drop_template );",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/src/Domain/Backup/PhpBackup.php\n+++ b/src/Domain/Backup/PhpBackup.php\n@@ -43 +43 @@\n+\t\t\t\t// FIX: esc_html( $ident )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\techo str_replace( '%T%', $ident, $drop_template );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "88cbfd5db8403b25bf11591e2d99b177223302d1ea23f4ed74ad05793aef302f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T02:39:14.418479+00:00",
+  "updated_at": "2026-08-03T02:48:34.413102+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T02:48:34.413102+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Same code-generation path; echoes var_export(SHOW CREATE TABLE result) into a .php backup file, export-cap gated. Not XSS/SQLi."
+    }
+  ],
+  "manual_review": "Same code-generation path; echoes var_export(SHOW CREATE TABLE result) into a .php backup file, export-cap gated. Not XSS/SQLi."
+}

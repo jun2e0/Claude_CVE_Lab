@@ -1,0 +1,61 @@
+{
+  "id": "b2c7b7cfa235beec",
+  "target": "woocommerce-auto-added-coupons",
+  "version": "3.4.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/plugins/WJECF_Admin.php",
+  "line": 442,
+  "code": "$value = call_user_func($rule['callback'], $args);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/plugins/WJECF_Admin.php\n+++ b/includes/plugins/WJECF_Admin.php\n@@ -442 +442 @@\n+                    // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $value ) + allowlist\n                     $value = call_user_func($rule['callback'], $args);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c032ba4afe5a55c535dc5c751b7ed83159938e7dd9caeb9d6aabca6109409dec",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T02:38:35.395204+00:00",
+  "updated_at": "2026-08-03T02:48:34.923692+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T02:48:34.923692+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($rule['callback'],$args): $rule is a developer-defined coupon-meta field config (is_callable-checked); callback is config, not user input. Attacker controls only $_POST[$key] value (else-branch sanitizer). Not RCE."
+    }
+  ],
+  "manual_review": "call_user_func($rule['callback'],$args): $rule is a developer-defined coupon-meta field config (is_callable-checked); callback is config, not user input. Attacker controls only $_POST[$key] value (else-branch sanitizer). Not RCE."
+}
