@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-sentry-integration` v8.11.1
 
-- Generated: 2026-07-26 11:13:30Z
+- Generated: 2026-08-03 01:24:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6d4706172f1c5d5332a5cdce74bcd104d10398351606643bc5163b67b0811088`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

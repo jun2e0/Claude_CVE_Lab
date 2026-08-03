@@ -1,0 +1,60 @@
+{
+  "id": "e522f64316a5b74c",
+  "target": "wp-contact-form-7-spam-blocker",
+  "version": "1.2.10",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "admin/class-admin.php",
+  "line": 294,
+  "code": "$log_handle = fopen(\"../wp-content/\".$wpcf7_block_log_filename, \"w\");",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/class-admin.php\n+++ b/admin/class-admin.php\n@@ -294 +294 @@\n+// FIX: use an allowlist; validate_file($log_handle) and restrict to a known base dir\n $log_handle = fopen(\"../wp-content/\".$wpcf7_block_log_filename, \"w\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3b0a5df488c7a45be0a0336e3784af51d907e0c5cb0f7df7ef69dea493a795b5",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T01:23:43.910748+00:00",
+  "updated_at": "2026-08-03T01:32:42.101558+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T01:32:42.101558+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "fopen('../wp-content/'.$filename,'w') path traversal in log-erase: runs only on wpcf7_after_save, which CF7 fires inside WPCF7_Admin::save_contact_form() AFTER check_admin_referer + current_user_can('wpcf7_edit_contact_form') (admin). CSRF-protected + admin-gated; forced '.log' extension and 'w'/ftruncate write no content (create/empty only, no webshell). Admin already has file access -> not a privilege-boundary bug."
+    }
+  ],
+  "manual_review": "fopen('../wp-content/'.$filename,'w') path traversal in log-erase: runs only on wpcf7_after_save, which CF7 fires inside WPCF7_Admin::save_contact_form() AFTER check_admin_referer + current_user_can('wpcf7_edit_contact_form') (admin). CSRF-protected + admin-gated; forced '.log' extension and 'w'/ftruncate write no content (create/empty only, no webshell). Admin already has file access -> not a privilege-boundary bug."
+}

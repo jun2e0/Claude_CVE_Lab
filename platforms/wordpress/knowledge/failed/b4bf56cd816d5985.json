@@ -1,0 +1,60 @@
+{
+  "id": "b4bf56cd816d5985",
+  "target": "menu-by-user-roles",
+  "version": "2.0.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "menu-by-user-roles.php",
+  "line": 56,
+  "code": "echo '<option value=\"all\" ' . (empty($selected_roles) || (is_array($selected_roles) && in_array('all', $selected_roles, true)) ? 'selected' : '') . '>All</option>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/menu-by-user-roles.php\n+++ b/menu-by-user-roles.php\n@@ -56 +56 @@\n+// FIX: esc_html( $selected_roles )   /* or esc_attr / wp_kses_post depending on context */\n echo '<option value=\"all\" ' . (empty($selected_roles) || (is_array($selected_roles) && in_array('all', $selected_roles, true)) ? 'selected' : '') . '>All</option>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "af251d6b805fca228815c8f06c1feae433cacc2ce3c23d04d954ace5020fcf2b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T01:21:52.477660+00:00",
+  "updated_at": "2026-08-03T01:32:42.120594+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T01:32:42.120594+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Menu-item role selector render: all outputs use esc_attr()/esc_html(); $selected_roles (post meta) is used only in in_array() comparisons and selected-flag, never echoed raw. No XSS."
+    }
+  ],
+  "manual_review": "Menu-item role selector render: all outputs use esc_attr()/esc_html(); $selected_roles (post meta) is used only in in_array() comparisons and selected-flag, never echoed raw. No XSS."
+}
