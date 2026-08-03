@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `siteground-migrator` v2.1.1
 
-- Generated: 2026-07-28 14:33:08Z
+- Generated: 2026-08-03 02:16:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a6663f8a13bcc249647902c2ac787768a01a396e46b27da012d327f930a8349b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

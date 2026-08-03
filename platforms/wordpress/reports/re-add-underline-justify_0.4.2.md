@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `re-add-underline-justify` v0.4.2
 
-- Generated: 2026-07-23 07:43:22Z
+- Generated: 2026-08-03 02:18:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c3888ba70db91022abbac1b1bfa0afe5b7bb8c63ccd59d512045624e807fc9b8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

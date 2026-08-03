@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `disable-xml-rpc-pingback` v1.2.2
 
-- Generated: 2026-07-29 10:14:54Z
+- Generated: 2026-08-03 02:16:55Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ba7c9962a0281a5315a30767ab7fe5c30a4c0c133c7e25f75192c5c7de7c2b95`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

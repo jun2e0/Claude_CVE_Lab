@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-taxonomy-order-ne` v4.0.2
 
-- Generated: 2026-07-24 08:53:24Z
+- Generated: 2026-08-03 02:16:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `57d14c26f121cdac0d5b68c73292db437bd66cab4a59c54bb9990251921d4588`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
