@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `totalpoll-lite` v4.12.0
 
-- Generated: 2026-07-25 02:38:51Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 07:36:14Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f44c83921aa5b0d0bdb79a53981b3e6c96a0dde253454019facd07fcdbfddff5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

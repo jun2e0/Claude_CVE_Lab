@@ -1,0 +1,60 @@
+{
+  "id": "c62394e91c08ef75",
+  "target": "wp-facebook-reviews",
+  "version": "15.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/tabmenu.php",
+  "line": 13,
+  "code": "<a href=\"<?php echo $urlfacebook; ?>\" class=\"w3-bar-item w3-button <?php if($_GET['page']=='wpfb-facebook'){echo 'w3-blue';} ?>\"><i class=\"fa fa-search\"></i> <?php _e(' Facebook', 'wp-fb-reviews'); ?></a>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/partials/tabmenu.php\n+++ b/admin/partials/tabmenu.php\n@@ -13 +13 @@\n+\t// FIX: esc_html( $urlfacebook )   /* or esc_attr / wp_kses_post depending on context */\n \t<a href=\"<?php echo $urlfacebook; ?>\" class=\"w3-bar-item w3-button <?php if($_GET['page']=='wpfb-facebook'){echo 'w3-blue';} ?>\"><i class=\"fa fa-search\"></i> <?php _e(' Facebook', 'wp-fb-reviews'); ?></a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d9ac9cdaace3b4d8cc050c1fddef910d30f4751d84a5cea59de284ffd44c1224",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T07:39:02.355448+00:00",
+  "updated_at": "2026-08-03T08:11:26.636383+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T08:11:26.636383+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "flagged tabmenu.php candidates are internal admin_url() nav links + $_GET['page'] equality compares in the admin tab bar (admin context, internal data) -> FP. NOTE: separate output-encoding weakness at public template_style_1.php:233 (echo stripslashes(review_text) unescaped) documented in round report; injection is manage_options-gated (wpfb_process_ajax) or external-review-platform, not a clean low-priv path"
+    }
+  ],
+  "manual_review": "flagged tabmenu.php candidates are internal admin_url() nav links + $_GET['page'] equality compares in the admin tab bar (admin context, internal data) -> FP. NOTE: separate output-encoding weakness at public template_style_1.php:233 (echo stripslashes(review_text) unescaped) documented in round report; injection is manage_options-gated (wpfb_process_ajax) or external-review-platform, not a clean low-priv path"
+}

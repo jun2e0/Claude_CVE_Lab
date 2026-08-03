@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `mgb-masonry-image-gallery` v2.3.1
 
-- Generated: 2026-07-25 02:20:39Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 07:44:59Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fcb01d762e5930db7ca9d296cf455a6aa6ba34c1574832edef65f7904376be87`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

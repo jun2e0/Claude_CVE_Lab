@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `lazy-load-for-videos` v2.18.11
 
-- Generated: 2026-07-22 08:04:08Z
+- Generated: 2026-08-03 07:46:02Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `366ce9f8b1da2333971710e75e31510d78e3ad357addf5e4947d3bb1199d65e5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

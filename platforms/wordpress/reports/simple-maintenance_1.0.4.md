@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `simple-maintenance` v1.0.4
 
-- Generated: 2026-07-25 02:43:09Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-03 07:43:04Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e5239279545a6d0d4fb2a17658a8a34b6c2137386ce3c407fb71c0eee775ed75`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

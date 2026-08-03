@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gutena-testimonial` v1.0.3
 
-- Generated: 2026-07-24 18:26:59Z
+- Generated: 2026-08-03 07:43:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `20a9b67126bbdb314273b48e62d38b76f79e4949311e87f2080aa95ea5569d00`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

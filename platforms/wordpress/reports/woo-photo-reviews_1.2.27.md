@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-photo-reviews` v1.2.27
 
-- Generated: 2026-07-27 07:13:09Z
+- Generated: 2026-08-03 07:47:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f33488b4c94007a4fd0a54f83ea622211392cbbb476b4f619498a96a643ea4b4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `catch-gallery` v3.0
 
-- Generated: 2026-07-23 04:15:20Z
+- Generated: 2026-08-03 07:50:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7cebbc2dee32f81156d592cdf74b4b7bd89a0ccc50153a42cb34fb7c35a9d67c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

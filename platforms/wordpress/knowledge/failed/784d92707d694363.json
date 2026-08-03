@@ -1,0 +1,58 @@
+{
+  "id": "784d92707d694363",
+  "target": "mailchimp-subscribe-sm",
+  "version": "4.3.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "admin/classes/ajax-requests-class.php",
+  "line": 2562,
+  "code": "$response = wp_remote_get( 'https://'.$server.'.api.mailchimp.com/3.0/lists/'.$listid.'/interest-categories/', array(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/classes/ajax-requests-class.php\n+++ b/admin/classes/ajax-requests-class.php\n@@ -2562 +2562 @@\n+\t\t\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t\t\t$response = wp_remote_get( 'https://'.$server.'.api.mailchimp.com/3.0/lists/'.$listid.'/interest-categories/', array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "20bd416e3715e79030f676b28c63e1726640c1bc545b7643269ce968edc65d39",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T07:44:03.830738+00:00",
+  "updated_at": "2026-08-03T07:44:03.830738+00:00",
+  "attempts": 1,
+  "history": []
+}

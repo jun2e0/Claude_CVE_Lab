@@ -1,0 +1,52 @@
+{
+  "id": "9fb2c8fb991ce9a3",
+  "target": "edwiser-bridge",
+  "version": "4.3.4",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_signon",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "public/class-eb-frontend-form-handler.php",
+  "line": 108,
+  "code": "$user                   = wp_signon( apply_filters( 'eb_login_credentials', $creds ), $secure_cookie );",
+  "source": "",
+  "sink": "wp_signon",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [second-order stored->read]: taint reaches wp_signon",
+  "diff": "--- a/public/class-eb-frontend-form-handler.php\n+++ b/public/class-eb-frontend-form-handler.php\n@@ -108 +108 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n $user                   = wp_signon( apply_filters( 'eb_login_credentials', $creds ), $secure_cookie );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [second-order stored->read]: taint reaches wp_signon"
+    }
+  ],
+  "dynamic": null,
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "82a4315ea5b108742d3cc27123a1273212d440436e7322612f90633c58d39ed3",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T07:46:54.630872+00:00",
+  "updated_at": "2026-08-03T07:46:54.630872+00:00",
+  "attempts": 1,
+  "history": []
+}

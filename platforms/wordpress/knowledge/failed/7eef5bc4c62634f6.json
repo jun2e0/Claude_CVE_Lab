@@ -1,0 +1,61 @@
+{
+  "id": "7eef5bc4c62634f6",
+  "target": "wc-product-table-lite",
+  "version": "5.6.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "editor/editor.php",
+  "line": 65,
+  "code": "data-wcpt-url=\"<?php echo wp_nonce_url(admin_url('post.php?post=' . $_GET['post_id'] . '&action=trash&_wp_http_referer=' . urlencode(admin_url('edit.php?post_type=wc_product_table'))), 'trash-post_' . $_GET['post_id']); ?>\"",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/editor/editor.php\n+++ b/editor/editor.php\n@@ -65 +65 @@\n+            // FIX: esc_html( $_GET['post_id'] )   /* or esc_attr / wp_kses_post depending on context */\n             data-wcpt-url=\"<?php echo wp_nonce_url(admin_url('post.php?post=' . $_GET['post_id'] . '&action=trash&_wp_http_referer=' . urlencode(admin_url('edit.php?post_type=wc_product_table'))), 'trash-post_' . $_GET['post_id']); ?>\"\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4767ee718e91f84237e5241a0350c953806b4d450dd4a17242a4294990b2ee90",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T07:53:16.625394+00:00",
+  "updated_at": "2026-08-03T08:11:26.263757+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T08:11:26.263757+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "template echoes are internal taxonomy/class/row markup and admin shortcode do_shortcode; editor.php:65 reflects $_GET['post_id'] in an admin editor URL attribute = reflected XSS but edit_posts-gated and not stored -> not a low-priv stored XSS"
+    }
+  ],
+  "manual_review": "template echoes are internal taxonomy/class/row markup and admin shortcode do_shortcode; editor.php:65 reflects $_GET['post_id'] in an admin editor URL attribute = reflected XSS but edit_posts-gated and not stored -> not a low-priv stored XSS"
+}
