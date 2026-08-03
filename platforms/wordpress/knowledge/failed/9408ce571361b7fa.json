@@ -1,0 +1,60 @@
+{
+  "id": "9408ce571361b7fa",
+  "target": "age-gate",
+  "version": "3.7.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Admin/Ajax.php",
+  "line": 53,
+  "code": "update_option(ContentController::OPTION, $options);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/src/Admin/Ajax.php\n+++ b/src/Admin/Ajax.php\n@@ -53 +53 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option(ContentController::OPTION, $options);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "944971d980351a6ac21545025ff16a50523b792153170572fb147f3c67444558",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T04:20:20.300416+00:00",
+  "updated_at": "2026-08-03T04:31:14.709605+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T04:31:14.709605+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Ajax store-terms gated by current_user_can(Constants::CONTENT)+wp_verify_nonce('age_gate_store_terms'); Import LFI is capability+nonce. nopriv ag_check/REST /check is by-design public age verification (Submit->validate on sanitized $_POST), sensitive-object reaches are guarded per sweep."
+    }
+  ],
+  "manual_review": "Ajax store-terms gated by current_user_can(Constants::CONTENT)+wp_verify_nonce('age_gate_store_terms'); Import LFI is capability+nonce. nopriv ag_check/REST /check is by-design public age verification (Submit->validate on sanitized $_POST), sensitive-object reaches are guarded per sweep."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "9a087f7b8ffd1bba",
+  "target": "bunnycdn",
+  "version": "3.1.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Admin/Controller/Cdn.php",
+  "line": 195,
+  "code": "update_option('bunnycdn_api_key', $apiKey);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/Admin/Controller/Cdn.php\n+++ b/src/Admin/Controller/Cdn.php\n@@ -195 +195 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('bunnycdn_api_key', $apiKey);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e9d0615ab96355b45b320a804d90cfb0081d9de0d4335d3131c8e257d4b3b431",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T04:21:05.886461+00:00",
+  "updated_at": "2026-08-03T04:31:14.742120+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T04:31:14.742120+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin\\Router.php:38 gates all admin controllers with current_user_can('manage_options'); update_option (fixed names, api_user/cdn config) behind it. REST offloader/sync is permission __return_true but the handler verifies an X-Bunny-WP-Token via password_verify against a stored sync-token hash (PSK). stream routes use streamLibrary* permission callbacks. Not unauth-writable."
+    }
+  ],
+  "manual_review": "Admin\\Router.php:38 gates all admin controllers with current_user_can('manage_options'); update_option (fixed names, api_user/cdn config) behind it. REST offloader/sync is permission __return_true but the handler verifies an X-Bunny-WP-Token via password_verify against a stored sync-token hash (PSK). stream routes use streamLibrary* permission callbacks. Not unauth-writable."
+}
