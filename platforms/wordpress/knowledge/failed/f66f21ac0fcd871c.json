@@ -1,0 +1,60 @@
+{
+  "id": "f66f21ac0fcd871c",
+  "target": "seo-ultimate",
+  "version": "7.6.5.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/settings/settings-data.php",
+  "line": 60,
+  "code": "echo $export;",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/modules/settings/settings-data.php\n+++ b/modules/settings/settings-data.php\n@@ -60 +60 @@\n+// FIX: esc_html( $export )   /* or esc_attr / wp_kses_post depending on context */\n echo $export;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7844a165ddbe48b22574ca5f613949b3bca5b2afb7fcc3b2e40a60afd3c7304c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:29:39.480227+00:00",
+  "updated_at": "2026-08-03T03:37:07.462712+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:37:07.462712+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Entire plugin is an admin SEO tool: menu pages registered with 'manage_options' (class.seo-ultimate.php:852/862) and a current_user_can('manage_options') die() at 1868; state-changing actions go through is_action() which requires nonce_validates(). settings-data.php su-import unserialize (POI, line 71) and su-export echo (line 60) + file_get_contents on $_FILES tmp_name (line 69) are all behind manage_options+nonce (admin uploads a serialized file to trigger POI in their OWN request -> no cross-user/cross-privilege boundary on single-site; admin can already run PHP). rich-snippets call_user_func_array uses $property_data['value_function'] = plugin config, not user input. LFI lines 1872-1957 are capability-gated; io.php is a helper called by admin code. XSS lines are admin settings-page reflections. Not sub-admin/CSRF exploitable."
+    }
+  ],
+  "manual_review": "Entire plugin is an admin SEO tool: menu pages registered with 'manage_options' (class.seo-ultimate.php:852/862) and a current_user_can('manage_options') die() at 1868; state-changing actions go through is_action() which requires nonce_validates(). settings-data.php su-import unserialize (POI, line 71) and su-export echo (line 60) + file_get_contents on $_FILES tmp_name (line 69) are all behind manage_options+nonce (admin uploads a serialized file to trigger POI in their OWN request -> no cross-user/cross-privilege boundary on single-site; admin can already run PHP). rich-snippets call_user_func_array uses $property_data['value_function'] = plugin config, not user input. LFI lines 1872-1957 are capability-gated; io.php is a helper called by admin code. XSS lines are admin settings-page reflections. Not sub-admin/CSRF exploitable."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "ea9bc4ce47e6755b",
+  "target": "compact-wp-audio-player",
+  "version": "1.9.15",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "sc_audio_player.php",
+  "line": 186,
+  "code": "<input name=\"sc_audio_disable_simultaneous_play\" type=\"checkbox\"<?php if (get_option('sc_audio_disable_simultaneous_play') != '') echo ' checked=\"checked\"'; ?> value=\"1\"/>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/sc_audio_player.php\n+++ b/sc_audio_player.php\n@@ -186 +186 @@\n+// FIX: esc_html( $input )   /* or esc_attr / wp_kses_post depending on context */\n <input name=\"sc_audio_disable_simultaneous_play\" type=\"checkbox\"<?php if (get_option('sc_audio_disable_simultaneous_play') != '') echo ' checked=\"checked\"'; ?> value=\"1\"/>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99d03a86c301132193b2c4099554ff66b361f18c8e8e4386efb12653f29681bb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:26:38.534578+00:00",
+  "updated_at": "2026-08-03T03:37:07.388548+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:37:07.388548+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Checkbox render: <?php if (get_option(..) != '') echo ' checked=\"checked\"' ?> — option value only compared, fixed string echoed (never raw). Settings save gated by wp_verify_nonce('scap_settings_update'); saved values are isset()?'1':''. Admin settings."
+    }
+  ],
+  "manual_review": "Checkbox render: <?php if (get_option(..) != '') echo ' checked=\"checked\"' ?> — option value only compared, fixed string echoed (never raw). Settings save gated by wp_verify_nonce('scap_settings_update'); saved values are isset()?'1':''. Admin settings."
+}

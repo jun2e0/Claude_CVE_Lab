@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `extended-evaluation-for-statify` v2.6.5
 
-- Generated: 2026-07-24 05:38:15Z
+- Generated: 2026-08-03 03:26:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cd70a92883766d9a2120c946f4d1f8b4d800f7d4679c57b27ff206aa90c4f722`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

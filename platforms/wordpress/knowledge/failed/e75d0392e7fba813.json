@@ -1,0 +1,52 @@
+{
+  "id": "e75d0392e7fba813",
+  "target": "seo-ultimate",
+  "version": "7.6.5.9",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "critical",
+  "file": "plugin/class.seo-ultimate.php",
+  "line": 498,
+  "code": "if (!isset($oldmodules[$module]) && call_user_func(array($class, 'get_default_status')) == SU_MODULE_DISABLED)",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [second-order stored->read]: taint reaches call_user_func",
+  "diff": "--- a/plugin/class.seo-ultimate.php\n+++ b/plugin/class.seo-ultimate.php\n@@ -498 +498 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $oldmodules[$module] ) + allowlist\n if (!isset($oldmodules[$module]) && call_user_func(array($class, 'get_default_status')) == SU_MODULE_DISABLED)\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [second-order stored->read]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7844a165ddbe48b22574ca5f613949b3bca5b2afb7fcc3b2e40a60afd3c7304c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:29:39.617442+00:00",
+  "updated_at": "2026-08-03T03:29:39.617442+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,61 @@
+{
+  "id": "e263b01f0f6f4336",
+  "target": "callrail-phone-call-tracking",
+  "version": "0.5.3",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "callrail.php",
+  "line": 52,
+  "code": "setcookie( $key, $params[ $key ], $duration, '/', $domain );",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/callrail.php\n+++ b/callrail.php\n@@ -52 +52 @@\n+\t\t\t// FIX: strip CR/LF and sanitize before header( $key )\n \t\t\tsetcookie( $key, $params[ $key ], $duration, '/', $domain );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bda0403d73739c447dfac21dd1c85c3ce11c3ac0b20bd122c2d93f7c1c8b223f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:26:31.090890+00:00",
+  "updated_at": "2026-08-03T03:37:07.342344+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:37:07.342344+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauth REST (permission_callback __return_true) setcookie: cookie NAMES are a fixed allowlist (calltrk_referrer/landing/session_id); PHP setcookie() URL-encodes the VALUE (no CRLF header injection) and modern PHP validates the domain arg; browsers reject cookies for unrelated domains. Only impact is setting a visitor's own tracking cookies -> negligible. Not header injection."
+    }
+  ],
+  "manual_review": "Unauth REST (permission_callback __return_true) setcookie: cookie NAMES are a fixed allowlist (calltrk_referrer/landing/session_id); PHP setcookie() URL-encodes the VALUE (no CRLF header injection) and modern PHP validates the domain arg; browsers reject cookies for unrelated domains. Only impact is setting a visitor's own tracking cookies -> negligible. Not header injection."
+}

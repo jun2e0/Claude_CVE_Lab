@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `protect-wp-admin` v4.2
 
-- Generated: 2026-07-24 01:57:23Z
+- Generated: 2026-08-03 03:29:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1bc51574e7cb688815f0fe9557bf03a9619a5d022ea323582805d290e1b31f6f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

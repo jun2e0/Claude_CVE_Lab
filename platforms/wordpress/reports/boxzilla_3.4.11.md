@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `boxzilla` v3.4.11
 
-- Generated: 2026-07-23 10:43:14Z
+- Generated: 2026-08-03 03:27:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `02f6588c5d2dc48a65c1793560229f509ae10d0c7e31a540ce0994e98e4c3ce6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
