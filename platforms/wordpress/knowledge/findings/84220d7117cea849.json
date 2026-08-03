@@ -1,0 +1,71 @@
+{
+  "id": "84220d7117cea849",
+  "target": "g-meta-keywords",
+  "version": "1.4",
+  "vuln_class": "xss",
+  "finding": "XSS via short_echo",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "index.php",
+  "line": 22,
+  "code": "<meta name=\"keywords\" content=\"<?= $postMetaKeywords ?>\">",
+  "source": "",
+  "sink": "short_echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches short_echo",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -22 +22 @@\n+// FIX: esc_html( $postMetaKeywords )   /* or esc_attr / wp_kses_post depending on context */\n <meta name=\"keywords\" content=\"<?= $postMetaKeywords ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches short_echo"
+    },
+    {
+      "verdict": "not_confirmed",
+      "engine": "dynamic-manual",
+      "method": "manual review",
+      "evidence": "Same unescaped-output root cause but sink is <meta name=keywords content=...> inside <head>: browsers do not fire events on meta and do not HTML-parse injected tags after sanitize_text_field strips tags. Not independently exploitable; the exploitable sink is the admin meta-box <input> (see 8c45192b8ee484d7)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "engine": "dynamic-manual",
+    "method": "manual review",
+    "evidence": "Same unescaped-output root cause but sink is <meta name=keywords content=...> inside <head>: browsers do not fire events on meta and do not HTML-parse injected tags after sanitize_text_field strips tags. Not independently exploitable; the exploitable sink is the admin meta-box <input> (see 8c45192b8ee484d7)."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "44fc61f00e90bff0cce627586fe98383c6c1241fe820a7c3922124928e555b89",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T00:06:16.524809+00:00",
+  "updated_at": "2026-08-03T00:21:48.604542+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-03T00:21:48.604542+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "Same unescaped-output root cause but sink is <meta name=keywords content=...> inside <head>: browsers do not fire events on meta and do not HTML-parse injected tags after sanitize_text_field strips tags. Not independently exploitable; the exploitable sink is the admin meta-box <input> (see 8c45192b8ee484d7)."
+    }
+  ],
+  "dynamic_verdict": "not_confirmed"
+}

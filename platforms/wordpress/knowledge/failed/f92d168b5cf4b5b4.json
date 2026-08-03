@@ -1,0 +1,60 @@
+{
+  "id": "f92d168b5cf4b5b4",
+  "target": "optimus",
+  "version": "1.6.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/optimus_management.class.php",
+  "line": 112,
+  "code": "return $wpdb->get_results($query, ARRAY_A);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/optimus_management.class.php\n+++ b/inc/optimus_management.class.php\n@@ -112 +112 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->get_results($query, ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8a79caf3f46399fe6fd0909ca227852653b4febd374f00191f7206dd46ee8387",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T00:06:49.013346+00:00",
+  "updated_at": "2026-08-03T00:23:11.225102+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T00:23:11.225102+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "\\$wpdb->get_results(\\$query): only user input is \\$_GET['ids'], passed through array_map('intval',...) then IN(\\$ids). intval neutralizes SQLi; rest of query is hardcoded table names/arrays."
+    }
+  ],
+  "manual_review": "\\$wpdb->get_results(\\$query): only user input is \\$_GET['ids'], passed through array_map('intval',...) then IN(\\$ids). intval neutralizes SQLi; rest of query is hardcoded table names/arrays."
+}

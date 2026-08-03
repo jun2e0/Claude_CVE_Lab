@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `smtp2go` v1.17.0
 
-- Generated: 2026-07-27 09:56:15Z
+- Generated: 2026-08-03 00:07:08Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ad03fc5c3fc1a1567ae1933a8d814e36730ec3d06d516949a9e9a4b893bc31dd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
