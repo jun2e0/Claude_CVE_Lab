@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `opengraph` v2.0.2
 
-- Generated: 2026-07-24 01:57:43Z
+- Generated: 2026-08-03 00:32:16Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d377da66aae14bc1a8955ada97c47f4c6b194413263016150a35e7b1910c6a0c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

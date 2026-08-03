@@ -1,0 +1,52 @@
+{
+  "id": "c007eb605bde8296",
+  "target": "woo-product-gallery-slider",
+  "version": "2.3.23",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:twist_variation_ajax",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Product.php",
+  "line": 34,
+  "code": "twist_variation_ajax -> product_variation()",
+  "source": "",
+  "sink": "unauth-ajax:twist_variation_ajax",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler product_variation() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wcavi_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler product_variation() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wcavi_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b8b976516a36c16487d5be4ef42060b75bb28a1be37197bcb4c42dd115f103d",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T00:31:25.807899+00:00",
+  "updated_at": "2026-08-03T00:40:05.449261+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T00:40:05.449261+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "unauth twist_variation_ajax product_variation(): renders public WooCommerce product gallery markup from admin-set wavi_value meta; attacker controls only which product/variation IDs to read (public data). No SQLi (get_post_meta/wc_get_product), no XSS (markup from admin data), no sensitive disclosure. Worst case: 500 on non-product ID. Benign."
+    }
+  ],
+  "manual_review": "unauth twist_variation_ajax product_variation(): renders public WooCommerce product gallery markup from admin-set wavi_value meta; attacker controls only which product/variation IDs to read (public data). No SQLi (get_post_meta/wc_get_product), no XSS (markup from admin data), no sensitive disclosure. Worst case: 500 on non-product ID. Benign."
+}
