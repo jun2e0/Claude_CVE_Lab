@@ -1,0 +1,64 @@
+{
+  "id": "51d3f88a51c55b3e",
+  "target": "website-article-monetization-by-magenet",
+  "version": "1.0.12",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/article-backlinks-admin.php",
+  "line": 123,
+  "code": "update_option( 'abp_categories', $post_category );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/admin/article-backlinks-admin.php\n+++ b/admin/article-backlinks-admin.php\n@@ -123 +123 @@\n+    // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n     update_option( 'abp_categories', $post_category );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6eaeecdae07315ff7d5155f6df1ee7ea1af255997420b7b8dae8f9b59ef82517",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:02:53.204437+00:00",
+  "updated_at": "2026-08-03T03:15:30.719820+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:15:30.719820+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings save gated by wp_verify_nonce('abp-update-settings'); values heavily sanitized (auth_key=alphanumeric+32-char, author_id/categories=intval). MageNet API call is a fixed vendor URL (ABP_MAGENET_API_URL). Admin settings, not attacker-controlled."
+    }
+  ],
+  "manual_review": "Settings save gated by wp_verify_nonce('abp-update-settings'); values heavily sanitized (auth_key=alphanumeric+32-char, author_id/categories=intval). MageNet API call is a fixed vendor URL (ABP_MAGENET_API_URL). Admin settings, not attacker-controlled."
+}

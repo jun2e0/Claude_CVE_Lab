@@ -1,0 +1,54 @@
+{
+  "id": "b51b594e2f366554",
+  "target": "testimonial-slider-and-showcase",
+  "version": "2.4.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "lib/classes/TSSProHelper.php",
+  "line": 42,
+  "code": "$response = isset( $_REQUEST['g-recaptcha-response'] ) ? wp_remote_get( 'https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptcha_secret . '&response=' . sanitize_text_field( wp_unslash( $_REQUEST['g-recaptcha-response'] ) ) ) : null;",
+  "source": "$_REQUEST",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/lib/classes/TSSProHelper.php\n+++ b/lib/classes/TSSProHelper.php\n@@ -42 +42 @@\n+\t\t\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t\t\t$response = isset( $_REQUEST['g-recaptcha-response'] ) ? wp_remote_get( 'https://www.google.com/recaptcha/api/siteverify?secret=' . $recaptcha_secret . '&response=' . sanitize_text_field( wp_unslash( $_REQUEST['g-recaptcha-response'] ) ) ) : null;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6050db7778ac2d5075f5465baf7c742124c16035b65139a1affeb95f852d2479",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:00:22.120585+00:00",
+  "updated_at": "2026-08-03T03:00:22.120585+00:00",
+  "attempts": 1,
+  "history": []
+}

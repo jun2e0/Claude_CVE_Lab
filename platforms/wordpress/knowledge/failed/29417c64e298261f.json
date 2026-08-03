@@ -1,0 +1,60 @@
+{
+  "id": "29417c64e298261f",
+  "target": "wp-admin-ui-customize",
+  "version": "1.5.14",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-admin-ui-customize.php",
+  "line": 1720,
+  "code": "update_option( $Record , $Update , false );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/wp-admin-ui-customize.php\n+++ b/wp-admin-ui-customize.php\n@@ -1720 +1720 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( $Record , $Update , false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "92e7447045d037ae29c3158a4ec5d16e0778a6639626b64cbdf939f5a9198f36",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:02:46.198346+00:00",
+  "updated_at": "2026-08-03T03:15:30.449964+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:15:30.449964+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_* functions gated by check_admin_referer (this->Nonces) on the admin customizer page (manage_options); option name is the fixed plugin record key ($this->Record[...]), values strip_tags'd. Admin-gated."
+    }
+  ],
+  "manual_review": "update_* functions gated by check_admin_referer (this->Nonces) on the admin customizer page (manage_options); option name is the fixed plugin record key ($this->Record[...]), values strip_tags'd. Admin-gated."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "49077d32bc032850",
+  "target": "meow-lightbox",
+  "version": "5.5.9",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "common/rest.php",
+  "line": 161,
+  "code": "$success = update_option( $name, $value );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/common/rest.php\n+++ b/common/rest.php\n@@ -161 +161 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n $success = update_option( $name, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6c5020d4d52fd4d03681f43123b6696b7e121a004b29e77c814b1c7dec23b913",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:01:03.210111+00:00",
+  "updated_at": "2026-08-03T03:15:30.660464+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:15:30.660464+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "rest_update_option: REST route permission_callback = current_user_can('manage_options'); $name must be in list_options() allowlist. Admin-gated + option-name allowlisted."
+    }
+  ],
+  "manual_review": "rest_update_option: REST route permission_callback = current_user_can('manage_options'); $name must be in list_options() allowlist. Admin-gated + option-name allowlisted."
+}

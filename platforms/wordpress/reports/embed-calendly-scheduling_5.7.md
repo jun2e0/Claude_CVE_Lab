@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `embed-calendly-scheduling` v5.7
 
-- Generated: 2026-07-23 09:14:06Z
+- Generated: 2026-08-03 03:02:35Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4983ff43caf68e1be1fb3fbc8fc4f67325b00f7f72f5c51771353360397b2e50`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

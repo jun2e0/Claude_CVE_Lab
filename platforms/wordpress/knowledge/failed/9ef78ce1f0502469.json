@@ -1,0 +1,52 @@
+{
+  "id": "9ef78ce1f0502469",
+  "target": "testimonial-slider-and-showcase",
+  "version": "2.4.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:tss_submit_action",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/classes/TSSFrontEndSubmission.php",
+  "line": 23,
+  "code": "wp_ajax_tss_submit_action -> tss_submit_action()",
+  "source": "",
+  "sink": "authed-ajax:tss_submit_action",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax tss_submit_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax tss_submit_action() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6050db7778ac2d5075f5465baf7c742124c16035b65139a1affeb95f852d2479",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:00:22.161777+00:00",
+  "updated_at": "2026-08-03T03:15:31.462404+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T03:15:31.462404+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "tss_submit_action(unauth): name=sanitize_text_field, testimonial=wp_kses_post, post_status defaults to draft (not auto-published), meta typed-sanitized -> no stored XSS. tssLoadMore shows already-published (admin-approved) content. Settings save (TSSProInit:364) is wp_verify_nonce+current_user_can('manage_options') gated with per-field sanitize. tss-update-menu-order authed+nonce."
+    }
+  ],
+  "manual_review": "tss_submit_action(unauth): name=sanitize_text_field, testimonial=wp_kses_post, post_status defaults to draft (not auto-published), meta typed-sanitized -> no stored XSS. tssLoadMore shows already-published (admin-approved) content. Settings save (TSSProInit:364) is wp_verify_nonce+current_user_can('manage_options') gated with per-field sanitize. tss-update-menu-order authed+nonce."
+}

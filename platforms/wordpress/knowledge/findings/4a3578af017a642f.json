@@ -1,0 +1,94 @@
+{
+  "id": "4a3578af017a642f",
+  "target": "reftagger",
+  "version": "2.4.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "RefTagger.php",
+  "line": 33,
+  "code": "bibleVersion: \"<?php echo $bible_version;?>\",",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/RefTagger.php\n+++ b/RefTagger.php\n@@ -33 +33 @@\n+// FIX: esc_html( $bible_version )   /* or esc_attr / wp_kses_post depending on context */\n bibleVersion: \"<?php echo $bible_version;?>\",\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-manual",
+      "method": "escalation+chain: manual dynamic PoC in local Docker",
+      "evidence": "reftagger_footer() (wp_footer, frontend for all visitors) echoes get_option('lbs_bible_version') unescaped inside a double-quoted JS string: bibleVersion: \"<?php echo $bible_version;?>\". Options are saved via reftagger_get_option_value()=sanitize_text_field() which strips tags but KEEPS double-quotes, and the sink is a JS-string context (not HTML) so tag-stripping is irrelevant. Lab PoC: set lbs_bible_version to 'KJV\"; alert(document.domain); var x=\"' -> stored verbatim (QUOTE_SURVIVES=YES) -> rendered bibleVersion: \"KJV\"; alert(document.domain); var x=\"\", -> BREAKOUT=CONFIRMED. Same defect at line 37 (libronixLinkIcon / lbs_libronix_color) and line 34 (libronixBibleVersion). Fix: esc_js() on all three.",
+      "escalation_attempted": true,
+      "escalation_result": "Injection requires current_user_can('manage_options')+nonce (reftagger_update_options, line 141). Single-site: admin already controls the site -> no privilege gain. Multisite: a Site Admin has manage_options but NOT unfiltered_html; this yields arbitrary frontend JS to all visitors -> unfiltered_html bypass = privilege escalation. Runtime impact: injected JS runs in every visitor/logged-in user browsing the frontend (session hijack). Chained score stays PR:H (admin-gated injection).",
+      "cvss_floor": "CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:L/I:L/A:N = 4.8 (Admin+ Stored XSS)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-manual",
+    "method": "escalation+chain: manual dynamic PoC in local Docker",
+    "evidence": "reftagger_footer() (wp_footer, frontend for all visitors) echoes get_option('lbs_bible_version') unescaped inside a double-quoted JS string: bibleVersion: \"<?php echo $bible_version;?>\". Options are saved via reftagger_get_option_value()=sanitize_text_field() which strips tags but KEEPS double-quotes, and the sink is a JS-string context (not HTML) so tag-stripping is irrelevant. Lab PoC: set lbs_bible_version to 'KJV\"; alert(document.domain); var x=\"' -> stored verbatim (QUOTE_SURVIVES=YES) -> rendered bibleVersion: \"KJV\"; alert(document.domain); var x=\"\", -> BREAKOUT=CONFIRMED. Same defect at line 37 (libronixLinkIcon / lbs_libronix_color) and line 34 (libronixBibleVersion). Fix: esc_js() on all three.",
+    "escalation_attempted": true,
+    "escalation_result": "Injection requires current_user_can('manage_options')+nonce (reftagger_update_options, line 141). Single-site: admin already controls the site -> no privilege gain. Multisite: a Site Admin has manage_options but NOT unfiltered_html; this yields arbitrary frontend JS to all visitors -> unfiltered_html bypass = privilege escalation. Runtime impact: injected JS runs in every visitor/logged-in user browsing the frontend (session hijack). Chained score stays PR:H (admin-gated injection).",
+    "cvss_floor": "CVSS:3.1/AV:N/AC:L/PR:H/UI:R/S:C/C:L/I:L/A:N = 4.8 (Admin+ Stored XSS)"
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c5ff1d04552fee3932b41dd1cbb7e2902562888b83366d873d3934d191a07b21",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T03:03:17.770580+00:00",
+  "updated_at": "2026-08-03T03:11:26.488758+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-03T03:10:39.240836+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "reftagger_footer() (wp_footer, frontend for all visitors) echoes get_option('lbs_bible_version') unescaped inside a double-quoted JS string: bibleVersion: \"<?php echo $bible_version;?>\". Options are saved via reftagger_get_option_value()=sanitize_text_field() which strips tags but KEEPS double-quotes, and the sink is a JS-string context (not HTML) so tag-stripping is irrelevant. Lab PoC: set lbs_bible_version to 'KJV\"; alert(document.domain); var x=\"' -> stored verbatim (QUOTE_SURVIVES=YES) -> rendered bibleVersion: \"KJV\"; alert(document.domain); var x=\"\", -> BREAKOUT=CONFIRMED. Same defect at line 37 (libronixLinkIcon / lbs_libronix_color) and line 34 (libronixBibleVersion). Fix: esc_js() on all three."
+    },
+    {
+      "at": "2026-08-03T03:11:26.488758+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Only NVD hit is CVE-2024-51612 which is a DIFFERENT plugin: 'designerken Reftagger Shortcode' (slug reftagger-shortcode, affected <=1.1). My target is the OFFICIAL RefTagger by Logos Bible Software (slug reftagger, v2.4.7) — different author, slug, codebase. Name-collision only, not a real conflict. No public CVE found for official reftagger's reftagger_footer() lbs_bible_version Admin+ Stored XSS. probably_new pending human Patchstack-DB check at submit time (admin-gated PR:H, low venue value)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-03T03:11:26.488758+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Only NVD hit is CVE-2024-51612 which is a DIFFERENT plugin: 'designerken Reftagger Shortcode' (slug reftagger-shortcode, affected <=1.1). My target is the OFFICIAL RefTagger by Logos Bible Software (slug reftagger, v2.4.7) — different author, slug, codebase. Name-collision only, not a real conflict. No public CVE found for official reftagger's reftagger_footer() lbs_bible_version Admin+ Stored XSS. probably_new pending human Patchstack-DB check at submit time (admin-gated PR:H, low venue value).",
+    "candidates": []
+  }
+}
