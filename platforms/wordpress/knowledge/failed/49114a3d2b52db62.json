@@ -1,0 +1,62 @@
+{
+  "id": "49114a3d2b52db62",
+  "target": "woo-shipping-dpd-baltic",
+  "version": "1.2.91",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-dpd.php",
+  "line": 540,
+  "code": "$terminals = $wpdb->get_results( \"SELECT * FROM {$wpdb->prefix}dpd_terminals WHERE company LIKE %s or city LIKE %s or street like %s or pcode like %s ORDER BY city\", '%' . $wpdb->esc_like( $search_text ) . '%', $wpdb->esc_like( $search_text ) . '%', '%' . $wpdb->esc_like( $search_text ) . '%', '%' . $wpdb->esc_like( $search_text ) . '%'  );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/class-dpd.php\n+++ b/includes/class-dpd.php\n@@ -540 +540 @@\n+                // FIX: $wpdb->prepare( \"... WHERE col = %s\", $terminals )   /* never interpolate raw */\n                 $terminals = $wpdb->get_results( \"SELECT * FROM {$wpdb->prefix}dpd_terminals WHERE company LIKE %s or city LIKE %s or street like %s or pcode like %s ORDER BY city\", '%' . $wpdb->esc_like( $search_text ) . '%', $wpdb->esc_like( $search_text ) . '%', '%' . $wpdb->esc_like( $search_text ) . '%', '%' . $wpdb->esc_like( $search_text ) . '%'  );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32d42fcc607f3a591e25c68e9f5ffc69c17bee7233af84895cde1f8c98efbf3b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:40:38.175896+00:00",
+  "updated_at": "2026-08-03T11:21:12.549708+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:12.549708+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$wpdb->get_results(\"...%s...\", $args) is NOT prepare -> %s stays literal, $search_text (esc_like'd) is an IGNORED extra arg, never interpolated. Query is merely broken; no injection."
+    }
+  ],
+  "manual_review": "$wpdb->get_results(\"...%s...\", $args) is NOT prepare -> %s stays literal, $search_text (esc_like'd) is an IGNORED extra arg, never interpolated. Query is merely broken; no injection."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "55667174cefd19ff",
+  "target": "htaccess-ip-blocker",
+  "version": "1.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions.php",
+  "line": 112,
+  "code": "update_option('ipblock_ips', serialize($_ipblock_ips_arr));",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -112 +112 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option('ipblock_ips', serialize($_ipblock_ips_arr));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "94abb9b6ba73f411b894687ec5c59416729bf0f35626b933734e6724695f466a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:38:13.538132+00:00",
+  "updated_at": "2026-08-03T11:21:09.975337+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:09.975337+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option('ipblock_ips', serialize($arr)) in the same CSRF handler; covered by CONFIRMED CSRF 6e96f9554124c0f5 (value serialized). Duplicate sink."
+    }
+  ],
+  "manual_review": "update_option('ipblock_ips', serialize($arr)) in the same CSRF handler; covered by CONFIRMED CSRF 6e96f9554124c0f5 (value serialized). Duplicate sink."
+}

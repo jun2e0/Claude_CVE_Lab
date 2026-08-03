@@ -1,0 +1,60 @@
+{
+  "id": "3a70e913f173d066",
+  "target": "mangboard",
+  "version": "2.3.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/functions/func.api.php",
+  "line": 928,
+  "code": "$fp\t\t= fopen($uploadPath.$datePath.$file_name,\"w\");",
+  "source": "",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/includes/functions/func.api.php\n+++ b/includes/functions/func.api.php\n@@ -928 +928 @@\n+// FIX: use an allowlist; validate_file($fp) and restrict to a known base dir\n $fp\t\t= fopen($uploadPath.$datePath.$file_name,\"w\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "efcd387aff8160347c4a3ebdcb03db1d34c6c2fbcbaa75863624651a550255e5",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:42:19.381959+00:00",
+  "updated_at": "2026-08-03T11:21:11.988119+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:11.988119+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "img64 fopen/fwrite: $mb_image_upload_files ext whitelist + finfo image/* mime required + sanitized name. Not PHP/traversal."
+    }
+  ],
+  "manual_review": "img64 fopen/fwrite: $mb_image_upload_files ext whitelist + finfo image/* mime required + sanitized name. Not PHP/traversal."
+}

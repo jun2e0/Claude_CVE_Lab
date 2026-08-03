@@ -1,0 +1,112 @@
+{
+  "id": "7496dd54bc9cf190",
+  "target": "htaccess-ip-blocker",
+  "version": "1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "functions.php",
+  "line": 162,
+  "code": "<textarea class=\"regular-text code\" name=\"_ipblock_ips\" id=\"_ipblock_ips\"><?php echo $_ipblock_ips_str; ?></textarea>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -162 +162 @@\n+                            // FIX: esc_html( $_ipblock_ips_str )   /* or esc_attr / wp_kses_post depending on context */\n                             <textarea class=\"regular-text code\" name=\"_ipblock_ips\" id=\"_ipblock_ips\"><?php echo $_ipblock_ips_str; ?></textarea>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3_dynamic + escalation/chain",
+      "vuln_class_actual": "stored_xss",
+      "cwe": "CWE-79 (stored XSS), delivered via CWE-352 (CSRF)",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+      "cvss": "6.1 (reflected-equivalent; admin-context stored)",
+      "escalation_attempted": true,
+      "evidence": "functions.php:162 <textarea ...><?php echo $_ipblock_ips_str; ?></textarea> echoes the stored ipblock_ips option with NO escaping. DYNAMIC PROOF: set ipblock_ips to serialize(['</textarea><script>alert(...)</script>']) then GET /wp-admin/tools.php?page=ipblockersettings as admin -> response contains the payload UNESCAPED (id=\"_ipblock_ips\"></textarea><script>...); HTML-escaped variant absent. The value is attacker-settable via the no-nonce CSRF (functions.php:98-112), so an unauthenticated attacker stores JS that runs in the admin's browser on next settings-page view.",
+      "chain": "CHAIN (§I-1): CSRF (no nonce) stores the payload -> admin views Tools > HTACCESS IP Blocker -> JS executes in an authenticated admin session -> can create a rogue admin / install a plugin / edit files (full site takeover from admin JS execution). Same handler as the confirmed CSRF finding 6e96f9554124c0f5; this is the second-order (stored) sink of that primitive.",
+      "wordpress": "7.0.1",
+      "php": "8.3.32",
+      "docker_image": "wordpress:latest"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3_dynamic + escalation/chain",
+    "vuln_class_actual": "stored_xss",
+    "cwe": "CWE-79 (stored XSS), delivered via CWE-352 (CSRF)",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+    "cvss": "6.1 (reflected-equivalent; admin-context stored)",
+    "escalation_attempted": true,
+    "evidence": "functions.php:162 <textarea ...><?php echo $_ipblock_ips_str; ?></textarea> echoes the stored ipblock_ips option with NO escaping. DYNAMIC PROOF: set ipblock_ips to serialize(['</textarea><script>alert(...)</script>']) then GET /wp-admin/tools.php?page=ipblockersettings as admin -> response contains the payload UNESCAPED (id=\"_ipblock_ips\"></textarea><script>...); HTML-escaped variant absent. The value is attacker-settable via the no-nonce CSRF (functions.php:98-112), so an unauthenticated attacker stores JS that runs in the admin's browser on next settings-page view.",
+    "chain": "CHAIN (§I-1): CSRF (no nonce) stores the payload -> admin views Tools > HTACCESS IP Blocker -> JS executes in an authenticated admin session -> can create a rogue admin / install a plugin / edit files (full site takeover from admin JS execution). Same handler as the confirmed CSRF finding 6e96f9554124c0f5; this is the second-order (stored) sink of that primitive.",
+    "wordpress": "7.0.1",
+    "php": "8.3.32",
+    "docker_image": "wordpress:latest"
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "94abb9b6ba73f411b894687ec5c59416729bf0f35626b933734e6724695f466a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:38:13.478136+00:00",
+  "updated_at": "2026-08-03T11:21:27.852718+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:09.572901+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "functions.php:162 <textarea ...><?php echo $_ipblock_ips_str; ?></textarea> echoes the stored ipblock_ips option with NO escaping. DYNAMIC PROOF: set ipblock_ips to serialize(['</textarea><script>alert(...)</script>']) then GET /wp-admin/tools.php?page=ipblockersettings as admin -> response contains the payload UNESCAPED (id=\"_ipblock_ips\"></textarea><script>...); HTML-escaped variant absent. The value is attacker-settable via the no-nonce CSRF (functions.php:98-112), so an unauthenticated attacker stores JS that runs in the admin's browser on next settings-page view."
+    },
+    {
+      "at": "2026-08-03T11:21:27.852718+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'htaccess-ip-blocker' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-60170. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-03T11:21:27.852718+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'htaccess-ip-blocker' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-60170. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-60170",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

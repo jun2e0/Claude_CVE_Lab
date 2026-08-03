@@ -1,0 +1,112 @@
+{
+  "id": "6e96f9554124c0f5",
+  "target": "htaccess-ip-blocker",
+  "version": "1.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions.php",
+  "line": 100,
+  "code": "update_option('ipblock_maxcount', (isset($_POST['_ipblock_maxcount']) ? (int) $_POST['_ipblock_maxcount'] : IPBLOCK_COUNT));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -100 +100 @@\n+        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n         update_option('ipblock_maxcount', (isset($_POST['_ipblock_maxcount']) ? (int) $_POST['_ipblock_maxcount'] : IPBLOCK_COUNT));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3_dynamic + escalation/chain",
+      "vuln_class_actual": "csrf",
+      "cwe": "CWE-352 (CSRF) -> CWE-79 (stored XSS) ; primitive: arbitrary .htaccess directive write",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:H/A:H",
+      "cvss": "8.1 (floor 7.1 if availability discounted)",
+      "escalation_attempted": true,
+      "evidence": "htaccess-ip-blocker v1.0. ipblockersettings_callback() (functions.php:97-113) processes the settings POST with NO nonce/check_admin_referer; capability is enforced only by add_submenu_page(...,'manage_options',...) so the handler is admin-reachable but CSRF-able. DYNAMIC PROOF (lab wp7.0.1/php8.3.32): forged cross-site POST to /wp-admin/tools.php?page=ipblockersettings with a valid admin auth+logged_in cookie and NO nonce field -> HTTP 200, options changed (ipblock_maxcount 3->7, ipblock_enabled 0->1, ipblock_interval->9), and _ipblock_ips textarea written verbatim into ABSPATH/.htaccess via insert_with_markers (marker '# RT_CSRF_MARKER_no_nonce_written_via_forged_request' appeared between # BEGIN/END IPBlocker).",
+      "chain": "ESCALATION (§I-1/§I-2): the primitive is arbitrary .htaccess LINE write. Proved it becomes LIVE Apache configuration: injected 'Redirect 302 /rt-csrf-escalation-test https://example.com/pwned' via the same forged POST, then unauthenticated GET /rt-csrf-escalation-test returned HTTP 302 to example.com (homepage stayed 200 -> path-scoped, non-destructive). So CSRF -> attacker-controlled server config: site-wide traffic hijack (RewriteRule), security-header manipulation, or DoS (malformed directives). Secondary: _ipblock_ips is echoed unescaped in <textarea> (functions.php:162) -> admin stored XSS via the same request. RCE ceiling NOT reached with .htaccess-write alone on stock config: php_value auto_prepend_file needs a companion attacker-writable file and AddHandler needs an uploadable executable-content file; neither primitive exists in this plugin, so RCE is conditional on a second bug. Reported ceiling = server-config takeover (I:H) + DoS (A:H) + admin stored XSS, not RCE.",
+      "wordpress": "7.0.1",
+      "php": "8.3.32",
+      "docker_image": "wordpress:latest"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3_dynamic + escalation/chain",
+    "vuln_class_actual": "csrf",
+    "cwe": "CWE-352 (CSRF) -> CWE-79 (stored XSS) ; primitive: arbitrary .htaccess directive write",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:H/A:H",
+    "cvss": "8.1 (floor 7.1 if availability discounted)",
+    "escalation_attempted": true,
+    "evidence": "htaccess-ip-blocker v1.0. ipblockersettings_callback() (functions.php:97-113) processes the settings POST with NO nonce/check_admin_referer; capability is enforced only by add_submenu_page(...,'manage_options',...) so the handler is admin-reachable but CSRF-able. DYNAMIC PROOF (lab wp7.0.1/php8.3.32): forged cross-site POST to /wp-admin/tools.php?page=ipblockersettings with a valid admin auth+logged_in cookie and NO nonce field -> HTTP 200, options changed (ipblock_maxcount 3->7, ipblock_enabled 0->1, ipblock_interval->9), and _ipblock_ips textarea written verbatim into ABSPATH/.htaccess via insert_with_markers (marker '# RT_CSRF_MARKER_no_nonce_written_via_forged_request' appeared between # BEGIN/END IPBlocker).",
+    "chain": "ESCALATION (§I-1/§I-2): the primitive is arbitrary .htaccess LINE write. Proved it becomes LIVE Apache configuration: injected 'Redirect 302 /rt-csrf-escalation-test https://example.com/pwned' via the same forged POST, then unauthenticated GET /rt-csrf-escalation-test returned HTTP 302 to example.com (homepage stayed 200 -> path-scoped, non-destructive). So CSRF -> attacker-controlled server config: site-wide traffic hijack (RewriteRule), security-header manipulation, or DoS (malformed directives). Secondary: _ipblock_ips is echoed unescaped in <textarea> (functions.php:162) -> admin stored XSS via the same request. RCE ceiling NOT reached with .htaccess-write alone on stock config: php_value auto_prepend_file needs a companion attacker-writable file and AddHandler needs an uploadable executable-content file; neither primitive exists in this plugin, so RCE is conditional on a second bug. Reported ceiling = server-config takeover (I:H) + DoS (A:H) + admin stored XSS, not RCE.",
+    "wordpress": "7.0.1",
+    "php": "8.3.32",
+    "docker_image": "wordpress:latest"
+  },
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "94abb9b6ba73f411b894687ec5c59416729bf0f35626b933734e6724695f466a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:38:13.424789+00:00",
+  "updated_at": "2026-08-03T11:11:36.684381+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-03T11:11:15.252811+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "htaccess-ip-blocker v1.0. ipblockersettings_callback() (functions.php:97-113) processes the settings POST with NO nonce/check_admin_referer; capability is enforced only by add_submenu_page(...,'manage_options',...) so the handler is admin-reachable but CSRF-able. DYNAMIC PROOF (lab wp7.0.1/php8.3.32): forged cross-site POST to /wp-admin/tools.php?page=ipblockersettings with a valid admin auth+logged_in cookie and NO nonce field -> HTTP 200, options changed (ipblock_maxcount 3->7, ipblock_enabled 0->1, ipblock_interval->9), and _ipblock_ips textarea written verbatim into ABSPATH/.htaccess via insert_with_markers (marker '# RT_CSRF_MARKER_no_nonce_written_via_forged_request' appeared between # BEGIN/END IPBlocker)."
+    },
+    {
+      "at": "2026-08-03T11:11:36.684381+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'htaccess-ip-blocker' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-60170. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-03T11:11:36.684381+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'htaccess-ip-blocker' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-60170. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-60170",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

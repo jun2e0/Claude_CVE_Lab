@@ -1,0 +1,60 @@
+{
+  "id": "e7df0f67ba212822",
+  "target": "cf7-salesforce",
+  "version": "1.5.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/plugin-pages.php",
+  "line": 936,
+  "code": "call_user_func($tabs[$tab]['function']);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/plugin-pages.php\n+++ b/includes/plugin-pages.php\n@@ -936 +936 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $tabs[$tab] ) + allowlist\n call_user_func($tabs[$tab]['function']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0dc006fa538637775610a76da739ae805c8b45ecb8f676ce0a23b9ea4e0037d6",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:43:03.475123+00:00",
+  "updated_at": "2026-08-03T11:21:12.774570+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:12.774570+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($tabs[$tab]['function']): $tabs is a plugin dispatch table; defaults are string labels (not arrays with 'function'), extension-only; admin settings page. Not attacker-controlled callable. FP."
+    }
+  ],
+  "manual_review": "call_user_func($tabs[$tab]['function']): $tabs is a plugin dispatch table; defaults are string labels (not arrays with 'function'), extension-only; admin settings page. Not attacker-controlled callable. FP."
+}

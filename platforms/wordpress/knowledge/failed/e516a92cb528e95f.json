@@ -1,0 +1,60 @@
+{
+  "id": "e516a92cb528e95f",
+  "target": "seamless-donations",
+  "version": "5.3",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via loose_secret_compare",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "inc/debug.php",
+  "line": 36,
+  "code": "if ( $access_token != false ) {",
+  "source": "",
+  "sink": "loose_secret_compare",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [second-order stored->read]: taint reaches loose_secret_compare",
+  "diff": "--- a/inc/debug.php\n+++ b/inc/debug.php\n@@ -36 +36 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n if ( $access_token != false ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [second-order stored->read]: taint reaches loose_secret_compare"
+    }
+  ],
+  "dynamic": null,
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "80f693597f614a6fb625997ab62a75ae49193dce3d604e683ed128953ceaea0c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:40:17.322835+00:00",
+  "updated_at": "2026-08-03T11:21:11.667017+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:11.667017+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "auth_bypass = dead code: debug_test_block() returns true at line 23; the $access_token check at 36 is unreachable."
+    }
+  ],
+  "manual_review": "auth_bypass = dead code: debug_test_block() returns true at line 23; the $access_token check at 36 is unreachable."
+}

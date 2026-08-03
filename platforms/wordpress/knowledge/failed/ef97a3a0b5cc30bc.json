@@ -1,0 +1,60 @@
+{
+  "id": "ef97a3a0b5cc30bc",
+  "target": "element-ready-lite",
+  "version": "6.7.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "inc/Base/Media/Unsplash/Panel.php",
+  "line": 55,
+  "code": "$response = wp_remote_get($image, array('timeout' => 180));",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/Base/Media/Unsplash/Panel.php\n+++ b/inc/Base/Media/Unsplash/Panel.php\n@@ -55 +55 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_get($image, array('timeout' => 180));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b59f3d67e0790672cb6a6dfcce6bb8bd452bbc8bf4a648954e9bf1179ce62bd8",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:39:27.878784+00:00",
+  "updated_at": "2026-08-03T11:21:12.952611+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:12.952611+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unsplash media handler (wp_ajax, authenticated); outbound fetch to Unsplash API = expected; SSRF not a Patchstack-accepted class here. Out of scope."
+    }
+  ],
+  "manual_review": "Unsplash media handler (wp_ajax, authenticated); outbound fetch to Unsplash API = expected; SSRF not a Patchstack-accepted class here. Out of scope."
+}

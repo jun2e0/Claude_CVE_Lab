@@ -1,0 +1,60 @@
+{
+  "id": "c2aa0e2f69c29779",
+  "target": "donations-for-woocommerce",
+  "version": "1.1.14",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "donations-for-woocommerce.php",
+  "line": 260,
+  "code": "return update_option('hm_wcdon_options', array_merge($defaultOptions, array_intersect_key($options, $defaultOptions)), false);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $options)]: taint reaches update_option",
+  "diff": "--- a/donations-for-woocommerce.php\n+++ b/donations-for-woocommerce.php\n@@ -260 +260 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n return update_option('hm_wcdon_options', array_merge($defaultOptions, array_intersect_key($options, $defaultOptions)), false);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $options)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "48dd07d78526ca3422e7765ebdd3b33a2d9d485c4d2c8ea5ef74d5971bfdba5e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T10:42:49.592571+00:00",
+  "updated_at": "2026-08-03T11:21:12.873333+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T11:21:12.873333+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "hm_wcdon_set_options helper (update_option('hm_wcdon_options')) called from admin settings save; array_intersect_key to default keys; admin-gated. FP."
+    }
+  ],
+  "manual_review": "hm_wcdon_set_options helper (update_option('hm_wcdon_options')) called from admin settings save; array_intersect_key to default keys; admin-gated. FP."
+}
