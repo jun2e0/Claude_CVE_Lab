@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `devvn-image-hotspot` v1.3.0
 
-- Generated: 2026-07-31 14:59:11Z
+- Generated: 2026-08-03 05:04:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `918b7d6f431eeb67fe3b9fb64e1e8480a099bfc52b2bc5b030dbf021d410954b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

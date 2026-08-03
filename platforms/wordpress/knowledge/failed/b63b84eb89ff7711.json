@@ -1,0 +1,60 @@
+{
+  "id": "b63b84eb89ff7711",
+  "target": "wp-multilang",
+  "version": "2.4.31",
+  "vuln_class": "xxe",
+  "finding": "XXE via DOMDocument_load",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/wpm-translation-functions.php",
+  "line": 767,
+  "code": "$isHTML = $dom->loadHTML( '<?xml encoding=\"UTF-8\"?>' . $string, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );",
+  "source": "",
+  "sink": "DOMDocument_load",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XXE candidate via dataflow [interprocedural (param $string)]: taint reaches DOMDocument_load",
+  "diff": "--- a/includes/wpm-translation-functions.php\n+++ b/includes/wpm-translation-functions.php\n@@ -767 +767 @@\n+// FIX: libxml_disable_entity_loader(true) / pass LIBXML_NONET|LIBXML_NOENT-free flags and reject DOCTYPE declarations\n $isHTML = $dom->loadHTML( '<?xml encoding=\"UTF-8\"?>' . $string, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XXE candidate via dataflow [interprocedural (param $string)]: taint reaches DOMDocument_load"
+    }
+  ],
+  "dynamic": null,
+  "patch": "libxml_disable_entity_loader(true) / pass LIBXML_NONET|LIBXML_NOENT-free flags and reject DOCTYPE declarations",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b117f2ccc8191fa210293e3008d1a8b347a3b27f1ac6a8b80e28124625181734",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T05:04:29.443785+00:00",
+  "updated_at": "2026-08-03T05:10:21.693024+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T05:10:21.693024+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XXE FP: sink is DOMDocument::loadHTML (not loadXML) with LIBXML_HTML_NODEFDTD; HTML parser does not expand external entities/DTD -> no XXE"
+    }
+  ],
+  "manual_review": "XXE FP: sink is DOMDocument::loadHTML (not loadXML) with LIBXML_HTML_NODEFDTD; HTML parser does not expand external entities/DTD -> no XXE"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "0396a4f0d4bf68ba",
+  "target": "wp-debugging",
+  "version": "2.12.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Settings.php",
+  "line": 144,
+  "code": "update_site_option( 'wp_debugging', (array) $options );",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option",
+  "diff": "--- a/src/Settings.php\n+++ b/src/Settings.php\n@@ -144 +144 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_site_option( 'wp_debugging', (array) $options );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "417acf312fce7ff8c5f4418d7c69dabd28204451e2edad8805f2d37727ea043f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-03T05:02:25.547505+00:00",
+  "updated_at": "2026-08-03T05:10:21.652984+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-03T05:10:21.652984+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_site_option is WP Settings API save on the plugin options page; capability-gated (manage_options/network admin), admin-only -> FP"
+    }
+  ],
+  "manual_review": "update_site_option is WP Settings API save on the plugin options page; capability-gated (manage_options/network admin), admin-only -> FP"
+}

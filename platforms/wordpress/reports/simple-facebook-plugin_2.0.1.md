@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `simple-facebook-plugin` v2.0.1
 
-- Generated: 2026-07-23 08:06:17Z
+- Generated: 2026-08-03 05:03:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3514221fb2d32e83e8c4230d043a984e003f4941bb3a46efa85d040607af2108`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
