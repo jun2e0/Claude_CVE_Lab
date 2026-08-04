@@ -1,0 +1,77 @@
+{
+  "id": "88510b06353d3e33",
+  "target": "eprolo-dropshipping",
+  "version": "2.4.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:eprolo_get_order_info",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium (CVSS 5.4 AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N)",
+  "file": "Eprolo_tracking.php",
+  "line": 211,
+  "code": "add_action('wp_ajax_eprolo_get_order_info', array($this,'get_order_info')); // no cap/nonce; returns wc_get_order($id)->get_meta('_eprolo_tracking_items')",
+  "source": "$_POST (order_id / tracking fields)",
+  "sink": "authed-ajax:eprolo_get_order_info",
+  "guards": [],
+  "engines": [
+    "authz",
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Missing authorization (CWE-862): the AJAX action is registered only via add_action('wp_ajax_...') with NO capability check, NO ownership check, and NO nonce. Any authenticated user (subscriber+, i.e. any customer on a store with open registration) can invoke it against an ARBITRARY WooCommerce order id. The plugin's own sibling AJAX handlers in eprolo.php (eprolo_connect_key/disconnect/reflsh/aftership_get_all_orders) correctly require current_user_can('edit_shop_orders') — these three in Eprolo_tracking.php were left ungated. Dynamically confirmed 2026-08-04: subscriber (uid14, edit_shop_orders=false) read/wrote/deleted _eprolo_tracking_items on order 101 (customer_id 0) with no nonce; unauthenticated request returns '0' (not nopriv), so the boundary is exactly 'any logged-in user'.",
+  "diff": "--- a/Eprolo_tracking.php\n+++ b/Eprolo_tracking.php\n@@ handler entry @@\n+        if ( ! current_user_can('edit_shop_orders') ) { wp_send_json_error(array('message'=>'forbidden')); return; }\n+        check_ajax_referer('eprolo_tracking', 'nonce');\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-manual",
+      "evidence": "POST /wp-admin/admin-ajax.php as subscriber rtsub (no nonce): eprolo_save_tracking_data -> {'success':true,'saved'}; eprolo_get_order_info -> returns injected tracking_items; eprolo_delete_tracking -> {'success':true,'deleted'}; unauth (no cookie) -> '0'. subscriber edit_shop_orders=false, order101 customer_id=0.",
+      "chain": "Escalation attempted, did NOT increase impact: (1) write->order-status change: NO, status change is a separate token-gated REST endpoint (ship-order, checks eprolo_store_token). (2) write->stored XSS: NO, tracking_link/provider/number rendered via esc_url()/esc_html() in the admin order column. (3) set store token to unlock ship-order: NO, connect_key is edit_shop_orders-gated. (4) read->secret (H-7): NO, get_order_info returns only tracking meta. Impact stays BAC read/write/delete of shipment-tracking metadata on arbitrary orders.",
+      "escalation_attempted": true
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-manual",
+    "evidence": "POST /wp-admin/admin-ajax.php as subscriber rtsub (no nonce): eprolo_save_tracking_data -> {'success':true,'saved'}; eprolo_get_order_info -> returns injected tracking_items; eprolo_delete_tracking -> {'success':true,'deleted'}; unauth (no cookie) -> '0'. subscriber edit_shop_orders=false, order101 customer_id=0.",
+    "chain": "Escalation attempted, did NOT increase impact: (1) write->order-status change: NO, status change is a separate token-gated REST endpoint (ship-order, checks eprolo_store_token). (2) write->stored XSS: NO, tracking_link/provider/number rendered via esc_url()/esc_html() in the admin order column. (3) set store token to unlock ship-order: NO, connect_key is edit_shop_orders-gated. (4) read->secret (H-7): NO, get_order_info returns only tracking meta. Impact stays BAC read/write/delete of shipment-tracking metadata on arbitrary orders.",
+    "escalation_attempted": true
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "66c8f8594c54e2269958fffe305bac87738c74296a7f21460e57d4cf4f6fa7fa",
+  "os": "linux/docker",
+  "first_seen": "2026-08-04T05:08:18.533269+00:00",
+  "updated_at": "2026-08-04T05:08:28.699008+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-04T05:08:18.561782+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "POST /wp-admin/admin-ajax.php as subscriber rtsub (no nonce): eprolo_save_tracking_data -> {'success':true,'saved'}; eprolo_get_order_info -> returns injected tracking_items; eprolo_delete_tracking -> {'success':true,'deleted'}; unauth (no cookie) -> '0'. subscriber edit_shop_orders=false, order101 customer_id=0."
+    },
+    {
+      "at": "2026-08-04T05:08:28.699008+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'eprolo-dropshipping' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-04T05:08:28.699008+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'eprolo-dropshipping' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

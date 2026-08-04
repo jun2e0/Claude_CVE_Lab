@@ -1,0 +1,65 @@
+{
+  "id": "0681461d7262b055",
+  "target": "spice-blocks",
+  "version": "2.0.7.7",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/widget-settings-import.php",
+  "line": 311,
+  "code": "$upload = wp_handle_upload( $_FILES['widget-upload-file'], array( 'test_form' => false ) );",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/widget-settings-import.php\n+++ b/admin/widget-settings-import.php\n@@ -311 +311 @@\n+            // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n             $upload = wp_handle_upload( $_FILES['widget-upload-file'], array( 'test_form' => false ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "65947fc88f644599d86be564b2a7f5bd97845e8d0925765f81f034662d9afd7e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T05:26:43.614090+00:00",
+  "updated_at": "2026-08-04T05:50:32.778783+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T05:50:32.778783+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_handle_upload behind wp_verify_nonce('widget_upload_action') on the add_management_page(..., 'manage_options', ...) admin page; json_upload_mimes only whitelists JSON. Admin-only JSON upload, no RCE. FP."
+    }
+  ],
+  "manual_review": "wp_handle_upload behind wp_verify_nonce('widget_upload_action') on the add_management_page(..., 'manage_options', ...) admin page; json_upload_mimes only whitelists JSON. Admin-only JSON upload, no RCE. FP."
+}

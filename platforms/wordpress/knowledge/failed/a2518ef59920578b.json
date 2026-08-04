@@ -1,0 +1,52 @@
+{
+  "id": "a2518ef59920578b",
+  "target": "accordion-slider-gallery",
+  "version": "2.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:accordion_slider_save_images",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/class-accordion-slider-admin.php",
+  "line": 20,
+  "code": "wp_ajax_accordion_slider_save_images -> save_images()",
+  "source": "",
+  "sink": "authed-ajax:accordion_slider_save_images",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_images() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_images() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "90f8c3a014d165cc8228ca3bdef709aede281688f0002080bef90eb80c7e292b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T04:50:53.085498+00:00",
+  "updated_at": "2026-08-04T05:09:48.540127+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T05:09:48.540127+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_images enforces nonce 'accordion-slider-ajax-save' (wp_send_json->die on failure); that nonce is only emitted on the CPT edit screen (post.php/post-new.php, needs edit_posts). Image fields are sanitized (wp_filter_post_kses/esc_url_raw/absint). Impact limited to overwriting sanitized slider-images meta; no reach to secrets. Below submission bar."
+    }
+  ],
+  "manual_review": "save_images enforces nonce 'accordion-slider-ajax-save' (wp_send_json->die on failure); that nonce is only emitted on the CPT edit screen (post.php/post-new.php, needs edit_posts). Image fields are sanitized (wp_filter_post_kses/esc_url_raw/absint). Impact limited to overwriting sanitized slider-images meta; no reach to secrets. Below submission bar."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `github-embed` v2.2.1
 
-- Generated: 2026-07-28 01:51:20Z
+- Generated: 2026-08-04 04:50:05Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5abd892ea502e40392176fa9d22986f74b2785c9c0212fdb4c12fd7124da88e7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
