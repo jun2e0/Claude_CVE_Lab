@@ -140,9 +140,77 @@ function xx_save_settings() {
     update_option('xx_settings', array('a' => sanitize_text_field($_POST['a'])));
 }
 """,
+    # A gadget has to exist in the tree or the poi axis correctly refuses to star WRITER rows.
+    # Without this file the poi positives below still PRINT but stop being candidates, and the
+    # assertions - which only looked for the word "WRITER" - would not have noticed.
+    "poi_gadget.php": """<?php
+class XX_Gadget {
+    public $cmd;
+    public function __destruct() { @unlink($this->cmd); }
+}
+""",
     "poi_neg_writer_int.php": """<?php
 function xx_save_count() {
     update_option('xx_count', intval($_POST['count']));
+}
+""",
+    # ---------------------------------------------------------------- rce
+    "rce_pos_eval.php": """<?php
+function xx_render_snippet() {
+    $code = wp_unslash($_POST['snippet']);
+    eval($code);
+}
+add_action('wp_ajax_nopriv_xx_snippet', 'xx_render_snippet');
+""",
+    "rce_pos_callable.php": """<?php
+function xx_dispatch() {
+    $fn = $_POST['handler'];
+    return call_user_func($fn, $_POST['arg']);
+}
+add_action('wp_ajax_xx_dispatch', 'xx_dispatch');
+""",
+    "rce_pos_varfunc.php": """<?php
+function xx_run_it() {
+    $cb = $_REQUEST['cb'];
+    $cb();
+}
+""",
+    "rce_pos_shell.php": """<?php
+function xx_convert() {
+    $file = $_POST['file'];
+    exec('convert ' . $file . ' out.png');
+}
+""",
+    "rce_neg_literal.php": """<?php
+function xx_literal_dispatch() {
+    return call_user_func('xx_safe_handler', 1);
+}
+""",
+    "rce_neg_allowlist.php": """<?php
+function xx_allowlisted_dispatch() {
+    $fn = $_POST['handler'];
+    $allowed = array('xx_alpha', 'xx_beta');
+    if (!in_array($fn, $allowed)) { wp_die('no'); }
+    return call_user_func($fn);
+}
+""",
+    "rce_neg_capped.php": """<?php
+function xx_admin_eval() {
+    if (!current_user_can('manage_options')) { wp_die(-1, 403); }
+    eval(wp_unslash($_POST['snippet']));
+}
+""",
+    "rce_neg_datavar.php": """<?php
+function xx_delete_entries($request) {
+    $ids = $request->get_param('ids');
+    $ids = array_map('absint', array_filter($ids, 'is_numeric'));
+    return $ids;
+}
+""",
+    "rce_neg_shortcode_atts.php": """<?php
+function xx_shortcode($atts) {
+    extract(shortcode_atts(array('size' => 'large'), $atts));
+    return '<div>' . esc_html($size) . '</div>';
 }
 """,
     # ---------------------------------------------------------------- nonce x write
@@ -221,14 +289,34 @@ CASES = [
      "blacklist that forgets phar/pht/phtml/htaccess"),
     ("upload", [], ["upload_neg_whitelist.php"],
      "NEGATIVE: positive whitelist + getimagesize (user-submitted-posts' shape)"),
-    ("poi", ["poi_pos_writer.php", "WRITER"], [],
-     "raw request string into update_option -> get_option() maybe_unserialize()s it"),
-    ("poi", ["poi_pos_writer_sanitized.php"], [],
+    ("poi@line:poi_pos_writer.php", ["WRITER", "<<<"], ["NO-GADGET"],
+     "raw request string into update_option -> get_option() maybe_unserialize()s it, and the tree "
+     "has a gadget so it becomes a candidate"),
+    ("poi@line:poi_pos_writer_sanitized.php", ["WRITER"], [],
      "sanitize_text_field does NOT stop O:8:\"Foo\":0:{} - must still flag"),
     ("poi", [], ["poi_neg_writer_array.php"],
      "NEGATIVE: writer always stores an array (gutena-forms' shape)"),
     ("poi", [], ["poi_neg_writer_int.php"],
      "NEGATIVE: intval()"),
+    ("rce", ["rce_pos_eval.php", "eval / dynamic code"], [],
+     "eval() of an unauthenticated request value"),
+    ("rce", ["rce_pos_callable.php", "callable injection"], [],
+     "call_user_func with a request-derived callable and no allowlist"),
+    ("rce", ["rce_pos_varfunc.php", "variable function call"], [],
+     "$cb() where $cb comes from $_REQUEST"),
+    ("rce", ["rce_pos_shell.php", "shell command"], [],
+     "exec() with a request value concatenated in"),
+    ("rce@line:rce_neg_literal.php", [], ["<<<"],
+     "NEGATIVE: call_user_func with a LITERAL callable - the shape that dominates normal code"),
+    ("rce@line:rce_neg_allowlist.php", [], ["<<<"],
+     "NEGATIVE: in_array() allowlist stands between the request and the callable"),
+    ("rce@line:rce_neg_capped.php", [], ["<<<"],
+     "NEGATIVE: current_user_can() on the handler"),
+    ("rce@line:rce_neg_datavar.php", [], ["<<<"],
+     "NEGATIVE: array_map('absint', $ids) - the CALLABLE is literal, only the DATA is request-derived "
+     "(gutena-forms' shape; the first cut of this axis starred it)"),
+    ("rce", [], ["rce_neg_shortcode_atts.php"],
+     "NEGATIVE: extract(shortcode_atts(...)) - the array is the plugin's own, not the request"),
     ("nonce", ["xx_reset_everything", "NO-GUARD"], [],
      "handler with no nonce and no capability, reachable via wp_ajax_"),
     ("nonce", [], ["xx_capped_handler"],
@@ -238,6 +326,24 @@ CASES = [
     ("nonce", [], ["wp_ajax_install_plugin"],
      "NEGATIVE: callback body is not in the plugin (G-4 HANDLER-NOT-FOUND)"),
 ]
+
+
+def check_no_gadget() -> int:
+    """A WRITER with no gadget in the plugin must be printed but NOT starred.
+
+    Second-order object injection needs something to fire the smuggled object; with no
+    __destruct/__wakeup and no vendor tree there is no PoC to write from this plugin alone. Uses
+    its own tree because the main fixture set deliberately contains a gadget.
+    """
+    tmp = Path(tempfile.mkdtemp(prefix="vdpaxes_nogadget_"))
+    (tmp / "w.php").write_text(FIXTURES["poi_pos_writer.php"], encoding="utf-8")
+    text = run_axis("poi", tmp)
+    ok = "WRITER" in text and "NO-GADGET-IN-PLUGIN" in text and "<<<" not in text
+    print("%s  [poi] NEGATIVE: WRITER with no gadget in the plugin is printed, not starred"
+          % ("PASS" if ok else "FAIL"))
+    if not ok:
+        print("        output was:\n%s" % text)
+    return 0 if ok else 1
 
 
 def main():
@@ -265,7 +371,8 @@ def main():
         print("\n--- raw output ---")
         for a, t in out.items():
             print("### %s\n%s" % (a, t))
-    print("\n%d/%d cases pass" % (len(CASES) - fails, len(CASES)))
+    fails += check_no_gadget()   # needs its own tree, so it runs outside the CASES loop
+    print("\n%d/%d cases pass" % (len(CASES) + 1 - fails, len(CASES) + 1))
     return 1 if fails else 0
 
 

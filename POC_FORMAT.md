@@ -299,9 +299,9 @@ poc/
      - **결제·주문 계열은 두 곳 다 안 된다** — Patchstack 은 IDOR 조건에서 `orders` 를 명시 제외하고,
        Wordfence 는 `Business Logic Flaws`(결제 우회·가격 조작·주문 워크플로)를 명시 제외한다. **WPScan 행.**
      - **engine 7 (`rt/axes.py`) 커버리지 대조:**
-       🟢 전용 = 1·3·5·12·15·16 · 🟡 부분 = 6·7·8·9·10·14·17·18 · 🔴 없음 = **2 RCE** · **11 인증 우회** · 4 · 13
-       ⇒ **2 와 11 이 가장 아픈 빈칸이다.** 둘 다 Wordfence High Threat 라 설치수 문턱이 **≥25** 로 가장 낮고,
-       RCE 는 Patchstack 무조건 수용이다.
+       🟢 전용 = 1·**2**·3·5·12·15·16 · 🟡 부분 = 6·7·8·9·10·14·17·18 · 🔴 없음 = **11 인증 우회** · 4 · 13
+       (2 RCE 는 2026-08-04 에 축이 생겼다.)
+       ⇒ **남은 가장 아픈 빈칸은 11 인증 우회**다 — Wordfence High Threat 라 설치수 문턱이 **≥25** 로 가장 낮다.
 
      **③ 툴킷 반영 (2026-07-30):** 위 목록에서 우리가 **1급 클래스로 못 보던 것**을 `rules.py` 에 추가했다 —
      `privilege_escalation` · `auth_bypass` · `options_write` · `file_delete` · `content_delete` ·

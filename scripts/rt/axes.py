@@ -9,6 +9,7 @@ not because the class sounded interesting:
   xss     backwards: unescaped echo -> is it a front-end render -> who writes that key
   upload  denylists only, and which executable extensions the denylist forgot
   poi     the WRITER side, because get_option() maybe_unserialize()s for you
+  rce     the executed value traced BACKWARDS, with allowlisted callables excluded
 
 The first two used to live in scripts/_nonce_provenance_20260801.py and
 scripts/_nonce_write_axis_20260802.py, each with its own cruder parser.  They were never wired into
@@ -262,7 +263,18 @@ def guard_label(func, st):
 
 
 def guarded(func, st):
+    """Guarded enough that a row should NOT become a gate-blocking candidate.
+
+    Deliberately weaker than "proven safe".  File-scope code on an admin page counts here even
+    though its capability lives in another file, because the measured false-positive rate for that
+    shape is total: facebook-auto-publish produced 19 such rows and all 19 were manage_options.
+    Starring them would put 19 candidates per plugin in front of the gate for no signal.  They are
+    still PRINTED with the honest 'ADMIN-PAGE? cap-in-menu' label - the choice is between
+    gate-blocking and visible, not between visible and hidden.
+    """
     if has_cap(func, st):
+        return True
+    if guard_label(func, st).startswith("ADMIN-PAGE?"):
         return True
     p = st["rest_perm"].get(func)
     return bool(p) and p not in WEAK_PERMS
@@ -693,6 +705,29 @@ def is_arrayish(var, func, st):
     return False
 
 
+def gadget_surface(root, st):
+    """Is there anything in THIS plugin that a smuggled object could actually trigger?
+
+    Second-order object injection needs a gadget - a __destruct/__wakeup/__toString, or a vendored
+    library full of them.  With neither, a stored object has nothing to fire and there is no PoC to
+    write.  Measured 2026-08-04: cozy-essential-addons, aiko-developer-lite and
+    forget-about-shortcode-buttons had none, and between them accounted for 18 of the 25 poi rows
+    in a 20-plugin round.
+
+    ⚠ This is a RANKING signal, not a safety proof.  A gadget living in another plugin, a theme, or
+    core can trigger an object stored here, so rows without a local gadget are still printed - they
+    just do not become gate-blocking candidates.
+    """
+    if st["magic"]:
+        return True, "magic methods: " + ", ".join(sorted(st["magic"])[:3])
+    try:
+        for p in root.rglob("composer.json"):
+            return True, "composer/vendor tree at %s" % p.parent.name
+    except OSError:
+        pass
+    return False, "no magic methods and no vendor tree in this plugin"
+
+
 GADGET_LIBS = re.compile(
     r"(monolog|guzzle|phpseclib|doctrine|symfony|swiftmailer|phpmailer|faker|"
     r"laravel|thephpleague|twig|smarty|mustache|zendframework|laminas)", re.I)
@@ -758,8 +793,13 @@ def axis_poi(root, st):
     libs = sorted(set(GADGET_LIBS.findall(" ".join(str(p) for p in root.rglob("*")))))[:8]
     if not rows:
         print("    (none)")
+    has_gadget, gadget_why = gadget_surface(root, st)
     for kind, src, label, is_g, func, rel, lineno, key, snip in rows[:20]:
-        star = " <<<" if (kind in ("READ-REQUEST", "WRITER") and not is_g) else ""
+        # A WRITER with no local gadget cannot be turned into a PoC from this plugin alone.
+        nogadget = (kind == "WRITER" and not has_gadget)
+        star = " <<<" if (kind in ("READ-REQUEST", "WRITER") and not is_g and not nogadget) else ""
+        if nogadget:
+            star = "  NO-GADGET-IN-PLUGIN"
         print("    [%-13s %-17s %-26s] %s (%s:%s) key=%s%s" % (
             kind, src, label, func, rel, lineno, key, star))
         print("        %s" % snip)
@@ -768,7 +808,152 @@ def axis_poi(root, st):
     return rows
 
 
-# ============================================ axis 5+6: nonce provenance x write power
+# =================================================================== axis 5: RCE / code execution
+# The old coverage was rules.py matching `eval` / `call_user_func` / `extract` on a single line.
+# That cannot work for this class: call_user_func with a LITERAL callable is everywhere in normal
+# plugin code, and with a request-derived one it is the bug - the difference is never on the line.
+# So this axis does what the sqli axis does: find the sink, then trace the executed value BACKWARDS
+# to see whether a request reaches it, and check whether an allowlist stands in the way.
+#
+# Slashing is irrelevant here (unlike sqli), so any request source counts, including plain $_GET.
+# The callable sits at a FIXED argument position per function, and the other arguments are data.
+# Tracing every $var in the call conflates "the data is attacker-controlled" (normal, e.g.
+# array_map('absint', $ids)) with "the callable is attacker-controlled" (the bug). gutena-forms'
+# `array_map('absint', array_filter($entry_ids, 'is_numeric'))` got starred by the first cut of this
+# axis for exactly that reason - the axis committing the line-level mistake it exists to avoid.
+# None = every argument is the payload (eval, shell), so trace all of them.
+RCE_SINKS = [
+    ("CRITICAL", "eval / dynamic code", None, re.compile(
+        r"""(?<![>\w$])\b(eval|assert|create_function)\s*\(""")),
+    ("CRITICAL", "shell command", None, re.compile(
+        r"""(?<![>\w$])\b(system|exec|shell_exec|passthru|popen|proc_open|pcntl_exec)\s*\(""")),
+    ("HIGH", "callable injection", 0, re.compile(
+        r"""(?<![>\w$])\b(call_user_func|call_user_func_array|array_map|"""
+        r"""register_shutdown_function|forward_static_call|forward_static_call_array)\s*\(""")),
+    ("HIGH", "callable injection", 1, re.compile(
+        r"""(?<![>\w$])\b(array_filter|array_walk|array_reduce|usort|uasort|uksort|"""
+        r"""iterator_apply|preg_replace_callback)\s*\(""")),
+    ("HIGH", "variable function call", "self", re.compile(r"""(?<![>\w])(?<!new\s)\$(\w+)\s*\(""")),
+    ("MED", "dynamic class instantiation", "self", re.compile(r"""\bnew\s+\$(\w+)\s*\(""")),
+    ("MED", "legacy preg_replace /e", None, re.compile(
+        r"""preg_replace\s*\(\s*['"][^'"]*['"]\s*[eimsuxADSUXJ]*e""")),
+    ("MED", "extract() over request data", None, re.compile(
+        r"""\bextract\s*\(\s*(?:\$_(?:GET|POST|REQUEST|COOKIE)|wp_unslash\s*\(\s*\$_)""")),
+]
+
+
+def split_args(text: str) -> list[str]:
+    """Top-level arguments of a call, given the text starting AT the opening paren.
+
+    Respects nesting and quotes, so array_map('absint', array_filter($x, 'is_numeric')) yields two
+    arguments and not four.
+    """
+    if not text.startswith("("):
+        return []
+    depth, cur, out, quote = 0, [], [], ""
+    for ch in text:
+        if quote:
+            cur.append(ch)
+            if ch == quote and (len(cur) < 2 or cur[-2] != "\\"):
+                quote = ""
+            continue
+        if ch in "'\"":
+            quote = ch
+            cur.append(ch)
+            continue
+        if ch in "([{":
+            depth += 1
+            if depth == 1:
+                continue
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                out.append("".join(cur))
+                return out
+        if depth == 1 and ch == ",":
+            out.append("".join(cur))
+            cur = []
+            continue
+        cur.append(ch)
+    out.append("".join(cur))
+    return out
+_RCE_ORDER = {"CRITICAL": 0, "HIGH": 1, "MED": 2}
+
+# An allowlist on the callable is the same negative-control class as the upload whitelist: it is
+# what most correct code does, and flagging it would drown the axis.
+RE_CALLABLE_ALLOWLIST = re.compile(
+    r"""(in_array|array_key_exists|isset|method_exists|function_exists|is_callable|switch)\s*\(""", re.I)
+# `$this->$method()` / `$obj->$m()` is a method dispatch, not a free function call; it is bounded by
+# the class, so it ranks lower than a bare $fn().
+RE_METHOD_DISPATCH = re.compile(r"""->\s*\$\w+\s*\(""")
+RE_PHP_WRITE = re.compile(
+    r"""(file_put_contents|fwrite|fputs)\s*\([^;]*\.\s*(?:['"]\.?php['"]|\$\w*ext)""", re.I)
+
+
+def axis_rce(root, st):
+    print("--- rce (code execution reached by a request, allowlists excluded) ---")
+    rows = []
+    for func, lines in st["bodies"].items():
+        blob = "\n".join(r for _rel, _l, r, _s in lines)
+        allowlisted = bool(RE_CALLABLE_ALLOWLIST.search(blob))
+        for rel, lineno, raw, s in lines:
+            for sev, label, cpos, rx in RCE_SINKS:
+                m = rx.search(s)          # match on the STRIPPED line: no hits inside strings
+                if not m:
+                    continue
+                if label == "variable function call" and RE_METHOD_DISPATCH.search(raw):
+                    sev = "MED"            # $this->$m() is bounded by the class
+                # extract() names its own source on the line, so it needs no backward trace
+                if label.startswith("extract"):
+                    rows.append((sev, label, "REQUEST", func, rel, lineno, allowlisted,
+                                 raw.strip()[:130]))
+                    break
+                if cpos == "self":
+                    # For `$cb()` / `new $cls()` the callable IS the matched variable, not an
+                    # argument - the argument list of a bare $cb() is usually empty.
+                    targets = [m.group(1)]
+                else:
+                    args = split_args(raw[m.end() - 1:])
+                    if cpos is None:
+                        chosen = args                       # eval/shell: the whole call is payload
+                    elif len(args) > cpos:
+                        chosen = [args[cpos]]               # only the callable position
+                    else:
+                        chosen = []
+                    targets = [mv.group(1) for a in chosen
+                               for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", a[:200])]
+                srcs = []
+                for v in targets:
+                    if v in ("this", "wpdb"):
+                        continue
+                    got = classify_sql_var(v, func, st)
+                    if got:
+                        srcs.append(got)
+                if not srcs:
+                    break
+                worst = min(srcs, key=lambda x: _SQLI_ORDER.get(x, 9))
+                rows.append((sev, label, worst, func, rel, lineno, allowlisted, raw.strip()[:130]))
+                break
+    rows.sort(key=lambda r: (_RCE_ORDER.get(r[0], 9), 0 if not r[6] else 1))
+    out = []
+    if not rows:
+        print("    (none)")
+    for sev, label, src, func, rel, lineno, allowlisted, snip in rows[:20]:
+        guard = guard_label(func, st)
+        tags = sorted(reach_of(func, st)) or ["?"]
+        # An allowlist, or a capability check, drops it out of the starred set - but it is still
+        # printed, because "looked at it, it is gated" is a coverage statement worth keeping.
+        star = not allowlisted and not guarded(func, st) and _RCE_ORDER.get(sev, 9) <= 1
+        print("    [%-8s %-24s %-17s %s] %s (%s:%s) reach=%s%s" % (
+            sev, label, src, guard, func, rel, lineno, ",".join(tags),
+            "  ALLOWLISTED" if allowlisted else ("  <<<" if star else "")))
+        print("        %s" % snip)
+        if star:
+            out.append((sev, label, src, func, rel, lineno, snip))
+    return out
+
+
+# ============================================ axis 6+7: nonce provenance x write power
 # Formerly scripts/_nonce_provenance_20260801.py and scripts/_nonce_write_axis_20260802.py.
 # Two questions whose INTERSECTION is the only interesting part:
 #   reachability : who can obtain the guard?   NO-GUARD > PUBLIC > ANY-LOGGED-IN? > gated
@@ -906,7 +1091,7 @@ def axis_nonce(root, st):
 
 
 AXES = {"sqli": axis_sqli, "xss": axis_xss, "upload": axis_upload, "poi": axis_poi,
-        "nonce": axis_nonce}
+        "rce": axis_rce, "nonce": axis_nonce}
 
 
 # ---------------------------------------------------------------- pipeline entry point
@@ -919,11 +1104,12 @@ _AXIS_CLASS = {
     "xss": "xss",
     "upload": "file_upload",
     "poi": "php_object_injection",
+    "rce": "rce",
     "nonce": "broken_access_control",
 }
 _AXIS_SEVERITY = {
     "sqli": "high", "xss": "medium", "upload": "high",
-    "poi": "high", "nonce": "medium",
+    "poi": "high", "rce": "critical", "nonce": "medium",
 }
 
 
@@ -975,13 +1161,21 @@ def scan_tree(root: Path, slug: str, version: str, quiet: bool = True) -> list[F
                     slug, version, loc[0], loc[1], "upload", kind, note,
                     "axis upload: %s in %s (reach=%s) - %s" % (kind, func, ",".join(tags), note),
                     ["guard:" + label]))
+            poi_gadget, _why = gadget_surface(root, st)
             for kind, psrc, label, is_g, func, rel, line, key, snip in axis_poi(root, st):
                 if is_g or kind not in ("READ-REQUEST", "WRITER"):
                     continue
+                if kind == "WRITER" and not poi_gadget:
+                    continue  # nothing in this plugin could fire the smuggled object
                 out.append(_finding(
                     slug, version, rel, line, "poi", kind, snip,
                     "axis poi: %s from %s reaches a maybe_unserialize store (key=%s, guard=%s)"
                     % (kind, psrc, key, label), ["guard:" + label], source=psrc))
+            for sev, label, rsrc, func, rel, line, snip in axis_rce(root, st):
+                out.append(_finding(
+                    slug, version, rel, line, "rce", label, snip,
+                    "axis rce: %s (%s) reached from %s in %s - no allowlist and no capability check"
+                    % (label, sev, rsrc, func), ["sev:" + sev], source=rsrc))
             for reach, tag, func, rel, line, act, w in axis_nonce(root, st):
                 sink = w[0][1] if w else "read-only"
                 out.append(_finding(
