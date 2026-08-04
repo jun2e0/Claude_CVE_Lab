@@ -1,0 +1,60 @@
+{
+  "id": "833725f0def6749b",
+  "target": "multiple-featured-images",
+  "version": "0.5.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Model/Image_Box.php",
+  "line": 119,
+  "code": "<p class=\"hide-if-no-js hide-if-no-image-<?php echo $id; ?>\" style=\"<?php echo $hide_remove_button; ?>\"><a href=\"#\" class=\"kdmfi-media-delete kdmfi-media-delete-<?php echo $id; ?>\" data-title=\"<?php echo $title; ?>\" data-button=\"<?php echo $label_use; ?>\" data-id=\"<?php echo $id; ?>\" data-nonce=\"<?php echo $nonce; ?>\" data-postid=\"<?php echo $post->ID; ?>\" data-label_set=\"<?php echo $label_set; ?>\"><?php echo $label_remove; ?></a></p>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/Model/Image_Box.php\n+++ b/Model/Image_Box.php\n@@ -119 +119 @@\n-        <p class=\"hide-if-no-js hide-if-no-image-<?php echo $id; ?>\" style=\"<?php echo $hide_remove_button; ?>\"><a href=\"#\" class=\"kdmfi-media-delete kdmfi-media-delete-<?php echo $id; ?>\" data-title=\"<?php echo $title; ?>\" data-button=\"<?php echo $label_use; ?>\" data-id=\"<?php echo $id; ?>\" data-nonce=\"<?php echo $nonce; ?>\" data-postid=\"<?php echo $post->ID; ?>\" data-label_set=\"<?php echo $label_set; ?>\"><?php echo $label_remove; ?></a></p>    \n+        // FIX: esc_html( $id )   /* or esc_attr / wp_kses_post depending on context */\n+        <p class=\"hide-if-no-js hide-if-no-image-<?php echo $id; ?>\" style=\"<?php echo $hide_remove_button; ?>\"><a href=\"#\" class=\"kdmfi-media-delete kdmfi-media-delete-<?php echo $id; ?>\" data-title=\"<?php echo $title; ?>\" data-button=\"<?php echo $label_use; ?>\" data-id=\"<?php echo $id; ?>\" data-nonce=\"<?php echo $nonce; ?>\" data-postid=\"<?php echo $post->ID; ?>\" data-label_set=\"<?php echo $label_set; ?>\"><?php echo $label_remove; ?></a></p>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b46032cdcf7c07084aee1e0087dfe9d996cdb4e065a356cef766d1e0d18260c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T01:07:05.054069+00:00",
+  "updated_at": "2026-08-04T01:17:37.338312+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:17:37.338312+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Metabox markup echoes $id/$title/$label_* which are developer-defined via the kdmfi image-box registration config (not end-user input); $post->ID is int. Rendered in the admin post editor. No untrusted input in output. FP."
+    }
+  ],
+  "manual_review": "Metabox markup echoes $id/$title/$label_* which are developer-defined via the kdmfi image-box registration config (not end-user input); $post->ID is int. Rendered in the admin post editor. No untrusted input in output. FP."
+}

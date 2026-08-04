@@ -1,0 +1,65 @@
+{
+  "id": "211f8f130ec6c14f",
+  "target": "xili-tidy-tags",
+  "version": "1.12.06",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_term",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "xili-includes/class-xili-tidy-tags-admin.php",
+  "line": 283,
+  "code": "wp_delete_term( $term, $this->tidy_taxonomy ); // 1.8.1",
+  "source": "",
+  "sink": "wp_delete_term",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_delete_term, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/xili-includes/class-xili-tidy-tags-admin.php\n+++ b/xili-includes/class-xili-tidy-tags-admin.php\n@@ -283 +283 @@\n+\t\t\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t\t\twp_delete_term( $term, $this->tidy_taxonomy ); // 1.8.1\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_term"
+    }
+  ],
+  "dynamic": null,
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c71701329886e5476aa95f289859fcdbcedfd12e3784ca27c2bd0442f4247c15",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T01:08:10.362291+00:00",
+  "updated_at": "2026-08-04T01:17:37.409542+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:17:37.410542+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_delete_term in the admin tag-management class; menu pages require custom caps (xili_tidy_editor_group / xili_tidy_admin_set) and the action is nonce-guarded → not reachable by low-priv users. Intended admin tag cleanup. FP."
+    }
+  ],
+  "manual_review": "wp_delete_term in the admin tag-management class; menu pages require custom caps (xili_tidy_editor_group / xili_tidy_admin_set) and the action is nonce-guarded → not reachable by low-priv users. Intended admin tag cleanup. FP."
+}

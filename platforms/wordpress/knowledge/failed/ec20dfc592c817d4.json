@@ -1,0 +1,60 @@
+{
+  "id": "ec20dfc592c817d4",
+  "target": "responder",
+  "version": "4.4.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "api/Responder/sdk/OAuthResponder.php",
+  "line": 322,
+  "code": "file_get_contents( self::$POST_INPUT )",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/api/Responder/sdk/OAuthResponder.php\n+++ b/api/Responder/sdk/OAuthResponder.php\n@@ -322 +322 @@\n+\t\t\t\t\t// FIX: use an allowlist; validate_file($POST_INPUT) and restrict to a known base dir\n \t\t\t\t\tfile_get_contents( self::$POST_INPUT )\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b5dc97b6c9fed966f3c4191c82adb655490defec33df39f6b494a774709a80f6",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:52:16.490903+00:00",
+  "updated_at": "2026-08-04T01:01:04.184114+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:01:04.184114+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file_get_contents(self::$POST_INPUT) where $POST_INPUT='php://input' (line 245) — reads the raw HTTP request body (standard OAuth SDK), not a user-controlled file path. No LFI. FP."
+    }
+  ],
+  "manual_review": "file_get_contents(self::$POST_INPUT) where $POST_INPUT='php://input' (line 245) — reads the raw HTTP request body (standard OAuth SDK), not a user-controlled file path. No LFI. FP."
+}

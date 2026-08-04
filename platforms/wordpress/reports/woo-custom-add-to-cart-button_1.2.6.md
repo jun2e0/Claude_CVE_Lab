@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-custom-add-to-cart-button` v1.2.6
 
-- Generated: 2026-07-23 13:36:30Z
+- Generated: 2026-08-04 01:08:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9e09aae17e2259732e93749bf30b187fead444022a12d8cb24ac5bfba2f2acab`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

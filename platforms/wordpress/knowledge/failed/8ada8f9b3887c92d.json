@@ -1,0 +1,52 @@
+{
+  "id": "8ada8f9b3887c92d",
+  "target": "wp-polls",
+  "version": "2.77.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "wp-polls.php",
+  "line": 378,
+  "code": "$get_voted_aids = $wpdb->get_col( $wpdb->prepare( \"SELECT pollip_aid FROM $wpdb->pollsip WHERE pollip_qid = %d AND pollip_ip = %s\", $poll_id, poll_get_ipaddress() ) . $log_expiry_sql );",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/wp-polls.php\n+++ b/wp-polls.php\n@@ -378 +378 @@\n+\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $get_voted_aids )   /* never interpolate raw */\n \t$get_voted_aids = $wpdb->get_col( $wpdb->prepare( \"SELECT pollip_aid FROM $wpdb->pollsip WHERE pollip_qid = %d AND pollip_ip = %s\", $poll_id, poll_get_ipaddress() ) . $log_expiry_sql );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b5f32954db8f7151556c47dee8400018149fea286c8b41261b4ee7b8bd6d8fb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:55:03.880834+00:00",
+  "updated_at": "2026-08-04T00:55:03.880834+00:00",
+  "attempts": 1,
+  "history": []
+}
