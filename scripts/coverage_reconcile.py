@@ -143,6 +143,7 @@ def reconcile(slugs: list[str]) -> int:
     axis_seen: dict[str, list[int]] = {}   # axis -> [raised, closed] across the round
     rows = []
     unread_detail = []
+    dup_detail = []             # 확정건과 같은 줄에 있는 다른 레코드 (kb.promote() 미사용 신호)
     all_confirmed = []          # 체이닝 게이트가 재사용한다 (KB 재스캔 방지)
 
     for slug in slugs:
@@ -173,6 +174,19 @@ def reconcile(slugs: list[str]) -> int:
             slot[0] += 1
             if e.get("status") != "Candidate" or _has_manual_touch(e):
                 slot[1] += 1
+
+        # 확정건과 같은 file:line 에 다른 id 의 레코드가 또 있으면 알린다 (경고이지 FAIL 아님).
+        # kb.record() 로 확정을 손으로 새로 쓰면 이 모양이 나온다 — 지문에 sink 문자열이 들어가서
+        # 엔진이 본 것("direct SQL write")과 사람이 쓴 것("$wpdb->query (TRUNCATE)")이 다른 id 가
+        # 되기 때문이다. 2026-08-04b 에 그 중복을 닫다가 확정건까지 날렸다. 정답은 kb.promote().
+        for c in confirmed:
+            twins = [e for e in prior
+                     if e.get("id") != c.get("id") and e.get("file") == c.get("file")
+                     and int(e.get("line", -1)) == int(c.get("line", -2))]
+            for t in twins:
+                dup_detail.append((slug, c.get("id"), t.get("id"), t.get("status"),
+                                   c.get("file"), c.get("line"),
+                                   c.get("vuln_class"), t.get("vuln_class")))
 
         all_confirmed.extend(confirmed)
         total_open += len(open_cands)
@@ -264,6 +278,17 @@ def reconcile(slugs: list[str]) -> int:
             print(f"(체이닝) 확정 {total_confirmed}건 전부 시도·결론 기록됨.")
     elif grandfathered:
         print(f"(체이닝) 컷오버({CHAIN_GATE_SINCE}) 이전 확정 {grandfathered}건 면제.")
+
+    if dup_detail:
+        print(f"\n### 주의: 확정건과 같은 file:line 에 별도 레코드 {len(dup_detail)}건 ###")
+        for slug, cid, tid, tstatus, fl, ln, cclass, tclass in dup_detail:
+            same = "같은 클래스" if cclass == tclass else f"다른 클래스({tclass})"
+            print(f"  {slug}  {fl}:{ln}  확정={cid} / 별도={tid} [{tstatus}] {same}")
+        print("  >>> 같은 클래스면 십중팔구 중복이다 — 확정을 kb.record() 로 새로 쓰면 이렇게 된다")
+        print("      (지문에 sink 문자열이 들어가서 엔진이 본 것과 사람이 쓴 것이 다른 id 가 된다).")
+        print("      다음부터 kb.promote(vf) 로 **그 엔진 행을 제자리에서 승격**한다.")
+        print("  >>> 다른 클래스면 정상일 수 있다(한 줄이 SQLi 이면서 XSS 일 수 있다) — 읽고 판단할 것.")
+        print("  >>> 게이트를 막지는 않는다. 자동으로 닫으면 진짜 두 번째 결함을 숨기게 된다.")
 
     ok = total_unread == 0 and not cve_todo and not chain_todo
     parts = []

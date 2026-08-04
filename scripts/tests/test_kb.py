@@ -125,11 +125,90 @@ def test_manual_fp_never_demotes_a_confirmed_finding():
         _kb.FINDINGS_DIR, _kb.FAILED_DIR = old_f, old_x
 
 
+def test_promote_upgrades_the_engine_row_in_place():
+    """The other half of the 2026-08-04b accident: don't create the duplicate in the first place.
+
+    An engine row and a hand-written confirmation of the SAME defect get different ids, because
+    the fingerprint includes the sink string and the engine writes what it saw ("direct SQL write")
+    while a human writes what it means ("$wpdb->query (TRUNCATE)"). record() therefore ADDS a second
+    record; promote() upgrades the existing one.
+    """
+    import tempfile, json
+    from pathlib import Path as _P
+    from rt import kb as _kb
+    from rt.verifier import VerifiedFinding as _VF
+
+    tmp = _P(tempfile.mkdtemp(prefix="kbpromo_"))
+    saved = (_kb.FINDINGS_DIR, _kb.FAILED_DIR, _kb.SINKS_DIR, _kb.SOURCES_DIR,
+             _kb.PATCHES_DIR, _kb.PAYLOADS_DIR)
+    _kb.FINDINGS_DIR, _kb.FAILED_DIR = tmp / "findings", tmp / "failed"
+    _kb.SINKS_DIR, _kb.SOURCES_DIR = tmp / "sinks", tmp / "sources"
+    _kb.PATCHES_DIR, _kb.PAYLOADS_DIR = tmp / "patches", tmp / "payloads"
+    for d in (_kb.FINDINGS_DIR, _kb.FAILED_DIR, _kb.SINKS_DIR, _kb.SOURCES_DIR,
+              _kb.PATCHES_DIR, _kb.PAYLOADS_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+    _kb.invalidate_cache()
+    try:
+        (_kb.FINDINGS_DIR / "axisrow.json").write_text(json.dumps({
+            "id": "axisrow", "target": "p", "file": "a.php", "line": 167,
+            "vuln_class": "broken_access_control", "sink": "direct SQL write",
+            "status": "Candidate", "verdict": "axis_review", "rule_id": "axes/nonce",
+            "attempts": 1, "history": [], "first_seen": "2026-01-01T00:00:00",
+        }), encoding="utf-8")
+        _kb.invalidate_cache()
+
+        vf = _VF(plugin="p", version="1.0", file="a.php", line=167,
+                 vuln_class="broken_access_control", sink="$wpdb->query (TRUNCATE)",
+                 code="...", engines=["engine7", "engine3"], agreement=2,
+                 guards=["nonce:NONE"], verdict="confirmed", confidence=0.95,
+                 rationale="confirmed by hand", severity_hint="medium", diff="")
+        res = _kb.promote(vf)
+        _kb.invalidate_cache()
+        files = sorted(p.name for p in _kb.FINDINGS_DIR.glob("*.json"))
+
+        ok_one = files == ["axisrow.json"]
+        rec = _kb._read_record(_kb.FINDINGS_DIR, "axisrow") or {}
+        ok_conf = rec.get("status") == "Confirmed" and rec.get("verdict") == "confirmed"
+        ok_prov = (rec.get("promoted_from") or {}).get("rule_id") == "axes/nonce"
+        ok_first = rec.get("first_seen") == "2026-01-01T00:00:00"
+        ok_action = res.get("action") == "promoted" and res.get("id") == "axisrow"
+
+        # NEGATIVE control: with no engine row present, promote() must still record the finding
+        # rather than silently dropping it - a human-found bug is not less real.
+        vf2 = _VF(plugin="p", version="1.0", file="b.php", line=9,
+                  vuln_class="sql_injection", sink="$wpdb->get_results", code="...",
+                  engines=["engine1"], agreement=1, guards=[], verdict="confirmed",
+                  confidence=0.9, rationale="found by reading", severity_hint="high", diff="")
+        res2 = _kb.promote(vf2)
+        _kb.invalidate_cache()
+        ok_fallback = (res2.get("action") == "recorded"
+                       and (_kb.FINDINGS_DIR / f"{res2['id']}.json").exists())
+
+        print("  [%s] exactly ONE record survives (no duplicate)" % ("ok" if ok_one else "FAIL"))
+        print("  [%s] the engine row is now Confirmed" % ("ok" if ok_conf else "FAIL"))
+        print("  [%s] which axis raised it is preserved" % ("ok" if ok_prov else "FAIL"))
+        print("  [%s] original first_seen kept" % ("ok" if ok_first else "FAIL"))
+        print("  [%s] returns action=promoted with the kept id" % ("ok" if ok_action else "FAIL"))
+        print("  [%s] NEGATIVE: no engine row -> still recorded" % ("ok" if ok_fallback else "FAIL"))
+        return all([ok_one, ok_conf, ok_prov, ok_first, ok_action, ok_fallback])
+    finally:
+        (_kb.FINDINGS_DIR, _kb.FAILED_DIR, _kb.SINKS_DIR, _kb.SOURCES_DIR,
+         _kb.PATCHES_DIR, _kb.PAYLOADS_DIR) = saved
+        _kb.invalidate_cache()
+
+
 print()
 print("case: mark_manual_fp must never demote a Confirmed finding")
 _ok = test_manual_fp_never_demotes_a_confirmed_finding()
 print("  ->", "PASS" if _ok else "FAIL")
 if not _ok:
+    raise SystemExit(1)
+
+print()
+print("case: promote() upgrades the engine row instead of duplicating it")
+_ok2 = test_promote_upgrades_the_engine_row_in_place()
+print("  ->", "PASS" if _ok2 else "FAIL")
+if not _ok2:
     raise SystemExit(1)
 
 if __name__ == "__main__":

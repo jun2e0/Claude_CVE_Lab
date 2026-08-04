@@ -358,6 +358,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   를 두고 헬퍼 함수 안에서 `global $BASE;` 로 받으면 **빈 문자열**이 된다 → 모든 URL 이 상대경로가 되고
   요청이 전부 실패한다. 증상은 "전 항목 0/안 나옴" 이라 취약점이 없는 것처럼 보인다.
   ⇒ **`define('RT_BASE', ...)` 상수를 쓴다.** 결과가 전부 0이면 먼저 이걸 의심할 것.
+- **⚠ PowerShell here-string(`@'…'@`)을 Bash 툴에 쓰지 말 것 (2026-08-05 실측).** 두 툴은 문법이 다르다.
+  `git commit -m @'` 를 **Bash** 툴에 넣으면 bash 가 `@` 를 리터럴로 먹어서 **커밋 제목이 `@` 가 되고**
+  본문 끝에 `@` 가 하나 더 붙는다. 실패하지 않고 **조용히 잘못된 결과**가 나오므로(규칙 0-b 변종)
+  `git log --oneline` 을 볼 때까지 모른다. ⇒ Bash 툴에서 여러 줄 문자열은 **heredoc(`<<'EOF'`)**,
+  PowerShell 툴에서는 **`@'…'@`**. 이미 push 한 뒤 알아차렸으면 제목 하나 때문에 공유 히스토리를
+  다시 쓰지 말 것 — 본문이 온전하면 그대로 두고 다음부터 고친다.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
 - **⛔ `pre_http_request` 인터셉터는 raw cURL 을 못 막는다 — 2026-07-28 에 이걸로 실제 스코프 위반을 냈다.**
   `wp-time-capsule` 의 무가드 핸들러 `wptc_sync_purchase` 를 구독자로 찔렀는데, 그 플러그인의 `doCall()` 은

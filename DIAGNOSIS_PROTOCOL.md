@@ -897,7 +897,24 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 
 ## 기록 (§5)
 - 오탐: `kb.mark_manual_fp(target, file, line, reason)` — 이유 필수.
-- 확정: engine3 동적 → `kb.apply_dynamic()` 로 `Confirmed` 승격.
+- 확정: engine3 동적 → `kb.apply_dynamic(entry_id, ...)` 로 `Confirmed` 승격.
+- **⛔⛔ 엔진이 이미 올린 행을 확정할 땐 `kb.record()` 가 아니라 `kb.promote(vf)` 를 쓴다 (2026-08-05 신설).**
+  레코드 id 가 `sha256(plugin|version|file|line|vuln_class|**sink**)` 라서 **sink 문자열이 키의 일부**다.
+  엔진은 *본 것*을 쓰고(`"direct SQL write"`) 사람은 *뜻하는 것*을 쓴다(`"$wpdb->query (TRUNCATE)"`) —
+  **같은 결함, 같은 줄, 다른 id.** 그래서 `record()` 는 승격이 아니라 **두 번째 레코드를 추가**하고,
+  라운드는 "확정 1건 + 같은 줄의 고아 후보 1건" 으로 끝난다.
+  그 고아를 닫다가 **2026-08-04b 에 확정 레코드를 통째로 날렸다**(`mark_manual_fp` 는 `target+file+line`
+  으로 매칭한다 → 둘 다 이동). 게이트는 그 위에 **`GATE: PASS`, 확정 0건**을 찍었다.
+  - `kb.promote(vf)` 는 **그 엔진 행을 제자리에서 확정으로 올린다** — id·`first_seen`·history 를 유지하고
+    `promoted_from` 에 어느 축이 올렸는지 남긴다. 레코드는 **하나뿐**이므로 닫을 고아가 없다.
+  - 엔진 행이 없으면(사람이 그냥 읽다 찾은 건) 자동으로 `record()` 로 떨어지고 `action="recorded"` 를
+    돌려준다 — **버리지 않는다.**
+  - 같은 줄의 **다른** 후보는 자동으로 닫지 않고 `siblings` 로 돌려준다. 한 줄이 SQLi 이면서 XSS 일 수
+    있으므로, 게이트를 초록으로 만들자고 자동으로 닫으면 **진짜 두 번째 결함을 숨기게 된다.**
+  - `mark_manual_fp()` 가 확정건 강등을 거부하는 것은 **백스톱**이다. 진짜 예방은 중복을 안 만드는 것.
+  - `coverage_reconcile.py` 가 라운드 마감 때 "확정건과 같은 file:line 에 별도 레코드" 를 **경고**한다
+    (FAIL 은 아니다 — 다른 클래스면 정상일 수 있다).
+  - 회귀 테스트: `python scripts/tests/test_kb.py` (중복 미생성 + 엔진 행 없을 때 그래도 기록).
 - 리포트: `platforms/<platform>/reports/<slug>_<ver>.md` + 라운드 triage `platforms/<platform>/reports/_triage_<date>_bulkN.md`.
 - **커버리지 정직 표기**: T1/T2 정독 대상을 명시하고, `guard_sweep` 만 돌린 후보-0 대상과 (있다면) `NOT COVERED` 초과분을 **구분해서** 적는다.
 
