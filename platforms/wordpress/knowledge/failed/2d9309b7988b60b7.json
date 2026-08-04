@@ -1,0 +1,61 @@
+{
+  "id": "2d9309b7988b60b7",
+  "target": "xili-tidy-tags",
+  "version": "1.12.06",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "xili-includes/class-xili-tidy-tags-admin.php",
+  "line": 497,
+  "code": "$this->uncheckedtags = ( isset( $_POST['xili_uncheckedtags'] ) && 'include' == $_POST['xili_uncheckedtags'] ) ? true : false;",
+  "source": "$_POST",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/xili-includes/class-xili-tidy-tags-admin.php\n+++ b/xili-includes/class-xili-tidy-tags-admin.php\n@@ -497 +497 @@\n+\t\t// FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n \t\t$this->uncheckedtags = ( isset( $_POST['xili_uncheckedtags'] ) && 'include' == $_POST['xili_uncheckedtags'] ) ? true : false;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c71701329886e5476aa95f289859fcdbcedfd12e3784ca27c2bd0442f4247c15",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T01:08:10.307749+00:00",
+  "updated_at": "2026-08-04T01:17:37.432054+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:17:37.432054+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Mislabeled LFI: 'include'=='$_POST['xili_uncheckedtags']' is a VALUE comparison assigning a bool ($this->uncheckedtags), not a PHP include/require. No file inclusion. FP."
+    }
+  ],
+  "manual_review": "Mislabeled LFI: 'include'=='$_POST['xili_uncheckedtags']' is a VALUE comparison assigning a bool ($this->uncheckedtags), not a PHP include/require. No file inclusion. FP."
+}
