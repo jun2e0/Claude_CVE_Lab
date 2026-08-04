@@ -1,0 +1,67 @@
+{
+  "id": "cbd85ee4db17a39c",
+  "target": "aftership-woocommerce-tracking",
+  "version": "1.18.1",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-aftership-import-csv.php",
+  "line": 386,
+  "code": "$upload    = wp_handle_upload( $import, $overrides );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-aftership-import-csv.php\n+++ b/includes/class-aftership-import-csv.php\n@@ -386 +386 @@\n+\t\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t\t$upload    = wp_handle_upload( $import, $overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "faa58579061068a1ab09eae212c007bbed88ecde0edfe04276d6acf9a5229c23",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:57:35.419544+00:00",
+  "updated_at": "2026-08-04T13:09:38.859526+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T13:09:38.859526+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_handle_upload with overrides mimes=array('csv'=>'text/csv'), test_type=true, behind current_user_can('manage_woocommerce'); the wp_insert_attachment is the same admin CSV-import flow. Whitelist (.csv) upload, Shop-Manager+ only. Not an unrestricted upload."
+    }
+  ],
+  "manual_review": "wp_handle_upload with overrides mimes=array('csv'=>'text/csv'), test_type=true, behind current_user_can('manage_woocommerce'); the wp_insert_attachment is the same admin CSV-import flow. Whitelist (.csv) upload, Shop-Manager+ only. Not an unrestricted upload."
+}

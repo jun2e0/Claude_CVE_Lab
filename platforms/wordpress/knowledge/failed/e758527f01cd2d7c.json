@@ -1,0 +1,60 @@
+{
+  "id": "e758527f01cd2d7c",
+  "target": "order-export-and-more-for-woocommerce",
+  "version": "3.28",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/jem-exporter.php",
+  "line": 562,
+  "code": "if (count(maybe_unserialize($val)) == 1) {",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/jem-exporter.php\n+++ b/inc/jem-exporter.php\n@@ -562 +562 @@\n+// FIX: json_decode($val) OR unserialize($val, ['allowed_classes' => false])\n if (count(maybe_unserialize($val)) == 1) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "272fb85c9ea98f2ed6507d37649af8bc5310140fb790f83cdac225eb6fc49b3e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:58:52.021509+00:00",
+  "updated_at": "2026-08-04T13:09:38.963597+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T13:09:38.963597+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "the maybe_unserialize sinks are inside generate_meta_tab(), which has ZERO callers in the plugin (dead code): the tab renderer at lines 432/437/443 only dispatches settings/schedule/export tabs, and the variable-method AJAX router (order_ajax_call, line 100) calls $method on a JEMEXP_Data_Engine instance -- a different class that has no generate_meta_tab -- and is itself gated by check_ajax_referer('jemexp_saving_field') + current_user_can('manage_woocommerce'). Unreachable."
+    }
+  ],
+  "manual_review": "the maybe_unserialize sinks are inside generate_meta_tab(), which has ZERO callers in the plugin (dead code): the tab renderer at lines 432/437/443 only dispatches settings/schedule/export tabs, and the variable-method AJAX router (order_ajax_call, line 100) calls $method on a JEMEXP_Data_Engine instance -- a different class that has no generate_meta_tab -- and is itself gated by check_ajax_referer('jemexp_saving_field') + current_user_can('manage_woocommerce'). Unreachable."
+}

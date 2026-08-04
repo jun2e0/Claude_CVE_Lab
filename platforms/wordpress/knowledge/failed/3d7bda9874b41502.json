@@ -1,0 +1,60 @@
+{
+  "id": "3d7bda9874b41502",
+  "target": "no-captcha-recaptcha",
+  "version": "1.3.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "settings.php",
+  "line": 90,
+  "code": "value=\"<?php echo $site_key; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/settings.php\n+++ b/settings.php\n@@ -90 +90 @@\n+// FIX: esc_html( $site_key )   /* or esc_attr / wp_kses_post depending on context */\n value=\"<?php echo $site_key; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bc8ec3d32c0bddd27e4a47ed383a8e9eee84c4b764ef7fa3bfb4b7394851a2cc",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:56:14.326960+00:00",
+  "updated_at": "2026-08-04T13:09:38.389995+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T13:09:38.389995+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$site_key/$secrete_key/$error_message echoed unescaped into value=\"\" on the ncr-config page, which is add_submenu_page(...,'manage_options',...) and saved by save_options() (check_admin_referer('settings_nonce')). Both writer and sink are manage_options-only -> admin self-XSS, no boundary crossed. (display_captcha also echoes the stored site_key/error_message on public forms, but the only writer is the manage_options settings save, so injection still requires admin.)"
+    }
+  ],
+  "manual_review": "$site_key/$secrete_key/$error_message echoed unescaped into value=\"\" on the ncr-config page, which is add_submenu_page(...,'manage_options',...) and saved by save_options() (check_admin_referer('settings_nonce')). Both writer and sink are manage_options-only -> admin self-XSS, no boundary crossed. (display_captcha also echoes the stored site_key/error_message on public forms, but the only writer is the manage_options settings save, so injection still requires admin.)"
+}
