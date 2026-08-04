@@ -1,0 +1,54 @@
+{
+  "id": "1946c3e6e307c12b",
+  "target": "getty-images",
+  "version": "4.1.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "getty-images.php",
+  "line": 774,
+  "code": "$request = function_exists('vip_safe_wp_remote_get') ? vip_safe_wp_remote_get($url) : wp_remote_get($url);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/getty-images.php\n+++ b/getty-images.php\n@@ -774 +774 @@\n+        // FIX: wp_http_validate_url( $request ) + host allowlist before the request\n         $request = function_exists('vip_safe_wp_remote_get') ? vip_safe_wp_remote_get($url) : wp_remote_get($url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a05f4efb623f81439853c9f1530e44db3693f33436e31449edf0927155fca8e8",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T05:26:05.109372+00:00",
+  "updated_at": "2026-08-04T05:26:05.109372+00:00",
+  "attempts": 1,
+  "history": []
+}
