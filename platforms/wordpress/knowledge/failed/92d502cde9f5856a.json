@@ -1,0 +1,65 @@
+{
+  "id": "92d502cde9f5856a",
+  "target": "image-carousel-divi",
+  "version": "1.0.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lwp-image-carousel.php",
+  "line": 94,
+  "code": "'include'        => $gallery_ids,",
+  "source": "",
+  "sink": "include/require",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches include/require, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lwp-image-carousel.php\n+++ b/lwp-image-carousel.php\n@@ -94 +94 @@\n+\t\t\t// FIX: use an allowlist; validate_file($gallery_ids) and restrict to a known base dir\n \t\t\t'include'        => $gallery_ids,\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf9c79fb1904cb82f7bfd2f9d395c1b2a88d33e35e735b6aa86dc2a4db28b23c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:04:01.118542+00:00",
+  "updated_at": "2026-08-04T02:14:57.069526+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:57.069526+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Mislabeled LFI: 'include'=>$gallery_ids is a WP_Query/get_posts parameter name (int list via wp_parse_id_list), not a PHP include. FP."
+    }
+  ],
+  "manual_review": "Mislabeled LFI: 'include'=>$gallery_ids is a WP_Query/get_posts parameter name (int list via wp_parse_id_list), not a PHP include. FP."
+}

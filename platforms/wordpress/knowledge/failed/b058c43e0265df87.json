@@ -1,0 +1,67 @@
+{
+  "id": "b058c43e0265df87",
+  "target": "my-wp-brand",
+  "version": "1.1.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via add_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "mwb.php",
+  "line": 663,
+  "code": "add_option( 'wp-admin-footer-text' , sanitize_text_field( $_POST['wp_admin_footer_text'] ) );",
+  "source": "$_POST",
+  "sink": "add_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches add_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/mwb.php\n+++ b/mwb.php\n@@ -663 +663 @@\n+                    // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                     add_option( 'wp-admin-footer-text' , sanitize_text_field( $_POST['wp_admin_footer_text'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches add_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a8113cf4957b96eaeab53e7be1b0ae9a8f671d19a81bd5b7350e777134f71179",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:04:22.629851+00:00",
+  "updated_at": "2026-08-04T02:14:58.211241+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:58.211241+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "OPTIONS_WRITE guarded by capability + nonce; admin branding settings form. Not low-priv/unauth. FP."
+    }
+  ],
+  "manual_review": "OPTIONS_WRITE guarded by capability + nonce; admin branding settings form. Not low-priv/unauth. FP."
+}

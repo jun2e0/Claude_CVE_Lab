@@ -1,0 +1,60 @@
+{
+  "id": "c05cb822d36e6d39",
+  "target": "teachpress",
+  "version": "9.0.13",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/admin.php",
+  "line": 755,
+  "code": "if ( false === @ move_uploaded_file( $file['tmp_name'], $new_file ) ) {",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches move_uploaded_file",
+  "diff": "--- a/core/admin.php\n+++ b/core/admin.php\n@@ -755 +755 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n if ( false === @ move_uploaded_file( $file['tmp_name'], $new_file ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1f36eba6bf6c97fb26b98dce195ffdcb19f7f09ca60082cc662720d305e245ad",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:04:37.291543+00:00",
+  "updated_at": "2026-08-04T02:14:57.135337+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:57.135337+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "move_uploaded_file inside teachpress's copy of wp_handle_upload: gated by wp_check_filetype_and_ext + current_user_can('unfiltered_upload') MIME allowlist; reached only via admin import (use_teachpress=administrator). Not arbitrary/PHP upload. FP."
+    }
+  ],
+  "manual_review": "move_uploaded_file inside teachpress's copy of wp_handle_upload: gated by wp_check_filetype_and_ext + current_user_can('unfiltered_upload') MIME allowlist; reached only via admin import (use_teachpress=administrator). Not arbitrary/PHP upload. FP."
+}

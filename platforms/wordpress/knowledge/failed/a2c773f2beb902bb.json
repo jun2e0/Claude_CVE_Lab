@@ -1,0 +1,60 @@
+{
+  "id": "a2c773f2beb902bb",
+  "target": "teachpress",
+  "version": "9.0.13",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "core/admin.php",
+  "line": 703,
+  "code": "return call_user_func( $upload_error_handler, $file, $upload_error_strings[ $file['error'] ] );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $file)]: taint reaches call_user_func",
+  "diff": "--- a/core/admin.php\n+++ b/core/admin.php\n@@ -703 +703 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $upload_error_handler ) + allowlist\n return call_user_func( $upload_error_handler, $file, $upload_error_strings[ $file['error'] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $file)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": null,
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1f36eba6bf6c97fb26b98dce195ffdcb19f7f09ca60082cc662720d305e245ad",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:04:37.216889+00:00",
+  "updated_at": "2026-08-04T02:14:57.622377+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:57.622377+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "call_user_func($upload_error_handler,...) inside teachpress's copy of WP wp_handle_upload; the callback is the fixed default error handler, not user input; admin-reached (use_teachpress=administrator). Not RCE. FP."
+    }
+  ],
+  "manual_review": "call_user_func($upload_error_handler,...) inside teachpress's copy of WP wp_handle_upload; the callback is the fixed default error handler, not user input; admin-reached (use_teachpress=administrator). Not RCE. FP."
+}

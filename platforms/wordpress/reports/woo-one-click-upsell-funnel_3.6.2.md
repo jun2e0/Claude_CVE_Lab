@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-one-click-upsell-funnel` v3.6.2
 
-- Generated: 2026-07-27 02:07:33Z
+- Generated: 2026-08-04 02:03:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7bb0bc0d9de165350cf98b35d958e6eaa4588a3a9e3c37cf7ed68ae3343452a8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,60 @@
+{
+  "id": "caa0d052a8fd5f14",
+  "target": "teachpress",
+  "version": "9.0.13",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/feeds.php",
+  "line": 161,
+  "code": "header(\"Content-Disposition: attachment; filename=\" . $filename . \".bib\");",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/core/feeds.php\n+++ b/core/feeds.php\n@@ -161 +161 @@\n+// FIX: strip CR/LF and sanitize before header( $filename )\n header(\"Content-Disposition: attachment; filename=\" . $filename . \".bib\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": null,
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1f36eba6bf6c97fb26b98dce195ffdcb19f7f09ca60082cc662720d305e245ad",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:04:37.378726+00:00",
+  "updated_at": "2026-08-04T02:14:57.550441+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:57.550441+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "header() Content-Disposition filename is non-injectable: the unauth 'key' branch sets filename=preg_replace('/[^a-zA-Z0-9]/','_',$key) (no CRLF); type/format/course branches are gated by is_user_logged_in()&&current_user_can('use_teachpress') (administrator) and use filename=intval/date. No header injection. FP."
+    }
+  ],
+  "manual_review": "header() Content-Disposition filename is non-injectable: the unauth 'key' branch sets filename=preg_replace('/[^a-zA-Z0-9]/','_',$key) (no CRLF); type/format/course branches are gated by is_user_logged_in()&&current_user_can('use_teachpress') (administrator) and use filename=intval/date. No header injection. FP."
+}
