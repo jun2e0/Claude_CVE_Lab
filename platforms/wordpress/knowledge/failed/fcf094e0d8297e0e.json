@@ -1,0 +1,60 @@
+{
+  "id": "fcf094e0d8297e0e",
+  "target": "bulletin-announcements",
+  "version": "3.14.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class-bulletinwp-bulletins-table.php",
+  "line": 227,
+  "code": "$bulletins = $wpdb->get_results( $query, 'ARRAY_A' );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/classes/class-bulletinwp-bulletins-table.php\n+++ b/classes/class-bulletinwp-bulletins-table.php\n@@ -227 +227 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $bulletins )   /* never interpolate raw */\n         $bulletins = $wpdb->get_results( $query, 'ARRAY_A' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3809aad142bd8352b2bc5cc928a269b46de4d59c62c4826f6f80813876966b76",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T11:58:35.993540+00:00",
+  "updated_at": "2026-08-04T12:15:11.375393+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:15:11.375393+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ORDER BY {$order_by} with esc_sql(sanitize_text_field($_REQUEST['orderby'])) is a weak identifier escape, but the plugin uses %i (identifier placeholder) on WP>=6.2; the raw fallback runs only on WP<6.2 (pre-2023). Lab runs WP 7.x so the vulnerable branch is unreachable; screen also needs edit_pages (editor+). Not exploitable on supported WP; legacy-conditional only."
+    }
+  ],
+  "manual_review": "ORDER BY {$order_by} with esc_sql(sanitize_text_field($_REQUEST['orderby'])) is a weak identifier escape, but the plugin uses %i (identifier placeholder) on WP>=6.2; the raw fallback runs only on WP<6.2 (pre-2023). Lab runs WP 7.x so the vulnerable branch is unreachable; screen also needs edit_pages (editor+). Not exploitable on supported WP; legacy-conditional only."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "57dc5cbb9a951e70",
+  "target": "wowslider",
+  "version": "8.6",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "helpers.php",
+  "line": 15,
+  "code": "if (@rename($source, $destination))",
+  "source": "",
+  "sink": "rename",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $source)]: taint reaches rename",
+  "diff": "--- a/helpers.php\n+++ b/helpers.php\n@@ -15 +15 @@\n+// FIX: sanitize_file_name( basename( $source ) ) + base-dir containment check\n if (@rename($source, $destination))\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $source)]: taint reaches rename"
+    }
+  ],
+  "dynamic": null,
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "132ae208e8095c11cf61b1f6d860062547fdf7503d38924ec9a2d257eebee9f7",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T11:56:15.262573+00:00",
+  "updated_at": "2026-08-04T12:15:10.085466+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:15:10.085466+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "WOWSlider_Helpers file ops receive internal upload-dir paths from wowslider_add/import/install; entry points are level_7 (editor+) admin pages guarded by nonces. Filenames come from the plugin's own unzip dir, not the request."
+    }
+  ],
+  "manual_review": "WOWSlider_Helpers file ops receive internal upload-dir paths from wowslider_add/import/install; entry points are level_7 (editor+) admin pages guarded by nonces. Filenames come from the plugin's own unzip dir, not the request."
+}

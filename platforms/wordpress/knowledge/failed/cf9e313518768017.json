@@ -1,0 +1,60 @@
+{
+  "id": "cf9e313518768017",
+  "target": "wowslider",
+  "version": "8.6",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin.php",
+  "line": 86,
+  "code": "printf(_n('Item permanently deleted.', '%s items permanently deleted.', $deleted), number_format_i18n($deleted));",
+  "source": "",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches printf",
+  "diff": "--- a/admin.php\n+++ b/admin.php\n@@ -86 +86 @@\n+// FIX: esc_html( $deleted )   /* or esc_attr / wp_kses_post depending on context */\n printf(_n('Item permanently deleted.', '%s items permanently deleted.', $deleted), number_format_i18n($deleted));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches printf"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "132ae208e8095c11cf61b1f6d860062547fdf7503d38924ec9a2d257eebee9f7",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T11:56:15.205224+00:00",
+  "updated_at": "2026-08-04T12:15:10.964264+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:15:10.964264+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Editor+ (level_7) admin page under an action nonce. printf values are count($ids) integers; $tab/$status are only compared/validated. No unescaped user string is emitted."
+    }
+  ],
+  "manual_review": "Editor+ (level_7) admin page under an action nonce. printf values are count($ids) integers; $tab/$status are only compared/validated. No unescaped user string is emitted."
+}
