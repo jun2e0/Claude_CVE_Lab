@@ -1,0 +1,60 @@
+{
+  "id": "84469c16e06a7ce0",
+  "target": "bp-profile-search",
+  "version": "5.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "bps-request.php",
+  "line": 79,
+  "code": "echo \"request \"; bps_print ($request);",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/bps-request.php\n+++ b/bps-request.php\n@@ -79 +79 @@\n+\t\t// FIX: esc_html( $request )   /* or esc_attr / wp_kses_post depending on context */\n \t\techo \"request \"; bps_print ($request);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "85e258d3a60886f65aa9bf9e3c53f224a3457727070da2d4bc327ed0b6ac3a08",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T05:54:37.858471+00:00",
+  "updated_at": "2026-08-04T06:09:04.726982+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T06:09:04.726982+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bps_print($request) runs only inside `if (bps_debug())` and prints into an HTML comment; bps_debug() is gated by the 'bps_debug' cookie which the visitor sets on themselves (?bps_debug=1) -> self-XSS only, not cross-user. FP."
+    }
+  ],
+  "manual_review": "bps_print($request) runs only inside `if (bps_debug())` and prints into an HTML comment; bps_debug() is gated by the 'bps_debug' cookie which the visitor sets on themselves (?bps_debug=1) -> self-XSS only, not cross-user. FP."
+}
