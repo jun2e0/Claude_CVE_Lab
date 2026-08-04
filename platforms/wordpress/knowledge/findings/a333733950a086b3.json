@@ -4,9 +4,9 @@
   "version": "1.3.5",
   "vuln_class": "sql_injection",
   "finding": "SQL_INJECTION via $wpdb->query",
-  "status": "Candidate",
-  "verdict": "axis_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "ukr-to-lat.php",
   "line": 53,
@@ -27,9 +27,28 @@
       "method": "engine7_axes",
       "result": "hit",
       "detail": "axis sqli: $term reaches an unprepared query from UNSLASHED-REQUEST in UNQUOTED context - wp_magic_quotes does not cover this shape"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 dynamic PoC + escalation/chain",
+      "escalation_attempted": true,
+      "evidence": "Confirmed UNION-based SQLi in ctl_sanitize_title() at ukr-to-lat.php:53 (SELECT slug FROM wp_terms WHERE name = '$title', unprepared, single-quoted). Filter hooked on sanitize_title at PRIORITY 9 -> runs before core sanitize_title_with_dashes(10), so $title still holds raw quotes. Triggers when wp_insert_term() is in the backtrace (term creation). PoC: wp_insert_term(\"zzz' UNION SELECT CONCAT(marker,VERSION(),user_login) -- -\") produced term slug 'rtpoc95ceeb_8-0-46_admin' (injected VERSION() 8.0.46 + admin user_login, neither present in input). Control term behaved normally.",
+      "chain": "ESCALATION: read-only injection escalated to full compromise. Extracted admin user_pass hash via UNION SELECT HEX(user_pass) -> recovered '$wp$2y$10$mzY3cIZVOFjhIxVAixzGPO9UZA/LqQstgI5hKPM1mX9k/lZ1L6Xz6' == actual admin hash. Arbitrary DB read (any table/column) -> admin credential theft / password-reset key -> admin account takeover -> RCE via plugin/theme editor. Injection is get_var (single SELECT, no stacked queries) so no direct write; impact is Confidentiality:High, escalated to full takeover.",
+      "reachability": "Contributor+ (edit_posts/assign_terms). Verified in lab: a user with manage_categories=NO, edit_posts=YES saved a post with a new tag name via tax_input['post_tag']; wp_set_object_terms -> wp_insert_term created the malicious term (slug 'rtprivaad2_admin'), firing the SQLi at contributor level.",
+      "cvss": "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N base ~6.5 (authenticated SQLi, arbitrary read); chain to admin takeover raises real-world impact to critical."
     }
   ],
-  "dynamic": null,
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 dynamic PoC + escalation/chain",
+    "escalation_attempted": true,
+    "evidence": "Confirmed UNION-based SQLi in ctl_sanitize_title() at ukr-to-lat.php:53 (SELECT slug FROM wp_terms WHERE name = '$title', unprepared, single-quoted). Filter hooked on sanitize_title at PRIORITY 9 -> runs before core sanitize_title_with_dashes(10), so $title still holds raw quotes. Triggers when wp_insert_term() is in the backtrace (term creation). PoC: wp_insert_term(\"zzz' UNION SELECT CONCAT(marker,VERSION(),user_login) -- -\") produced term slug 'rtpoc95ceeb_8-0-46_admin' (injected VERSION() 8.0.46 + admin user_login, neither present in input). Control term behaved normally.",
+    "chain": "ESCALATION: read-only injection escalated to full compromise. Extracted admin user_pass hash via UNION SELECT HEX(user_pass) -> recovered '$wp$2y$10$mzY3cIZVOFjhIxVAixzGPO9UZA/LqQstgI5hKPM1mX9k/lZ1L6Xz6' == actual admin hash. Arbitrary DB read (any table/column) -> admin credential theft / password-reset key -> admin account takeover -> RCE via plugin/theme editor. Injection is get_var (single SELECT, no stacked queries) so no direct write; impact is Confidentiality:High, escalated to full takeover.",
+    "reachability": "Contributor+ (edit_posts/assign_terms). Verified in lab: a user with manage_categories=NO, edit_posts=YES saved a post with a new tag name via tax_input['post_tag']; wp_set_object_terms -> wp_insert_term created the malicious term (slug 'rtprivaad2_admin'), firing the SQLi at contributor level.",
+    "cvss": "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N base ~6.5 (authenticated SQLi, arbitrary read); chain to admin takeover raises real-world impact to critical."
+  },
   "patch": "",
   "rule_id": "axes/sqli",
   "wordpress": "7.0.1",
@@ -38,7 +57,15 @@
   "plugin_sha256": "7a9f5c7975fab0c5bbc0a08cdfb9817eb14ec693764cd3d0619a03a5543cd8f2",
   "os": "Windows 10",
   "first_seen": "2026-08-04T12:20:48.547744+00:00",
-  "updated_at": "2026-08-04T12:20:48.547744+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-04T12:34:25.657455+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-04T12:34:25.657455+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Confirmed UNION-based SQLi in ctl_sanitize_title() at ukr-to-lat.php:53 (SELECT slug FROM wp_terms WHERE name = '$title', unprepared, single-quoted). Filter hooked on sanitize_title at PRIORITY 9 -> runs before core sanitize_title_with_dashes(10), so $title still holds raw quotes. Triggers when wp_insert_term() is in the backtrace (term creation). PoC: wp_insert_term(\"zzz' UNION SELECT CONCAT(marker,VERSION(),user_login) -- -\") produced term slug 'rtpoc95ceeb_8-0-46_admin' (injected VERSION() 8.0.46 + admin user_login, neither present in input). Control term behaved normally."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
 }
