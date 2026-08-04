@@ -1,0 +1,61 @@
+{
+  "id": "1fa5d91413a4e6b3",
+  "target": "mailchimp-wp",
+  "version": "2.6.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/eoi-post-types.php",
+  "line": 1736,
+  "code": "update_option( 'fca_eoi_last_provider', $meta[ 'provider' ] );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/includes/eoi-post-types.php\n+++ b/includes/eoi-post-types.php\n@@ -1736 +1736 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_option( 'fca_eoi_last_provider', $meta[ 'provider' ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9965bbb2c508491e36a80d9218d8d146224c171b388bcf3971968aa29a2f075a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T05:55:36.048585+00:00",
+  "updated_at": "2026-08-04T06:09:05.006746+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T06:09:05.006746+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reached only from the fca_eoi opt-in editor save handler / the Subscribers admin page (add_submenu_page ... 'manage_options'); admin-context. Admin already has DB/file/code access; below bar."
+    }
+  ],
+  "manual_review": "Reached only from the fca_eoi opt-in editor save handler / the Subscribers admin page (add_submenu_page ... 'manage_options'); admin-context. Admin already has DB/file/code access; below bar."
+}
