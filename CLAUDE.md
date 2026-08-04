@@ -232,6 +232,30 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   - **`coverage_reconcile.py` 가 이걸 강제한다** — 축이 올린 행을 안 읽고 넘어가면 `GATE: FAIL (UNREAD=n)`. 통합 이전에는 축 결과를 통째로 무시해도 게이트가 `PASS` 를 줬다.
   - `--no-axes` 로 끌 수 있지만, 끄면 **SQLi/XSS/업로드/POI/논스 모양에 대한 유일한 랭킹 커버리지가 사라진다** — 껐으면 사용자에게 고지한다(engine2 와 같은 규칙).
   - 회귀 테스트: `python scripts/tests/test_axes.py` — **19케이스 전부 짝(잡아야 하는 것 + 잡으면 안 되는 형제)**. 음성 대조군은 이 프로젝트가 이미 손으로 읽고 닫은 코드에서 가져왔다(265건 수동 FP를 만든 슬래싱된 `$_POST` 클래스, `user-submitted-posts` 화이트리스트 업로드, `gutena-forms` 배열 writer, ns-cloner 2홉 가드 래퍼, 코어 콜백 별칭).
+  - **⛔⛔ 축의 호출그래프 탐색은 한때 실행할 때마다 답이 달랐다 — 2026-08-05 수정 (`rt/axes.py::_walk`).**
+    `has_cap`·`reach_of`·`reaches_sensitive`·`mint_reach`·`writes_of` 가 전부 **하나의 `seen` 집합을 공유하는
+    깊이제한 DFS**였고, 순회 대상이 **`set`** 이라 순서가 `PYTHONHASHSEED` 에 좌우됐다. 긴 가지로 먼저 닿은
+    함수가 `seen` 에 박히고 깊이컷에 걸려 버려지면, **예산 안에 있는 짧은 경로가 "이미 방문"으로 잘렸다.**
+    ⇒ **틀린 동시에 비결정적**이었다. 실측: 다운로드 플러그인 **120개 중 9개(8%)** 가 해시시드 0 vs 7 에서
+    **자기 자신과 다른 결과**를 냈다. 최악은 `wp-staging` — `has_cap()` 이 5개 시드 중 4개에서 `False` 를 뱉어
+    **capability 검사가 있는 AJAX 핸들러 10개를 `NO-GUARD` 로 만들어냈다**(없는 미인증 진입점을 발명한 것).
+    수정: **정렬 확장 BFS**(가장 짧은 경로가 이긴다) — 결정적이면서 동시에 옳다. 수정 후 불일치 **0%**.
+    `guard_sweep.py` 의 `reaches_guard`/`guardish_calls`/`reaches_sensitive` 도 같은 버그라 같이 고쳤다
+    (그건 **venue 를 정하는** 도구라 더 중요하다).
+    - **교훈: 출력이 한 번뿐인 검사는 이 부류를 절대 못 잡는다.** 기존 `test_axes.py` 36케이스가 전부 통과하는
+      동안 버그는 살아 있었다 — 버그가 "두 번째 실행이 다르다"였기 때문이다. 그래서
+      `scripts/tests/test_axes_walk.py` 는 **서로 다른 `PYTHONHASHSEED` 4개로 서브프로세스를 돌려 출력
+      다이제스트가 같은지** 본다.
+    - ⚠ 이 버그는 **자기 측정도 오염시켰다**: 홉 1→2 비용의 첫 측정치 `+23` 중 절반이 `wp-staging` 유령행이었고,
+      고친 뒤 실제 값은 `+11` 이었다. **도구를 고치기 전에 그 도구로 잰 수치는 의심할 것.**
+  - **⭐ `writes_of` 는 이제 2홉이다(`WRITE_HOPS`), 1홉이 아니다.** 2026-08-04b 라운드에서 `wp-clone-by-wp-academy`
+    의 최악 핸들러(사이트 전역 DB search-and-replace)가 별표를 못 받았는데, 쓰기가
+    `핸들러 → wpa_safe_replace_wrapper → icit_srdb_replacer → $wpcdb->query('UPDATE …')` 에 있었기 때문이다.
+    실측(120개): 홉 1→2 는 별표 **56→67**(출력행 +4%), 2→3 은 **+2** 뿐이라 3은 기각했다.
+    **홉만 올리면 그 핸들러가 "엉뚱한 이유로"(플러그인 자기 로그파일 쓰기) 별표된다** — 그래서
+    `WRITE_SINKS` 에 **핸들 무관 SQL 문 리터럴**(`'UPDATE …'`/`DELETE FROM`/`TRUNCATE TABLE` …)을 추가했다.
+    `$wpdb` 만 보면 **자체 커넥션을 여는 플러그인을 통째로 놓친다.** `CREATE TABLE` 은 일부러 뺐다(활성화
+    시점 `dbDelta` 는 결함이 아니다 — 음성 대조군으로 테스트에 있다).
   - **별표 강등 규칙 둘 (둘 다 실측 근거가 있다).** ① **파일-스코프 관리자 페이지**(capability 가 `add_menu_page` 인자에 있어 여기서 안 보임) — `facebook-auto-publish` 19행이 전부 `manage_options` 였다. ② **가젯 없는 poi WRITER** — 매직 메서드도 vendor 트리도 없으면 심은 객체를 터뜨릴 게 없다(`cozy-essential-addons`·`aiko-developer-lite`·`forget-about-shortcode-buttons` 세 곳이 25행 중 18행). **둘 다 출력에는 남는다** — 게이트를 막느냐 마느냐의 문제이지 보이느냐 마느냐가 아니다. ⚠ 가젯은 다른 플러그인·테마·코어에도 있을 수 있으므로 이건 **랭킹 신호이지 안전 증명이 아니다.**
   - 실측(2026-08-04, 같은 20개 대상): 이 두 강등으로 축 후보 **30 → 8**, 그러면서 그 라운드의 확정 SQLi 는 그대로 남았다.
   - ⚠ **아직 전용 축이 없는 수용 타입:** IDOR · 콘텐츠 삭제 · 백도어. (IDOR 은 "유의미한 임팩트" 조건이 코드만으로 판정이 안 돼서 축의 효용이 낮고, 백도어는 자동 탐지가 원래 어렵다.)

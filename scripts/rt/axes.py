@@ -218,23 +218,45 @@ def scan(root, include_vendor=False):
     return st
 
 
-def has_cap(func, st, depth=0, seen=None):
+def _walk(start, st, edges, max_depth):
+    """Breadth-first walk of the call graph, yielding (func, path) nearest-first.
+
+    BFS, not DFS, and expansion sorted - and BOTH matter, because the DFS version of these walkers
+    was silently WRONG and silently NONDETERMINISTIC at the same time.  It shared one `seen` set
+    across the whole recursion, so a function first reached down a deep branch was marked seen and
+    the depth cutoff then discarded it, even when a SHORTER path to it existed inside the budget.
+    Which happened depended on set iteration order, i.e. on PYTHONHASHSEED, so the same plugin
+    scanned twice could give different answers.  Measured 2026-08-05 on wp-staging: has_cap()
+    returned True under one hash seed and False under four others, and the False runs turned ten
+    capability-checked AJAX handlers into NO-GUARD rows.  A guard detector that changes its mind
+    between runs is worse than one that is merely conservative.
+    """
+    if not start:
+        return
+    seen = {start}
+    frontier = [(start, (start,))]
+    for _ in range(max_depth + 1):
+        yield from frontier
+        nxt = []
+        for f, path in frontier:
+            for nb in sorted(edges(f)):
+                if nb in st["bodies"] and nb not in seen:
+                    seen.add(nb)
+                    nxt.append((nb, path + (nb,)))
+        if not nxt:
+            return
+        frontier = nxt
+
+
+def has_cap(func, st, max_depth=3):
     """Capability check reachable from here, following the plugin's own guard wrappers (G-4).
 
     Kept transitive because ns-cloner-site-copier routes every handler through
     check_nonce() -> check_permissions() -> current_user_can(), two hops, and the first cut of the
     round-5 script reported all six of its handlers as unguarded without this.
     """
-    seen = seen or set()
-    if not func or func in seen or depth > 3:
-        return False
-    seen.add(func)
-    if func in st["caps"]:
-        return True
-    for callee in st["calls"].get(func, ()):
-        if callee in st["bodies"] and has_cap(callee, st, depth + 1, seen):
-            return True
-    return False
+    return any(f in st["caps"]
+               for f, _p in _walk(func, st, lambda x: st["calls"].get(x, ()), max_depth))
 
 
 # A REST permission_callback of __return_true is no guard; is_user_logged_in() is Subscriber-level,
@@ -281,27 +303,21 @@ def guarded(func, st):
     return bool(p) and p not in WEAK_PERMS
 
 
-def reach_of(func, st, depth=0, seen=None):
+def reach_of(func, st, max_depth=2):
     """Coarse reachability label for a function: how does a request get here?"""
-    seen = seen or set()
-    if not func or func in seen or depth > 2:
-        return set()
-    seen.add(func)
     tags = set()
-    if func in st["entries"]:
-        acts = st["entries"][func]
-        tags.add("AJAX-NOPRIV" if any(a.startswith(("wp_ajax_nopriv_", "admin_post_nopriv_"))
-                                      for a in acts) else "AJAX-AUTH")
-    if func in st["shortcodes"]:
-        tags.add("SHORTCODE")
-    hs = st["hooks"].get(func, set())
-    if hs & FRONTEND_HOOKS:
-        tags.add("FRONTEND")
-    if hs & ADMIN_HOOKS:
-        tags.add("ADMIN")
-    for up in st["callers"].get(func, ()):
-        if up in st["bodies"]:
-            tags |= reach_of(up, st, depth + 1, seen)
+    for f, _p in _walk(func, st, lambda x: st["callers"].get(x, ()), max_depth):
+        if f in st["entries"]:
+            acts = st["entries"][f]
+            tags.add("AJAX-NOPRIV" if any(a.startswith(("wp_ajax_nopriv_", "admin_post_nopriv_"))
+                                          for a in acts) else "AJAX-AUTH")
+        if f in st["shortcodes"]:
+            tags.add("SHORTCODE")
+        hs = st["hooks"].get(f, set())
+        if hs & FRONTEND_HOOKS:
+            tags.add("FRONTEND")
+        if hs & ADMIN_HOOKS:
+            tags.add("ADMIN")
     return tags
 
 
@@ -409,7 +425,9 @@ def classify_sql_var(var, func, st, depth=0, casts_sanitize=True):
             best = cand
     if best is None and depth < 2:
         # a parameter: look at what the callers pass
-        for up in list(st["callers"].get(func, ()))[:6]:
+        # sorted, not list(): st["callers"] is a SET, so an unsorted [:6] slice picks a different
+        # six callers on every run - the same PYTHONHASHSEED nondeterminism _walk() documents.
+        for up in sorted(st["callers"].get(func, ()))[:6]:
             if up in st["bodies"]:
                 for _rel, _ln, raw, _s in body(up, st):
                     if func + "(" in raw:
@@ -1080,6 +1098,15 @@ WRITE_SINKS = [
         r"""file_put_contents|unlink|wp_delete_file|rmdir|download_url)\s*\(""", re.I)),
     ("HIGH", "direct SQL write", re.compile(
         r"""\$wpdb\s*->\s*(query|insert|update|replace|delete)\s*\(""", re.I)),
+    # Matching only the `$wpdb` handle misses every plugin that opens its own connection, and it
+    # missed the worst handler in wp-clone-by-wp-academy: the site-wide search-and-replace runs
+    # `$wpcdb->query( 'UPDATE ' . $table . ... )` through a bundled mysqli wrapper.  Raising the hop
+    # depth alone made that handler star for the WRONG reason (it found the plugin's log file
+    # writer two hops out).  Keyed on the SQL statement rather than the handle, so any DB object
+    # counts; CREATE TABLE is deliberately absent because dbDelta() on activation is not a finding.
+    ("HIGH", "SQL write (non-$wpdb handle)", re.compile(
+        r"""['"]\s*(?:UPDATE|DELETE\s+FROM|INSERT\s+INTO|REPLACE\s+INTO|TRUNCATE\s+TABLE|"""
+        r"""DROP\s+TABLE|ALTER\s+TABLE)\b""", re.I)),
     ("MED", "fixed option / meta write", re.compile(
         r"""(?:update_option|add_option|delete_option)\s*\(\s*['"]|"""
         r"""(update_post_meta|delete_post_meta|add_post_meta|set_transient)\s*\(""", re.I)),
@@ -1099,66 +1126,88 @@ SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MED": 2, "DISPATCH": 3}
 from .sensitive import SENSITIVE_RE  # noqa: E402  (single definition, shared with guard_sweep)
 
 
-def reaches_sensitive(func, st, depth=0, seen=None):
+def reaches_sensitive(func, st, max_depth=2):
     """Does this handler touch a credential, a password hash, or a backup - within 2 hops?"""
-    seen = seen or set()
-    if not func or func in seen or depth > 2:
-        return None
-    seen.add(func)
-    for _rel, _l, raw, _s in body(func, st):
-        for rx, label in SENSITIVE_RE:
-            if rx.search(raw):
-                return label
-    for callee in st["calls"].get(func, ()):
-        if callee in st["bodies"]:
-            hit = reaches_sensitive(callee, st, depth + 1, seen)
-            if hit:
-                return f"{callee}() -> {hit}"
+    for f, path in _walk(func, st, lambda x: st["calls"].get(x, ()), max_depth):
+        for _rel, _l, raw, _s in body(f, st):
+            for rx, label in SENSITIVE_RE:
+                if rx.search(raw):
+                    return " -> ".join([p + "()" for p in path[1:]] + [label])
     return None
 REACH_ORDER = {"NO-GUARD": 0, "PUBLIC": 1, "ANY-LOGGED-IN?": 2, "gated?": 3, "no-mint-found": 4}
 
 
-def mint_reach(func, st, depth=0, seen=None):
-    """Where is this nonce minted from, i.e. who ends up able to read it?"""
-    seen = seen or set()
-    if not func or func in seen or depth > 2:
+def mint_reach(func, st, max_depth=2):
+    """Where is this nonce minted from, i.e. who ends up able to read it?
+
+    A function that is itself hooked stops the walk: its own hook decides the reach, and looking
+    past it at whoever else calls it would understate the guard.
+    """
+    if not func:
         return "unhooked/inline"
-    seen.add(func)
-    hs = st["hooks"].get(func, set())
-    if hs & PUBLIC_HOOKS:
-        return "PUBLIC"
-    if hs & ANY_LOGGED_IN_HOOKS:
-        return "ANY-LOGGED-IN?"
-    if hs:
-        return "other-hook"
-    best = None
-    for up in sorted(st["callers"].get(func, ())):
-        v = mint_reach(up, st, depth + 1, seen)
-        if v == "PUBLIC":
-            return "PUBLIC(via %s)" % up
-        if v.startswith("ANY-LOGGED-IN") and best is None:
-            best = "ANY-LOGGED-IN?(via %s)" % up
+    seen, frontier, best = set(), [(func, None)], None
+    for _ in range(max_depth + 1):
+        nxt = []
+        for f, via in frontier:
+            if f in seen:
+                continue
+            seen.add(f)
+            hs = st["hooks"].get(f, set())
+            if hs & PUBLIC_HOOKS:
+                return "PUBLIC" if via is None else "PUBLIC(via %s)" % via
+            if hs & ANY_LOGGED_IN_HOOKS:
+                if best is None:
+                    best = "ANY-LOGGED-IN?" if via is None else "ANY-LOGGED-IN?(via %s)" % via
+                continue
+            if hs:
+                if via is None:
+                    return "other-hook"
+                continue
+            for up in sorted(st["callers"].get(f, ())):
+                if up in st["bodies"] and up not in seen:
+                    nxt.append((up, via or up))
+        if not nxt:
+            break
+        frontier = nxt
     return best or "unhooked/inline"
 
 
-def writes_of(func, st, depth=0, seen=None):
-    """Write sinks here, following calls one hop - handlers usually delegate."""
-    seen = seen or set()
-    if not func or func in seen:
-        return []
-    seen.add(func)
+# How many call hops writes_of() follows out of a handler.  Was 1, raised to 2 on 2026-08-05 after
+# the wp-clone round: `wpa_wpc_ajax_search_n_replace` (site-wide DB search-and-replace, the worst
+# handler in the plugin) went UNSTARRED because its write sits at
+#     handler -> wpa_safe_replace_wrapper -> icit_srdb_replacer -> $wpcdb->query('UPDATE ...')
+# Measured over 120 downloaded plugins (scripts/_measure_write_hops.py) BEFORE changing it:
+#     hops   starred   printed rows
+#      1        56          371
+#      2        67          385
+#      3        69          391
+# So 1 -> 2 buys 11 more starred handlers for 4% more printed rows - about +1.8 candidates on a
+# 20-target round.  3 was measured and rejected: 2 more starred handlers over 120 plugins for
+# another 7% of write lines to read, because a write four calls out of an AJAX entry point is
+# nearly always the plugin's own generic storage layer rather than something the handler chose.
+# Caveat worth keeping: the FIRST run of this measurement said 1 -> 2 cost +23 starred, and half of
+# that was phantom rows from the nondeterministic-walker bug that _walk() documents.  The tool was
+# measuring its own defect.
+# Regression tests: scripts/tests/test_axes_walk.py (depth is a real budget in both directions).
+WRITE_HOPS = 2
+
+
+def writes_of(func, st, max_hops=None):
+    """Write sinks reachable from this handler, following calls up to WRITE_HOPS deep.
+
+    Returns (severity, label, rel, line, snippet, path) where `path` is the call chain from the
+    handler down to the function containing the write - with more than one hop, naming only the
+    innermost function ("via icit_srdb_replacer") hides which of the handler's own calls led there,
+    which is the first thing a reviewer needs.
+    """
+    max_hops = WRITE_HOPS if max_hops is None else max_hops
     out = []
-    for rel, lineno, raw, _s in body(func, st):
-        for sev, label, rx in WRITE_SINKS:
-            if rx.search(raw):
-                out.append((sev, label, rel, lineno, raw.strip()[:120], func))
-                break
-    if depth < 1:
-        for _rel, _l, raw, _s in body(func, st):
-            for mm in RE_CALL.finditer(raw):
-                callee = mm.group(1)
-                if callee in st["bodies"] and callee not in seen:
-                    out.extend(writes_of(callee, st, depth + 1, seen))
+    for f, path in _walk(func, st, lambda x: st["calls"].get(x, ()), max_hops):
+        for rel, lineno, raw, _s in body(f, st):
+            for sev, label, rx in WRITE_SINKS:
+                if rx.search(raw):
+                    out.append((sev, label, rel, lineno, raw.strip()[:120], path))
+                    break
     return out
 
 
@@ -1210,8 +1259,8 @@ def axis_nonce(root, st):
             "  SENSITIVE: " + sensitive if sensitive else "", " <<<" if star else ""))
         for mrel, mline, mfunc in sites:
             print("        minted %s:%s in %s [%s]" % (mrel, mline, mfunc or "?", mint_reach(mfunc, st)))
-        for s2, label, wrel, wline, snip, infunc in sorted(w, key=lambda x: SEVERITY_ORDER[x[0]])[:6]:
-            where = "" if infunc == func else " (via %s)" % infunc
+        for s2, label, wrel, wline, snip, wpath in sorted(w, key=lambda x: SEVERITY_ORDER[x[0]])[:6]:
+            where = "" if len(wpath) <= 1 else " (via %s)" % " -> ".join(wpath[1:])
             print("        WRITE %-8s %-22s %s:%s%s  %s" % (s2, label, wrel, wline, where, snip))
         if star:
             out.append((reach, tag if not sensitive else tag + "+SENSITIVE",
