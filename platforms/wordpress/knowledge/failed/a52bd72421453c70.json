@@ -1,0 +1,64 @@
+{
+  "id": "a52bd72421453c70",
+  "target": "woo-image-seo",
+  "version": "1.5.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/ajax-actions/save-settings.php",
+  "line": 21,
+  "code": "update_option( 'woo_image_seo', json_encode( $_POST, JSON_NUMERIC_CHECK ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/lib/ajax-actions/save-settings.php\n+++ b/lib/ajax-actions/save-settings.php\n@@ -21 +21 @@\n+        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n         update_option( 'woo_image_seo', json_encode( $_POST, JSON_NUMERIC_CHECK ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "729c9b5e9443ee912ccc8dccac13840c5937b35c653a18311005a3a59664c8aa",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:01:52.772919+00:00",
+  "updated_at": "2026-08-04T02:14:57.002980+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:14:57.002980+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_woo_image_seo_save_settings has no current_user_can, but check_ajax_referer gates it and the nonce is printed only on the settings submenu page (cap=manage_options) so subscribers cannot obtain it; CSRF blocked. The stored option feeds wp_get_attachment_image_attributes (alt/title) which WP core esc_attr's in wp_get_attachment_image(). Not low-priv writable; no stored XSS. FP."
+    }
+  ],
+  "manual_review": "wp_ajax_woo_image_seo_save_settings has no current_user_can, but check_ajax_referer gates it and the nonce is printed only on the settings submenu page (cap=manage_options) so subscribers cannot obtain it; CSRF blocked. The stored option feeds wp_get_attachment_image_attributes (alt/title) which WP core esc_attr's in wp_get_attachment_image(). Not low-priv writable; no stored XSS. FP."
+}
