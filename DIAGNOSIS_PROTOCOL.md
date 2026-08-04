@@ -573,6 +573,23 @@ engine0 의 echo 히트를 위에서부터 읽지 말고, **미인증 진입점�
 | **SQLi · RCE · PHP Object Injection** | 추가 조건 없음 — **가장 값어치 있는 조준선.** POI 는 gadget chain 유무를 정직하게 판단하되, 조건이 안 붙은 타입이라는 점은 기억할 것 |
 | **SSRF** | 수용 목록에 **없다** + §4.10 이 `Blind SSRF without concrete impact` 를 명시 제외 ⇒ **가져온 응답 본문이 호출자에게 돌아오는가**(read-SSRF)가 유일한 갈림길. 아래 H-7b 참조 |
 
+**⭐ H-7-w. 위 표는 Patchstack 기준이다 — Wordfence 의 `Common False Positive Reports` 는 별도로 본다
+(2026-08-05, 원문 대조로 재작성한 뒤 추가).** 원문 전체는 [[POC_FORMAT.md]] §3-3 ④. 그때까지 우리 사본에
+**약 20항목이 빠져 있었고**, 그중 여럿이 **engine 7 축이 직접 만들어내는 모양**이다. 축을 읽을 때 같이 본다:
+
+| 축 | Wordfence 가 FP 로 못 박은 모양 | 그래서 어떻게 하나 |
+|---|---|---|
+| **upload** | `안전한 파일형식 안의 악성 콘텐츠`(.jpg 속 PHP) · `PDF 속 XSS` · `.php.png` 이중확장자 · 의도된 `.jpg/.png` 업로드 | `NO-EXT-CHECK` 는 **실행 가능한 확장자로 실제 쓸 수 있을 때만** 값이 있다. §H-7 의 "경로+확장자 완전제어"와 같은 말이고, 이제 **양쪽 venue 에 근거가 있다** |
+| **authbypass** | **`2 Factor Authentication Bypasses`** | Wordfence 반려. 다만 **Patchstack 은 `Two Factor Authentication Bypass` 를 수용**한다 ⇒ **venue 가 갈리는 드문 케이스**. 축이 이 모양을 물면 Patchstack 로 보낸다 |
+| **xss** | `High-level(Admin/Editor/Shop Manager) XSS requiring unfiltered_html` | 축의 site-wide 판정이 관리자 화면이면 Wordfence 행이 아니다 |
+| **nonce** | `적절히 안전한 접근키/토큰을 인가에 쓰는 것` | "논스는 인가가 아니다"와 모순 아님 — **저권한자에게 노출되지 않는** 토큰이면 인가로 인정한다는 뜻. ⇒ `NO-GUARD` 를 찍어도 **누가 그 토큰을 읽나**를 실측해야 하는 이유가 하나 더 |
+| (전 축) | `CVSS 3.1 < 4.0 이고 더 큰 임팩트로 못 잇는 건` · `사용자명 열거` · `이론적 취약점` | 대표 임팩트로 내세우지 말 것 |
+
+또 out-of-scope 쪽에 **SSRF via DNS Rebinding 의 괄호**가 있다: `wp_safe_remote_*` 나
+`wp_http_validate_url()` 을 쓰고 있으면 **Wordfence 는 SSRF 로 안 본다.** ⇒ SSRF 후보는 §H-7b(본문
+반환 여부) 전에 **어떤 HTTP 스택인지**부터 확인한다. 그 확인은 이미 다른 이유(인터셉터가 raw cURL 을
+못 막는다)로도 하고 있으므로 **같은 한 줄이 두 판단을 준다.**
+
 **⚠ H-7a. `guard_sweep --sensitive` 의 "credential option 도달"은 두 가지 형태로 자주 헛친다 (2026-07-27 2회 연속).**
 스윕은 `get_option('..._api_key')` 가 **함수 본문에 등장하는지**만 본다. 실제로 그 값이 **응답에 담기는지**는
 dataflow 문제라 안 본다. 정독에서 아래 둘을 먼저 배제하라 — 둘 다 **자격 없음**이다:
