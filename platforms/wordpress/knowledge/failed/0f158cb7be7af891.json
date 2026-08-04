@@ -1,0 +1,60 @@
+{
+  "id": "0f158cb7be7af891",
+  "target": "persian-woocommerce-sms",
+  "version": "7.2.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/SMS/ListTable.php",
+  "line": 449,
+  "code": "$wpdb->query( $sql );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/SMS/ListTable.php\n+++ b/src/SMS/ListTable.php\n@@ -449 +449 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\t\t$wpdb->query( $sql );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9c9e40fe5a4dd00cd0e11835b252d120d74acd932e9847927dcaf1ea4acf9e05",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T00:55:11.330538+00:00",
+  "updated_at": "2026-08-04T01:19:22.798575+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:19:22.798588+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The poi axis raised fetch_token() (src/Gateways/LogisticSMS.php:190) for a RAW-BODY value reaching a store, but the value is the gateway's own JSON token response, the store is a fixed transient, and the call is made by the plugin to a configured gateway - not reachable by an attacker.  The authz candidates are the WooCommerce order hooks, which run inside order processing rather than from a request endpoint."
+    }
+  ],
+  "manual_review": "The poi axis raised fetch_token() (src/Gateways/LogisticSMS.php:190) for a RAW-BODY value reaching a store, but the value is the gateway's own JSON token response, the store is a fixed transient, and the call is made by the plugin to a configured gateway - not reachable by an attacker.  The authz candidates are the WooCommerce order hooks, which run inside order processing rather than from a request endpoint."
+}

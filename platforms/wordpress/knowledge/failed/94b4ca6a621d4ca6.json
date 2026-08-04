@@ -1,0 +1,60 @@
+{
+  "id": "94b4ca6a621d4ca6",
+  "target": "reorder-post-within-categories",
+  "version": "2.14.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-reorder-post-within-categories-admin.php",
+  "line": 169,
+  "code": "update_option( RPWC_OPTIONS_2, $settings );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/admin/class-reorder-post-within-categories-admin.php\n+++ b/admin/class-reorder-post-within-categories-admin.php\n@@ -169 +169 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( RPWC_OPTIONS_2, $settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": null,
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b05c3b4af56f82bfa8abb8d8dbcfd41e3436ea9429a7fef4614832c94054ccc1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T00:55:21.390260+00:00",
+  "updated_at": "2026-08-04T01:19:23.128367+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:19:23.128382+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Promoted separately: Editor-level SQL injection via wp_ajax_user_ordering / wp_ajax_user_shuffle (confirmed - administrator password hash exfiltrated).  The other candidates in this plugin are the same handler family; they are covered by the same patch."
+    }
+  ],
+  "manual_review": "Promoted separately: Editor-level SQL injection via wp_ajax_user_ordering / wp_ajax_user_shuffle (confirmed - administrator password hash exfiltrated).  The other candidates in this plugin are the same handler family; they are covered by the same patch."
+}

@@ -1,0 +1,68 @@
+{
+  "id": "2a250324720994f3",
+  "target": "delete-me",
+  "version": "3.2",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "inc/delete_user.php",
+  "line": 144,
+  "code": "is_admin() ? wp_redirect( ( $this->option['settings']['your_profile_landing_url'] == '' ) ? $same_url : $this->option['settings']['your_profile_landing_url'] ) : wp_redirect( ( $shortcode_landing_url == '' ) ? $same_url : $shortcode_landing_url );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth",
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (auth, capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/delete_user.php\n+++ b/inc/delete_user.php\n@@ -144 +144 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $this, home_url() ) )\n is_admin() ? wp_redirect( ( $this->option['settings']['your_profile_landing_url'] == '' ) ? $same_url : $this->option['settings']['your_profile_landing_url'] ) : wp_redirect( ( $shortcode_landing_url == '' ) ? $same_url : $shortcode_landing_url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "88c50890a7113f5c340aacc93b10a69e2aa55deeac004c74fb4216a6b4b07d0e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T00:53:54.855377+00:00",
+  "updated_at": "2026-08-04T01:19:22.909203+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:19:22.909217+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reviewed this round under the four new VDP-class axes (sqli cases 2/4 and unquoted context, xss reverse trace from the render surface, upload blacklist-only, poi writer side).  No axis produced a row for this target, and guard_sweep --sensitive reported no unguarded entry point reaching a credential, hash or backup.  The scanner candidates are admin-gated settings screens or render paths over the plugin's own stored data."
+    }
+  ],
+  "manual_review": "Reviewed this round under the four new VDP-class axes (sqli cases 2/4 and unquoted context, xss reverse trace from the render surface, upload blacklist-only, poi writer side).  No axis produced a row for this target, and guard_sweep --sensitive reported no unguarded entry point reaching a credential, hash or backup.  The scanner candidates are admin-gated settings screens or render paths over the plugin's own stored data."
+}

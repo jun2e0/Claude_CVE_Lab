@@ -1,0 +1,108 @@
+{
+  "id": "aa4b57cd2bb477d4",
+  "target": "reorder-post-within-categories",
+  "version": "2.14.5",
+  "vuln_class": "sql_injection",
+  "finding": "SQL_INJECTION via $wpdb->query",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-reorder-post-within-categories-admin.php",
+  "line": 688,
+  "code": "$value[] = \"($post_id, '_rpwc2', $term_id)\"; $sql = sprintf(\"INSERT INTO {$wpdb->postmeta} (post_id, meta_key, meta_value) VALUES %s\", implode(',', $value)); $wpdb->query($sql);",
+  "source": "$_POST['category'] / $_POST['order']",
+  "sink": "$wpdb->query",
+  "guards": [
+    "nonce:nonce-UserOrderingChange",
+    "capability:NONE"
+  ],
+  "engines": [
+    "engine1",
+    "engine1b",
+    "engine3"
+  ],
+  "agreement": 3,
+  "rationale": "wp_ajax_user_ordering -> Reorder_Post_Within_Categories_Admin::save_order() verifies wp_verify_nonce('nonce-UserOrderingChange') and never calls current_user_can(), then passes $_POST straight to _save_order(), which builds its INSERT by string interpolation with the values UNQUOTED:  $value[] = \"($post_id, '_rpwc2', $term_id)\"  and, in the other branch, $values[] = \"({$row->meta_id}, {$order[$idx-$start]}, '_rpwc2', {$term_id})\".  Because there is no quote around the injected value, wp_magic_quotes' backslashes never come into play - the payload only has to be quote-free itself.  The nonce is minted by enqueue_scripts(), attached to 'admin_head-<page>' for the plugin's reorder submenu, which is registered with the 'manage_categories' capability (default: Editor).  So any Editor can read the nonce and reach the sink.  Verified by scraping the nonce over HTTP with an Editor cookie rather than computing it, because 'an Editor can obtain this nonce' is the claim under test.",
+  "diff": "- $value[] = \"($post_id, '_rpwc2', $term_id)\";\n+ $value[] = $wpdb->prepare('(%d, \\'_rpwc2\\', %d)', $post_id, $term_id);\n  // and add a capability check to save_order()/shuffle_order()/load_posts()/\n  // category_order_change():\n+ if ( ! current_user_can( 'manage_categories' ) ) { wp_die( -1, 403 ); }",
+  "verification": [
+    {
+      "method": "manual-review",
+      "detail": "save_order()/shuffle_order()/load_posts()/category_order_change() all verify a nonce and none calls current_user_can(); the nonce mint is screen-scoped to the manage_categories submenu."
+    },
+    {
+      "method": "dynamic",
+      "detail": "Editor (rt_editor, roles=[editor], manage_options=no) GET /wp-admin/edit.php?page=re-orderPost-post -> HTTP 200, deefuseNounceUserOrdering present.  POST admin-ajax.php action=user_ordering with category=<term>), (<post>, 0x72745f73716c695f6d61726b6572, (SELECT user_pass FROM wp_users WHERE ID=1)) --   -> HTTP 200 and a wp_postmeta row appears holding the administrator's bcrypt hash ($wp$2y$10$...).  Judged on persisted state, not on the response body, which is empty by design (wp_die())."
+    },
+    {
+      "method": "escalation",
+      "detail": "(a) stacked queries REJECTED - appending '; INSERT INTO wp_usermeta ...' left the attacker's capabilities row unchanged and the role still 'editor'; $wpdb uses mysqli_query, one statement, so there is NO direct privilege escalation.  (b) the read IS arbitrary across tables, not just wp_users: a subquery on wp_options returned admin_email.  (c) shuffle_order (wp_ajax_user_shuffle) is a SECOND entry point into the same _save_order sink, reproduced with the 4-column REPLACE INTO tuple - one patch must cover both.  A first attempt at (c) used a 3-column tuple, MySQL rejected the statement, and the run reported 'not reproduced'; that was a payload bug, not a safe path."
+    },
+    {
+      "method": "chain",
+      "detail": "Chain conclusion: primitive is arbitrary SELECT smuggled into an INSERT/REPLACE against wp_postmeta.  It does NOT chain to admin in one step (no stacked queries, and the INSERT target table is fixed, so wp_usermeta is unreachable).  It DOES chain to full database disclosure, including every user_pass hash and any secret another plugin stores in wp_options - the exfiltrated value lands in a postmeta row the attacker can then read through the plugin's own UI.  Sibling defect found while chaining: category_order_change() writes $_POST['current_cat'] as an array key into update_option(RPWC_OPTIONS_2) with no capability check."
+    },
+    {
+      "confirmed": true,
+      "method": "http",
+      "evidence": "Editor-role HTTP PoC: injected subquery wrote the administrator bcrypt hash into wp_postmeta; second entry point wp_ajax_user_shuffle reproduced; stacked queries rejected",
+      "escalation_attempted": true
+    },
+    {
+      "verdict": "confirmed",
+      "confirmed": true,
+      "method": "http",
+      "evidence": "Editor-role HTTP PoC: injected subquery wrote the administrator bcrypt hash into wp_postmeta; second entry point wp_ajax_user_shuffle reproduced; stacked queries rejected so no direct privesc",
+      "escalation_attempted": true
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "confirmed": true,
+    "method": "http",
+    "evidence": "Editor-role HTTP PoC: injected subquery wrote the administrator bcrypt hash into wp_postmeta; second entry point wp_ajax_user_shuffle reproduced; stacked queries rejected so no direct privesc",
+    "escalation_attempted": true
+  },
+  "patch": "",
+  "rule_id": "vdp-axes-2026-08-04/sqli-case3",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-04T01:09:49.988514+00:00",
+  "updated_at": "2026-08-04T01:10:37.632569+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-08-04T01:10:07.324513+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "Editor-role HTTP PoC: injected subquery wrote the administrator bcrypt hash into wp_postmeta; second entry point wp_ajax_user_shuffle reproduced; stacked queries rejected"
+    },
+    {
+      "at": "2026-08-04T01:10:27.306915+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Editor-role HTTP PoC: injected subquery wrote the administrator bcrypt hash into wp_postmeta; second entry point wp_ajax_user_shuffle reproduced; stacked queries rejected so no direct privesc"
+    },
+    {
+      "at": "2026-08-04T01:10:37.632572+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD query for slug 'reorder-post-within-categories' and display name 'ReOrder Post within Categories' returned 0 records. Patchstack database has NO PAGE for this plugin at all (404, not an empty list). Web search for the plugin plus SQL injection / CVE returned no advisory for it. This is a SEARCH-depth conclusion only: per F-3-Q a no-hit is a weak negative, so the verdict is probably_new, not new. To claim 'new' the 2.13.x/2.14.x sources would have to be read to show _save_order() was never quietly re-prepared. Confirmed 2026-08-04 against 2.14.5."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-04T01:10:37.632554+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "NVD query for slug 'reorder-post-within-categories' and display name 'ReOrder Post within Categories' returned 0 records. Patchstack database has NO PAGE for this plugin at all (404, not an empty list). Web search for the plugin plus SQL injection / CVE returned no advisory for it. This is a SEARCH-depth conclusion only: per F-3-Q a no-hit is a weak negative, so the verdict is probably_new, not new. To claim 'new' the 2.13.x/2.14.x sources would have to be read to show _save_order() was never quietly re-prepared. Confirmed 2026-08-04 against 2.14.5.",
+    "candidates": []
+  }
+}

@@ -1,0 +1,238 @@
+"""Both-direction validation for the four VDP-class axes (scripts/_vdp_axes_20260804.py).
+
+A detector that only has positive tests is worth very little: the round-5 script passed its positive
+control while silently reporting six non-existent unguarded handlers in ns-cloner-site-copier,
+because nothing checked that correct code stays quiet.  So every case below is a PAIR -- one shape
+that must be flagged and the sibling shape that must NOT be -- and the negatives are drawn from code
+this project has already read and closed by hand:
+
+  sqli    negative (1): a slashed $_POST inside quotes, i.e. the class that produced most of the 265
+          manual FPs.  wp_magic_quotes() already escaped it.
+  xss     negative: the same unescaped echo but on an admin-only screen (out of VDP scope), and an
+          esc_html()'d front-end echo.
+  upload  negative: user-submitted-posts' shape -- a positive extension whitelist plus
+          getimagesize(), which is why 48 upload hits in round 2 produced nothing.
+  poi     negative: gutena-forms' shape -- the writer always stores an array, so get_option() hands
+          back an array and no object can be injected.
+
+Run:  python scripts/tests/test_vdp_axes.py
+"""
+import io
+import subprocess
+import sys
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+
+import importlib.util
+spec = importlib.util.spec_from_file_location(
+    "vdp_axes", Path(__file__).resolve().parents[1] / "_vdp_axes_20260804.py")
+vdp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(vdp)
+
+FIXTURES = {
+    # ---------------------------------------------------------------- sqli
+    "sqli_pos_rest.php": """<?php
+class RestThing {
+    public function register() {
+        register_rest_route('x/v1', '/find', array('callback' => array($this,'find'),
+            'permission_callback' => '__return_true'));
+    }
+    public function find($request) {
+        global $wpdb;
+        $name = $request->get_param('name');
+        return $wpdb->get_results("SELECT * FROM {$wpdb->prefix}things WHERE name = '$name'");
+    }
+}
+""",
+    "sqli_pos_unslash.php": """<?php
+function xx_search_handler() {
+    global $wpdb;
+    $term = wp_unslash($_POST['term']);
+    $wpdb->query("DELETE FROM {$wpdb->prefix}log WHERE label = '$term'");
+}
+add_action('wp_ajax_nopriv_xx_search', 'xx_search_handler');
+""",
+    "sqli_pos_files.php": """<?php
+function xx_file_handler() {
+    global $wpdb;
+    $fn = $_FILES['up']['name'];
+    $wpdb->query("INSERT INTO {$wpdb->prefix}files (fn) VALUES ('$fn')");
+}
+""",
+    "sqli_neg_slashed_quoted.php": """<?php
+function xx_ok_handler() {
+    global $wpdb;
+    $term = $_POST['term'];
+    $wpdb->get_results("SELECT * FROM {$wpdb->prefix}log WHERE label = '$term'");
+}
+""",
+    "sqli_neg_prepared.php": """<?php
+function xx_prepared_handler($request) {
+    global $wpdb;
+    $name = $request->get_param('name');
+    return $wpdb->get_results($wpdb->prepare("SELECT * FROM t WHERE name = %s", $name));
+}
+""",
+    # ---------------------------------------------------------------- xss
+    "public/xss_pos_stored.php": """<?php
+function xx_render_banner() {
+    echo '<div class="banner">' . get_option('xx_banner_html') . '</div>';
+}
+add_action('wp_footer', 'xx_render_banner');
+
+function xx_save_banner() {
+    update_option('xx_banner_html', $_POST['html']);
+    wp_send_json_success();
+}
+add_action('wp_ajax_nopriv_xx_save_banner', 'xx_save_banner');
+""",
+    "admin/xss_neg_adminonly.php": """<?php
+function xx_admin_notice_render() {
+    echo '<div class="notice">' . get_option('xx_admin_note') . '</div>';
+}
+add_action('admin_notices', 'xx_admin_notice_render');
+""",
+    "public/xss_neg_escaped.php": """<?php
+function xx_render_safe() {
+    echo '<div>' . esc_html(get_option('xx_safe_note')) . '</div>';
+}
+add_action('wp_footer', 'xx_render_safe');
+""",
+    # ---------------------------------------------------------------- upload
+    "upload_pos_blacklist.php": """<?php
+function xx_upload_handler() {
+    $name = $_FILES['file']['name'];
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (in_array($ext, array('php', 'php5', 'exe'))) {
+        wp_die('not allowed');
+    }
+    move_uploaded_file($_FILES['file']['tmp_name'], WP_CONTENT_DIR . '/uploads/' . $name);
+}
+add_action('wp_ajax_nopriv_xx_upload', 'xx_upload_handler');
+""",
+    "upload_neg_whitelist.php": """<?php
+function xx_safe_upload_handler() {
+    $name = $_FILES['file']['name'];
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (!in_array($ext, array('jpg', 'jpeg', 'png', 'gif'))) {
+        wp_die('not allowed');
+    }
+    if (!getimagesize($_FILES['file']['tmp_name'])) {
+        wp_die('not an image');
+    }
+    move_uploaded_file($_FILES['file']['tmp_name'], WP_CONTENT_DIR . '/uploads/' . $name);
+}
+""",
+    # ---------------------------------------------------------------- poi
+    "poi_pos_writer.php": """<?php
+function xx_save_pref() {
+    update_option('xx_user_pref', $_POST['pref']);
+}
+add_action('wp_ajax_nopriv_xx_save_pref', 'xx_save_pref');
+""",
+    "poi_pos_writer_sanitized.php": """<?php
+function xx_save_label() {
+    update_post_meta(1, 'xx_label', sanitize_text_field($_POST['label']));
+}
+""",
+    "poi_neg_writer_array.php": """<?php
+function xx_save_settings() {
+    update_option('xx_settings', array('a' => sanitize_text_field($_POST['a'])));
+}
+""",
+    "poi_neg_writer_int.php": """<?php
+function xx_save_count() {
+    update_option('xx_count', intval($_POST['count']));
+}
+""",
+}
+
+
+def build(tmp):
+    for rel, src in FIXTURES.items():
+        p = tmp / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(src, encoding="utf-8")
+
+
+def run_axis(name, tmp):
+    st = vdp.scan(tmp)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        vdp.AXES[name](tmp, st)
+    return buf.getvalue()
+
+
+CASES = [
+    # (axis, must_contain, must_not_contain, why)
+    ("sqli", ["sqli_pos_rest.php", "REST-PARAM"], [],
+     "REST params are unslashed by core (class-wp-rest-server.php:372) - case (4)"),
+    ("sqli", ["sqli_pos_unslash.php", "UNSLASHED-REQUEST"], [],
+     "wp_unslash() puts the quote back - case (2)"),
+    ("sqli", ["sqli_pos_files.php", "FILES"], [],
+     "$_FILES is never touched by wp_magic_quotes - case (4)"),
+    ("sqli", [], ["sqli_neg_slashed_quoted.php"],
+     "NEGATIVE: slashed $_POST inside quotes is the 265-manual-FP class"),
+    ("sqli", [], ["sqli_neg_prepared.php"],
+     "NEGATIVE: $wpdb->prepare()"),
+    ("xss", ["xss_pos_stored.php", "SITE-WIDE", "xx_save_banner"], [],
+     "unescaped stored value on wp_footer, and the writer is found and reported"),
+    # The tool deliberately still PRINTS the admin-only row -- "looked at it, it does not qualify"
+    # is a coverage statement worth keeping.  What must not happen is it being classified as
+    # site-wide or starred, so the assertion is on the verdict, not on the filename's absence.
+    ("xss", ["xss_neg_adminonly.php:", "admin-only"], [],
+     "NEGATIVE: admin-only render is labelled admin-only, not SITE-WIDE"),
+    ("xss@line:xss_neg_adminonly.php", [], ["SITE-WIDE", "<<<"],
+     "NEGATIVE: the admin-only row carries no site-wide flag and no star"),
+    ("xss", [], ["xss_neg_escaped.php"],
+     "NEGATIVE: esc_html()"),
+    ("upload", ["upload_pos_blacklist.php", "BLACKLIST-UPLOAD", "phar"], [],
+     "blacklist that forgets phar/pht/phtml/htaccess"),
+    ("upload", [], ["upload_neg_whitelist.php"],
+     "NEGATIVE: positive whitelist + getimagesize (user-submitted-posts' shape)"),
+    ("poi", ["poi_pos_writer.php", "WRITER"], [],
+     "raw request string into update_option -> get_option() maybe_unserialize()s it"),
+    ("poi", ["poi_pos_writer_sanitized.php"], [],
+     "sanitize_text_field does NOT stop O:8:\"Foo\":0:{} - must still flag"),
+    ("poi", [], ["poi_neg_writer_array.php"],
+     "NEGATIVE: writer always stores an array (gutena-forms' shape)"),
+    ("poi", [], ["poi_neg_writer_int.php"],
+     "NEGATIVE: intval()"),
+]
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp(prefix="vdpaxes_"))
+    build(tmp)
+    out = {a: run_axis(a, tmp) for a in ("sqli", "xss", "upload", "poi")}
+    fails = 0
+    for axis, must, must_not, why in CASES:
+        if "@line:" in axis:
+            # scope the assertion to the single output line mentioning a given file
+            axis, needle = axis.split("@line:")
+            text = "\n".join(l for l in out[axis].splitlines() if needle in l)
+        else:
+            text = out[axis]
+        missing = [m for m in must if m not in text]
+        present = [m for m in must_not if m in text]
+        ok = not missing and not present
+        print("%s  [%s] %s" % ("PASS" if ok else "FAIL", axis, why))
+        if missing:
+            print("        missing from output: %s" % missing)
+        if present:
+            print("        should NOT appear:   %s" % present)
+        fails += 0 if ok else 1
+    if fails:
+        print("\n--- raw output ---")
+        for a, t in out.items():
+            print("### %s\n%s" % (a, t))
+    print("\n%d/%d cases pass" % (len(CASES) - fails, len(CASES)))
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

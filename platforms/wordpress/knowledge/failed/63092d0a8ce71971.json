@@ -1,0 +1,65 @@
+{
+  "id": "63092d0a8ce71971",
+  "target": "facebook-auto-publish",
+  "version": "2.4.12",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/settings.php",
+  "line": 262,
+  "code": "<input type=\"hidden\" value=\"<?php echo  (is_ssl() ? 'https://' : 'http://' ) . $_SERVER['HTTP_HOST']; ?>\" id=\"parent_domain\">",
+  "source": "$_SERVER['HTTP_",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/settings.php\n+++ b/admin/settings.php\n@@ -262 +262 @@\n+ \t\t\t\t// FIX: esc_html( $_SERVER['HTTP_HOST'] )   /* or esc_attr / wp_kses_post depending on context */\n  \t\t\t\t<input type=\"hidden\" value=\"<?php echo  (is_ssl() ? 'https://' : 'http://' ) . $_SERVER['HTTP_HOST']; ?>\" id=\"parent_domain\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c431d3e2da33076764fbffa4da79e810810f35450bc71109803ab1becacecb27",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T00:51:50.215699+00:00",
+  "updated_at": "2026-08-04T01:19:23.018424+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:19:23.018440+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "19 poi-axis writer rows, all in admin/settings.php and admin/authorization.php at file scope.  Every one of those screens is registered with 'manage_options' (admin/menu.php:36-42) and the forms carry wp_nonce_field/wp_verify_nonce, so the writes are administrator-only.  The axis could not see this because the guard lives in the capability argument of add_menu_page() in a different file; it now labels such rows 'ADMIN-PAGE? cap-in-menu' rather than NO-CAP."
+    }
+  ],
+  "manual_review": "19 poi-axis writer rows, all in admin/settings.php and admin/authorization.php at file scope.  Every one of those screens is registered with 'manage_options' (admin/menu.php:36-42) and the forms carry wp_nonce_field/wp_verify_nonce, so the writes are administrator-only.  The axis could not see this because the guard lives in the capability argument of add_menu_page() in a different file; it now labels such rows 'ADMIN-PAGE? cap-in-menu' rather than NO-CAP."
+}

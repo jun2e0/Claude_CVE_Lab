@@ -1,0 +1,58 @@
+{
+  "id": "046d8fc36b47d82d",
+  "target": "qubely",
+  "version": "1.8.14",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "core/QUBELY.php",
+  "line": 1786,
+  "code": "$verify    = wp_remote_get(\"https://www.google.com/recaptcha/api/siteverify?secret={$secretKey}&response={$captcha}\");",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/core/QUBELY.php\n+++ b/core/QUBELY.php\n@@ -1786 +1786 @@\n+            // FIX: wp_http_validate_url( $verify ) + host allowlist before the request\n             $verify    = wp_remote_get(\"https://www.google.com/recaptcha/api/siteverify?secret={$secretKey}&response={$captcha}\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6590070cb78054f91a8335755b695262aea38312a6d3657b2bbb6fcf6871f54d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T00:52:04.992014+00:00",
+  "updated_at": "2026-08-04T00:52:04.992024+00:00",
+  "attempts": 1,
+  "history": []
+}
