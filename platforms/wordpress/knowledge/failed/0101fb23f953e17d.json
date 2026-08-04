@@ -1,0 +1,56 @@
+{
+  "id": "0101fb23f953e17d",
+  "target": "reviews-plus",
+  "version": "1.4.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/admin-review-list.php",
+  "line": 350,
+  "code": "$comment_ids\t = $wpdb->get_col( $wpdb->prepare( \"SELECT comment_ID FROM $wpdb->comments WHERE comment_approved = %s AND %s > comment_date_gmt\", $comment_status, $delete_time ) );",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/admin-review-list.php\n+++ b/includes/admin-review-list.php\n@@ -350 +350 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $comment_ids )   /* never interpolate raw */\n \t\t\t$comment_ids\t = $wpdb->get_col( $wpdb->prepare( \"SELECT comment_ID FROM $wpdb->comments WHERE comment_approved = %s AND %s > comment_date_gmt\", $comment_status, $delete_time ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b6bfe1367913bd6174bc0c50c8c7e71e069c86de74aa668d122017126ce06eb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T06:45:36.497388+00:00",
+  "updated_at": "2026-08-04T06:45:36.497388+00:00",
+  "attempts": 1,
+  "history": []
+}
