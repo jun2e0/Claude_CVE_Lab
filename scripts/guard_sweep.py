@@ -179,30 +179,11 @@ def _terminal_token(hit: str) -> str:
 # These patterns are a SIGHT, not a verdict: they say "this handler touches
 # something that could qualify, go read it", and the qualifier (demonstrated
 # impact) is always a manual call.
-SENSITIVE_PATTERNS = [
-    # credential-ish option/meta reads: get_option('..._api_key'), get_option("secret_token")...
-    (r"get_(?:site_)?option\s*\(\s*['\"][^'\"]*(?:api[_-]?key|secret|token|password|passwd"
-     r"|_pwd|license[_-]?key|credential|private[_-]?key|access[_-]?key|client[_-]?secret"
-     r"|smtp[_-]?pass|auth[_-]?key)", "credential option"),
-    (r"get_(?:user|post)_meta\s*\([^;]*['\"][^'\"]*(?:api[_-]?key|secret|token|password"
-     r"|private[_-]?key|access[_-]?key)", "credential meta"),
-    # password hashes / auth material
-    (r"\buser_pass\b|\bwp_hash_password\s*\(|\bget_password_reset_key\s*\("
-     r"|\bwp_set_auth_cookie\s*\(", "password/auth material"),
-    # backup / SQL / config files
-    (r"['\"][^'\"]*\.(?:sql|sql\.gz)['\"]|\bwp-config\.php\b"
-     r"|['\"][^'\"]*backup[^'\"]*['\"]", "backup/SQL/config file"),
-    # NOTE: wp_load_alloptions() was here as an "all-options dump" signal and was
-    # REMOVED 2026-07-27 - it is pure noise. WordPress core calls it internally from
-    # the option cache, so every handler that merely touches set_transient() or
-    # update_option() "reaches" it two hops down. Observed on link-whisper (3
-    # handlers) and faz-cookie-manager, none of which disclose anything:
-    #   ajax_get_maintenance_timers -> set_transient() -> update_option_cache()
-    #       -> wp_load_alloptions
-    # A real all-options disclosure looks like a handler echoing get_option() output
-    # in a loop, which this pattern never distinguished.
-]
-SENSITIVE_RE = [(re.compile(p, re.I), label) for p, label in SENSITIVE_PATTERNS]
+# Single definition, shared with engine 7 (rt/axes.py). It decides VENUE - whether a BAC
+# finding clears Patchstack's 'significant or sensitive objects' condition - so it is the
+# last thing that should exist in two copies drifting apart.
+from rt.sensitive import SENSITIVE_PATTERNS, SENSITIVE_RE  # noqa: F401,E402
+
 
 SKIP_DIRS = {"vendor", "node_modules", "tests", "test", "build", "dist"}
 

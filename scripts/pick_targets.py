@@ -357,6 +357,13 @@ def main() -> int:
                     help="pick uniformly at random within the band instead of lowest-installs-first")
     ap.add_argument("--seed", type=int, default=None, help="RNG seed for --random (reproducible)")
     ap.add_argument("--include-scanned", action="store_true")
+    ap.add_argument("--out", action="store_true",
+                    help="also write the clean slug list to scripts/_slugs_<date>_s<seed>.txt. "
+                         "The seed is in the name on purpose: both collaborators date-stamp round "
+                         "files and both run rounds on the same days, so _slugs_<date>.txt is a "
+                         "name two people write independently - and on 2026-08-04 one such file was "
+                         "silently replaced by the other researcher's targets. Refuses to overwrite "
+                         "different contents.")
     ap.add_argument("--cache-ttl", type=float, default=6.0, metavar="HOURS",
                     help="--all: reuse the cached directory listing if younger than this "
                          "(default 6). The listing costs ~2s/page, so --pages 200 is ~6.7min "
@@ -459,6 +466,16 @@ def main() -> int:
     for r in picked:
         print(f"# {r['installs']:>7}  {r['updated']}  {r['cat']:<22} {r['name']}", file=sys.stderr)
         print(r["slug"])
+
+    if args.out:
+        from rt import roundfiles
+        body = "".join(r["slug"] + "\n" for r in picked)
+        try:
+            path = roundfiles.write_round_file("slugs", body, seed=args.seed)
+        except roundfiles.RoundFileCollision as e:
+            print(f"# ERROR: {e}", file=sys.stderr)
+            return 3
+        print(f"# wrote {path.relative_to(config.WORKSPACE)}", file=sys.stderr)
     return 0
 
 

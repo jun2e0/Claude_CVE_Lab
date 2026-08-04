@@ -15,6 +15,7 @@ VERDICT_EMOJI = {
     "inconclusive_authgated": "🔵",
     "needs_review": "⚪",
     "authz_review": "🟣",
+    "axis_review": "🔶",
     "likely_false_positive": "⚫",
 }
 
@@ -49,6 +50,7 @@ def plugin_report(
     lines.append("| Verdict | Count |")
     lines.append("|---|---|")
     for verdict in ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
+                    "axis_review", "authz_review",
                     "likely_true_positive_dataflow", "inconclusive_authgated",
                     "authz_review", "needs_review", "likely_false_positive"]:
         n = sum(1 for v in vfs if v.verdict == verdict)
@@ -74,7 +76,10 @@ def plugin_report(
                          f"  |  **Engines:** {', '.join(v.engines)}"
                          f"  |  **Guards:** {', '.join(v.guards) or 'none'}")
             if v.rule_id:
-                lines.append(f"- **Semgrep rule:** `{v.rule_id}`")
+                # rule_id is no longer semgrep-only: engine 7 puts `axes/<axis>` here, and calling
+                # that a semgrep rule would make the report state something untrue.
+                kind = "Axis" if v.rule_id.startswith("axes/") else "Semgrep rule"
+                lines.append(f"- **{kind}:** `{v.rule_id}`")
             lines.append(f"- **Rationale (cross-verification):** {v.rationale}")
             if v.dynamic:
                 lines.append(f"- **Dynamic PoC:** `{v.dynamic}`")

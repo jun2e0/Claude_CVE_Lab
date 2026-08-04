@@ -218,12 +218,20 @@ def refine(vfs: list, root: Path) -> dict:
     Returns a counts dict for logging."""
     from .verifier import POSITIVE_VERDICTS, CONFIDENCE
     counts = {"vendor": 0, "hardcoded_ssrf": 0, "dead_code": 0,
-              "sanitized": 0, "literal_read": 0, "ownership_gated": 0, "authz_tagged": 0}
+              "sanitized": 0, "literal_read": 0, "ownership_gated": 0, "authz_tagged": 0,
+              "axis_kept": 0}
     root = Path(root)
 
     for vf in vfs:
         if vf.verdict not in POSITIVE_VERDICTS:
             continue
+        # engine 7 rows carry their own, class-SPECIFIC qualification test, and "sanitized" is not
+        # one judgement but several: intval() ends a SQL injection and ends nothing at all for an
+        # auth bypass, where the identity is the payload and the cast is what makes it valid.
+        # Applying this layer's class-generic sanitizer notion to them would silently delete rows
+        # the axis already vetted. Structural suppressors (vendor code, dead code) still apply -
+        # those are true regardless of class.
+        axis_row = vf.verdict == "axis_review"
         text, lines = _read(str(root / vf.file))
         lines = list(lines)
         idx = max(0, min(vf.line - 1, len(lines) - 1)) if lines else 0
@@ -251,6 +259,10 @@ def refine(vfs: list, root: Path) -> dict:
                     vf.vuln_class == "open_redirect" and _SAMEORIGIN.search(vf.code)):
                 _fp("hardcoded_ssrf", "request/redirect target is a hardcoded literal/constant host (not user-controlled).")
                 continue
+
+        if axis_row:
+            counts["axis_kept"] += 1
+            continue
 
         # A5 literal-arg file read (php://input body read / literal path — not LFI)
         if _literal_file_read(vf.vuln_class, vf.code):

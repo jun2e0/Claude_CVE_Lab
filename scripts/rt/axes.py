@@ -10,6 +10,7 @@ not because the class sounded interesting:
   upload  denylists only, and which executable extensions the denylist forgot
   poi     the WRITER side, because get_option() maybe_unserialize()s for you
   rce     the executed value traced BACKWARDS, with allowlisted callables excluded
+  authbp  is the user id attacker-chosen, and was a SECRET verified first (a nonce is not one)
 
 The first two used to live in scripts/_nonce_provenance_20260801.py and
 scripts/_nonce_write_axis_20260802.py, each with its own cruder parser.  They were never wired into
@@ -362,8 +363,15 @@ RE_CAST_SAFE = re.compile(
     r"""esc_sql|prepare|sanitize_key|array_map\s*\(\s*['"]intval|in_array)\s*\(?""", re.I)
 
 
-def classify_sql_var(var, func, st, depth=0):
-    """Where did $var come from?  Worst wins.  Follows one call hop for parameters."""
+def classify_sql_var(var, func, st, depth=0, casts_sanitize=True):
+    """Where did $var come from?  Worst wins.  Follows one call hop for parameters.
+
+    `casts_sanitize` is per-axis, not a universal truth.  For sqli, intval()/absint() end the
+    story - there is no injection left.  For authbypass they end nothing: `wp_set_auth_cookie(
+    intval($_GET['user_id']))` is a total bypass and the cast is what makes the id *valid*.  The
+    payload there is the identity, not the syntax.  The authbypass axis missed its own positive
+    control until this became a parameter.
+    """
     best = None
     rank = {"REST-PARAM": 0, "FILES": 0, "RAW-BODY": 0, "HEADERS": 0,
             "UNSLASHED-REQUEST": 1, "STORED(2nd-order)": 2, "SLASHED-REQUEST": 3}
@@ -373,7 +381,7 @@ def classify_sql_var(var, func, st, depth=0):
         if not (asn.search(raw) or fe.search(raw)):
             continue
         rhs = raw.split("=", 1)[1] if "=" in raw else raw
-        if RE_CAST_SAFE.search(rhs):
+        if casts_sanitize and RE_CAST_SAFE.search(rhs):
             continue
         for label, rx in UNSLASHED_SOURCES:
             if rx.search(rhs):
@@ -394,7 +402,7 @@ def classify_sql_var(var, func, st, depth=0):
                 if depth < 2:
                     for v2 in m2[:3]:
                         if v2 != var:
-                            sub = classify_sql_var(v2, func, st, depth + 1)
+                            sub = classify_sql_var(v2, func, st, depth + 1, casts_sanitize)
                             if sub and (cand is None or rank[sub] < rank[cand]):
                                 cand = sub
         if cand and (best is None or rank[cand] < rank[best]):
@@ -410,7 +418,7 @@ def classify_sql_var(var, func, st, depth=0):
                                 return label
                         if RE_UNSLASH.search(raw):
                             return "UNSLASHED-REQUEST"
-                        if RE_SLASHED_SRC.search(raw) and not RE_CAST_SAFE.search(raw):
+                        if RE_SLASHED_SRC.search(raw) and not (casts_sanitize and RE_CAST_SAFE.search(raw)):
                             return "SLASHED-REQUEST"
     return best
 
@@ -953,7 +961,98 @@ def axis_rce(root, st):
     return out
 
 
-# ============================================ axis 6+7: nonce provenance x write power
+# =================================================================== axis 6: authentication bypass
+# The last High-Threat type without an axis (Wordfence install floor >= 25, so the bands we scan
+# never fail it on installs).  The generic engines see wp_set_auth_cookie as a sink, but they cannot
+# answer the two questions that decide it: is the user id ATTACKER-CHOSEN, and was a secret actually
+# VERIFIED first?  Both need the backward trace and the function's own guard set.
+#
+# A nonce does NOT count as verification here.  A nonce is a CSRF token: it proves the request came
+# from a page the user loaded, not that the user is who they claim to be.  Treating it as auth is
+# the same G-2 mistake the nonce axis exists for, one level up.
+RE_LOGIN_SINK = re.compile(
+    r"""(wp_set_auth_cookie|wp_set_current_user|wp_signon)\s*\(""", re.I)
+RE_AUTH_VERIFY = re.compile(
+    r"""(wp_check_password|wp_authenticate|check_password|password_verify|hash_equals|"""
+    r"""wp_verify_user_request_key|is_email_verified|wp_hash_password)\s*\(""", re.I)
+RE_USER_LOOKUP = re.compile(r"""(get_user_by|get_userdata|get_user_by_email)\s*\(""", re.I)
+# `==` / `!=` / `===` on something named like a secret. hash_equals exists precisely because a
+# byte-compare on a token is a timing oracle, and in PHP a loose compare is also a type-juggling
+# hole ("0e123" == "0e456" is true).
+# The variable NAME is only half the test.  Matching on the name alone flagged three real plugins
+# on `$useracces_token != ""` (an emptiness check), `$maxTokens !== null` and `$code !== 200` (an
+# HTTP status).  What makes a comparison a bypass is that the OTHER side is attacker-supplied, so
+# the right-hand side has to carry a variable that traces back to the request - a literal ""/null/
+# number/bool means the line is a presence check, not an authentication decision.
+RE_LOOSE_SECRET_CMP = re.compile(
+    r"""\$(\w*(?:token|key|secret|hash|otp|code|signature|sig|password|passwd|pwd)\w*)\s*"""
+    r"""(===|==|!=|!==)\s*(.+?)\s*(?:\)|;|\|\||&&|$)""", re.I)
+RE_INERT_RHS = re.compile(
+    r"""^(?:''|""|null|true|false|-?\d+(?:\.\d+)?|array\s*\(\s*\)|\[\s*\])$""", re.I)
+
+
+def axis_authbypass(root, st):
+    print("--- authbypass (who the site thinks you are, decided by a request) ---")
+    rows = []
+    for func, lines in st["bodies"].items():
+        blob = "\n".join(r for _rel, _l, r, _s in lines)
+        verifies = bool(RE_AUTH_VERIFY.search(blob))
+        for rel, lineno, raw, s in lines:
+            m = RE_LOGIN_SINK.search(s)
+            if m:
+                args = split_args(raw[m.end() - 1:])
+                srcs = []
+                for a in args[:1] or [""]:
+                    for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", a[:200]):
+                        got = classify_sql_var(mv.group(1), func, st, casts_sanitize=False)
+                        if got:
+                            srcs.append(got)
+                if srcs:
+                    rows.append(("CRITICAL", "login as request-chosen user",
+                                 min(srcs, key=lambda x: _SQLI_ORDER.get(x, 9)),
+                                 verifies, func, rel, lineno, raw.strip()[:130]))
+                    continue
+                if RE_USER_LOOKUP.search(blob) and not verifies:
+                    rows.append(("HIGH", "login after lookup, nothing verified", "LOOKUP",
+                                 verifies, func, rel, lineno, raw.strip()[:130]))
+                continue
+            mc = RE_LOOSE_SECRET_CMP.search(s)
+            if mc and "hash_equals" not in raw:
+                rhs = mc.group(3).strip()
+                if RE_INERT_RHS.match(rhs):
+                    continue        # presence/status check, not an authentication decision
+                other = None
+                if RE_SLASHED_SRC.search(rhs) or any(rx.search(rhs) for _l, rx in UNSLASHED_SOURCES):
+                    other = "REQUEST"
+                else:
+                    for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", rhs):
+                        got = classify_sql_var(mv.group(1), func, st, casts_sanitize=False)
+                        if got and got != "STORED(2nd-order)":
+                            other = got
+                            break
+                if not other:
+                    continue        # the other side is not attacker-supplied
+                sev = "HIGH" if mc.group(2) in ("==", "!=") else "MED"
+                rows.append((sev, "secret compared with %s not hash_equals" % mc.group(2),
+                             other, verifies, func, rel, lineno, raw.strip()[:130]))
+    order = {"CRITICAL": 0, "HIGH": 1, "MED": 2}
+    rows.sort(key=lambda r: (order.get(r[0], 9), 0 if not r[3] else 1))
+    out = []
+    if not rows:
+        print("    (none)")
+    for sev, label, src, verifies, func, rel, lineno, snip in rows[:20]:
+        tags = sorted(reach_of(func, st)) or ["?"]
+        star = not verifies and not guarded(func, st) and order.get(sev, 9) <= 1
+        print("    [%-8s %-42s %-12s] %s (%s:%s) reach=%s%s%s" % (
+            sev, label, src, func, rel, lineno, ",".join(tags),
+            "  verifies-a-secret" if verifies else "", "  <<<" if star else ""))
+        print("        %s" % snip)
+        if star:
+            out.append((sev, label, src, func, rel, lineno, snip))
+    return out
+
+
+# ============================================ axis 7+8: nonce provenance x write power
 # Formerly scripts/_nonce_provenance_20260801.py and scripts/_nonce_write_axis_20260802.py.
 # Two questions whose INTERSECTION is the only interesting part:
 #   reachability : who can obtain the guard?   NO-GUARD > PUBLIC > ANY-LOGGED-IN? > gated
@@ -986,6 +1085,33 @@ WRITE_SINKS = [
         r"""(?:apply_filters|do_action)\s*\(\s*\$""", re.I)),
 ]
 SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MED": 2, "DISPATCH": 3}
+
+# Patchstack accepts Broken Access Control only when it reaches "significant or sensitive objects -
+# e.g. API keys or secrets (with demonstrated impact), password hashes, or backup / SQL files".  An
+# unauthenticated write on its own is not enough, and that condition is precisely what closed most
+# of the BAC findings in rounds 1-5.  These patterns are guard_sweep.py's, deliberately copied
+# rather than the whole tool imported: guard_sweep keeps its own 3-hop sweep and its own tests, but
+# the one signal that decides VENUE belongs on the row itself.  A SIGHT, not a verdict - the
+# "demonstrated impact" half is always a manual call.
+from .sensitive import SENSITIVE_RE  # noqa: E402  (single definition, shared with guard_sweep)
+
+
+def reaches_sensitive(func, st, depth=0, seen=None):
+    """Does this handler touch a credential, a password hash, or a backup - within 2 hops?"""
+    seen = seen or set()
+    if not func or func in seen or depth > 2:
+        return None
+    seen.add(func)
+    for _rel, _l, raw, _s in body(func, st):
+        for rx, label in SENSITIVE_RE:
+            if rx.search(raw):
+                return label
+    for callee in st["calls"].get(func, ()):
+        if callee in st["bodies"]:
+            hit = reaches_sensitive(callee, st, depth + 1, seen)
+            if hit:
+                return f"{callee}() -> {hit}"
+    return None
 REACH_ORDER = {"NO-GUARD": 0, "PUBLIC": 1, "ANY-LOGGED-IN?": 2, "gated?": 3, "no-mint-found": 4}
 
 
@@ -1074,16 +1200,19 @@ def axis_nonce(root, st):
             continue  # read-only AND not obviously reachable: nothing to say
         sev = min([SEVERITY_ORDER[s] for s, *_ in w], default=9)
         tag = "READ-ONLY" if not w else min(w, key=lambda x: SEVERITY_ORDER[x[0]])[0]
-        star = sev <= 1 and reach in ("NO-GUARD", "PUBLIC", "ANY-LOGGED-IN?")
-        print("    [%s | %s] %s  (%s:%s)  guard=%s%s" % (
-            reach, tag, func, rel, lineno, act, " <<<" if star else ""))
+        sensitive = reaches_sensitive(func, st)
+        star = (sev <= 1 or sensitive) and reach in ("NO-GUARD", "PUBLIC", "ANY-LOGGED-IN?")
+        print("    [%s | %s] %s  (%s:%s)  guard=%s%s%s" % (
+            reach, tag, func, rel, lineno, act,
+            "  SENSITIVE: " + sensitive if sensitive else "", " <<<" if star else ""))
         for mrel, mline, mfunc in sites:
             print("        minted %s:%s in %s [%s]" % (mrel, mline, mfunc or "?", mint_reach(mfunc, st)))
         for s2, label, wrel, wline, snip, infunc in sorted(w, key=lambda x: SEVERITY_ORDER[x[0]])[:6]:
             where = "" if infunc == func else " (via %s)" % infunc
             print("        WRITE %-8s %-22s %s:%s%s  %s" % (s2, label, wrel, wline, where, snip))
         if star:
-            out.append((reach, tag, func, rel, lineno, act, w))
+            out.append((reach, tag if not sensitive else tag + "+SENSITIVE",
+                        func, rel, lineno, act, w))
         printed += 1
     if not printed:
         print("    (nothing with a reachable guard and a write sink)")
@@ -1091,7 +1220,7 @@ def axis_nonce(root, st):
 
 
 AXES = {"sqli": axis_sqli, "xss": axis_xss, "upload": axis_upload, "poi": axis_poi,
-        "rce": axis_rce, "nonce": axis_nonce}
+        "rce": axis_rce, "authbypass": axis_authbypass, "nonce": axis_nonce}
 
 
 # ---------------------------------------------------------------- pipeline entry point
@@ -1105,11 +1234,12 @@ _AXIS_CLASS = {
     "upload": "file_upload",
     "poi": "php_object_injection",
     "rce": "rce",
+    "authbypass": "auth_bypass",
     "nonce": "broken_access_control",
 }
 _AXIS_SEVERITY = {
     "sqli": "high", "xss": "medium", "upload": "high",
-    "poi": "high", "rce": "critical", "nonce": "medium",
+    "poi": "high", "rce": "critical", "authbypass": "critical", "nonce": "medium",
 }
 
 
@@ -1176,6 +1306,12 @@ def scan_tree(root: Path, slug: str, version: str, quiet: bool = True) -> list[F
                     slug, version, rel, line, "rce", label, snip,
                     "axis rce: %s (%s) reached from %s in %s - no allowlist and no capability check"
                     % (label, sev, rsrc, func), ["sev:" + sev], source=rsrc))
+            for sev, label, asrc, func, rel, line, snip in axis_authbypass(root, st):
+                out.append(_finding(
+                    slug, version, rel, line, "authbypass", label, snip,
+                    "axis authbypass: %s (%s) from %s in %s - nothing verified a secret first "
+                    "(a nonce is CSRF protection, not authentication)"
+                    % (label, sev, asrc, func), ["sev:" + sev], source=asrc))
             for reach, tag, func, rel, line, act, w in axis_nonce(root, st):
                 sink = w[0][1] if w else "read-only"
                 out.append(_finding(

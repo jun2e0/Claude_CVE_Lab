@@ -140,6 +140,7 @@ def _cve_gate(slugs: list[str]) -> list[dict]:
 def reconcile(slugs: list[str]) -> int:
     total_open = total_unread = total_confirmed = total_manual_fp = 0
     total_spotcheck = 0
+    axis_seen: dict[str, list[int]] = {}   # axis -> [raised, closed] across the round
     rows = []
     unread_detail = []
     all_confirmed = []          # 체이닝 게이트가 재사용한다 (KB 재스캔 방지)
@@ -160,6 +161,18 @@ def reconcile(slugs: list[str]) -> int:
 
         # auto-FP 중 authz/dataflow 단독(스팟체크 권고 대상)
         spotcheck = [e for e in auto_fp if _is_authz_or_dataflow_single(e)]
+
+        # engine 7 coverage, counted rather than narrated. "이 클래스를 봤다" used to be a sentence
+        # a human wrote into the round report; now it is arithmetic the gate prints, so a class
+        # that was never exercised shows up as an absent row instead of an unwritten claim.
+        for e in findings + failed:
+            rid = str(e.get("rule_id") or "")
+            if not rid.startswith("axes/"):
+                continue
+            slot = axis_seen.setdefault(rid.split("/", 1)[1], [0, 0])
+            slot[0] += 1
+            if e.get("status") != "Candidate" or _has_manual_touch(e):
+                slot[1] += 1
 
         all_confirmed.extend(confirmed)
         total_open += len(open_cands)
@@ -191,6 +204,18 @@ def reconcile(slugs: list[str]) -> int:
     print("-" * 100)
     print(f"{'TOTAL':40} {total_open + total_confirmed + total_manual_fp:>5} "
           f"{total_confirmed:>5} {total_manual_fp:>5} {'':>6} {total_unread:>7} {total_spotcheck:>6}")
+
+    if axis_seen:
+        print()
+        print("(engine 7 축) 축이 올린 후보 / 그중 닫힌 것")
+        for name in sorted(axis_seen):
+            raised, closed = axis_seen[name]
+            mark = "OK" if raised == closed else f"!! {raised - closed} 미해결"
+            print(f"    {name:<12} {closed:>3}/{raised:<3}  {mark}")
+    else:
+        print()
+        print("(engine 7 축) 이 라운드에서 축이 올린 후보 없음 — 축이 실제로 돌았는지 "
+              "bulk 로그의 'engine7(axes)=' 줄로 확인할 것 (0건과 미실행은 다르다).")
 
     if unread_detail:
         print("\n### UNREAD 후보 (반드시 정독 후 kb.mark_manual_fp/confirm 으로 닫을 것) ###")

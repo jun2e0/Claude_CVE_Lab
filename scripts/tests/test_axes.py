@@ -213,6 +213,58 @@ function xx_shortcode($atts) {
     return '<div>' . esc_html($size) . '</div>';
 }
 """,
+    # ---------------------------------------------------------------- authbypass
+    "ab_pos_uid.php": """<?php
+function xx_sso_login() {
+    $uid = intval($_GET['user_id']);
+    wp_set_auth_cookie($uid);
+    wp_redirect(home_url());
+}
+add_action('wp_ajax_nopriv_xx_sso', 'xx_sso_login');
+""",
+    "ab_pos_looseotp.php": """<?php
+function xx_check_otp() {
+    $given = $_POST['otp'];
+    $stored_token = get_user_meta(get_current_user_id(), 'xx_otp', true);
+    if ($stored_token == $given) {
+        wp_set_auth_cookie(get_current_user_id());
+    }
+}
+""",
+    "ab_neg_verified.php": """<?php
+function xx_real_login() {
+    $user = get_user_by('login', $_POST['log']);
+    if ($user && wp_check_password($_POST['pwd'], $user->user_pass, $user->ID)) {
+        wp_set_auth_cookie($user->ID);
+    }
+}
+""",
+    "ab_neg_hashequals.php": """<?php
+function xx_token_login() {
+    $stored_token = get_option('xx_token');
+    if (hash_equals($stored_token, (string) $_POST['token'])) {
+        wp_set_auth_cookie(1);
+    }
+}
+""",
+    # The three shapes that made this axis fire on correct code: the variable is NAMED like a
+    # secret but the comparison is a presence/status check.
+    "ab_neg_inert_rhs.php": """<?php
+function xx_status_checks($resp) {
+    $useracces_token = get_option('xx_tok');
+    if ($useracces_token != "") { return true; }
+    $maxTokens = null;
+    if ($maxTokens !== null) { return true; }
+    $code = wp_remote_retrieve_response_code($resp);
+    if ($code !== 200 && $code !== 201) { return false; }
+    return true;
+}
+""",
+    "ab_neg_self.php": """<?php
+function xx_refresh_own_session() {
+    wp_set_auth_cookie(get_current_user_id());
+}
+""",
     # ---------------------------------------------------------------- nonce x write
     "nonce_pos_noguard.php": """<?php
 function xx_reset_everything() {
@@ -317,6 +369,19 @@ CASES = [
      "(gutena-forms' shape; the first cut of this axis starred it)"),
     ("rce", [], ["rce_neg_shortcode_atts.php"],
      "NEGATIVE: extract(shortcode_atts(...)) - the array is the plugin's own, not the request"),
+    ("authbypass", ["ab_pos_uid.php", "login as request-chosen user"], [],
+     "wp_set_auth_cookie() with a user id straight from the query string"),
+    ("authbypass", ["ab_pos_looseotp.php", "not hash_equals"], [],
+     "OTP compared with == : timing oracle plus PHP type juggling"),
+    ("authbypass@line:ab_neg_verified.php", [], ["<<<"],
+     "NEGATIVE: wp_check_password() ran first - this is just a login form"),
+    ("authbypass@line:ab_neg_hashequals.php", [], ["<<<"],
+     "NEGATIVE: hash_equals() is the correct comparison"),
+    ("authbypass", [], ["ab_neg_inert_rhs.php"],
+     "NEGATIVE: secret-NAMED variable compared to \"\"/null/200 - presence and status checks, not "
+     "authentication (all three shapes came from real plugins the first cut flagged)"),
+    ("authbypass", [], ["ab_neg_self.php"],
+     "NEGATIVE: the uid is get_current_user_id(), not a request value"),
     ("nonce", ["xx_reset_everything", "NO-GUARD"], [],
      "handler with no nonce and no capability, reachable via wp_ajax_"),
     ("nonce", [], ["xx_capped_handler"],
