@@ -95,6 +95,10 @@ _B_VDP_ACCEPTED = 0.75
 
 # per-candidate weights (higher = pull the plugin up into a deeper tier)
 _W_CONFIRMED = 8.0   # already dynamically confirmed — always outranks a candidate
+_W_AXIS      = 3.0   # engine 7 — a purpose-built axis starred it, i.e. it already cleared that
+                     # axis's own qualification test. Parity with authz: 2026-08-04 measured 44
+                     # starred rows over 20 plugins, and BOTH confirmed findings of that round were
+                     # among them, so a starred row is worth reading before a generic sink hit.
 _W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy
 _W_HIGH      = 3.0   # high-risk injection sink candidate (parity with authz, 2026-07-27)
 _W_DATAFLOW  = 2.5   # interprocedural / 2nd-order solo hit — sink-map-blind flow
@@ -150,7 +154,7 @@ def surface(vfs: list) -> tuple[float, dict]:
     Each positive candidate is counted once, into the heaviest bucket it matches
     (confirmed > authz > dataflow-solo > high-risk sink > other)."""
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
-    sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0,
+    sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0, "axis": 0,
            "xss": 0, "other": 0, "unauth": 0, "unauth_critical": 0,
            "vdp": 0, "vdp_high": 0, "vdp_accepted": 0, "total": len(pos)}
     for v in pos:
@@ -160,6 +164,8 @@ def surface(vfs: list) -> tuple[float, dict]:
             sig["confirmed"] += 1
         elif verdict == "authz_review":
             sig["authz"] += 1
+        elif verdict == "axis_review":
+            sig["axis"] += 1
         elif verdict == "likely_true_positive_dataflow":
             sig["dataflow"] += 1
         elif cls in _HIGH_RISK:
@@ -181,6 +187,7 @@ def surface(vfs: list) -> tuple[float, dict]:
             if cls in _CRITICAL:
                 sig["unauth_critical"] += 1
     score = (sig["confirmed"] * _W_CONFIRMED
+             + sig["axis"] * _W_AXIS
              + sig["authz"] * _W_AUTHZ
              + sig["dataflow"] * _W_DATAFLOW
              + sig["high_risk"] * _W_HIGH

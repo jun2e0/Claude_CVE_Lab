@@ -55,6 +55,9 @@ def main() -> int:
     ap.add_argument("--no-semgrep", action="store_true", help="skip engine2 (semgrep)")
     ap.add_argument("--no-dataflow", action="store_true",
                     help="skip engine1b (interprocedural/second-order dataflow taint)")
+    ap.add_argument("--no-axes", action="store_true",
+                    help="skip engine7 (VDP-class axes). Turning this off drops the only ranked "
+                         "coverage of SQLi/XSS/upload/POI/nonce shapes - say so if you use it.")
     ap.add_argument("--force", action="store_true", help="re-download even if latest")
     ap.add_argument("--tier1", type=int, default=triage.DEFAULT_K1, metavar="N",
                     help=f"engine-1 Tier 1 (full manual read) bucket size "
@@ -77,6 +80,7 @@ def main() -> int:
         try:
             res = pipeline.scan_plugin(
                 slug, use_semgrep=not args.no_semgrep, force_fetch=args.force,
+                use_axes=not args.no_axes,
                 use_dataflow=not args.no_dataflow,
             )
             results.append(res)

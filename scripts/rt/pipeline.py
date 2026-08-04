@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import (config, wporg, scanner, dataflow, semgrep_engine, verifier, kb,
-               report, envinfo, authz, precision, triage)
+               report, envinfo, authz, precision, triage, axes)
 
 
 def scan_plugin(
@@ -15,6 +15,7 @@ def scan_plugin(
     force_fetch: bool = False,
     verbose: bool = True,
     use_dataflow: bool = True,
+    use_axes: bool = True,
 ) -> dict:
     """Run the full pipeline for one plugin slug. Returns a result summary dict."""
     # 1. fetch latest (always confirms latest version via wp.org API)
@@ -58,9 +59,24 @@ def scan_plugin(
     if verbose:
         print(f"  [scan] engine4(authz)={len(authz_findings)} access-control candidate(s)")
 
-    # 4. cross-verify (taint engines: custom + dataflow + semgrep) + fold in engine-4
+    # 3c. engine 7 (VDP-class axes) — six purpose-built axes for the accepted-type shapes the
+    #     generic engines rank poorly: sqli cases (2)/(4) and unquoted context, xss traced
+    #     backwards from the render surface, upload denylists only, poi on the writer side, plus
+    #     nonce-provenance x write-power. Only rows the axis itself starred become candidates.
+    axis_findings: list = []
+    if use_axes:
+        axis_findings = axes.scan_tree(root, slug, version)
+    if verbose and use_axes:
+        by_axis: dict[str, int] = {}
+        for f in axis_findings:
+            by_axis[f.rule_id] = by_axis.get(f.rule_id, 0) + 1
+        detail = ", ".join(f"{k.split('/')[-1]}={v}" for k, v in sorted(by_axis.items())) or "none"
+        print(f"  [scan] engine7(axes)={len(axis_findings)} starred row(s) ({detail})")
+
+    # 4. cross-verify (taint engines: custom + dataflow + semgrep) + fold in engine-4 and engine-7
     vfs = verifier.cross_verify(custom, semgrep, df)
     vfs.extend(verifier.authz_to_verified(authz_findings))
+    vfs.extend(verifier.axes_to_verified(axis_findings))
 
     # 4a. precision layer: auto-suppress recurring FP classes (vendor libs,
     #     hardcoded-host SSRF, dead code, fully-wrapped sanitizers) and tag

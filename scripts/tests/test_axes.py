@@ -1,4 +1,4 @@
-"""Both-direction validation for the four VDP-class axes (scripts/_vdp_axes_20260804.py).
+"""Both-direction validation for engine 7, the VDP-class axes (scripts/rt/axes.py).
 
 A detector that only has positive tests is worth very little: the round-5 script passed its positive
 control while silently reporting six non-existent unguarded handlers in ns-cloner-site-copier,
@@ -27,11 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
-import importlib.util
-spec = importlib.util.spec_from_file_location(
-    "vdp_axes", Path(__file__).resolve().parents[1] / "_vdp_axes_20260804.py")
-vdp = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(vdp)
+from rt import axes as vdp
 
 FIXTURES = {
     # ---------------------------------------------------------------- sqli
@@ -149,6 +145,37 @@ function xx_save_count() {
     update_option('xx_count', intval($_POST['count']));
 }
 """,
+    # ---------------------------------------------------------------- nonce x write
+    "nonce_pos_noguard.php": """<?php
+function xx_reset_everything() {
+    update_option('xx_admin_email', $_POST['email']);
+}
+add_action('wp_ajax_xx_reset', 'xx_reset_everything');
+""",
+    "nonce_neg_capped.php": """<?php
+function xx_capped_handler() {
+    if (!current_user_can('manage_options')) { wp_die(-1, 403); }
+    update_option('xx_thing', sanitize_text_field($_POST['thing']));
+}
+add_action('wp_ajax_xx_capped', 'xx_capped_handler');
+""",
+    "nonce_neg_wrapped.php": """<?php
+class XX_Guarded {
+    public function check_nonce() { return $this->check_permissions(); }
+    public function check_permissions() {
+        if (!current_user_can('manage_options')) { wp_die(-1, 403); }
+        return true;
+    }
+    public function do_write() {
+        $this->check_nonce();
+        wp_insert_post(array('post_title' => 'x'));
+    }
+}
+add_action('wp_ajax_xx_wrapped', 'do_write');
+""",
+    "nonce_neg_core_alias.php": """<?php
+add_action('wp_ajax_xx_download', 'wp_ajax_install_plugin');
+""",
 }
 
 
@@ -202,13 +229,21 @@ CASES = [
      "NEGATIVE: writer always stores an array (gutena-forms' shape)"),
     ("poi", [], ["poi_neg_writer_int.php"],
      "NEGATIVE: intval()"),
+    ("nonce", ["xx_reset_everything", "NO-GUARD"], [],
+     "handler with no nonce and no capability, reachable via wp_ajax_"),
+    ("nonce", [], ["xx_capped_handler"],
+     "NEGATIVE: current_user_can() in the handler"),
+    ("nonce", [], ["do_write"],
+     "NEGATIVE: two-hop custom guard wrapper (the ns-cloner shape that broke the round-5 script)"),
+    ("nonce", [], ["wp_ajax_install_plugin"],
+     "NEGATIVE: callback body is not in the plugin (G-4 HANDLER-NOT-FOUND)"),
 ]
 
 
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="vdpaxes_"))
     build(tmp)
-    out = {a: run_axis(a, tmp) for a in ("sqli", "xss", "upload", "poi")}
+    out = {a: run_axis(a, tmp) for a in vdp.AXES}
     fails = 0
     for axis, must, must_not, why in CASES:
         if "@line:" in axis:

@@ -35,6 +35,7 @@ POSITIVE_VERDICTS = {
     "inconclusive_authgated",
     "needs_review",
     "authz_review",          # engine 4 (access-control auditor)
+    "axis_review",           # engine 7 (VDP-class axes)
 }
 
 CONFIDENCE = {
@@ -45,6 +46,7 @@ CONFIDENCE = {
     "inconclusive_authgated": "medium",
     "needs_review": "medium",
     "authz_review": "medium",
+    "axis_review": "medium",
     "likely_false_positive": "low",
 }
 
@@ -231,6 +233,28 @@ def authz_to_verified(findings: list[Finding]) -> list[VerifiedFinding]:
             rationale=f.message, severity_hint=f.severity_hint, diff="",
             verification=[{"method": "engine4_authz", "result": "hit", "detail": f.message}],
             source=f.source,
+        ))
+    return out
+
+
+def axes_to_verified(findings: list[Finding]) -> list[VerifiedFinding]:
+    """Wrap engine-7 (VDP-class axes) rows as candidates for review.
+
+    Only rows the axis itself starred arrive here, and they are HYPOTHESES (protocol G-4): the
+    point of routing them through the KB is that coverage_reconcile then refuses to close a round
+    while any of them is still unexplained.  Before this, axis output was printed and could be
+    ignored without the gate noticing - which is how the round-4 and round-5 axes came to be
+    forgotten between rounds."""
+    out: list[VerifiedFinding] = []
+    for f in findings:
+        out.append(VerifiedFinding(
+            plugin=f.plugin, version=f.version, file=f.file, line=f.line,
+            vuln_class=f.vuln_class, sink=f.sink, code=f.code,
+            engines=[f.engine], agreement=False, guards=f.guards,
+            verdict="axis_review", confidence=CONFIDENCE["axis_review"],
+            rationale=f.message, severity_hint=f.severity_hint, diff="",
+            verification=[{"method": "engine7_axes", "result": "hit", "detail": f.message}],
+            source=f.source, rule_id=f.rule_id,
         ))
     return out
 

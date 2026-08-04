@@ -1,12 +1,31 @@
-"""Four VDP-class hunting axes (2026-08-04, band 5,000-50,000, seed 731018).
+"""engine 7 — VDP-class hunting axes.
 
-Rounds 1-5 of this band put every purpose-built tool into the *authorization* axis (round 4:
-"who can read this nonce", round 5: "what does the handler behind it write").  That worked, and it
-is also exactly why all six confirmed findings were authorization-class: the other VDP types only
-ever got the generic engines plus greps.  The user asked for the same treatment for four classes
-that the greps were demonstrably too coarse for.  Each axis below exists because the old sweep line
-had a *named* blind spot, not because the class sounded interesting.
+Six axes on one PHP parser.  Each exists because a previous sweep line had a *named* blind spot,
+not because the class sounded interesting:
 
+  nonce   "this handler is nonce-only - who can READ that nonce?"          (was round 4, 2026-08-01)
+  write   "...and what does the handler behind it WRITE?"                  (was round 5, 2026-08-02)
+  sqli    cases (2) and (4) of surviving wp_magic_quotes, plus any unquoted context
+  xss     backwards: unescaped echo -> is it a front-end render -> who writes that key
+  upload  denylists only, and which executable extensions the denylist forgot
+  poi     the WRITER side, because get_option() maybe_unserialize()s for you
+
+The first two used to live in scripts/_nonce_provenance_20260801.py and
+scripts/_nonce_write_axis_20260802.py, each with its own cruder parser.  They were never wired into
+the pipeline, and that is precisely why they were forgotten between rounds - nothing asked for them.
+They are folded in here, onto this module's parser, which is strictly better than either original:
+it closes functions by brace depth (so file-scope template code is not smeared into the preceding
+function), understands REST permission_callback, and counts role-name tests as authorization.
+
+Reports HYPOTHESES only (protocol G-4).  Every row still has to be read and probed; several of the
+patterns here are known to fire on correct code.
+
+Rounds 1-5 of the 5k-50k band put every purpose-built tool into the *authorization* axis, which is
+exactly why all six confirmed findings there were authorization-class: the other VDP types only ever
+got the generic engines plus greps.
+
+WHY EACH CLASS AXIS EXISTS, in detail
+-------------------------------------
   sqli    the old sweep grepped `ORDER BY $` / `LIMIT $`, i.e. only case (3) of the four ways an
           injection survives wp_magic_quotes.  This adds case (2) values that were re-unslashed,
           and case (4) sources core never slashed at all.  Verified against this lab's own core:
@@ -34,19 +53,17 @@ had a *named* blind spot, not because the class sounded interesting.
           exactly that (its writer always stored an array).  Note sanitize_text_field() does NOT
           make a writer safe: 'O:8:"Foo":0:{}' contains no tags and survives it intact.
 
-Reports HYPOTHESES only (protocol G-4).  Every row still has to be read and probed; several of the
-patterns here are known to fire on correct code (an in_array() allowlist three lines above an
-update_option($var) closed a CRITICAL row last round).
-
-Usage:
-    python scripts/_vdp_axes_20260804.py <axis> <plugin-dir> [<plugin-dir> ...]
-    axis = sqli | xss | upload | poi | all
+CLI usage (the pipeline calls scan_tree(); this is for reading one plugin by hand):
+    python -m rt.axes <axis> <plugin-dir> [<plugin-dir> ...]
+    axis = sqli | xss | upload | poi | nonce | all
 """
+from __future__ import annotations
+
 import re
 import sys
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+from .models import Finding
 
 SKIP_DIR = re.compile(
     r"(^|[\\/])(vendor|freemius|node_modules|jetpack_vendor|\w+_vendor|lib[\\/]tcpdf|appsero|analyst|tests?)([\\/]|$)",
@@ -78,6 +95,10 @@ RE_SHORTCODE = re.compile(
     r"""add_shortcode\s*\(\s*['"]([^'"]+)['"]\s*,\s*"""
     r"""(?:(?:array\s*\(|\[)\s*[^,]+,\s*)?['"]([A-Za-z0-9_]+)['"]""", re.I)
 RE_REST_ROUTE = re.compile(r"""register_rest_route\s*\(""", re.I)
+RE_VERIFY = re.compile(r"""(check_ajax_referer|check_admin_referer|wp_verify_nonce)\s*\(""", re.I)
+RE_LIT = re.compile(r"""['"]([A-Za-z0-9_\-.:/ ]{2,80})['"]""")
+RE_MINT = re.compile(
+    r"""(wp_create_nonce|wp_nonce_field|wp_nonce_url)\s*\(\s*['"]([A-Za-z0-9_\-.:/ ]{2,80})['"]""", re.I)
 RE_REST_CB = re.compile(r"""['"]callback['"]\s*=>\s*(?:(?:array\s*\(|\[)\s*[^,]+,\s*)?['"]([A-Za-z0-9_]+)['"]""", re.I)
 RE_REST_PERM = re.compile(
     r"""['"]permission_callback['"]\s*=>\s*(?:(?:array\s*\(|\[)\s*[^,]+,\s*)?['"]?([A-Za-z0-9_:$>\-]+)""", re.I)
@@ -115,7 +136,8 @@ def scan(root, include_vendor=False):
     """
     st = {"bodies": {}, "owner": {}, "hooks": {}, "entries": {}, "caps": set(),
           "callers": {}, "calls": {}, "shortcodes": {}, "rest_files": set(),
-          "classes": {}, "magic": set(), "files": {}, "rest_perm": {}}
+          "classes": {}, "magic": set(), "files": {}, "rest_perm": {},
+          "mints": [], "verifies": []}
     for path, rel in php_files(root, include_vendor):
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -168,6 +190,20 @@ def scan(root, include_vendor=False):
                 st["shortcodes"].setdefault(mm.group(2), set()).add(mm.group(1))
             if RE_REST_ROUTE.search(raw):
                 st["rest_files"].add(rel)
+            for mm in RE_MINT.finditer(raw):
+                st["mints"].append((mm.group(2), rel, i + 1, key))
+            mv = RE_VERIFY.search(raw)
+            if mv:
+                # The action sits in a different argument position per function:
+                # check_ajax_referer('action', 'field') puts it FIRST, but
+                # wp_verify_nonce($_POST['field'], 'action') puts it LAST.  Taking the first
+                # literal for both made wp_verify_nonce($x, 'webdev') resolve to the field name,
+                # so every mint lookup missed.
+                lits = RE_LIT.findall(raw[mv.start():])
+                if lits:
+                    st["verifies"].append(
+                        (lits[-1] if mv.group(1).lower() == "wp_verify_nonce" else lits[0],
+                         rel, i + 1, key))
             if RE_CAP.search(raw) and key:
                 st["caps"].add(key)
             if re.match(r"""^\s*(?:public\s+)?function\s+__(destruct|wakeup|toString|call|invoke)\b""", raw):
@@ -283,6 +319,15 @@ def store_key(line, rx):
     return lit.group(1) if lit else None
 
 
+# Rank tables shared by the printers and by scan_tree(), so the CLI's "<<<" and the rows that
+# become KB candidates can never drift apart.
+_SQLI_ORDER = {"REST-PARAM": 0, "FILES": 0, "RAW-BODY": 0, "HEADERS": 0,
+               "UNSLASHED-REQUEST": 1, "SLASHED-REQUEST": 2, "STORED(2nd-order)": 3}
+_UPLOAD_ORDER = {"BLACKLIST-UPLOAD": 0, "TEST_TYPE=false": 1, "NO-EXT-CHECK": 2,
+                 "DELETE-NO-PATH-GUARD": 3, "READ/INCLUDE-NO-PATH-GUARD": 4}
+_POI_ORDER = {"READ-REQUEST": 0, "WRITER": 1, "READ-STORED": 2}
+
+
 # =================================================================== axis 1: SQLi (2) and (4)
 RE_WPDB = re.compile(r"""\$\w+\s*->\s*(query|get_var|get_row|get_col|get_results)\s*\(""", re.I)
 RE_PREPARE = re.compile(r"""->\s*prepare\s*\(""", re.I)
@@ -390,9 +435,7 @@ def axis_sqli(root, st):
                 if src == "STORED(2nd-order)" and quoted:
                     continue
                 rows.append((src, quoted, func, rel, lineno, var, raw.strip()[:130]))
-    order = {"REST-PARAM": 0, "FILES": 0, "RAW-BODY": 0, "HEADERS": 0,
-             "UNSLASHED-REQUEST": 1, "SLASHED-REQUEST": 2, "STORED(2nd-order)": 3}
-    rows.sort(key=lambda r: (order.get(r[0], 9), r[3], r[4]))
+    rows.sort(key=lambda r: (_SQLI_ORDER.get(r[0], 9), r[3], r[4]))
     seen, out = set(), []
     for r in rows:
         k = (r[3], r[4], r[5])
@@ -410,7 +453,7 @@ def axis_sqli(root, st):
         # CONFIRMED finding (reorder-post-within-categories, a plain slashed $_POST interpolated
         # with no quotes around it) was printed unstarred, below rows that all closed as noise.
         # Unquoted context is precisely where the slashing cannot help, so it ranks with them.
-        star = " <<<" if (order.get(src, 9) <= 1 or not quoted) else ""
+        star = " <<<" if (_SQLI_ORDER.get(src, 9) <= 1 or not quoted) else ""
         print("    [%-17s %-9s] $%s in %s (%s:%s) reach=%s %s%s" % (
             src, "quoted" if quoted else "BARE", var, func, rel, lineno,
             ",".join(tags), guard, star))
@@ -603,14 +646,12 @@ def axis_upload(root, st):
             verdicts.append(("READ/INCLUDE-NO-PATH-GUARD", "variable path, no basename/realpath"))
         for kind, note in verdicts:
             rows.append((kind, cap, label, tags, func, note))
-    order = {"BLACKLIST-UPLOAD": 0, "TEST_TYPE=false": 1, "NO-EXT-CHECK": 2,
-             "DELETE-NO-PATH-GUARD": 3, "READ/INCLUDE-NO-PATH-GUARD": 4}
-    rows.sort(key=lambda r: (0 if not r[1] else 1, order.get(r[0], 9)))
+    rows.sort(key=lambda r: (0 if not r[1] else 1, _UPLOAD_ORDER.get(r[0], 9)))
     if not rows:
         print("    (none)")
     for kind, cap, label, tags, func, note in rows[:20]:
         loc = st["owner"].get(func, ("?", 0, None))
-        star = " <<<" if (not cap and order.get(kind, 9) <= 2) else ""
+        star = " <<<" if (not cap and _UPLOAD_ORDER.get(kind, 9) <= 2) else ""
         print("    [%-26s %-26s] %s (%s:%s) reach=%s%s" % (
             kind, label, func, loc[0], loc[1], ",".join(tags), star))
         print("        %s" % note)
@@ -711,8 +752,7 @@ def axis_poi(root, st):
                 if kind:
                     rows.append((kind, "-", guard_label(func, st), guarded(func, st), func, rel,
                                  lineno, find_key_literal(raw), raw.strip()[:120]))
-    order = {"READ-REQUEST": 0, "WRITER": 1, "READ-STORED": 2}
-    rows.sort(key=lambda r: (order.get(r[0], 9), 0 if not r[3] else 1))
+    rows.sort(key=lambda r: (_POI_ORDER.get(r[0], 9), 0 if not r[3] else 1))
     gadgets = sorted(st["magic"])[:6]
     vend = [str(p.relative_to(root)) for p in root.rglob("composer.json")][:3]
     libs = sorted(set(GADGET_LIBS.findall(" ".join(str(p) for p in root.rglob("*")))))[:8]
@@ -728,13 +768,249 @@ def axis_poi(root, st):
     return rows
 
 
-AXES = {"sqli": axis_sqli, "xss": axis_xss, "upload": axis_upload, "poi": axis_poi}
+# ============================================ axis 5+6: nonce provenance x write power
+# Formerly scripts/_nonce_provenance_20260801.py and scripts/_nonce_write_axis_20260802.py.
+# Two questions whose INTERSECTION is the only interesting part:
+#   reachability : who can obtain the guard?   NO-GUARD > PUBLIC > ANY-LOGGED-IN? > gated
+#   write power  : what does the handler do?   CRITICAL > HIGH > MED > DISPATCH > (read-only)
+PUBLIC_HOOKS = {"wp_enqueue_scripts", "wp_head", "wp_footer", "wp_print_footer_scripts",
+                "wp_print_scripts", "template_redirect", "loop_start", "the_content"}
+ANY_LOGGED_IN_HOOKS = {"admin_enqueue_scripts", "admin_notices", "admin_head",
+                       "admin_print_scripts", "admin_print_footer_scripts", "admin_footer",
+                       "all_admin_notices", "admin_bar_menu"}
+
+WRITE_SINKS = [
+    ("CRITICAL", "privilege / auth / code", re.compile(
+        r"""(wp_insert_user|->\s*set_role|->\s*add_cap|grant_super_admin|wp_set_auth_cookie|"""
+        r"""wp_set_current_user|activate_plugin|Plugin_Upgrader|switch_theme|install_plugin)\s*\(""", re.I)),
+    ("CRITICAL", "arbitrary option NAME", re.compile(
+        r"""(?:update_option|add_option|delete_option)\s*\(\s*\$""", re.I)),
+    ("HIGH", "content / user write", re.compile(
+        r"""(wp_insert_post|wp_update_post|wp_delete_post|wp_update_user|wp_delete_user|"""
+        r"""update_user_meta|delete_user_meta|wp_insert_term|wp_delete_term)\s*\(""", re.I)),
+    ("HIGH", "file write / delete", re.compile(
+        r"""(move_uploaded_file|wp_handle_upload|wp_handle_sideload|media_handle_\w+|wp_upload_bits|"""
+        r"""file_put_contents|unlink|wp_delete_file|rmdir|download_url)\s*\(""", re.I)),
+    ("HIGH", "direct SQL write", re.compile(
+        r"""\$wpdb\s*->\s*(query|insert|update|replace|delete)\s*\(""", re.I)),
+    ("MED", "fixed option / meta write", re.compile(
+        r"""(?:update_option|add_option|delete_option)\s*\(\s*['"]|"""
+        r"""(update_post_meta|delete_post_meta|add_post_meta|set_transient)\s*\(""", re.I)),
+    ("DISPATCH", "runtime-decided call", re.compile(
+        r"""(do_shortcode|call_user_func|call_user_func_array)\s*\(\s*['"]?\s*[\$'\[]|"""
+        r"""(?:apply_filters|do_action)\s*\(\s*\$""", re.I)),
+]
+SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MED": 2, "DISPATCH": 3}
+REACH_ORDER = {"NO-GUARD": 0, "PUBLIC": 1, "ANY-LOGGED-IN?": 2, "gated?": 3, "no-mint-found": 4}
+
+
+def mint_reach(func, st, depth=0, seen=None):
+    """Where is this nonce minted from, i.e. who ends up able to read it?"""
+    seen = seen or set()
+    if not func or func in seen or depth > 2:
+        return "unhooked/inline"
+    seen.add(func)
+    hs = st["hooks"].get(func, set())
+    if hs & PUBLIC_HOOKS:
+        return "PUBLIC"
+    if hs & ANY_LOGGED_IN_HOOKS:
+        return "ANY-LOGGED-IN?"
+    if hs:
+        return "other-hook"
+    best = None
+    for up in sorted(st["callers"].get(func, ())):
+        v = mint_reach(up, st, depth + 1, seen)
+        if v == "PUBLIC":
+            return "PUBLIC(via %s)" % up
+        if v.startswith("ANY-LOGGED-IN") and best is None:
+            best = "ANY-LOGGED-IN?(via %s)" % up
+    return best or "unhooked/inline"
+
+
+def writes_of(func, st, depth=0, seen=None):
+    """Write sinks here, following calls one hop - handlers usually delegate."""
+    seen = seen or set()
+    if not func or func in seen:
+        return []
+    seen.add(func)
+    out = []
+    for rel, lineno, raw, _s in body(func, st):
+        for sev, label, rx in WRITE_SINKS:
+            if rx.search(raw):
+                out.append((sev, label, rel, lineno, raw.strip()[:120], func))
+                break
+    if depth < 1:
+        for _rel, _l, raw, _s in body(func, st):
+            for mm in RE_CALL.finditer(raw):
+                callee = mm.group(1)
+                if callee in st["bodies"] and callee not in seen:
+                    out.extend(writes_of(callee, st, depth + 1, seen))
+    return out
+
+
+def axis_nonce(root, st):
+    print("--- nonce x write (who can obtain the guard, and what does it write) ---")
+    by_action = {}
+    for act, rel, lineno, func in st["mints"]:
+        by_action.setdefault(act, []).append((rel, lineno, func))
+    verified_funcs = {f for _, _, _, f in st["verifies"]}
+
+    rows, seen = [], set()
+    # (a) handlers that verify a nonce but never check a capability
+    for act, rel, lineno, func in st["verifies"]:
+        if has_cap(func, st) or (act, func) in seen:
+            continue
+        seen.add((act, func))
+        sites = by_action.get(act, [])
+        verdicts = [mint_reach(mf, st) for _, _, mf in sites]
+        reach = ("PUBLIC" if any(v.startswith("PUBLIC") for v in verdicts) else
+                 "ANY-LOGGED-IN?" if any(v.startswith("ANY-LOGGED-IN") for v in verdicts) else
+                 "no-mint-found" if not sites else "gated?")
+        rows.append((reach, func, act, rel, lineno, sites, writes_of(func, st)))
+    # (b) entry points with NO guard at all - strictly worse than a leaked nonce, and the
+    #     round-4 version could not see them because it only walked verifies.
+    for func, entries in st["entries"].items():
+        if has_cap(func, st) or func in verified_funcs:
+            continue
+        # A callback whose body is not in this plugin (core's wp_ajax_install_plugin aliased under
+        # a new action name) runs its own capability check; judging it here is the G-4
+        # HANDLER-NOT-FOUND mistake.
+        if func not in st["bodies"]:
+            continue
+        loc = st["owner"].get(func, ("?", 0, None))
+        rows.append(("NO-GUARD", func, ",".join(sorted(entries)), loc[0], loc[1], [],
+                     writes_of(func, st)))
+
+    rows.sort(key=lambda r: (min([SEVERITY_ORDER[s] for s, *_ in r[6]], default=9),
+                             REACH_ORDER.get(r[0], 9)))
+    out, printed = [], 0
+    for reach, func, act, rel, lineno, sites, w in rows:
+        if not w and reach in ("gated?", "no-mint-found"):
+            continue  # read-only AND not obviously reachable: nothing to say
+        sev = min([SEVERITY_ORDER[s] for s, *_ in w], default=9)
+        tag = "READ-ONLY" if not w else min(w, key=lambda x: SEVERITY_ORDER[x[0]])[0]
+        star = sev <= 1 and reach in ("NO-GUARD", "PUBLIC", "ANY-LOGGED-IN?")
+        print("    [%s | %s] %s  (%s:%s)  guard=%s%s" % (
+            reach, tag, func, rel, lineno, act, " <<<" if star else ""))
+        for mrel, mline, mfunc in sites:
+            print("        minted %s:%s in %s [%s]" % (mrel, mline, mfunc or "?", mint_reach(mfunc, st)))
+        for s2, label, wrel, wline, snip, infunc in sorted(w, key=lambda x: SEVERITY_ORDER[x[0]])[:6]:
+            where = "" if infunc == func else " (via %s)" % infunc
+            print("        WRITE %-8s %-22s %s:%s%s  %s" % (s2, label, wrel, wline, where, snip))
+        if star:
+            out.append((reach, tag, func, rel, lineno, act, w))
+        printed += 1
+    if not printed:
+        print("    (nothing with a reachable guard and a write sink)")
+    return out
+
+
+AXES = {"sqli": axis_sqli, "xss": axis_xss, "upload": axis_upload, "poi": axis_poi,
+        "nonce": axis_nonce}
+
+
+# ---------------------------------------------------------------- pipeline entry point
+# Only STARRED rows become Findings.  The rest stay in the printed output as "looked at it, does
+# not qualify" - promoting all of them would roughly triple what the gate demands be closed each
+# round without a matching gain in signal (measured 2026-08-04: 44 starred vs ~100 total rows over
+# 20 plugins, and both of that round's confirmed findings were starred).
+_AXIS_CLASS = {
+    "sqli": "sql_injection",
+    "xss": "xss",
+    "upload": "file_upload",
+    "poi": "php_object_injection",
+    "nonce": "broken_access_control",
+}
+_AXIS_SEVERITY = {
+    "sqli": "high", "xss": "medium", "upload": "high",
+    "poi": "high", "nonce": "medium",
+}
+
+
+def _finding(slug, version, rel, line, axis, sink, code, message, guards, source=""):
+    return Finding(
+        plugin=slug, version=version, file=rel.replace("\\", "/"), line=int(line or 0),
+        vuln_class=_AXIS_CLASS[axis], engine="axes", sink=sink, source=source,
+        code=(code or "")[:400], sanitized=False, guards=guards,
+        severity_hint=_AXIS_SEVERITY[axis], message=message,
+        rule_id="axes/%s" % axis,
+    )
+
+
+def scan_tree(root: Path, slug: str, version: str, quiet: bool = True) -> list[Finding]:
+    """engine 7: run all six axes over one plugin, return the starred rows as Findings.
+
+    Silent by default - the pipeline prints its own one-line summary.  Never raises: an axis
+    crashing must not take down a bulk run (same contract as engine 1b).
+    """
+    import contextlib
+    import io
+
+    root = Path(root)
+    out: list[Finding] = []
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf if quiet else sys.stdout):
+            st = scan(root)
+            for src, quoted, func, rel, line, var, snip in axis_sqli(root, st):
+                if not (_SQLI_ORDER.get(src, 9) <= 1 or not quoted):
+                    continue
+                out.append(_finding(
+                    slug, version, rel, line, "sqli", "$wpdb->query", snip,
+                    "axis sqli: $%s reaches an unprepared query from %s in %s context - "
+                    "wp_magic_quotes does not cover this shape" % (var, src, "quoted" if quoted else "UNQUOTED"),
+                    ["cap:CAP" if has_cap(func, st) else "cap:none"], source=src))
+            for s2, sitewide, func, rel, line, key, tags, snip in axis_xss(root, st):
+                if not sitewide:
+                    continue
+                out.append(_finding(
+                    slug, version, rel, line, "xss", "echo", snip,
+                    "axis xss: unescaped %s value rendered site-wide (reach=%s, key=%s)"
+                    % (s2, ",".join(tags), key), ["render:site-wide"]))
+            for kind, cap, label, tags, func, note in axis_upload(root, st):
+                if cap or _UPLOAD_ORDER.get(kind, 9) > 2:
+                    continue
+                loc = st["owner"].get(func, ("?", 0, None))
+                out.append(_finding(
+                    slug, version, loc[0], loc[1], "upload", kind, note,
+                    "axis upload: %s in %s (reach=%s) - %s" % (kind, func, ",".join(tags), note),
+                    ["guard:" + label]))
+            for kind, psrc, label, is_g, func, rel, line, key, snip in axis_poi(root, st):
+                if is_g or kind not in ("READ-REQUEST", "WRITER"):
+                    continue
+                out.append(_finding(
+                    slug, version, rel, line, "poi", kind, snip,
+                    "axis poi: %s from %s reaches a maybe_unserialize store (key=%s, guard=%s)"
+                    % (kind, psrc, key, label), ["guard:" + label], source=psrc))
+            for reach, tag, func, rel, line, act, w in axis_nonce(root, st):
+                sink = w[0][1] if w else "read-only"
+                out.append(_finding(
+                    slug, version, rel, line, "nonce", sink, (w[0][4] if w else ""),
+                    "axis nonce: handler %s is [%s | %s] with guard=%s and no capability check"
+                    % (func, reach, tag, act), ["reach:" + reach, "write:" + tag]))
+    except Exception as e:  # noqa: BLE001 - an axis must never break a bulk run
+        return [Finding(
+            plugin=slug, version=version, file="", line=0, vuln_class="axes_error",
+            engine="axes", sink="", source="", code="", sanitized=False,
+            message="engine7 axes failed: %s" % e, rule_id="axes/error")]
+    # Collapse to one row per fingerprint. The sqli axis reports per interpolated VARIABLE, so a
+    # single injectable line yields three rows; the KB would dedupe them anyway (fingerprint is
+    # plugin|version|file|line|class|sink) but the printed count would overstate what was found.
+    seen_fp, deduped = set(), []
+    for f in out:
+        fp = f.fingerprint()
+        if fp in seen_fp:
+            continue
+        seen_fp.add(fp)
+        deduped.append(f)
+    return deduped
 
 
 def main(argv):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     axis = argv[0]
     if axis not in AXES and axis != "all":
-        print("unknown axis %r; use sqli|xss|upload|poi|all" % axis)
+        print("unknown axis %r; use %s|all" % (axis, "|".join(AXES)))
         return 2
     for arg in argv[1:]:
         root = Path(arg)
@@ -743,7 +1019,7 @@ def main(argv):
             print("  MISSING")
             continue
         st = scan(root)
-        for name in ([axis] if axis != "all" else ["sqli", "xss", "upload", "poi"]):
+        for name in ([axis] if axis != "all" else list(AXES)):
             AXES[name](root, st)
         print()
     return 0

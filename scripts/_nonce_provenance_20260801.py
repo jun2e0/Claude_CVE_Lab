@@ -1,3 +1,11 @@
+"""SUPERSEDED 2026-08-04 — folded into scripts/rt/axes.py as engine 7 (the `nonce` axis).
+
+Kept because round reports link to this path, and because it documents where the axis came
+from.  Do NOT extend it: the version in rt/axes.py runs on a better parser (brace-depth
+function scoping, REST permission_callback, role-name tests as authorization) and is the one
+the pipeline and the coverage gate actually use.
+"""
+
 """Round-4 precision helper (2026-08-01, band 5k-50k, seed 731016).
 
 Three rounds in this band produced exactly one exploitable defect, and it was found by asking a

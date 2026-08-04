@@ -15,6 +15,7 @@
 | **engine 2 (교차)** | `rt/semgrep_engine.py` | Semgrep(Docker) AST/taint 분석. `docker/semgrep/rules/wp-taint.yml` 룰 사용. 독립된 2번째 판정 |
 | **engine 3 (확정)** | `rt/verifier.py` + `rt/dynamic.py` | 엔진 결과 상관 + 로컬 Docker 동적 PoC(XSS/SQLi/SSRF/LFI/redirect + **BAC 미인증 프로버**) |
 | **engine 4 (접근제어)** | `rt/authz.py` | 인가/접근제어 감사. 비인증 진입점(`wp_ajax_nopriv`/`protected=false`/`permission_callback=true`) + 민감 read/write + 누락된 guard → broken access control / 비번 우회 / 저권한 쓰기. **nonce≠인가**. taint(1·2)가 못 보는 "누락된 검사" 부류 전담 |
+| **engine 7 (VDP-클래스 축)** | `rt/axes.py` | 여섯 축을 한 파서 위에서: **sqli**(magic quotes 통과 케이스 ②④ + 따옴표 없는 문맥) · **xss**(역방향: 렌더 지점 → 그 키의 writer 가드) · **upload**(블랙리스트만 + 빠뜨린 실행 확장자) · **poi**(writer 축) · **nonce**(누가 그 논스를 읽나) · **write**(도달성 × 쓰기 권능). **별표 행만** `axis_review` 후보로 KB 에 올라가고 `coverage_reconcile` 이 강제한다. `--no-axes` 로 비활성 |
 | **engine 5 (n-day)** | `rt/versiondiff.py` | 최신 vs 직전 버전 diff → 조용히 추가된 인가가드/정제 또는 제거된 고위험 sink = 이전버전 n-day 후보 |
 | **engine 6 (CVE 실사)** | `rt/cvecheck.py` | 확정건이 정말 '신규'인지 검증. NVD 조회 → 충돌 후보(같은 CWE/동일 CVSS 벡터/같은 권한) → 결론 기록. `coverage_reconcile.py` 가 게이트로 강제. **기본은 `--quick`(검색만)** — 같은 CWE 충돌은 `중복 의심`으로 사람에게 올리고, 아니면 `probably_new`. `new`(단정)는 취약버전 소스를 읽었을 때만(`depth=source`) |
 
@@ -29,6 +30,7 @@
 | `inconclusive_authgated` | sink 도달하나 nonce/capability로 보호됨 | findings/ |
 | `needs_review` | 커스텀 엔진만 탐지, 미확증 | findings/ |
 | `authz_review` | engine4 접근제어 감사 탐지(비인증 진입점+민감동작+guard 없음) | findings/ |
+| `axis_review` | engine7 VDP-클래스 축이 **별표**한 행(자격 있는 모양) — 가설이며 정독 필요 | findings/ |
 | `likely_false_positive` | sanitizer가 taint 경로에 존재 → 오탐 | failed/ |
 
 "교차검증": 각 후보는 최소 2개의 독립 방법(engine1 taint + engine2 semgrep, 가능 시 engine3 동적)으로 판정되며, 판정 근거는 각 엔트리의 `verification` 필드에 기록된다.

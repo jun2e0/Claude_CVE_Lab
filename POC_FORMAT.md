@@ -211,7 +211,6 @@ poc/
      그 건의 대표 임팩트 그 자체다. 사용자가 물어봐서야 드러났다.
      **규칙: venue 의 캐노니컬 목록은 요약하지 말고 원문 그대로 보존한다.** 지금 필요 없어 보이는 줄이
      다음 라운드의 판정 근거다. (§3-3 Patchstack accepted-type 원문을 그대로 박아 둔 것과 같은 이유.)
-     ⚠ 아래는 아직 **부분 기록**이다. 전체 목록을 다시 받으면 이 자리에 원문으로 교체할 것.
    - **⭐⭐ 캐노니컬 수용 타입 원문 — 사용자가 직접 준 것 (2026-07-30). 요약·의역 금지, 이게 원본이다.**
 
      **① PATCHSTACK — accepted vulnerability types (조건 포함 원문):**
@@ -270,6 +269,40 @@ poc/
      * Intentional Backdoors Added by Developers that are Accessible by Threat Actors
      ```
 
+     **⭐ 통합 사냥 대상 — 두 목록을 합쳐 중복 정리 (2026-08-04, 권한 조건은 뺀 타입 축).**
+     ⚠ 두 열에서 `—` 의 뜻이 다르다: Patchstack 은 **닫힌 목록**이라 부재 = **제외**, Wordfence 는
+     **열린 목록**이라 부재 = **예시에 안 적혔을 뿐**(지배 규칙은 "considerable impact to C/I/A").
+
+     | # | 타입 | Patchstack | Wordfence |
+     |---|---|---|---|
+     | 1 | **SQL Injection** | 무조건 | ✅ (≥500) |
+     | 2 | **RCE / Code Injection** | 무조건 | ✅ **High Threat (≥25)** |
+     | 3 | **PHP Object Injection** | 무조건 | ✅ |
+     | 4 | 의도적 백도어 | — (제외) | ✅ |
+     | 5 | 임의 파일 업로드 | **경로+확장자 완전제어** | ✅ (PHP 면 High Threat) |
+     | 6 | 임의 파일 다운로드/읽기 | **경로+확장자 완전제어** | ✅ (PHP 면 High Threat) |
+     | 7 | 임의 파일 삭제 | **경로+확장자 완전제어** | ✅ (PHP 면 High Threat) |
+     | 8 | LFI / RFI | **경로+확장자 완전제어** | ✅ |
+     | 9 | Directory / Path Traversal | (LFI/RFI 로 흡수) | ✅ |
+     | 10 | 권한 상승 | **Contributor 이상 획득** | ✅ Admin(High Threat)·Non-Admin |
+     | 11 | 인증 우회 | (목록엔 없음; 폼엔 `Broken Authentication`) | ✅ Admin(High Threat)·Non-Admin |
+     | 12 | BAC / Missing Authorization | **민감객체**(API키·시크릿[임팩트 입증]·비번해시·백업/SQL) | ✅ considerable impact |
+     | 13 | IDOR | **유의미한 임팩트**. PII 단독·첨부·티켓·이벤트·**주문**·예약은 **mVDP만** | ✅ |
+     | 14 | CSRF | **accepted write 로 이어져야** | ✅ considerable impact |
+     | 15 | XSS | **사이트 전역 stored** 또는 **JS 실행 reflected** | ✅ stored(≥500)·reflected |
+     | 16 | 설정 변경 / Arbitrary Options Update | **WP 옵션에 유의미한 영향** | ✅ **High Threat (≥25)** |
+     | 17 | 임의 콘텐츠 삭제 | (폼에만) | ✅ |
+     | 18 | 정보 노출 | (BAC / Sensitive Data Exposure 로 흡수) | ✅ |
+     | — | **DoS** | 조건 3개 충족 시 ✅ | ❌ **All DoS 전면 제외** |
+     | — | **SSRF · Open Redirect** | ❌ | ❌ → **WPScan 행** |
+
+     - **결제·주문 계열은 두 곳 다 안 된다** — Patchstack 은 IDOR 조건에서 `orders` 를 명시 제외하고,
+       Wordfence 는 `Business Logic Flaws`(결제 우회·가격 조작·주문 워크플로)를 명시 제외한다. **WPScan 행.**
+     - **engine 7 (`rt/axes.py`) 커버리지 대조:**
+       🟢 전용 = 1·3·5·12·15·16 · 🟡 부분 = 6·7·8·9·10·14·17·18 · 🔴 없음 = **2 RCE** · **11 인증 우회** · 4 · 13
+       ⇒ **2 와 11 이 가장 아픈 빈칸이다.** 둘 다 Wordfence High Threat 라 설치수 문턱이 **≥25** 로 가장 낮고,
+       RCE 는 Patchstack 무조건 수용이다.
+
      **③ 툴킷 반영 (2026-07-30):** 위 목록에서 우리가 **1급 클래스로 못 보던 것**을 `rules.py` 에 추가했다 —
      `privilege_escalation` · `auth_bypass` · `options_write` · `file_delete` · `content_delete` ·
      `plugin_install` · `xxe`. `triage.py` 는 **이름만으로 임팩트가 결정되는 것**(auth bypass /
@@ -316,8 +349,21 @@ poc/
      Information Disclosure · PHP Object Injection · Intentional Backdoors Added by Developers that
      are Accessible by Threat Actors
      ```
-     전제: *"as long as they do not require high level permissions, such as administrator or editor
-     (i.e. CVSSv3.1 PR:H)"*.
+     **전제문 원문 (2026-08-04 복원 — 이전에는 마지막 절만 옮겨 적어서 목록이 닫힌 것처럼 읽혔다):**
+     ```
+     All issues in WordPress Plugins and Themes with a considerable impact to the confidentiality,
+     integrity, and availability of a WordPress site are considered in scope of this program as long
+     as they do not require high level permissions, such as administrator or editor
+     (i.e. CVSSv3.1 PR:H) to exploit. The following is a list of some common vulnerabilities that
+     will be accepted.
+     ```
+     - ⛔⛔ **`a list of SOME common vulnerabilities` — 이 목록은 예시이지 전부가 아니다.**
+       지배 규칙은 타입이 아니라 **"considerable impact to C/I/A"** 다. 따라서
+       **"이 목록에 없으니 Wordfence 는 안 된다"는 잘못된 추론**이다. 제외는 목록 부재가 아니라
+       **Explicitly Out of Scope / Common False Positive / PR:H / 설치수 문턱**에 걸려야 성립한다.
+       (반대로 **Patchstack 의 accepted types 는 닫힌 목록**이라 부재 = 제외다. 두 목록의 성격이 다르다.)
+     - 판정 순서: ① PR:H? ② mid-level(Contributor/Author)? ③ Explicitly Out of Scope? ④ Common
+       False Positive? ⑤ 설치수 문턱? — 다 통과하면 타입이 목록에 없어도 **in scope**.
 
      **③ Explicitly Out of Scope Vulnerabilities (원문 목록 — 우리에게 걸리는 것 굵게):**
      ```
@@ -375,7 +421,31 @@ poc/
      - **CVSS 3.1 < 4.0 은 접수 불가.**
      - **미인가(Missing Authorization) 오탐 규칙이 핵심이다:** *"A valid nonce protects the action / **The nonce is not exposed to lower-privileged users**"* 둘 다 맞으면 리젝. 즉 **플러그인이 저권한자에게 nonce 를 내주는 경우는 이 리젝 조항에 걸리지 않는다** — 그 문장을 리포트 맨 앞에 놓는다.
      - *"Missing authorization **without** a consequential C/I/A impact"* 와 *"Dismissing notices via CSRF or missing authorization"* 는 오탐 처리 → **알림 닫기·정렬순서 저장 같은 사소한 쓰기를 대표 임팩트로 내세우지 말 것.** 가장 무거운 결과를 앞에 두고, 사소한 것은 부수로만 적는다.
-   - **⇒ 3-venue 판단 요약:** Contributor 이상 필요 → WPScan 단독 / Subscriber·Unauth 이면 세 곳 모두 가능(Patchstack 은 여전히 §3-3 의 accepted-type 조건을 따로 통과해야 한다). **어디에도 억지로 끼워맞추지 말 것.**
+   - **⭐⭐ WPScan — Editor+ 는 멀티사이트에서 악용 가능해야 받는다 (2026-08-04, 실제 제출 응답으로 확인).**
+    원문: *"Editor+ vulnerabilities will only be accepted if they can be exploited in a multisite
+    environment. Please only submit this vulnerability if you have confirmed that it can be exploited
+    in a multisite environment."*
+    - **왜 타당한가:** 싱글사이트의 Editor 는 이미 `unfiltered_html` + `edit_others_posts` 를 가진
+      준-관리자라 "Editor 가 뭘 더 한다"가 대개 경계를 넘은 게 아니다. **멀티사이트에서는 그 권한이
+      박탈되고 각 서브사이트가 독립 보안 경계**가 되므로, 거기서 증명돼야 의미가 생긴다.
+    - **무엇을 증명해야 하나 — "멀티사이트에서도 된다"가 아니라 "서브사이트 경계를 넘는다".**
+      멀티사이트는 `wp_users`·`wp_usermeta`·`wp_blogs`·`wp_sitemeta` 를 **네트워크 전역**으로 공유하고
+      모든 서브사이트가 같은 DB 연결을 쓴다. 그래서 SQLi·LFI·파일읽기 계열은 서브사이트 하나에서
+      **네트워크 전체 읽기**가 되고 이게 곧 크로스-테넌트 유출이다.
+    - **실측 예 (reorder-post-within-categories 2.14.5, 3-사이트 서브디렉터리 네트워크):**
+      Super Admin 아님 / 메인 사이트 비멤버 / 다른 서브사이트 비멤버 / `unfiltered_html` 없음인
+      Editor 가 ① `wp_users.user_pass`(Super Admin 해시) ② 다른 서브사이트의 `wp_3_options` 값
+      ③ `wp_sitemeta.site_admins` 를 전부 읽어냈다(3/3, 자기 사이트 읽기를 양성 대조군으로 둠).
+    - ⚠ **재현 함정 둘 (둘 다 그럴듯한 거짓 음성을 만든다):**
+      1. **멀티사이트는 호스트명으로 사이트를 라우팅**한다. 컨테이너 안에서 `Host: host.docker.internal`
+         로 치면 `wp_blogs` 의 어느 행과도 안 맞아 **네트워크 홈으로 302** 되고, 이게 "Editor 가 거부당함"
+         과 구분이 안 된다. **호스트에서** 쳐야 한다.
+      2. 랩을 멀티사이트로 바꿀 땐 `wp core multisite-convert` 후 **리라이트 규칙 + `AllowOverride All`**
+         이 필요하다(공식 이미지 기본값은 `AllowOverride None` 이라 `.htaccess` 가 통째로 무시된다).
+    - **되돌리기:** `--all-databases` 덤프에서 DB 하나만 잘라 복원하면 **헤더가 날아간다** →
+      `SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO'`(`0000-00-00` 기본값 거부)와 `SET NAMES utf8mb4`
+      (다바이트 유니크키 충돌)를 손으로 다시 붙여야 한다.
+  - **⇒ 3-venue 판단 요약:** Contributor 이상 필요 → WPScan 단독 / Subscriber·Unauth 이면 세 곳 모두 가능(Patchstack 은 여전히 §3-3 의 accepted-type 조건을 따로 통과해야 한다). **어디에도 억지로 끼워맞추지 말 것.**
    - ⚠ 폼에 *"Have you reported this to another vendor, other than the software vendor?"* 항목이 있다 → **다른 venue 에 이미 냈다면 정직하게 `Yes`.** 제출처를 사람이 고르므로, submit.md 는 세 섹션을 모두 완성해 두고 그 판단만 상단 VENUE 노트에 남긴다.
 - 공개원칙 경고문·"제출 전 체크리스트" 섹션은 **넣지 않는다**(불필요).
 - **⚠ 세 섹션(A=Patchstack, B=WPScan, C=Wordfence) 모두 항상 폼의 모든 필드를 빠짐없이 채운다 (2026-07-24 사용자 지시, 2026-07-29 Wordfence 추가).** venue 판단(WPScan이 맞다/Patchstack 스코프 밖이다)이 **어느 한 섹션을 축약하거나 "reference only"로 비우는 근거가 되어선 안 된다.** 사용자가 제출처를 직접 고르므로, 둘 다 그대로 폼에 옮겨 담을 수 있는 완전한 상태여야 한다. venue 안내는 상단 `VENUE` 노트에만 두고 — 그 판단 때문에 `Vulnerability title`/`How to reproduce`/`Additional information` 같은 **필수 필드를 누락하지 말 것.** (실패 사례: quick-adsense payment bypass submit.md 에서 "Patchstack은 mVDP 참고용"이라 보고 B 섹션의 `How to reproduce`·`Vulnerability title`을 뺐다가 지적받음.) 필수 필드 순서 — WPScan §3-3-5, Patchstack §3-3 하단 참고.
@@ -388,29 +458,10 @@ poc/
     - **컴포넌트를 mVDP 등록 플러그인으로 바꿔도 활성화되지 않는다**(`aryo-activity-log` 로 검증). 즉 이 공개 폼은 **바운티 전용**이다.
     - ⚠ **"Custom role" 로 우회하지 말 것** — Patchstack 은 "custom roles whose capabilities exceed those of a Subscriber or Customer" 를 명시 리젝하며, Contributor 는 `edit_posts` 를 가져 Subscriber 를 초과한다.
   - **⇒ Contributor 이상 건은 이 폼으로 Patchstack 에 제출 자체가 불가능하다 → WPScan 행.** 스코프 문서에는 "The contributor role remains in scope for **mVDP** submissions" 예외가 있지만, 그 경로는 이 공개 폼이 아니다(벤더 자체 VDP 페이지나 로그인 후 app.patchstack.com 으로 추정 — **미확인**). mVDP 등록 여부는 `patchstack.com/database/vdp` 검색으로 확인(1,180개). 실제 판정 예: `wpematico` Contributor SSRF(라운드22) → 폼에서 Contributor 선택 불가 + 디렉터리 미등록 → **WPScan**.
-  - **📌 원문 (사용자가 제공한 캐노니컬 목록, 2026-07-27). 아래 한글 요약은 이 원문에서 파생된 것이니
-    충돌하면 원문이 우선이다. 의역 표류를 막으려고 그대로 보존한다:**
-    ```
-    Accepted vulnerability types
-
-    * SQL injection
-    * Arbitrary file upload, deletion, or download — Must provide full control over the path and extension.
-    * Remote / Arbitrary Code Execution
-    * PHP Object Injection
-    * Arbitrary settings change — Must involve WordPress options or settings with significant impact on the site.
-    * Privilege escalation — Must lead to contributor access or higher.
-    * Local file inclusion or remote file inclusion — Must provide full control over the path and extension.
-    * Broken access control — Must result in access to significant or sensitive objects — e.g. API keys or
-      secrets (with demonstrated impact), password hashes, or backup / SQL files.
-    * IDOR — Must lead to significant security impact. PII leakage alone, or interactions with attachments,
-      tickets, events, orders, or appointments, are only processed for software in the mVDP scope.
-    * CSRF — Must result in one of the accepted write-related actions listed above.
-    * Cross-Site Scripting (XSS) — Accepted only as site-wide stored XSS or reflected XSS with JavaScript
-      execution. Contributor-level stored XSS, HTML-only injection, and reflected XSS that involves nonces
-      are out of scope.
-    * Denial of Service (DoS) — Must crash or deface the entire site, be demonstrable on any environment,
-      and not depend on excessive user input volume or expected functionality.
-    ```
+  - **📌 캐노니컬 수용 타입 원문은 §3-3 의 `⭐⭐ 캐노니컬 수용 타입 원문` 블록 하나뿐이다** (위쪽, Wordfence 원문 바로 옆).
+    아래 한글 요약이 그 원문과 충돌하면 **원문이 우선**이다.
+    (2026-08-04: 같은 목록이 이 문서 안에 두 번 있었다. 그때는 글자까지 같았지만, Patchstack 이
+     목록을 고치는 순간 한쪽만 갱신될 자리였다. 한 곳으로 합쳤다.)
     - ⚠ **SSRF 는 이 목록에 아예 없다.** (별도로 "blind SSRF" 는 명시적 리젝 항목에 있다.) 즉 SSRF 는
       Patchstack **바운티 대상이 아니며** 나오면 WPScan 행이다. 계속 사냥하되(§H) venue 를 헷갈리지 말 것.
     - ⚠ 기존 한글 요약이 **DoS 조건 두 개를 빠뜨리고 있었다** → 원문대로: "**어떤 환경에서도 재현 가능**"

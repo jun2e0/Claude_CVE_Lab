@@ -1,3 +1,11 @@
+"""SUPERSEDED 2026-08-04 — folded into scripts/rt/axes.py as engine 7 (the `nonce` axis).
+
+Kept because round reports link to this path, and because it documents where the axis came
+from.  Do NOT extend it: the version in rt/axes.py runs on a better parser (brace-depth
+function scoping, REST permission_callback, role-name tests as authorization) and is the one
+the pipeline and the coverage gate actually use.
+"""
+
 """Round-5 precision helper (2026-08-02, band 5k-50k, seed 731017).
 
 Round 4 mechanised "this handler is nonce-only - who can READ that nonce?".  It worked: it put the
