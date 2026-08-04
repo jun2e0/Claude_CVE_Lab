@@ -1,0 +1,52 @@
+{
+  "id": "37b2cdeac796635b",
+  "target": "dr-widgets-blocks",
+  "version": "1.1.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:dr_widgets_blocks_save_block_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/functions/AjaxFunctions.php",
+  "line": 52,
+  "code": "wp_ajax_dr_widgets_blocks_save_block_settings -> save_block_settings()",
+  "source": "",
+  "sink": "authed-ajax:dr_widgets_blocks_save_block_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_block_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_block_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fca5fbc1a83a3e5ae51637e2f389e16b0f9f2f6e72e5ca87761848057cc30fdd",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:54:19.198278+00:00",
+  "updated_at": "2026-08-04T01:01:04.115974+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:01:04.115974+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save_block_settings(): authed-ajax with only check_ajax_referer('dr_widgets_blocks_ajax_nonce') and no cap check, BUT that nonce is localized ONLY on the plugin dashboard page 'toplevel_page_dr-widgets-blocks' which requires manage_options (add_menu_page cap). Subscribers cannot obtain the nonce. Value is dr_widgets_blocks_clean_vars (recursive sanitize_text_field, no HTML) and the option only toggles block availability. Not exploitable / trivial impact."
+    }
+  ],
+  "manual_review": "save_block_settings(): authed-ajax with only check_ajax_referer('dr_widgets_blocks_ajax_nonce') and no cap check, BUT that nonce is localized ONLY on the plugin dashboard page 'toplevel_page_dr-widgets-blocks' which requires manage_options (add_menu_page cap). Subscribers cannot obtain the nonce. Value is dr_widgets_blocks_clean_vars (recursive sanitize_text_field, no HTML) and the option only toggles block availability. Not exploitable / trivial impact."
+}

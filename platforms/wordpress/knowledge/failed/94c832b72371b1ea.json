@@ -1,0 +1,52 @@
+{
+  "id": "94c832b72371b1ea",
+  "target": "wp-polls",
+  "version": "2.77.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:polls-admin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-polls.php",
+  "line": 1509,
+  "code": "wp_ajax_polls-admin -> manage_poll()",
+  "source": "",
+  "sink": "authed-ajax:polls-admin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Authenticated ajax manage_poll() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax manage_poll() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b5f32954db8f7151556c47dee8400018149fea286c8b41261b4ee7b8bd6d8fb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:55:03.907958+00:00",
+  "updated_at": "2026-08-04T01:01:03.985760+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:01:03.985760+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "manage_poll() (wp_ajax_polls-admin, authed only) has no current_user_can, BUT every state-changing branch calls check_ajax_referer('wp-polls_delete-poll' etc.) with nonces minted ONLY on the admin poll manager page (manage_options). A subscriber cannot obtain those nonces, so cannot invoke. All SQL is $wpdb->prepare/int-cast. Not exploitable BAC."
+    }
+  ],
+  "manual_review": "manage_poll() (wp_ajax_polls-admin, authed only) has no current_user_can, BUT every state-changing branch calls check_ajax_referer('wp-polls_delete-poll' etc.) with nonces minted ONLY on the admin poll manager page (manage_options). A subscriber cannot obtain those nonces, so cannot invoke. All SQL is $wpdb->prepare/int-cast. Not exploitable BAC."
+}

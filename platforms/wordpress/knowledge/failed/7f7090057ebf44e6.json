@@ -1,0 +1,52 @@
+{
+  "id": "7f7090057ebf44e6",
+  "target": "wp-polls",
+  "version": "2.77.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:polls",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-polls.php",
+  "line": 1459,
+  "code": "polls -> vote_poll()",
+  "source": "",
+  "sink": "unauth-ajax:polls",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler vote_poll() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['poll_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler vote_poll() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['poll_'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b5f32954db8f7151556c47dee8400018149fea286c8b41261b4ee7b8bd6d8fb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:55:03.898938+00:00",
+  "updated_at": "2026-08-04T01:01:03.964160+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:01:03.964160+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "vote_poll() is the intended public voting endpoint (wp_ajax_nopriv_polls). poll_id is (int)sanitize_key; check_ajax_referer('poll_ID-nonce') is a CSRF token, and voting without login is by design. No privilege boundary crossed. Not a BAC."
+    }
+  ],
+  "manual_review": "vote_poll() is the intended public voting endpoint (wp_ajax_nopriv_polls). poll_id is (int)sanitize_key; check_ajax_referer('poll_ID-nonce') is a CSRF token, and voting without login is by design. No privilege boundary crossed. Not a BAC."
+}

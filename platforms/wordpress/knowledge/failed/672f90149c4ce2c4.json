@@ -1,0 +1,61 @@
+{
+  "id": "672f90149c4ce2c4",
+  "target": "wp-terms-popup",
+  "version": "2.11.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-wp-terms-popup-admin.php",
+  "line": 534,
+  "code": "<a href=\"<?php echo add_query_arg(['post_type' => 'termpopup', 'page' => $this->plugin_name.'-settings'], admin_url('edit.php')); ?>\" class=\"nav-tab<?php echo($_GET['page'] == $this->plugin_name.'-settings' ? '  nav-tab-active' : ''); ?>\"><?php _e('Settings', $this->plugin_name); ?></a>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/admin/class-wp-terms-popup-admin.php\n+++ b/admin/class-wp-terms-popup-admin.php\n@@ -534 +534 @@\n+        // FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n         <a href=\"<?php echo add_query_arg(['post_type' => 'termpopup', 'page' => $this->plugin_name.'-settings'], admin_url('edit.php')); ?>\" class=\"nav-tab<?php echo($_GET['page'] == $this->plugin_name.'-settings' ? '  nav-tab-active' : ''); ?>\"><?php _e('Settings', $this->plugin_name); ?></a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f2bebd174f142e4ccb3b65e5241633833f1f532317c2ff5c914df596f6b2bcfa",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:55:13.391429+00:00",
+  "updated_at": "2026-08-04T01:01:04.009277+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T01:01:04.009277+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo add_query_arg([...], admin_url('edit.php')): the 2nd arg is an explicit fixed base URL, so add_query_arg does NOT reflect REQUEST_URI; output is static. The class attr uses $_GET['page'] only in a comparison, not echoed. No reflected XSS. FP."
+    }
+  ],
+  "manual_review": "echo add_query_arg([...], admin_url('edit.php')): the 2nd arg is an explicit fixed base URL, so add_query_arg does NOT reflect REQUEST_URI; output is static. The class attr uses $_GET['page'] only in a comparison, not echoed. No reflected XSS. FP."
+}
