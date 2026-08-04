@@ -1,0 +1,60 @@
+{
+  "id": "ac7b7df51a8f11b1",
+  "target": "better-payment",
+  "version": "2.3.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/Admin/Settings.php",
+  "line": 228,
+  "code": "include_once BETTER_PAYMENT_ADMIN_VIEWS_PATH . '/' . \"$template.php\";",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/Admin/Settings.php\n+++ b/includes/Admin/Settings.php\n@@ -228 +228 @@\n+// FIX: use an allowlist; validate_file($template) and restrict to a known base dir\n include_once BETTER_PAYMENT_ADMIN_VIEWS_PATH . '/' . \"$template.php\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "adebd4880627669076e55f6d1410ee31536023c02e45249945aeb5a9fdc0c0a8",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:22:37.816435+00:00",
+  "updated_at": "2026-08-04T02:30:11.264926+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:30:11.264926+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "include_once VIEWS_PATH.'/'.\"$template.php\": $template = sanitize_text_field($_GET['page']) then constrained by in_array($template, $menu_slugs) (allowlist), with only plugin-added suffixes (-edit/-view/-list). No path traversal/LFI; admin page. FP."
+    }
+  ],
+  "manual_review": "include_once VIEWS_PATH.'/'.\"$template.php\": $template = sanitize_text_field($_GET['page']) then constrained by in_array($template, $menu_slugs) (allowlist), with only plugin-added suffixes (-edit/-view/-list). No path traversal/LFI; admin page. FP."
+}
