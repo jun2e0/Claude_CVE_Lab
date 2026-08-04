@@ -1,0 +1,114 @@
+{
+  "id": "ca3ba618be629960",
+  "target": "wp-remote-users-sync",
+  "version": "2.1.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via $wpdb->query (TRUNCATE)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/class-wprus-logger.php",
+  "line": 167,
+  "code": "public function clear_logs_async() { global $wpdb; $table = Wprus::get_table( 'wprus_logs' ); $wpdb->query( \"TRUNCATE TABLE $table;\" ); }",
+  "source": "wp_ajax_wprus_clear_logs",
+  "sink": "$wpdb->query (TRUNCATE)",
+  "guards": [
+    "nonce:NONE",
+    "capability:NONE"
+  ],
+  "engines": [
+    "engine7",
+    "engine1",
+    "engine3"
+  ],
+  "agreement": 2,
+  "rationale": "Wprus_Logger::__construct registers two AJAX actions side by side (inc/class-wprus-logger.php:29-30):\n    add_action( 'wp_ajax_wprus_refresh_logs', array( $this, 'refresh_logs_async' ), 10, 0 );\n    add_action( 'wp_ajax_wprus_clear_logs',   array( $this, 'clear_logs_async'   ), 10, 0 );\nclear_logs_async() (:167) is four lines long and contains no nonce check and no current_user_can() - it goes straight to $wpdb->query(\"TRUNCATE TABLE $table;\"). Neither does any caller: the registration is unconditional once Wprus_Settings::validate() passes, which only requires the encryption keys an administrator must set before the plugin does anything at all. So every logged-in user, Subscriber included, can destroy the plugin's entire sync audit log. The paired read handler refresh_logs_async is ALSO unguarded at the handler level but no longer returns log content, which is the 2023 fix - see the CVE note.",
+  "diff": "  public function clear_logs_async() {\n+     if ( ! current_user_can( 'manage_options' ) ) { wp_send_json_error( '', 403 ); }\n+     check_ajax_referer( 'wprus_logs_nonce', 'nonce' );\n      global $wpdb;\n      $wpdb->query( \"TRUNCATE TABLE $table;\" );\n  }\n  // and the same pair on refresh_logs_async, whose handler is still unguarded even though\n  // its output was hardened in the 2023 fix",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "detail": "nonce axis flagged it [NO-GUARD | HIGH] with a direct SQL write - the first finding this project has had raised by an axis running inside the pipeline rather than a script run by hand."
+    },
+    {
+      "method": "manual-review",
+      "detail": "handler is 4 lines with no guard; registration at :29-30 is unconditional once Wprus_Settings::validate() passes (encryption keys set - the plugin's mandatory first configuration, not a special one)."
+    },
+    {
+      "method": "dynamic",
+      "detail": "Three actors against admin-ajax.php with 6 seeded rows: bogus action with no session -> HTTP 400; action=wprus_clear_logs with NO session -> HTTP 400 (so it is not nopriv, which isolates the defect to the missing capability check); SUBSCRIBER (manage_options=no) -> HTTP 200 and the row count went 6 -> 0. Judged on persisted state."
+    },
+    {
+      "method": "escalation",
+      "detail": "Does NOT extend. The genuinely sensitive siblings are all nonce-gated: wprus_export_users, wprus_import_users and wprus_get_usernames each call wp_verify_nonce('wprus_import_export_nonce') before doing anything (inc/class-wprus-import-export.php:79, 213, 328). The plugin also hooks core's wp_ajax_destroy-sessions at PHP_INT_MIN+100 - earlier than core's own handler - but that path checks BOTH current_user_can('edit_user', $id) AND wp_verify_nonce('update-user_'.$id) before acting (inc/api/class-wprus-api-logout.php:213-225), so the early priority buys nothing. And refresh_logs_async answers a Subscriber with HTTP 200 but 105 bytes containing no log content - a seeded canary was NOT returned - so there is no disclosure to chain onto the deletion."
+    },
+    {
+      "method": "chain",
+      "detail": "Chain conclusion: the primitive is destruction of the plugin's sync audit log by any authenticated user. It does not chain upward - no capability is gained, no other table is reachable (the TRUNCATE target is fixed), and the read side is closed. What it does buy an attacker is ANTI-FORENSICS: wp-remote-users-sync logs cross-site user create/update/delete/password/role events, so an attacker who abuses another weakness can erase the record of it afterwards. That is the honest size of it - an integrity/availability impact on security logging, not a takeover."
+    },
+    {
+      "verdict": "confirmed",
+      "confirmed": true,
+      "method": "http",
+      "evidence": "Subscriber truncated wp_wprus_logs 6 -> 0; no-session and bogus-action baselines both HTTP 400",
+      "escalation_attempted": true
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "confirmed": true,
+    "method": "http",
+    "evidence": "Subscriber truncated wp_wprus_logs 6 -> 0; no-session and bogus-action baselines both HTTP 400",
+    "escalation_attempted": true
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-04T07:48:18.267289+00:00",
+  "updated_at": "2026-08-04T07:49:11.098348+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-04T07:48:18.655913+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber truncated wp_wprus_logs 6 -> 0; no-session and bogus-action baselines both HTTP 400"
+    },
+    {
+      "at": "2026-08-04T07:48:32.188187+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "F-3 at source depth. CVE-2023-4374 names the function: 'missing capability check on the refresh_logs_async functions', <= 1.2.11, CWE-862, Subscriber+. Fetched 1.2.11 and read it. Wprus_Logger registers the PAIR on adjacent lines (1.2.11 :27-28, 2.1.5 :29-30): refresh_logs_async AND clear_logs_async. In 1.2.11 clear_logs_async is 'global $wpdb; $wpdb->query(\"TRUNCATE TABLE {$wpdb->prefix}wprus_logs;\")' with no guard. In 2.1.5 it is byte-for-byte the same defect. The 2023 fix hardened only the READ path - a Subscriber now gets HTTP 200 from refresh_logs_async but a seeded canary is NOT returned (105 bytes of empty markup), so the disclosure is closed - while the sibling WRITE handler was left untouched and still truncates the audit log for any Subscriber, confirmed dynamically 6 rows -> 0. Same CWE, same privilege requirement, same component, same registration block: this is an incomplete fix of CVE-2023-4374 rather than an independent issue. (The plugin's other 2023 CVE, CVE-2023-3958, is SSRF in notify_ping_remote and unrelated.)"
+    },
+    {
+      "at": "2026-08-04T07:49:11.098362+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Promoted separately: wp_ajax_wprus_clear_logs -> clear_logs_async() has neither a nonce nor a capability check and TRUNCATEs the sync audit log for any Subscriber (confirmed, incomplete fix of CVE-2023-4374). The other axis row, import(), is nonce-gated."
+    },
+    {
+      "at": "2026-08-04T16:50:45",
+      "engine": "manual",
+      "verdict": "confirmed",
+      "evidence": "Restored: mark_manual_fp() matches on target+file+line, and the engine-7 axis row sat at the SAME file:line as this confirmed record, so closing the axis row moved BOTH. The gate then reported PASS with 0 confirmed - a green light over a deleted finding. kb.mark_manual_fp now refuses to demote a Confirmed record."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-04T07:48:32.188161+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2023-4374",
+    "evidence": "F-3 at source depth. CVE-2023-4374 names the function: 'missing capability check on the refresh_logs_async functions', <= 1.2.11, CWE-862, Subscriber+. Fetched 1.2.11 and read it. Wprus_Logger registers the PAIR on adjacent lines (1.2.11 :27-28, 2.1.5 :29-30): refresh_logs_async AND clear_logs_async. In 1.2.11 clear_logs_async is 'global $wpdb; $wpdb->query(\"TRUNCATE TABLE {$wpdb->prefix}wprus_logs;\")' with no guard. In 2.1.5 it is byte-for-byte the same defect. The 2023 fix hardened only the READ path - a Subscriber now gets HTTP 200 from refresh_logs_async but a seeded canary is NOT returned (105 bytes of empty markup), so the disclosure is closed - while the sibling WRITE handler was left untouched and still truncates the audit log for any Subscriber, confirmed dynamically 6 rows -> 0. Same CWE, same privilege requirement, same component, same registration block: this is an incomplete fix of CVE-2023-4374 rather than an independent issue. (The plugin's other 2023 CVE, CVE-2023-3958, is SSRF in notify_ping_remote and unrelated.)",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2023-4374",
+  "manual_review": "Promoted separately: wp_ajax_wprus_clear_logs -> clear_logs_async() has neither a nonce nor a capability check and TRUNCATEs the sync audit log for any Subscriber (confirmed, incomplete fix of CVE-2023-4374). The other axis row, import(), is nonce-gated."
+}

@@ -1,0 +1,53 @@
+{
+  "id": "8a614d1b0f8336a2",
+  "target": "wp-clone-by-wp-academy",
+  "version": "2.4.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via arbitrary option NAME",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/new-bb-banner/misc.php",
+  "line": 229,
+  "code": "update_option($this->option_name, [",
+  "source": "",
+  "sink": "arbitrary option NAME",
+  "guards": [
+    "reach:ANY-LOGGED-IN?",
+    "write:CRITICAL"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler dismiss_banner is [ANY-LOGGED-IN? | CRITICAL] with guard=new_bb_banner_dismiss and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler dismiss_banner is [ANY-LOGGED-IN? | CRITICAL] with guard=new_bb_banner_dismiss and no capability check"
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b27c5d994e7bb4aa6155a2abb219c2b33d041284594dc8e2803be56fedf6997f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-04T07:33:38.410847+00:00",
+  "updated_at": "2026-08-04T07:49:10.802082+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T07:49:10.802095+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Eight axis rows, and the interesting five are the nonce-only wp_ajax_wpclone-* handlers (search-and-replace across the whole DB, backup delete, dir delete, plugin install), none of which calls current_user_can(). They close on the nonce's reachability. The mint is conditioned at wpclone.php:198 on a STRING test, not a capability - if ( isset($_GET['page']) && 'wp-clone' == $_GET['page'] ) add_action('admin_enqueue_scripts', ...) - which looks like the G-5 shape, but WordPress core closes it: add_menu_page() only registers the page hook when current_user_can($capability) holds, and wp-admin/admin.php requires that hook for ANY entry file carrying ?page=<slug>. Measured with four roles over HTTP: subscriber/contributor/author all get HTTP 403 on profile.php?page=wp-clone, index.php?page=wp-clone and admin.php?page=wp-clone, while the administrator (the positive control) gets the nonce on every one of them. The menu is registered 'manage_options' (wpclone.php:62), so the nonce - and therefore every handler - is administrator-only. Worth recording as a refinement of G-5: a ?page= condition is NOT a bypass when the page is a registered menu page; it is only a bypass when the hook fires unconditionally on every admin screen, which is the boostify shape. The upload rows are the backup writer (wpa_db_backup_*, CreateWPFullBackupZip) reached only from those same admin handlers."
+    }
+  ],
+  "manual_review": "Eight axis rows, and the interesting five are the nonce-only wp_ajax_wpclone-* handlers (search-and-replace across the whole DB, backup delete, dir delete, plugin install), none of which calls current_user_can(). They close on the nonce's reachability. The mint is conditioned at wpclone.php:198 on a STRING test, not a capability - if ( isset($_GET['page']) && 'wp-clone' == $_GET['page'] ) add_action('admin_enqueue_scripts', ...) - which looks like the G-5 shape, but WordPress core closes it: add_menu_page() only registers the page hook when current_user_can($capability) holds, and wp-admin/admin.php requires that hook for ANY entry file carrying ?page=<slug>. Measured with four roles over HTTP: subscriber/contributor/author all get HTTP 403 on profile.php?page=wp-clone, index.php?page=wp-clone and admin.php?page=wp-clone, while the administrator (the positive control) gets the nonce on every one of them. The menu is registered 'manage_options' (wpclone.php:62), so the nonce - and therefore every handler - is administrator-only. Worth recording as a refinement of G-5: a ?page= condition is NOT a bypass when the page is a registered menu page; it is only a bypass when the hook fires unconditionally on every admin screen, which is the boostify shape. The upload rows are the backup writer (wpa_db_backup_*, CreateWPFullBackupZip) reached only from those same admin handlers."
+}

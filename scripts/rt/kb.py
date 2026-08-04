@@ -341,15 +341,33 @@ def apply_dynamic(entry_id: str, dyn: dict, payload: str = "") -> str:
 
 def mark_manual_fp(target: str, file: str, line: int, reason: str) -> str:
     """Move a manually-reviewed false positive from findings to failed, recording
-    WHY (so future scans learn the pattern). Matches by target/file/line."""
+    WHY (so future scans learn the pattern). Matches by target/file/line.
+
+    Refuses to demote a Confirmed finding, and returns "refused_confirmed" instead.
+
+    That guard exists because of a real loss, not a hypothetical one. target+file+line is not a
+    unique key: engine 7 raises its own row at the same file:line as the record a human later
+    promotes, so closing the axis row moved BOTH - including a confirmed finding carrying six
+    verification entries, an escalation pass and a CVE due-diligence verdict. The round gate then
+    printed GATE: PASS with 0 confirmed, i.e. a green light over a deleted finding, which is the
+    worst possible failure mode for a closer script. A confirmed record is the most expensive thing
+    in this KB; nothing automated should be able to quietly throw one away.
+    """
     match = None
+    saw_confirmed = False
     for e in load_findings():
         if (e.get("target") == target and e.get("file") == file
                 and int(e.get("line", -1)) == int(line)):
+            if str(e.get("status", "")).lower() == "confirmed":
+                # Skip it and keep looking: a sibling row at the same line (typically the axis row
+                # that raised the finding) still needs closing, and stopping here would leave the
+                # round gate permanently red.
+                saw_confirmed = True
+                continue
             match = e
             break
     if not match:
-        return "not_found"
+        return "refused_confirmed" if saw_confirmed else "not_found"
     fid = match.get("id")
     _delete_record(FINDINGS_DIR, fid)
     match["status"] = "FalsePositive"

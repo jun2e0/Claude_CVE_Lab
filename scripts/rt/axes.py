@@ -970,10 +970,13 @@ def axis_rce(root, st):
 # A nonce does NOT count as verification here.  A nonce is a CSRF token: it proves the request came
 # from a page the user loaded, not that the user is who they claim to be.  Treating it as auth is
 # the same G-2 mistake the nonce axis exists for, one level up.
+# wp_signon() is NOT a bypass sink: it takes credentials and validates the password itself, so it
+# is the correct login API, not a way around one. Listing it here flagged fluid-checkout's ordinary
+# WooCommerce login form. It belongs on the VERIFY side.
 RE_LOGIN_SINK = re.compile(
-    r"""(wp_set_auth_cookie|wp_set_current_user|wp_signon)\s*\(""", re.I)
+    r"""(wp_set_auth_cookie|wp_set_current_user)\s*\(""", re.I)
 RE_AUTH_VERIFY = re.compile(
-    r"""(wp_check_password|wp_authenticate|check_password|password_verify|hash_equals|"""
+    r"""(wp_check_password|wp_authenticate|wp_signon|check_password|password_verify|hash_equals|"""
     r"""wp_verify_user_request_key|is_email_verified|wp_hash_password)\s*\(""", re.I)
 RE_USER_LOOKUP = re.compile(r"""(get_user_by|get_userdata|get_user_by_email)\s*\(""", re.I)
 # `==` / `!=` / `===` on something named like a secret. hash_equals exists precisely because a
