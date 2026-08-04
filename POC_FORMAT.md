@@ -374,8 +374,16 @@ poc/
        **"이 목록에 없으니 Wordfence 는 안 된다"는 잘못된 추론**이다. 제외는 목록 부재가 아니라
        **Explicitly Out of Scope / Common False Positive / PR:H / 설치수 문턱**에 걸려야 성립한다.
        (반대로 **Patchstack 의 accepted types 는 닫힌 목록**이라 부재 = 제외다. 두 목록의 성격이 다르다.)
-     - 판정 순서: ① PR:H? ② mid-level(Contributor/Author)? ③ Explicitly Out of Scope? ④ Common
-       False Positive? ⑤ 설치수 문턱? — 다 통과하면 타입이 목록에 없어도 **in scope**.
+     - **판정 순서 (2026-08-05 재정렬 — 설치수를 맨 앞으로):**
+       **① 설치수 문턱 × 취약점 티어** → ② PR:H? → ③ mid-level(Contributor/Author)? →
+       ④ Explicitly Out of Scope? → ⑤ Common False Positive? — 다 통과하면 타입이 목록에 없어도 **in scope**.
+     - ⛔ **설치수가 왜 ①인가: 제일 싸고(조회 1회) 제일 결정적인데, ⑤에 두었더니 거기까지 안 갔다.**
+       2026-08-04b 라운드에서 `wp-remote-users-sync`(**6,000 설치**, Arbitrary Content Deletion) 를
+       "Wordfence in-scope 목록에 있고 Subscriber 도 in scope" 라고 적어 venue 를 **틀리게** 냈다.
+       둘 다 사실이지만 **둘 다 단독으로는 무의미하다** — 그 타입은 High Threat(≥25) 에도
+       Common and Dangerous(≥500: stored XSS·SQLi 뿐) 에도 없으므로 **"All Remaining" = ≥50,000** 이
+       필요했다. 6,000 은 그 8분의 1이다.
+       **⇒ 타입 목록을 보기 전에 `설치수 × 티어` 부터 본다.** 타입이 맞아도 문턱에서 죽는다.
 
      **③ Vulnerabilities Considered Out of Scope (원문 15항목 — 우리에게 걸리는 것 굵게):**
 
