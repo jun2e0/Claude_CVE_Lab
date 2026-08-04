@@ -1,0 +1,52 @@
+{
+  "id": "817dab5031ef64cc",
+  "target": "better-payment",
+  "version": "2.3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:better_payment_stripe_get_token",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Classes/Actions.php",
+  "line": 30,
+  "code": "better_payment_stripe_get_token -> better_payment_stripe_get_token()",
+  "source": "",
+  "sink": "unauth-ajax:better_payment_stripe_get_token",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler better_payment_stripe_get_token() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['better-payment'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler better_payment_stripe_get_token() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['better-payment'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "adebd4880627669076e55f6d1410ee31536023c02e45249945aeb5a9fdc0c0a8",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T02:22:37.995227+00:00",
+  "updated_at": "2026-08-04T02:30:11.379675+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T02:30:11.379675+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_nopriv_better_payment_stripe_get_token: intended public Stripe token flow calling the fixed Stripe API; nonce-checked. Not a BAC. FP."
+    }
+  ],
+  "manual_review": "wp_ajax_nopriv_better_payment_stripe_get_token: intended public Stripe token flow calling the fixed Stripe API; nonce-checked. Not a BAC. FP."
+}
