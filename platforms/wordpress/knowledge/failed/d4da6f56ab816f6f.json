@@ -1,0 +1,60 @@
+{
+  "id": "d4da6f56ab816f6f",
+  "target": "gs-team-members",
+  "version": "2.7.19",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/shortcode.php",
+  "line": 136,
+  "code": "printf( '<%1$s class=\"gs-team-member--zip-codes\" style=\"display:none!important\">%2$s</%1$s>', $tag, get_post_meta( get_the_ID(), '_gs_zip_code', true ) );",
+  "source": "",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches printf",
+  "diff": "--- a/includes/shortcode.php\n+++ b/includes/shortcode.php\n@@ -136 +136 @@\n+// FIX: esc_html( $s )   /* or esc_attr / wp_kses_post depending on context */\n printf( '<%1$s class=\"gs-team-member--zip-codes\" style=\"display:none!important\">%2$s</%1$s>', $tag, get_post_meta( get_the_ID(), '_gs_zip_code', true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches printf"
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2a3ed5f7b2fa59f4236f3afe2e708885e6a216706cdd86a55325334819763250",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T06:29:02.440265+00:00",
+  "updated_at": "2026-08-04T06:39:49.011008+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T06:39:49.011008+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "manual review: admin-only or hardcoded inputs or no real sink"
+    }
+  ],
+  "manual_review": "manual review: admin-only or hardcoded inputs or no real sink"
+}

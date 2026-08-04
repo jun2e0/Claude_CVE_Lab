@@ -1,0 +1,67 @@
+{
+  "id": "ecfccb79e3c1b6ba",
+  "target": "gs-team-members",
+  "version": "2.7.19",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/shortcode-builder/builder.php",
+  "line": 637,
+  "code": "$wpdb->query( \"DELETE FROM {$wpdb->prefix}gs_team WHERE ID IN($ids)\" );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wpdb->query, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/shortcode-builder/builder.php\n+++ b/includes/shortcode-builder/builder.php\n@@ -637 +637 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n             $wpdb->query( \"DELETE FROM {$wpdb->prefix}gs_team WHERE ID IN($ids)\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2a3ed5f7b2fa59f4236f3afe2e708885e6a216706cdd86a55325334819763250",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T06:29:02.454270+00:00",
+  "updated_at": "2026-08-04T06:39:49.078985+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T06:39:49.078985+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "manual review: admin-only or hardcoded inputs or no real sink"
+    }
+  ],
+  "manual_review": "manual review: admin-only or hardcoded inputs or no real sink"
+}
