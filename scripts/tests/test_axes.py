@@ -260,6 +260,16 @@ function xx_status_checks($resp) {
     return true;
 }
 """,
+    # fluid-checkout's shape: a plain WooCommerce login form. wp_signon() validates the password,
+    # so it is the correct API, not a bypass - the first cut of the axis flagged it.
+    "ab_neg_signon.php": """<?php
+function xx_process_login() {
+    $creds = array('user_login' => $_POST['username'], 'user_password' => $_POST['password']);
+    $user = wp_signon($creds, is_ssl());
+    if (is_wp_error($user)) { return false; }
+    return true;
+}
+""",
     "ab_neg_self.php": """<?php
 function xx_refresh_own_session() {
     wp_set_auth_cookie(get_current_user_id());
@@ -380,6 +390,8 @@ CASES = [
     ("authbypass", [], ["ab_neg_inert_rhs.php"],
      "NEGATIVE: secret-NAMED variable compared to \"\"/null/200 - presence and status checks, not "
      "authentication (all three shapes came from real plugins the first cut flagged)"),
+    ("authbypass", [], ["ab_neg_signon.php"],
+     "NEGATIVE: wp_signon() IS the password check, not a way around one (fluid-checkout's shape)"),
     ("authbypass", [], ["ab_neg_self.php"],
      "NEGATIVE: the uid is get_current_user_id(), not a request value"),
     ("nonce", ["xx_reset_everything", "NO-GUARD"], [],

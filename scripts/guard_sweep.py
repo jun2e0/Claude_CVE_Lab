@@ -246,23 +246,51 @@ def index_functions(root: Path) -> dict[str, list[tuple[Path, int, str]]]:
     return out
 
 
-def reaches_guard(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
+def walk(fn: str, funcs: dict, depth: int, skip=()):
+    """Breadth-first walk of the call graph from `fn`, yielding (name, path) nearest-first.
+
+    BFS with SORTED expansion, for the reason spelled out in rt/axes.py's _walk(): the recursive
+    version of these three walkers shared one `seen` set across a depth-limited DFS over
+    `set(CALL.findall(body))`, so a helper first reached down a long branch was marked seen, thrown
+    away by the depth cutoff, and then never revisited from a shorter path that was inside the
+    budget.  Set iteration order decided which happened, i.e. PYTHONHASHSEED did.  Measured on the
+    sibling implementation in axes.py: 9 of 120 plugins answered differently under two hash seeds,
+    and the worst case reported ten capability-checked handlers as unguarded.  This tool decides
+    VENUE (whether a BAC finding clears Patchstack's sensitive-object bar), so a walker that
+    changes its mind between runs is not acceptable here either.
+    """
+    if not fn:
+        return
+    seen = {fn}
+    frontier = [(fn, ())]
+    for _ in range(depth + 1):
+        yield from frontier
+        nxt = []
+        for f, path in frontier:
+            callees = set()
+            for _f, _ln, body in funcs.get(f, []):
+                callees |= set(CALL.findall(body))
+            for callee in sorted(callees):
+                if callee == f or callee in skip or callee not in funcs or callee in seen:
+                    continue
+                seen.add(callee)
+                nxt.append((callee, path + (callee,)))
+        if not nxt:
+            return
+        frontier = nxt
+
+
+def _chain(path: tuple, label: str) -> str:
+    return " -> ".join([p + "()" for p in path] + [label])
+
+
+def reaches_guard(fn: str, funcs: dict, depth: int, seen: set = None) -> str | None:
     """Return the guard token reached from `fn` within `depth` hops, else None."""
-    if depth < 0 or fn in seen:
-        return None
-    seen.add(fn)
-    for _f, _ln, body in funcs.get(fn, []):
-        for tok in GUARD_TOKENS:
-            if re.search(r"\b" + tok + r"\s*\(", body):
-                return tok
-        for callee in set(CALL.findall(body)):
-            if callee == fn or callee in GUARD_TOKENS:
-                continue
-            if callee not in funcs:
-                continue
-            hit = reaches_guard(callee, funcs, depth - 1, seen)
-            if hit:
-                return f"{callee}() -> {hit}"
+    for f, path in walk(fn, funcs, depth, skip=GUARD_TOKENS):
+        for _f, _ln, body in funcs.get(f, []):
+            for tok in GUARD_TOKENS:
+                if re.search(r"\b" + tok + r"\s*\(", body):
+                    return _chain(path, tok)
     return None
 
 
@@ -275,40 +303,22 @@ def reaches_guard(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
 GUARDISH = re.compile(r"(?:valid|verify|check|auth|permission|allow|can_|nonce|token)", re.I)
 
 
-def guardish_calls(fn: str, funcs: dict, depth: int, seen: set) -> list[str]:
+def guardish_calls(fn: str, funcs: dict, depth: int, seen: set = None) -> list[str]:
     """Names called from `fn` that LOOK like the plugin's own auth helper."""
-    if depth < 0 or fn in seen:
-        return []
-    seen.add(fn)
-    out = []
-    for _f, _ln, body in funcs.get(fn, []):
-        for callee in set(CALL.findall(body)):
-            if callee == fn or callee in GUARD_TOKENS or callee not in funcs:
-                continue
-            if GUARDISH.search(callee):
-                out.append(callee)
-            out.extend(guardish_calls(callee, funcs, depth - 1, seen))
-    return out
+    return [f for f, path in walk(fn, funcs, depth, skip=GUARD_TOKENS)
+            if path and GUARDISH.search(f)]
 
 
-def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set) -> str | None:
+def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set = None) -> str | None:
     """Return a label for the sensitive object reached from `fn`, else None.
 
     Same transitive walk as reaches_guard() -- the credential read is usually one
     or two hops away from the handler (handler -> get_settings() -> get_option)."""
-    if depth < 0 or fn in seen:
-        return None
-    seen.add(fn)
-    for _f, _ln, body in funcs.get(fn, []):
-        for rx, label in SENSITIVE_RE:
-            if rx.search(body):
-                return label
-        for callee in set(CALL.findall(body)):
-            if callee == fn or callee not in funcs:
-                continue
-            hit = reaches_sensitive(callee, funcs, depth - 1, seen)
-            if hit:
-                return f"{callee}() -> {hit}"
+    for f, path in walk(fn, funcs, depth):
+        for _f, _ln, body in funcs.get(f, []):
+            for rx, label in SENSITIVE_RE:
+                if rx.search(body):
+                    return _chain(path, label)
     return None
 
 

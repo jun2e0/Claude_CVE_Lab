@@ -341,15 +341,33 @@ def apply_dynamic(entry_id: str, dyn: dict, payload: str = "") -> str:
 
 def mark_manual_fp(target: str, file: str, line: int, reason: str) -> str:
     """Move a manually-reviewed false positive from findings to failed, recording
-    WHY (so future scans learn the pattern). Matches by target/file/line."""
+    WHY (so future scans learn the pattern). Matches by target/file/line.
+
+    Refuses to demote a Confirmed finding, and returns "refused_confirmed" instead.
+
+    That guard exists because of a real loss, not a hypothetical one. target+file+line is not a
+    unique key: engine 7 raises its own row at the same file:line as the record a human later
+    promotes, so closing the axis row moved BOTH - including a confirmed finding carrying six
+    verification entries, an escalation pass and a CVE due-diligence verdict. The round gate then
+    printed GATE: PASS with 0 confirmed, i.e. a green light over a deleted finding, which is the
+    worst possible failure mode for a closer script. A confirmed record is the most expensive thing
+    in this KB; nothing automated should be able to quietly throw one away.
+    """
     match = None
+    saw_confirmed = False
     for e in load_findings():
         if (e.get("target") == target and e.get("file") == file
                 and int(e.get("line", -1)) == int(line)):
+            if str(e.get("status", "")).lower() == "confirmed":
+                # Skip it and keep looking: a sibling row at the same line (typically the axis row
+                # that raised the finding) still needs closing, and stopping here would leave the
+                # round gate permanently red.
+                saw_confirmed = True
+                continue
             match = e
             break
     if not match:
-        return "not_found"
+        return "refused_confirmed" if saw_confirmed else "not_found"
     fid = match.get("id")
     _delete_record(FINDINGS_DIR, fid)
     match["status"] = "FalsePositive"
@@ -463,6 +481,71 @@ def record(vf: VerifiedFinding, context: dict | None = None) -> str:
     _catalog_sink(vf)
     _catalog_patch(vf)
     return action
+
+
+def promote(vf: VerifiedFinding, context: dict | None = None) -> dict:
+    """Confirm a finding an engine ALREADY raised at this location, upgrading that record in place.
+
+    Use this instead of record() whenever the finding started life as an engine candidate - which,
+    since engine 7 went into the pipeline, is most of them.
+
+    Why it exists.  A finding's id is sha256(plugin|version|file|line|vuln_class|SINK), so the sink
+    string is part of the key.  An engine writes what it saw ("direct SQL write"); a human writing
+    the confirmation by hand writes what it means ("$wpdb->query (TRUNCATE)").  Same defect, same
+    line, two different ids - so record() ADDS a second record instead of upgrading the first, and
+    the round is left with a confirmed finding plus an orphan candidate sitting on the same line.
+    Closing that orphan is what destroyed a confirmed record on 2026-08-04b: mark_manual_fp()
+    matches on target+file+line and took both.  mark_manual_fp() now refuses to demote a Confirmed
+    finding, but that is a backstop; the real fix is not to create the duplicate.
+
+    Returns {"action", "id", "merged_from", "siblings"}:
+      action      "promoted" (an existing candidate was upgraded) or "recorded" (nothing was there,
+                  so this is a finding a human found without any engine row - worth noticing)
+      merged_from the engine row's rule_id/verdict, so the round report can say which axis earned it
+      siblings    OTHER candidate ids still open at this file:line.  NOT closed automatically: a
+                  second row on the same line can be a genuinely different class (a line can be both
+                  an unescaped echo and an unprepared query), and auto-closing it would hide a real
+                  finding to make the gate green.  Read them and close them deliberately.
+    """
+    entry = _entry_from(vf, context)
+    here = [e for e in load_findings()
+            if e.get("target") == vf.plugin and e.get("file") == vf.file
+            and int(e.get("line", -1)) == int(vf.line)]
+    exact = [e for e in here if e.get("id") == entry["id"]]
+    same_class = [e for e in here if e.get("vuln_class") == vf.vuln_class and e not in exact]
+    # Prefer the identical fingerprint, then a row of the same class, then any row on this line.
+    pool = exact or same_class or here
+    prior = next((e for e in pool if str(e.get("status", "")).lower() != "confirmed"), None)
+    if prior is None:
+        action = record(vf, context)
+        return {"action": "recorded", "id": entry["id"], "merged_from": None,
+                "siblings": [e["id"] for e in here if e.get("id") != entry["id"]],
+                "record_action": action}
+
+    keep_id = prior["id"]
+    merged_from = {"rule_id": prior.get("rule_id", ""), "verdict": prior.get("verdict", ""),
+                   "engine": prior.get("engines", []), "message": prior.get("message", "")}
+    # The engine row's own identity is preserved in history rather than overwritten: "which axis
+    # raised this" is the thing we most want to be able to count later.
+    merged = dict(prior)
+    for k, v in entry.items():
+        if k in ("id", "first_seen", "history", "attempts"):
+            continue
+        merged[k] = v
+    merged["id"] = keep_id
+    merged["attempts"] = prior.get("attempts", 1) + 1
+    merged["updated_at"] = _now()
+    merged.setdefault("history", []).append(
+        {"at": _now(), "engine": "manual", "verdict": vf.verdict,
+         "evidence": "promoted in place from %s (%s)" % (merged_from["rule_id"] or "engine row",
+                                                         merged_from["verdict"] or "candidate")})
+    merged["promoted_from"] = merged_from
+    _write_record(FINDINGS_DIR, keep_id, merged)
+    _catalog_source(vf)
+    _catalog_sink(vf)
+    _catalog_patch(vf)
+    return {"action": "promoted", "id": keep_id, "merged_from": merged_from,
+            "siblings": [e["id"] for e in here if e.get("id") != keep_id]}
 
 
 def record_all(vfs: list[VerifiedFinding], context: dict | None = None) -> dict:

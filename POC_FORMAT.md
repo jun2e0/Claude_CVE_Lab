@@ -211,6 +211,18 @@ poc/
      그 건의 대표 임팩트 그 자체다. 사용자가 물어봐서야 드러났다.
      **규칙: venue 의 캐노니컬 목록은 요약하지 말고 원문 그대로 보존한다.** 지금 필요 없어 보이는 줄이
      다음 라운드의 판정 근거다. (§3-3 Patchstack accepted-type 원문을 그대로 박아 둔 것과 같은 이유.)
+   - **✅ 2026-08-05: Wordfence 절(②③④)을 원문과 대조해 재작성했다 — 그 전까지는 내 전사본이었다.**
+     출처: `https://www.wordfence.com/threat-intel/bug-bounty-program/terms-and-conditions/` §2 Bug
+     Bounty Program Scope (브라우저로 읽었다 — WebFetch 는 이 페이지에서 빈 본문을 돌려준다).
+     **바로 위 2026-07-29 사고와 똑같은 종류의 누락이 실제로 남아 있었다:**
+     | 절 | 대조 결과 |
+     |---|---|
+     | ② In-Scope 19항목 + 전제문 | **일치** (2026-08-04 에 복원해 둔 것이 맞았다) |
+     | ③ Out of Scope 15항목 | 항목은 일치하나 **전제문 누락**(영향 미미·야생 악용 가능성 낮음 포괄조항) + **DNS 리바인딩 괄호 누락**(`wp_safe_remote_*`/`wp_http_validate_url()`) |
+     | ④ Common False Positive | **약 20항목 누락**, 원문의 **5개 범주 구조**도 없었음 |
+     ⇒ 누락분에 **2FA 우회·안전한 파일형식 내 악성 콘텐츠·admin 급 XSS·적절히 안전한 토큰** 처럼
+     **우리 축이 직접 만들어내는 모양**이 여럿 있었다. 즉 "요약하지 말라"는 규칙은 맞았고,
+     **그 규칙을 스스로 어긴 자리가 남아 있었다.** 나머지 벤더 문서도 같은 의심을 할 것.
    - **⭐⭐ 캐노니컬 수용 타입 원문 — 사용자가 직접 준 것 (2026-07-30). 요약·의역 금지, 이게 원본이다.**
 
      **① PATCHSTACK — accepted vulnerability types (조건 포함 원문):**
@@ -362,23 +374,63 @@ poc/
        **"이 목록에 없으니 Wordfence 는 안 된다"는 잘못된 추론**이다. 제외는 목록 부재가 아니라
        **Explicitly Out of Scope / Common False Positive / PR:H / 설치수 문턱**에 걸려야 성립한다.
        (반대로 **Patchstack 의 accepted types 는 닫힌 목록**이라 부재 = 제외다. 두 목록의 성격이 다르다.)
-     - 판정 순서: ① PR:H? ② mid-level(Contributor/Author)? ③ Explicitly Out of Scope? ④ Common
-       False Positive? ⑤ 설치수 문턱? — 다 통과하면 타입이 목록에 없어도 **in scope**.
+     - **판정 순서 (2026-08-05 재정렬 — 설치수를 맨 앞으로):**
+       **① 설치수 문턱 × 취약점 티어** → ② PR:H? → ③ mid-level(Contributor/Author)? →
+       ④ Explicitly Out of Scope? → ⑤ Common False Positive? — 다 통과하면 타입이 목록에 없어도 **in scope**.
+     - ⛔ **설치수가 왜 ①인가: 제일 싸고(조회 1회) 제일 결정적인데, ⑤에 두었더니 거기까지 안 갔다.**
+       2026-08-04b 라운드에서 `wp-remote-users-sync`(**6,000 설치**, Arbitrary Content Deletion) 를
+       "Wordfence in-scope 목록에 있고 Subscriber 도 in scope" 라고 적어 venue 를 **틀리게** 냈다.
+       둘 다 사실이지만 **둘 다 단독으로는 무의미하다** — 그 타입은 High Threat(≥25) 에도
+       Common and Dangerous(≥500: stored XSS·SQLi 뿐) 에도 없으므로 **"All Remaining" = ≥50,000** 이
+       필요했다. 6,000 은 그 8분의 1이다.
+       **⇒ 타입 목록을 보기 전에 `설치수 × 티어` 부터 본다.** 타입이 맞아도 문턱에서 죽는다.
+     - ⛔⛔ **같은 날 같은 부류의 오류를 하나 더 찾았다 — 이 규칙은 이미 있었는데 두 번 무시됐다.**
+       `poc/wp_wp-nested-pages_3.2.15_.../submit.md` 가 *"Wordfence in scope: `editor` 는 수용되는
+       Authentication Level 이다"* 라고 적어 두었다. **틀렸다.** `editor` 는 **제출 폼 드롭다운**에
+       있을 뿐이고, 스코프 문서는 *"Any Vulnerability requiring PR:H to Exploit. **Administrator,
+       Editor, and Shop Manager** roles … fall into this category"* 라고 **이름을 대서 제외**한다.
+       그 팩은 venue 를 `WPScan only` 로 정정했다.
+       **두 사례의 공통 실패는 하나다: 게이트를 순서대로 적용하지 않고, 눈에 먼저 띈 근거
+       (타입 목록에 있다 / 드롭다운에 있다)로 결론을 냈다.**
+       - 폼 드롭다운은 **세 플랫폼 공용 UI** 라 언제나 스코프보다 넓다. 이미 §3-3 에 *"폼에 필드/
+         드롭다운이 있다는 것은 접수 가능의 근거가 아니다"* 라고 적혀 있었는데도 재발했다.
+       - ⇒ **venue 를 적을 땐 위 ①~⑤ 를 순서대로 적고 각 단계의 판정을 남긴다.** "in scope 목록에
+         있으니 된다" 는 문장은 그 자체로 미완성이다 — 어느 게이트를 통과했는지가 근거다.
 
-     **③ Explicitly Out of Scope Vulnerabilities (원문 목록 — 우리에게 걸리는 것 굵게):**
+     **③ Vulnerabilities Considered Out of Scope (원문 15항목 — 우리에게 걸리는 것 굵게):**
+
+     **전제문 (2026-08-05 원문 대조로 추가 — in-scope 전제문과 같은 부류의 누락이었다):**
+     ```
+     Vulnerabilities that have a minimal impact on the security of WordPress sites, or are unlikely
+     to be successfully exploited in the wild will likely be considered out of scope for the program
+     and will be rejected for CVE assignment upon submission.
+     ```
+     ⇒ 목록 15개는 **예시가 아니라 명시 제외**지만, 그 위에 **"영향 미미 / 야생에서 악용 가능성 낮음"**
+     이라는 포괄 조항이 하나 더 있다. 즉 **목록에 없어도 제외될 수 있다.**
+     (in-scope 는 반대 방향으로 열려 있고, out-of-scope 도 열려 있다 — **양쪽 다 목록이 닫혀 있지 않다.**
+     닫힌 목록은 Patchstack 의 accepted types 뿐이다.)
+
      ```
      Anything listed in 'Common False Positive Reports' · Business Logic Flaws where the demonstrated
      impact is primarily business-related rather than security-related (payment bypasses, pricing
      manipulation, discount/coupon abuse, order workflow abuse ...) · All DoS Vulnerabilities ·
-     vulnerable packages/dependencies not verifiably exploitable · Any Vulnerability requiring PR:H
-     (Administrator, Editor, Shop Manager, or any role with unfiltered_html) · Any Vulnerability
-     requiring mid-level authentication (Contributor, Author, or any role granted by an admin) ·
-     Open Redirect · Server-Side Request Forgery · race conditions not easily replicable ·
-     Cache Poisoning without considerable demonstrable impact · SSRF via DNS Rebinding ·
-     **API Key Updates/Overwrites/Reads** · vulns needing an admin to explicitly grant access ·
+     vulnerable packages/dependencies not verifiably exploitable in that plugin or theme ·
+     Any Vulnerability requiring PR:H (Administrator, Editor, Shop Manager, or any role with
+     unfiltered_html) · Any Vulnerability requiring mid-level authentication (Contributor, Author,
+     or any role granted by an administrator) · Open Redirect · Server-Side Request Forgery ·
+     race conditions not easily replicable in a common configuration ·
+     Cache Poisoning without considerable demonstrable impact ·
+     SSRF via DNS Rebinding (i.e. if wp_safe_remote_* or wp_http_validate_url() is in use, we do not
+     consider the issue a valid SSRF vulnerability) ·
+     **API Key Updates/Overwrites/Reads** · vulns exploitable only by an admin explicitly granting
+     access (where that likelihood is minimal, or the granted feature is abusable) ·
      vulns requiring excessive brute force (case-by-case) ·
      **Private/Hidden/Draft/Pending/Password Protected Post Access**
      ```
+     - ⭐ **DNS 리바인딩 항의 괄호가 실무적으로 중요한데 내 전사에 빠져 있었다** (2026-08-05 복원):
+       `wp_safe_remote_*` 또는 `wp_http_validate_url()` 을 쓰고 있으면 **Wordfence 는 SSRF 로 안 본다.**
+       ⇒ SSRF 후보를 볼 때 **어떤 HTTP 스택을 쓰는지 먼저 확인**한다(그 확인은 이미 CLAUDE.md 의
+       `curl_*` vs `wp_remote_*` 항목에서 다른 이유로도 하고 있다 — 같은 한 줄이 두 판단을 준다).
      - ⛔⛔ **`Server-Side Request Forgery` 도 명시 제외다 — 그런데 제출 폼 드롭다운에는 SSRF 값이 있다.**
        2026-07-30 에 내가 **폼 드롭다운을 스코프 근거로 착각해** hide-my-wp SSRF 의 venue 에 "Wordfence 가능"
        이라고 적었다. 위 목록은 그 전날 내가 직접 원문으로 옮겨 둔 것인데도 적용하지 않았다.
@@ -394,21 +446,84 @@ poc/
        우회·주문 상태 조작 계열은 **Wordfence 불가, WPScan 행**이다.
      - ⛔ **SSRF·Open Redirect 도 명시 제외** (Patchstack 과 같은 방향).
 
-     **④ Common False Positive Reports (원문에서 우리에게 자주 걸리는 것):**
+     **④ Common False Positive Reports — 2026-08-05 원문 전체 대조로 재작성.**
+     ⛔ **이전 판은 내 축약본이었고 20항목 가까이 빠져 있었다.** 게다가 원문은 **5개 범주로 묶여** 있는데
+     그 구조도 없었다. 빠진 것 중 여럿이 **우리 축이 직접 만들어내는 모양**이다(아래 ⭐).
+     전제문: *이 목록은 exhaustive 하지 않다 — 자주 반려되는 것들의 예시일 뿐이다.*
+
+     **(1) Low-Impact or Theoretical**
      ```
-     Theoretical vulnerabilities · Issues that lead to username enumeration · Full path disclosure ·
-     Coupon code exposure · Endpoints without brute-force or rate limiting protections ·
-     Any vulnerability with a CVSS 3.1 score lower than 4.0 that cannot be leveraged to achieve a
-     higher impact · CSV/CSS/HTML Injection · Self XSS · Reflected XSS via headers · XSS via SVG
-     upload · Double extension file upload (.php.png) · Safe filetype uploads where intentional ·
+     Theoretical vulnerabilities · Issues that lead to username enumeration ·
+     Lack of HTTP security headers · Clickjacking · Full path disclosure · Coupon code exposure ·
+     Wishlist updates · Google Maps API key access ·
+     Endpoints without brute-force or rate limiting protections (rate limiting = server-side control) ·
+     Any vulnerability with CVSS 3.1 < 4.0 that cannot be leveraged to a higher impact
+     ```
+     **(2) Injection & Client-Side (non-exploitable / low impact)**
+     ```
+     CSV Injection · CSS Injection · HTML Injection ·
+     Self XSS (payload is not stored and only rendered upon the initial action) ·
+     Reflected XSS via headers · XSS via SVG file uploads ·
+     File uploads containing embedded client-side scripts or macros (e.g. XSS in PDFs) ·
+     Malicious content stored in safe file types (e.g. PHP code inside a .jpg) ·
+     Double extension file upload (.php.png) ·
+     Safe filetype uploads (.jpg/.png) where upload functionality is intentional
+     ```
+     **(3) Authentication / Authorization / Access Control (expected or intentional behaviour)**
+     ```
+     IP Spoofing · CAPTCHA bypasses · CORS issues · Tabnabbing · TOCTOU ·
      Dismissing notices via CSRF or missing authorization ·
-     Missing authorization where: (a) A valid nonce protects the action AND (b) The nonce is not
-     exposed to lower-privileged users · Arbitrary shortcode execution by Contributor-level or higher ·
-     Missing authorization without a consequential confidentiality, integrity, or availability impact ·
-     Any SQL injection requiring wp_magic_quotes to be disabled ·
-     Secrets stored in plaintext that cannot be exploited through another vulnerability ·
-     Vulnerabilities dependent on an administrator misconfiguring their settings or environment
+     CSRF on unauthenticated forms with no sensitive actions, or on read-only actions ·
+     Missing authorization where: (a) a valid nonce protects the action AND
+       (b) the nonce is not exposed to lower-privileged users ·
+     Access keys or tokens used for authorization when adequately secure ·
+     Arbitrary shortcode execution by Contributor-level users or higher ·
+     High-level (Administrator, Editor, Shop Manager) XSS requiring unfiltered_html ·
+     Intentional functionality restricted to administrators (PHP snippet plugins, tracking scripts) ·
+     Intentional functionality where scope is appropriately limited ·
+     User registration bypass where registration is intentionally enabled, or where it does not lead
+       to privilege escalation ·
+     Unlimited voting / liking / counting issues · 2 Factor Authentication Bypasses ·
+     Missing authorization without a consequential C/I/A impact
      ```
+     **(4) Environmental / Configuration-Based**
+     ```
+     Vulnerabilities only exploitable on EOL software (PHP, MySQL, Apache, Nginx, OpenSSL, ...) ·
+     Any SQL injection requiring wp_magic_quotes to be disabled ·
+     Vulnerabilities requiring local server access ·
+     Vulnerabilities requiring unsafe PHP configuration changes (e.g. enabling allow_url_fopen) ·
+     Secrets stored in plaintext that cannot be exploited through another vulnerability ·
+     Uploaded files in publicly accessible directories where exposure does not lead to site compromise ·
+     Software containing vulnerable dependencies not verifiably exploitable within the plugin/theme ·
+     Information exposed when WP_DEBUG is enabled ·
+     Vulnerabilities dependent on an administrator misconfiguring or insecurely configuring their
+       settings or environment
+     ```
+     **(5) Browser Version Requirements**
+     ```
+     Vulnerabilities that only affect users of outdated or unpatched browsers (two stable versions
+     behind the latest release)
+     ```
+     - ⭐ **우리 축이 직접 만들어내는 모양들이라 특히 중요한 신규 항목:**
+       - **upload 축** — `Malicious content stored in safe file types (.jpg 안의 PHP)` 와
+         `embedded client-side scripts/macros (PDF 안의 XSS)` 가 **둘 다 FP**다. 즉 업로드 축의
+         `NO-EXT-CHECK` 는 **실행 가능한 확장자로 쓸 수 있어야** 값이 있다 — §H-7 의
+         "경로+확장자 완전제어" 조건과 같은 말이고, 이제 **원문 근거가 붙었다.**
+       - **authbypass 축** — `2 Factor Authentication Bypasses` 가 **FP 목록에 있다.** 2FA 우회를
+         authbypass 로 올리면 Wordfence 에선 반려된다(Patchstack `Two Factor Authentication Bypass` 는
+         수용 목록에 있으므로 **venue 가 갈린다** — 축이 그 모양을 물면 Patchstack 로 보낸다).
+       - **xss 축** — `High-level (Admin/Editor/Shop Manager) XSS requiring unfiltered_html` 이 FP다.
+         xss 축의 site-wide 판정이 관리자 화면에 걸리면 그건 Wordfence 행이 아니다.
+       - **nonce 축** — `Access keys or tokens used for authorization when adequately secure` 가 FP다.
+         "논스는 인가가 아니다"는 우리 원칙과 충돌하지 않는다: 저권한자에게 노출되지 않는 **적절히 안전한
+         토큰**이면 그건 인가로 인정된다는 뜻이다. 축이 `NO-GUARD` 를 찍어도 **누가 그 토큰을 읽나**를
+         실측해야 하는 이유가 하나 더 생긴 것.
+     - **`Issues that lead to username enumeration` 는 FP** → 사용자 열거를 대표 임팩트로 내세우지 말 것.
+     - 미인가 FP 규칙은 **(a)와 (b)가 모두 참일 때만** 리젝이다. 플러그인이 저권한자/방문자에게 nonce 를
+       내주면 (b)가 거짓이라 **이 조항에 안 걸린다** — 그 문장을 리포트 맨 앞에 놓는다.
+     - `Any SQL injection requiring wp_magic_quotes to be disabled` 가 FP 인 것은 우리 §H-2 와 정확히 같은 얘기다.
+     - **Self XSS 의 원문 정의를 그대로 쓴다**: *payload 가 저장되지 않고 최초 동작에서만 렌더된다.*
+       (2026-08-04 `sumome` 의 `$_COOKIE['__smToken']` 건을 이 정의로 닫았다.)
      - **`Issues that lead to username enumeration` 는 FP** → 사용자 열거를 대표 임팩트로 내세우지 말 것.
      - 미인가 FP 규칙은 **(a)와 (b)가 모두 참일 때만** 리젝이다. 플러그인이 저권한자/방문자에게 nonce 를
        내주면 (b)가 거짓이라 **이 조항에 안 걸린다** — 그 문장을 리포트 맨 앞에 놓는다.

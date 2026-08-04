@@ -4,6 +4,11 @@ Kept because round reports link to this path, and because it documents where the
 from.  Do NOT extend it: the version in rt/axes.py runs on a better parser (brace-depth
 function scoping, REST permission_callback, role-name tests as authorization) and is the one
 the pipeline and the coverage gate actually use.
+
+Do NOT trust its output either, even for a quick comparison: its writes_of()/has_cap() still
+carry the shared-`seen` DFS bug fixed in rt/axes.py on 2026-08-05, so the same plugin can get a
+different answer on a different run (9 of 120 plugins disagreed with themselves between two
+PYTHONHASHSEEDs).  See rt/axes.py::_walk.
 """
 
 """Round-5 precision helper (2026-08-02, band 5k-50k, seed 731017).

@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `generate-child-theme` v2.3
 
-- Generated: 2026-07-28 01:47:32Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-04 07:33:20Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0ba1a64751b857a77c46bccfc932dd69b33be84b99342301331a73f67495e294`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
