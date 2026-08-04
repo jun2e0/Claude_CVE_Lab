@@ -1,0 +1,61 @@
+{
+  "id": "1e0bd0174136e0f8",
+  "target": "themify-wc-product-filter",
+  "version": "1.5.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/tax.php",
+  "line": 38,
+  "code": "<input class=\"\" type=\"text\" id=\"wpf_<?php echo $type ?>_<?php echo $cat->term_id ?>_image_bg\"",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path.",
+  "diff": "--- a/admin/partials/tax.php\n+++ b/admin/partials/tax.php\n@@ -38 +38 @@\n+                // FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n                 <input class=\"\" type=\"text\" id=\"wpf_<?php echo $type ?>_<?php echo $cat->term_id ?>_image_bg\"\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "acd2ca28e83a0a3d23a1c77a736f481a51c29b65ebaa2a0f0a6674e80a69e8e6",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:22:21.230105+00:00",
+  "updated_at": "2026-08-04T12:48:01.212260+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:48:01.212260+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin filter-builder partial, included only via get_tax_template() AJAX guarded by check_ajax_referer('..._get_tax'); its nonce is emitted only on the manage_options Product Filters admin page. $type=module type, $cat->name=term name. Admin-context, not a boundary-crossing XSS."
+    }
+  ],
+  "manual_review": "admin filter-builder partial, included only via get_tax_template() AJAX guarded by check_ajax_referer('..._get_tax'); its nonce is emitted only on the manage_options Product Filters admin page. $type=module type, $cat->name=term name. Admin-context, not a boundary-crossing XSS."
+}

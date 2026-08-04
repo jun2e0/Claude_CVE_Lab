@@ -1,0 +1,60 @@
+{
+  "id": "cf38c98944b3dacf",
+  "target": "eu-order-withdrawal-button-for-woocommerce",
+  "version": "2.3.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Ajax.php",
+  "line": 156,
+  "code": "$ids = $wpdb->get_col(",
+  "source": "",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col",
+  "diff": "--- a/src/Ajax.php\n+++ b/src/Ajax.php\n@@ -156 +156 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $ids )   /* never interpolate raw */\n $ids = $wpdb->get_col(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_col"
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0b5f6af26439fe32c58e14c6af2566b9aaea6334fc44e75270daad14d60b3aea",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:21:33.502977+00:00",
+  "updated_at": "2026-08-04T12:48:01.719981+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:48:01.720980+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "$wpdb->prepare(\"... ID LIKE %s ...\", $wpdb->esc_like(wc_clean($term)).'%') - properly parameterized; $term also wc_clean'd. Dataflow flagged the get_col sink but missed the prepare. Not SQLi."
+    }
+  ],
+  "manual_review": "$wpdb->prepare(\"... ID LIKE %s ...\", $wpdb->esc_like(wc_clean($term)).'%') - properly parameterized; $term also wc_clean'd. Dataflow flagged the get_col sink but missed the prepare. Not SQLi."
+}

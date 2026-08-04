@@ -1,0 +1,60 @@
+{
+  "id": "5f6173a6564d91d5",
+  "target": "collectchat",
+  "version": "2.5.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "deactivation-feedback/feedback-form.php",
+  "line": 386,
+  "code": "$response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/deactivation-feedback/feedback-form.php\n+++ b/deactivation-feedback/feedback-form.php\n@@ -386 +386 @@\n+// FIX: json_decode($response) OR unserialize($response, ['allowed_classes' => false])\n $response = maybe_unserialize( wp_remote_retrieve_body( $raw_response ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5b4eb7e90051c51c8bec84803da60c65543e4940c63ccf4bbe1df2c56125955b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T12:21:04.537041+00:00",
+  "updated_at": "2026-08-04T12:48:01.510004+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T12:48:01.510004+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "maybe_unserialize of the response body from that same fixed HTTPS vendor endpoint, admin-deactivation only. Not attacker-controllable without MITM/vendor compromise; no local gadget shown."
+    }
+  ],
+  "manual_review": "maybe_unserialize of the response body from that same fixed HTTPS vendor endpoint, admin-deactivation only. Not attacker-controllable without MITM/vendor compromise; no local gadget shown."
+}
