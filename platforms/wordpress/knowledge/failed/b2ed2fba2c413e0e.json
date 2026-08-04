@@ -1,0 +1,60 @@
+{
+  "id": "b2ed2fba2c413e0e",
+  "target": "bp-registration-options",
+  "version": "4.4.5",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/admin.php",
+  "line": 734,
+  "code": "echo $user->fullname;",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/admin.php\n+++ b/includes/admin.php\n@@ -734 +734 @@\n+// FIX: esc_html( $user )   /* or esc_attr / wp_kses_post depending on context */\n echo $user->fullname;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6f75a14c9a00008a8af68b42fa12a2af63dfcd485cbdb6e4024d9fbc4451a73e",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:09:43.884702+00:00",
+  "updated_at": "2026-08-04T00:28:14.926073+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T00:28:14.926073+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "BP_Core_User::populate() sets $this->fullname = esc_attr(bp_core_get_user_displayname()) and $this->avatar_mini = bp_core_fetch_avatar() (safe <img>); $user->user_url output via esc_attr. user_login is sanitize_user'd (and only echoed when BP inactive), user_email is is_email-validated, user_registered is a server timestamp. Semgrep flagged file-local echo without modeling BP core's upstream escaping. Verified against BuddyPress latest source class-bp-core-user.php:160,166,194."
+    }
+  ],
+  "manual_review": "BP_Core_User::populate() sets $this->fullname = esc_attr(bp_core_get_user_displayname()) and $this->avatar_mini = bp_core_fetch_avatar() (safe <img>); $user->user_url output via esc_attr. user_login is sanitize_user'd (and only echoed when BP inactive), user_email is is_email-validated, user_registered is a server timestamp. Semgrep flagged file-local echo without modeling BP core's upstream escaping. Verified against BuddyPress latest source class-bp-core-user.php:160,166,194."
+}

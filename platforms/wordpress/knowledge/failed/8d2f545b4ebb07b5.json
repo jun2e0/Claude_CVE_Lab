@@ -1,0 +1,52 @@
+{
+  "id": "8d2f545b4ebb07b5",
+  "target": "payment-forms-for-paystack",
+  "version": "4.0.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:pff_paystack_submit_action",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/classes/class-form-submit.php",
+  "line": 88,
+  "code": "pff_paystack_submit_action -> submit_action()",
+  "source": "",
+  "sink": "unauth-ajax:pff_paystack_submit_action",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler submit_action() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler submit_action() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0e8e9857969739ed4b96ead08216d20407aceae235c48502184a68e8a7d8f219",
+  "os": "Windows 10",
+  "first_seen": "2026-08-04T00:10:57.365862+00:00",
+  "updated_at": "2026-08-04T00:29:18.830677+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-04T00:29:18.830677+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not a real BAC / privilege escalation. submit_action() is the intended public payment-form submission (customers pay without accounts). It verifies a nonce, sanitizes all inputs (sanitize_text_field/sanitize_email), uses $wpdb->prepare, and only INSERTs an UNPAID (paid=0) pending record; the record becomes 'paid' only after confirm_payment()'s live Paystack verification. process_images() uses media_handle_upload which is gated by WordPress's mime allowlist (no PHP upload). No state change crosses a privilege boundary; pf-user_id is stored only as metadata."
+    }
+  ],
+  "manual_review": "Not a real BAC / privilege escalation. submit_action() is the intended public payment-form submission (customers pay without accounts). It verifies a nonce, sanitizes all inputs (sanitize_text_field/sanitize_email), uses $wpdb->prepare, and only INSERTs an UNPAID (paid=0) pending record; the record becomes 'paid' only after confirm_payment()'s live Paystack verification. process_images() uses media_handle_upload which is gated by WordPress's mime allowlist (no PHP upload). No state change crosses a privilege boundary; pf-user_id is stored only as metadata."
+}
