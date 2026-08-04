@@ -384,6 +384,18 @@ poc/
        Common and Dangerous(≥500: stored XSS·SQLi 뿐) 에도 없으므로 **"All Remaining" = ≥50,000** 이
        필요했다. 6,000 은 그 8분의 1이다.
        **⇒ 타입 목록을 보기 전에 `설치수 × 티어` 부터 본다.** 타입이 맞아도 문턱에서 죽는다.
+     - ⛔⛔ **같은 날 같은 부류의 오류를 하나 더 찾았다 — 이 규칙은 이미 있었는데 두 번 무시됐다.**
+       `poc/wp_wp-nested-pages_3.2.15_.../submit.md` 가 *"Wordfence in scope: `editor` 는 수용되는
+       Authentication Level 이다"* 라고 적어 두었다. **틀렸다.** `editor` 는 **제출 폼 드롭다운**에
+       있을 뿐이고, 스코프 문서는 *"Any Vulnerability requiring PR:H to Exploit. **Administrator,
+       Editor, and Shop Manager** roles … fall into this category"* 라고 **이름을 대서 제외**한다.
+       그 팩은 venue 를 `WPScan only` 로 정정했다.
+       **두 사례의 공통 실패는 하나다: 게이트를 순서대로 적용하지 않고, 눈에 먼저 띈 근거
+       (타입 목록에 있다 / 드롭다운에 있다)로 결론을 냈다.**
+       - 폼 드롭다운은 **세 플랫폼 공용 UI** 라 언제나 스코프보다 넓다. 이미 §3-3 에 *"폼에 필드/
+         드롭다운이 있다는 것은 접수 가능의 근거가 아니다"* 라고 적혀 있었는데도 재발했다.
+       - ⇒ **venue 를 적을 땐 위 ①~⑤ 를 순서대로 적고 각 단계의 판정을 남긴다.** "in scope 목록에
+         있으니 된다" 는 문장은 그 자체로 미완성이다 — 어느 게이트를 통과했는지가 근거다.
 
      **③ Vulnerabilities Considered Out of Scope (원문 15항목 — 우리에게 걸리는 것 굵게):**
 
