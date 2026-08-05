@@ -1,0 +1,60 @@
+{
+  "id": "9faab402c2e7702c",
+  "target": "spotify-play-button-for-wordpress",
+  "version": "2.13",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "sptify-play-button-for-wordpress.php",
+  "line": 63,
+  "code": "<input type=\"text\" style=\"width:200px;\" name=\"spotifyplaybutton_size\" id=\"spotifyplaybutton_size\" value=\"<?php if (isset($spotifyplaybutton_size) && $spotifyplaybutton_size != '') { print($spotifyplaybutton_size); } else { print('0'); } ?>\"/>",
+  "source": "",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches print",
+  "diff": "--- a/sptify-play-button-for-wordpress.php\n+++ b/sptify-play-button-for-wordpress.php\n@@ -63 +63 @@\n+// FIX: esc_html( $spotifyplaybutton_size )   /* or esc_attr / wp_kses_post depending on context */\n <input type=\"text\" style=\"width:200px;\" name=\"spotifyplaybutton_size\" id=\"spotifyplaybutton_size\" value=\"<?php if (isset($spotifyplaybutton_size) && $spotifyplaybutton_size != '') { print($spotifyplaybutton_size); } else { print('0'); } ?>\"/>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches print"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "18571ff2d2048057b839ab321490c0078bcc79314a0b35e205372b5ca69959e6",
+  "os": "Windows 10",
+  "first_seen": "2026-08-05T10:21:23.424277+00:00",
+  "updated_at": "2026-08-05T10:45:49.177306+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T10:45:49.177306+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XSS FP: spotifyplaybutton_size is stored via intval() (integer) then echoed; admin-only self page."
+    }
+  ],
+  "manual_review": "XSS FP: spotifyplaybutton_size is stored via intval() (integer) then echoed; admin-only self page."
+}

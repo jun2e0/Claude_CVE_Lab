@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `awp-companion` v1.6.2
 
-- Generated: 2026-07-26 06:40:04Z
+- Generated: 2026-08-05 10:22:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `01dc03232346030f1b1592ab2866ee7631d7598d865cab5e0696f812fb9fa785`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

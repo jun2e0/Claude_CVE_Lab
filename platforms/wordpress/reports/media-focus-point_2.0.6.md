@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `media-focus-point` v2.0.6
 
-- Generated: 2026-07-28 01:52:40Z
+- Generated: 2026-08-05 10:21:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6f0217ed24d2272236d3ba0c5566fe477d0d76df8a53085980a89fa1d57d6b56`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

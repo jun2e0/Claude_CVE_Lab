@@ -1,0 +1,100 @@
+{
+  "id": "e45d983bdfcab425",
+  "target": "animated-number-counters",
+  "version": "2.9",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "settings/counter.php",
+  "line": 488,
+  "code": "$icons = $wpdb->get_row(\"SELECT * FROM $icon_table WHERE id={$iconIds[$i]}\", ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/settings/counter.php\n+++ b/settings/counter.php\n@@ -488 +488 @@\n+                                            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $icons )   /* never interpolate raw */\n                                             $icons = $wpdb->get_row(\"SELECT * FROM $icon_table WHERE id={$iconIds[$i]}\", ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "dynamic+escalation",
+      "class": "sql_injection",
+      "privilege": "editor+ to plant; frontend sink executes unauthenticated",
+      "evidence": "Time-based confirmation on sister sink shortcode.php:39 (same root cause as counter.php:488). Seeded wp_anc_6310_style.counterids='(SELECT SLEEP(5))' exactly as number-counter-save.php's `UPDATE ... counterids=%s` stores it (sanitize_text_field leaves the payload byte-for-byte). Anonymous GET of a page containing [anc_6310_number_counter id=N]: EVIL 15.12s vs benign 0.12s (SLEEP*3 counter rows). counter.php:488 is the same defect reachable via the iconids writer (counter.php:30, `iconids=%s` <- $_POST['rearrange_list']) and the Editor rearrange-icon modal.",
+      "escalation_attempted": "DB read primitive proven: comma-free boolean-time oracle `0 OR (SELECT ASCII(SUBSTRING(user_pass FROM 1 FOR 1)) FROM wp_users WHERE ID=1)=36 AND SLEEP(2)` returned 6.10s when testing admin hash[0]=='$' (0x24) vs 0.10s for =='A'. Admin hash confirmed '$wp$...'. => an Editor (who cannot normally run SQL or read password hashes) exfiltrates wp_users hashes and wp_options secret/auth keys via the injection, and because the shortcode sink fires on EVERY unauthenticated frontend view of the planted page, extraction can be driven by anonymous requests after a single plant. Impact escalates Editor -> full administrator account takeover / site compromise. Not stackable (get_row single-statement) so injection is read-oriented (C:H, I:L).",
+      "cvss_floor": "AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:L/A:N ~6.5 (Editor=PR:H); ~7.1 if plant treated PR:L"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "dynamic+escalation",
+    "class": "sql_injection",
+    "privilege": "editor+ to plant; frontend sink executes unauthenticated",
+    "evidence": "Time-based confirmation on sister sink shortcode.php:39 (same root cause as counter.php:488). Seeded wp_anc_6310_style.counterids='(SELECT SLEEP(5))' exactly as number-counter-save.php's `UPDATE ... counterids=%s` stores it (sanitize_text_field leaves the payload byte-for-byte). Anonymous GET of a page containing [anc_6310_number_counter id=N]: EVIL 15.12s vs benign 0.12s (SLEEP*3 counter rows). counter.php:488 is the same defect reachable via the iconids writer (counter.php:30, `iconids=%s` <- $_POST['rearrange_list']) and the Editor rearrange-icon modal.",
+    "escalation_attempted": "DB read primitive proven: comma-free boolean-time oracle `0 OR (SELECT ASCII(SUBSTRING(user_pass FROM 1 FOR 1)) FROM wp_users WHERE ID=1)=36 AND SLEEP(2)` returned 6.10s when testing admin hash[0]=='$' (0x24) vs 0.10s for =='A'. Admin hash confirmed '$wp$...'. => an Editor (who cannot normally run SQL or read password hashes) exfiltrates wp_users hashes and wp_options secret/auth keys via the injection, and because the shortcode sink fires on EVERY unauthenticated frontend view of the planted page, extraction can be driven by anonymous requests after a single plant. Impact escalates Editor -> full administrator account takeover / site compromise. Not stackable (get_row single-statement) so injection is read-oriented (C:H, I:L).",
+    "cvss_floor": "AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:L/A:N ~6.5 (Editor=PR:H); ~7.1 if plant treated PR:L"
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e546ff93caf06cfb63197b27be70413858fbbab3bbdec10f2781f3f5b16e67af",
+  "os": "Windows 10",
+  "first_seen": "2026-08-05T10:23:50.547486+00:00",
+  "updated_at": "2026-08-05T10:46:57.915890+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-05T10:45:48.041203+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Time-based confirmation on sister sink shortcode.php:39 (same root cause as counter.php:488). Seeded wp_anc_6310_style.counterids='(SELECT SLEEP(5))' exactly as number-counter-save.php's `UPDATE ... counterids=%s` stores it (sanitize_text_field leaves the payload byte-for-byte). Anonymous GET of a page containing [anc_6310_number_counter id=N]: EVIL 15.12s vs benign 0.12s (SLEEP*3 counter rows). counter.php:488 is the same defect reachable via the iconids writer (counter.php:30, `iconids=%s` <- $_POST['rearrange_list']) and the Editor rearrange-icon modal."
+    },
+    {
+      "at": "2026-08-05T10:46:57.915890+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Read v2.9 (latest, vulnerable) source directly and dynamically confirmed (frontend SLEEP 15.1s vs 0.12s + admin-hash read oracle 6.1s/0.1s). Public DBs checked: Patchstack + Wordfence list only 2 disclosed vulns for this slug -- Editor+ LFI (CVE-2024-7435, <=2.1, CWE-98) and XSS (CVE-2023-24393, <=1.6, CWE-79). NVD returns those same 2. Both are different CWE and different code paths: the LFI fix (style_name allowlist) is present in 2.9 and does NOT touch the counterids/iconids columns this CWE-89 second-order SQLi abuses. No SQLi advisory exists for this plugin -> novel."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-05T10:46:57.915890+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Read v2.9 (latest, vulnerable) source directly and dynamically confirmed (frontend SLEEP 15.1s vs 0.12s + admin-hash read oracle 6.1s/0.1s). Public DBs checked: Patchstack + Wordfence list only 2 disclosed vulns for this slug -- Editor+ LFI (CVE-2024-7435, <=2.1, CWE-98) and XSS (CVE-2023-24393, <=1.6, CWE-79). NVD returns those same 2. Both are different CWE and different code paths: the LFI fix (style_name allowlist) is present in 2.9 and does NOT touch the counterids/iconids columns this CWE-89 second-order SQLi abuses. No SQLi advisory exists for this plugin -> novel.",
+    "candidates": []
+  }
+}
