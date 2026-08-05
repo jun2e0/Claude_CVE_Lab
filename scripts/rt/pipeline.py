@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import (config, wporg, scanner, dataflow, semgrep_engine, verifier, kb,
-               report, envinfo, authz, precision, triage, axes)
+               report, envinfo, authz, precision, triage, axes, sweep)
 
 
 def scan_plugin(
@@ -73,10 +73,27 @@ def scan_plugin(
         detail = ", ".join(f"{k.split('/')[-1]}={v}" for k, v in sorted(by_axis.items())) or "none"
         print(f"  [scan] engine7(axes)={len(axis_findings)} starred row(s) ({detail})")
 
-    # 4. cross-verify (taint engines: custom + dataflow + semgrep) + fold in engine-4 and engine-7
+    # 3d. engine 8 (entry-point sweep) — runs on EVERY target, not just the ones with candidates.
+    #     DIAGNOSIS_PROTOCOL prescribed `guard_sweep --sensitive` in four places as the mandatory
+    #     fallback for zero-candidate targets, and it was wired into nothing: it was a command
+    #     someone had to remember. The round gate then marked those targets OK, because "no unread
+    #     candidates" is trivially true when there are no candidates - ten of twenty targets passed
+    #     that way in the 2026-08-04b round. Same failure as the round-4/5 axes, same fix.
+    sweep_stats: dict = {}
+    try:
+        sweep_stats = sweep.sweep_tree(root, sensitive=True)
+    except Exception as e:  # noqa: BLE001 - a sweep must never break a bulk run
+        sweep_stats = {"error": str(e), "entry_points": 0, "open": [], "sensitive": []}
+    if verbose:
+        n_sens_open = len([s for s in sweep_stats.get("sensitive", []) if not s[3]])
+        print(f"  [scan] engine8(sweep)={sweep_stats.get('entry_points', 0)} entry point(s), "
+              f"{len(sweep_stats.get('open', []))} NO-GUARD, {n_sens_open} unguarded+sensitive")
+
+    # 4. cross-verify (taint engines: custom + dataflow + semgrep) + fold in engine-4/7/8
     vfs = verifier.cross_verify(custom, semgrep, df)
     vfs.extend(verifier.authz_to_verified(authz_findings))
     vfs.extend(verifier.axes_to_verified(axis_findings))
+    vfs.extend(verifier.sweep_to_verified(sweep_stats, slug, version))
 
     # 4a. precision layer: auto-suppress recurring FP classes (vendor libs,
     #     hardcoded-host SSRF, dead code, fully-wrapped sanitizers) and tag
@@ -106,6 +123,10 @@ def scan_plugin(
     # 5. persist success AND failure to KB
     ctx = envinfo.capture(plugin_sha256=fetch.sha256)
     counts = kb.record_all(vfs, ctx)
+    # engine-8 coverage evidence, stored per TARGET so the gate can tell "swept, nothing there"
+    # from "never swept". Without this a zero-candidate target is indistinguishable from an
+    # unexamined one, which is exactly how ten of twenty targets closed green last round.
+    kb.record_sweep(slug, version, sweep_stats)
 
     # 6. report
     rep = report.plugin_report(slug, version, vfs, ctx, prior)

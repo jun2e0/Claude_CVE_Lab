@@ -116,9 +116,14 @@ _H = (r"(?:\[\s*\$this\s*,\s*['\"](\w+)['\"]\s*\]"
       r"|array\s*\(\s*\$this\s*,\s*['\"](\w+)['\"]\s*\)"
       r"|['\"](\w+)['\"]"
       r"|['\"][\w\\]*::(\w+)['\"])")
-NOPRIV_AJAX_RE = re.compile(r"add_action\(\s*['\"]wp_ajax_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
+# `wc_ajax_nopriv_` is WooCommerce's unauthenticated AJAX family, routed by WC_AJAX::do_wc_ajax
+# from `?wc-ajax=<action>`. It is exactly as reachable as wp_ajax_nopriv_ and engine 4 - the engine
+# whose whole job is unauthenticated access control - could not see any of it until 2026-08-05.
+# Found while wiring the entry-point sweep into the pipeline: fluid-checkout registers three
+# wc_ajax_nopriv_ handlers (one of them the checkout LOGIN) and both tools reported zero.
+NOPRIV_AJAX_RE = re.compile(r"add_action\(\s*['\"]w[pc]_ajax_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
 ADMINPOST_NOPRIV_RE = re.compile(r"add_action\(\s*['\"]admin_post_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
-AUTHED_AJAX_RE = re.compile(r"add_action\(\s*['\"]wp_ajax_(?!nopriv_)([\w-]+)['\"]\s*,\s*" + _H)
+AUTHED_AJAX_RE = re.compile(r"add_action\(\s*['\"]w[pc]_ajax_(?!nopriv_)([\w-]+)['\"]\s*,\s*" + _H)
 UNPROTECTED_ACTION_RE = re.compile(
     r"register_ajax_action\(\s*['\"]([\w-]+)['\"]\s*,\s*" + _H + r"\s*,\s*(false|0|null)\s*\)")
 REST_PUBLIC_INLINE_RE = re.compile(

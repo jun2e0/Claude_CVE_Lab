@@ -167,10 +167,64 @@ def test_static_method_string_callback_is_seen():
     print("ok  static-method string callbacks resolve in guard_sweep AND engine 4")
 
 
+WC_AJAX_PLUGIN = """<?php
+class FC_Login {
+    public function hooks() {
+        // WooCommerce's own AJAX family, routed by WC_AJAX::do_wc_ajax from ?wc-ajax=<action>.
+        add_action( 'wc_ajax_fc_checkout_login', array( $this, 'do_login' ), 10 );
+        add_action( 'wc_ajax_nopriv_fc_checkout_login', array( $this, 'do_login' ), 10 );
+        add_action( 'wc_ajax_nopriv_fc_apply_coupon', array( $this, 'apply_coupon' ), 10 );
+        // negative control: a same-prefix hook that is NOT an entry point family
+        add_action( 'wc_ajax_dummy_not_registered_here', array( $this, 'unused' ), 10 );
+    }
+    public function do_login() { wp_signon( array() ); }
+    public function apply_coupon() { update_option( 'x', 1 ); }
+    public function unused() {}
+}
+"""
+
+
+def test_wc_ajax_family_is_seen():
+    """WooCommerce entry points were invisible to BOTH the sweep and engine 4 until 2026-08-05.
+
+    fluid-checkout registers ten of them, three nopriv including the checkout LOGIN handler, and
+    the sweep printed "0 entry point(s) scanned" - a silent zero (rule 0-b) on a plugin whose
+    handlers this project had already read by hand in a previous round.
+    """
+    root = _tree("fluid-checkout", WC_AJAX_PLUGIN)
+    text = gs.strip_comments((root / "plugin.php").read_text(encoding="utf-8"))
+    hooks = {m.group(1) + m.group(2) for m in gs.REG.finditer(text)}
+    assert "wc_ajax_fc_checkout_login" in hooks, f"authenticated wc_ajax missed: {hooks}"
+    assert "wc_ajax_nopriv_fc_checkout_login" in hooks, f"nopriv wc_ajax missed: {hooks}"
+    assert "wc_ajax_nopriv_fc_apply_coupon" in hooks, f"nopriv wc_ajax missed: {hooks}"
+
+    # the nopriv prefix must win over the bare one, or every unauthenticated route is
+    # silently misfiled as authenticated - which reads as "guarded" in the sweep output.
+    prefixes = {m.group(1) for m in gs.REG.finditer(text)}
+    assert "wc_ajax_nopriv_" in prefixes, f"nopriv prefix not captured separately: {prefixes}"
+
+    # engine 4 must see the same unauthenticated family - it is the engine whose entire job
+    # is unauthenticated access control.
+    from rt import authz  # noqa: PLC0415
+    nopriv = {m.group(1) for m in authz.NOPRIV_AJAX_RE.finditer(text)}
+    assert "fc_checkout_login" in nopriv and "fc_apply_coupon" in nopriv, \
+        f"engine 4 still blind to wc_ajax_nopriv_: {nopriv}"
+    # ...and the authenticated variant must land in the AUTHED bucket, not be dropped.
+    authed = {m.group(1) for m in authz.AUTHED_AJAX_RE.finditer(text)}
+    assert "fc_checkout_login" in authed, f"authenticated wc_ajax missed by engine 4: {authed}"
+    # NEGATIVE control: `wc_ajax_` must not swallow the nopriv rows into the authed bucket.
+    # The (?!nopriv_) lookahead is what prevents that, and without it every unauthenticated
+    # WooCommerce route would be reported as requiring a login.
+    assert "fc_apply_coupon" not in authed, \
+        f"nopriv route misfiled as authenticated (lookahead broken): {authed}"
+    print("ok  wc_ajax_ / wc_ajax_nopriv_ resolve in guard_sweep AND engine 4")
+
+
 def main() -> int:
     test_namespaced_callbacks_are_seen()
     test_return_true_permission_callback_is_open()
     test_static_method_string_callback_is_seen()
+    test_wc_ajax_family_is_seen()
     print("\nall guard_sweep blind-spot tests passed")
     return 0
 

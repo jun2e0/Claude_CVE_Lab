@@ -144,6 +144,8 @@ def reconcile(slugs: list[str]) -> int:
     rows = []
     unread_detail = []
     dup_detail = []             # 확정건과 같은 줄에 있는 다른 레코드 (kb.promote() 미사용 신호)
+    swept: list = []            # engine 8 스윕 기록이 있는 대상
+    not_swept: list = []        # 스윕 기록이 없는 대상 (= 봤다는 증거 없음)
     all_confirmed = []          # 체이닝 게이트가 재사용한다 (KB 재스캔 방지)
 
     for slug in slugs:
@@ -174,6 +176,16 @@ def reconcile(slugs: list[str]) -> int:
             slot[0] += 1
             if e.get("status") != "Candidate" or _has_manual_touch(e):
                 slot[1] += 1
+
+        # engine 8: 이 대상이 실제로 진입점 스윕을 받았는가.
+        # 이전에는 후보 0 인 대상이 자동으로 OK 였다 — `unread` 가 '열린 후보'에서 파생되는데
+        # 후보가 0이면 열린 것도 0이라 조건이 저절로 참이 된다. 2026-08-04b 라운드에서 20개 중
+        # 10개가 그렇게 통과했다. 이제 "훑었고 아무것도 없었다"와 "안 훑었다"를 구분한다.
+        sw = kb.load_sweep(slug)
+        if sw:
+            swept.append((slug, sw))
+        else:
+            not_swept.append(slug)
 
         # 확정건과 같은 file:line 에 다른 id 의 레코드가 또 있으면 알린다 (경고이지 FAIL 아님).
         # kb.record() 로 확정을 손으로 새로 쓰면 이 모양이 나온다 — 지문에 sink 문자열이 들어가서
@@ -279,6 +291,41 @@ def reconcile(slugs: list[str]) -> int:
     elif grandfathered:
         print(f"(체이닝) 컷오버({CHAIN_GATE_SINCE}) 이전 확정 {grandfathered}건 면제.")
 
+    # ---- engine 8: 진입점 스윕 커버리지 (라운드 요약 필수 항목을 게이트가 생성한다) ----
+    n_all = len(swept) + len(not_swept)
+    ep = sum(s.get("entry_points", 0) for _sl, s in swept)
+    ng = sum(s.get("no_guard", 0) for _sl, s in swept)
+    no = sum(s.get("nonce_only", 0) for _sl, s in swept)
+    su = sum(s.get("sensitive_unguarded", 0) for _sl, s in swept)
+    zero_ep = [sl for sl, s in swept if s.get("entry_points", 0) == 0]
+    print(f"\n(engine 8 스윕) 진입점 스윕 완주 {len(swept)}/{n_all}"
+          f"  ·  진입점 {ep}개  ·  NO-GUARD {ng}  ·  nopriv+논스만 {no}"
+          f"  ·  미가드∩민감객체 **{su}**")
+    if zero_ep:
+        print(f"  ⚠ 진입점 0으로 나온 대상 {len(zero_ep)}개 — '표면 없음'이 아니라 "
+              f"'스윕이 못 봤다'일 수 있다(규칙 0-b): {', '.join(zero_ep[:8])}"
+              + (" ..." if len(zero_ep) > 8 else ""))
+    if not_swept:
+        print(f"\n### 진입점 스윕 기록 없음 {len(not_swept)}건 — 후보가 0이어도 '안 봄'과 "
+              f"'봤는데 없음'은 다른 말이다 ###")
+        for sl in not_swept:
+            print(f"  {sl}")
+        print("  >>> 파이프라인을 다시 돌리거나(engine 8 이 자동 기록한다) "
+              "`python scripts/guard_sweep.py <경로> --sensitive` 후 기록할 것")
+
+    # ---- 라운드 요약 필수 항목 중 기계로 셀 수 있는 것 (직접 붙여넣기용) ----
+    # 지난 라운드 리포트는 이 항목들을 4개 빠뜨린 채 GATE PASS 를 받았다. 사람이 쓰는 문장이었기
+    # 때문이다. engine 7 커버리지는 게이트가 세기 때문에 빠진 적이 없다 — 나머지도 같게 만든다.
+    print("\n--- 라운드 요약에 그대로 옮길 줄 (기계 생성) ---")
+    print(f"Targets {n_all} / Candidates {total_open + total_confirmed + total_manual_fp} "
+          f"/ Confirmed {total_confirmed} / Manual-FP {total_manual_fp} / UNREAD {total_unread}")
+    print(f"진입점 스윕(§H-7c): 완주 {len(swept)}/{n_all}, 진입점 {ep}, NO-GUARD {ng}, "
+          f"nopriv+논스만 {no}, 미가드∩민감객체 {su}")
+    axis_line = ", ".join(f"{ax} {v[0]}/{v[1]}" for ax, v in sorted(axis_seen.items())) or "none"
+    print(f"engine7 축(§H): {axis_line}")
+    print("고위험 클래스(§H) — 위 축 수치가 sqli/xss/upload/rce 커버리지다. "
+          "SSRF 는 전용 축이 없으니 engine0 rules.py 히트 수를 직접 적을 것.")
+
     if dup_detail:
         print(f"\n### 주의: 확정건과 같은 file:line 에 별도 레코드 {len(dup_detail)}건 ###")
         for slug, cid, tid, tstatus, fl, ln, cclass, tclass in dup_detail:
@@ -290,11 +337,13 @@ def reconcile(slugs: list[str]) -> int:
         print("  >>> 다른 클래스면 정상일 수 있다(한 줄이 SQLi 이면서 XSS 일 수 있다) — 읽고 판단할 것.")
         print("  >>> 게이트를 막지는 않는다. 자동으로 닫으면 진짜 두 번째 결함을 숨기게 된다.")
 
-    ok = total_unread == 0 and not cve_todo and not chain_todo
+    ok = total_unread == 0 and not cve_todo and not chain_todo and not not_swept
     parts = []
     parts.append("UNREAD=0" if total_unread == 0 else f"UNREAD={total_unread}")
     parts.append("CVE-DD=0" if not cve_todo else f"CVE-DD-MISSING={len(cve_todo)}")
     parts.append("CHAIN=0" if not chain_todo else f"CHAIN-MISSING={len(chain_todo)}")
+    parts.append(f"SWEEP={len(swept)}/{n_all}" if not not_swept
+                 else f"SWEEP-MISSING={len(not_swept)}")
     print("\nGATE:", ("PASS (" if ok else "FAIL (") + ", ".join(parts) + ")")
     return 0 if ok else 1
 

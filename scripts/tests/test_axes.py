@@ -154,6 +154,53 @@ function xx_save_count() {
     update_option('xx_count', intval($_POST['count']));
 }
 """,
+    # ---------------------------------------------------------------- ssrf
+    "ssrf_pos_read.php": """<?php
+function xxs_proxy() {
+    $url = $_GET['target'];
+    $r = wp_remote_get( $url );
+    wp_send_json_success( wp_remote_retrieve_body( $r ) );
+}
+add_action('wp_ajax_nopriv_xxs_proxy', 'xxs_proxy');
+""",
+    "ssrf_pos_curl.php": """<?php
+function xxs_curl_fetch() {
+    $ch = curl_init();
+    curl_setopt( $ch, CURLOPT_URL, $_POST['endpoint'] );
+    $out = curl_exec( $ch );
+    echo $out;
+}
+add_action('wp_ajax_nopriv_xxs_curl', 'xxs_curl_fetch');
+""",
+    # NEGATIVE: core validated the destination. wp_safe_remote_get sets reject_unsafe_urls,
+    # which runs wp_http_validate_url() -> private/loopback blocked, ports limited (H-1).
+    "ssrf_neg_safe.php": """<?php
+function xxs_safe_fetch() {
+    $url = $_GET['target'];
+    $r = wp_safe_remote_get( $url );
+    wp_send_json_success( wp_remote_retrieve_body( $r ) );
+}
+add_action('wp_ajax_nopriv_xxs_safe', 'xxs_safe_fetch');
+""",
+    # NEGATIVE: the wp-google-map-plugin shape. Destination is a fixed literal; only the BODY
+    # carries request data. That is CWE-862 with an outbound side effect, not CWE-918 - and
+    # calling it SSRF costs two venues, because Patchstack and Wordfence both exclude SSRF.
+    "ssrf_neg_body_only.php": """<?php
+function xxs_check_updates() {
+    $api = 'https://vendor.example.com/api/check';
+    $r = wp_remote_post( $api, array( 'body' => array( 'plugin' => $_POST['productslug'] ) ) );
+    echo wp_remote_retrieve_body( $r );
+}
+add_action('wp_ajax_xxs_check', 'xxs_check_updates');
+""",
+    # NEGATIVE: destination built from home_url() is the plugin's own site, not the attacker's.
+    "ssrf_neg_home_url.php": """<?php
+function xxs_self_ping() {
+    $r = wp_remote_get( home_url( '/wp-json/xxs/v1/ping?k=' . $_GET['k'] ) );
+    echo wp_remote_retrieve_body( $r );
+}
+add_action('wp_ajax_nopriv_xxs_ping', 'xxs_self_ping');
+""",
     # ---------------------------------------------------------------- rce
     "rce_pos_eval.php": """<?php
 function xx_render_snippet() {
@@ -326,6 +373,16 @@ def run_axis(name, tmp):
 
 CASES = [
     # (axis, must_contain, must_not_contain, why)
+    ("ssrf", ["ssrf_pos_read.php", "BODY-RETURNED", "<<<"], [],
+     "unvalidated wp_remote_get on a request URL whose body is returned = read-SSRF (H-7b)"),
+    ("ssrf", ["ssrf_pos_curl.php", "raw cURL"], [],
+     "raw cURL has no validation at all and pre_http_request cannot intercept it"),
+    ("ssrf", [], ["ssrf_neg_safe.php"],
+     "NEGATIVE: wp_safe_remote_get() ran wp_http_validate_url() - not an internal-network SSRF"),
+    ("ssrf", [], ["ssrf_neg_body_only.php"],
+     "NEGATIVE: fixed destination, only the BODY is request-derived - CWE-862, not CWE-918"),
+    ("ssrf", [], ["ssrf_neg_home_url.php"],
+     "NEGATIVE: destination is home_url() - the plugin's own site, not attacker-chosen"),
     ("sqli", ["sqli_pos_rest.php", "REST-PARAM"], [],
      "REST params are unslashed by core (class-wp-rest-server.php:372) - case (4)"),
     ("sqli", ["sqli_pos_unslash.php", "UNSLASHED-REQUEST"], [],

@@ -36,6 +36,7 @@ POSITIVE_VERDICTS = {
     "needs_review",
     "authz_review",          # engine 4 (access-control auditor)
     "axis_review",           # engine 7 (VDP-class axes)
+    "sweep_review",          # engine 8 (entry-point sweep: unguarded + sensitive)
 }
 
 CONFIDENCE = {
@@ -47,6 +48,7 @@ CONFIDENCE = {
     "needs_review": "medium",
     "authz_review": "medium",
     "axis_review": "medium",
+    "sweep_review": "medium",
     "likely_false_positive": "low",
 }
 
@@ -255,6 +257,46 @@ def axes_to_verified(findings: list[Finding]) -> list[VerifiedFinding]:
             rationale=f.message, severity_hint=f.severity_hint, diff="",
             verification=[{"method": "engine7_axes", "result": "hit", "detail": f.message}],
             source=f.source, rule_id=f.rule_id,
+        ))
+    return out
+
+
+def sweep_to_verified(stats: dict, plugin: str, version: str) -> list[VerifiedFinding]:
+    """Wrap engine-8 (entry-point sweep) rows that clear the §H-7 bar as candidates.
+
+    Only ONE shape is promoted: an entry point with no guard that reaches a sensitive object
+    (API key / secret / password hash / backup). That is exactly Patchstack's Broken Access
+    Control condition, and it is the row that decides venue.
+
+    Everything else the sweep sees - guarded handlers, plain unguarded handlers, nonce-only nopriv
+    entry points - stays in the sweep record as coverage evidence rather than becoming a work item.
+    Promoting all of it would bury the qualifying rows, which is the same reasoning that limits
+    engine 7 to starred rows.
+
+    These are HYPOTHESES (protocol G-4): the sweep cannot tell whether the credential actually
+    reaches the response, only that the handler touches one. Reading it is still manual.
+    """
+    out: list[VerifiedFinding] = []
+    for hook, fn, label, was_guarded in stats.get("sensitive", []):
+        if was_guarded:
+            continue
+        where = next((w for h, f2, w, _ln in stats.get("open", []) if f2 == fn), "")
+        line = next((ln for h, f2, _w, ln in stats.get("open", []) if f2 == fn), 0)
+        out.append(VerifiedFinding(
+            plugin=plugin, version=version, file=where or "?", line=int(line or 0),
+            vuln_class="broken_access_control", sink=f"{hook} -> {fn}", code="",
+            engines=["sweep"], agreement=False,
+            guards=["guard:NONE"],
+            verdict="sweep_review", confidence=CONFIDENCE["sweep_review"],
+            rationale=(f"engine8 sweep: entry point {hook} reaches {fn}() with NO authorization "
+                       f"guard, and that path touches {label}. §H-7: an unguarded entry point "
+                       f"reaching a credential/hash/backup is the shape Patchstack accepts as BAC "
+                       f"- but 'with demonstrated impact' is a MANUAL call, so read it and prove "
+                       f"the value actually reaches the response before reporting."),
+            severity_hint="high", diff="",
+            verification=[{"method": "engine8_sweep", "result": "hit",
+                           "detail": f"{hook} -> {fn} reaches {label}, no guard within depth"}],
+            source=hook, rule_id="sweep/sensitive",
         ))
     return out
 

@@ -139,9 +139,10 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - **engine 0 (정찰):** 공격표면 지도를 만든다. **판정하지 않는다.**
 - **engine 1 (메인 진단 = Claude):** **verdict 의 실제 주체.** engine0 지도를 입력으로 구조적 수동 코드리뷰.
   정독 배분은 **T1 8(전체정독) + T2 12(흐름슬라이스) = 20 이 전부**이고 **정찰만 남는 칸은 없다**.
-  후보 0 인 대상도 `guard_sweep --sensitive` 로 미인증 진입점을 훑고 그 핸들러는 읽는다(표면 0.0 이 안전을 뜻하지 않는다).
+  **후보 0 인 대상도 engine 8 이 진입점을 훑는다 — 이제 파이프라인이 자동으로 돌리고 게이트가 `SWEEP=n/n` 으로 센다.**
+  (표면 0.0 은 안전이 아니라 '읽을 후보가 없다'는 뜻일 뿐이다. 예전엔 후보 0 이면 자동 OK 였다.)
   **⛔ T3(정찰-only)는 2026-07-30 폐지** — 대상을 20보다 늘리면 초과분이 리뷰 플랜에 `⚠ NOT COVERED`(=미독)로 찍힌다.
-- **engine 1b / 2 / 4 / 7 (백스톱):** 각각 함수간 taint · semgrep 교차 · 접근제어 · VDP-클래스 축.
+- **engine 1b / 2 / 4 / 7 / 8 (백스톱):** 각각 함수간 taint · semgrep 교차 · 접근제어 · VDP-클래스 축(8개) · 진입점 스윕.
   **⛔ 백스톱을 습관적으로 끄지 말 것** — `--no-semgrep`(engine2) / `--no-axes`(engine7) 는 기본으로 붙이는
   플래그가 아니다. 부득이 껐으면 **"engine2/7 백스톱 꺼짐"을 사용자에게 고지**한다.
   (engine2 는 `semgrep/semgrep` Docker 이미지가 필요하고 플러그인당 ~10–30s 를 쓴다. 그게 백스톱의 대가다.)

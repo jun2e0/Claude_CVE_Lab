@@ -57,7 +57,7 @@ WHY EACH CLASS AXIS EXISTS, in detail
 
 CLI usage (the pipeline calls scan_tree(); this is for reading one plugin by hand):
     python -m rt.axes <axis> <plugin-dir> [<plugin-dir> ...]
-    axis = sqli | xss | upload | poi | nonce | all
+    axis = sqli | xss | upload | poi | rce | ssrf | authbypass | nonce | all
 """
 from __future__ import annotations
 
@@ -1012,6 +1012,115 @@ RE_INERT_RHS = re.compile(
     r"""^(?:''|""|null|true|false|-?\d+(?:\.\d+)?|array\s*\(\s*\)|\[\s*\])$""", re.I)
 
 
+# ---------------------------------------------------------------- ssrf axis
+# §H-1: in WordPress the test is exactly one thing - was the SAFE variant used?
+# wp_remote_get() does NOT validate. Only wp_safe_remote_*() sets reject_unsafe_urls, which runs
+# wp_http_validate_url(): it resolves the host and blocks private/loopback IPs and restricts the
+# port to 80/443/8080. cURL / fsockopen / file_get_contents have no protection at all.
+#
+# The destination is what matters, NOT the body. `wp_remote_post($FIXED_URL, ['body' => $_POST[x]])`
+# is CWE-862 with an outbound side effect, not CWE-918 - mislabelling it costs two venues, because
+# Patchstack and Wordfence both exclude SSRF explicitly. That distinction is the whole point of this
+# axis: the generic engines flag the call, and cannot tell which argument the request reached.
+SSRF_FETCHERS = [
+    # (severity, label, url-arg index, regex).  index 0 = first argument is the URL.
+    ("HIGH", "wp_remote_* (no validation)", 0, re.compile(
+        r"""\bwp_remote_(?:get|post|head|request)\s*\(""", re.I)),
+    ("HIGH", "raw cURL", None, re.compile(
+        r"""curl_setopt\s*\([^,]+,\s*CURLOPT_URL\s*,""", re.I)),
+    ("HIGH", "fsockopen / stream", 0, re.compile(
+        r"""\b(?:fsockopen|stream_socket_client)\s*\(""", re.I)),
+    # file_get_contents() is deliberately ABSENT, for the same reason §H-1 keeps getimagesize()
+    # out: the local-path form dominates so heavily that including it makes the axis noise.
+    # Measured on first run - wp-staging's `file_get_contents($fullPath)` (a filesystem path) and
+    # surecart's `file_get_contents('php://input')` (reading the request body) both came up as
+    # "SSRF", and neither is one.  There is also a venue reason: fetching a URL this way needs
+    # allow_url_fopen, and Wordfence lists "vulnerabilities requiring unsafe PHP configuration
+    # changes (e.g. enabling allow_url_fopen)" as a common false positive.  A URL read through
+    # file_get_contents is a manual-review shape, not a ranked candidate.
+]
+# Using any of these means core validated the destination -> not an internal-network SSRF.
+RE_SSRF_SAFE = re.compile(
+    r"""\bwp_safe_remote_(?:get|post|head|request)\s*\(|\bwp_http_validate_url\s*\(""", re.I)
+# A destination built from these is the plugin's own, not the attacker's.
+RE_SSRF_FIXED_DEST = re.compile(
+    r"""\b(?:home_url|site_url|admin_url|plugins_url|rest_url|content_url|includes_url)\s*\(""", re.I)
+# §H-7b: the ONLY SSRF shape Patchstack has accepted is one where the fetched body comes BACK to
+# the caller (read-SSRF with concrete impact). Measured A/B on two real submissions: privilege was
+# not what separated them, body-return was. So this is the axis's ranking signal.
+RE_SSRF_BODY_RETURN = re.compile(
+    r"""wp_remote_retrieve_body\s*\(|curl_exec\s*\(|->\s*getBody\s*\(""", re.I)
+RE_SSRF_ECHOES = re.compile(
+    r"""\b(?:wp_send_json(?:_success|_error)?|echo|print|printf|die|exit)\s*[\s(]""", re.I)
+
+
+def axis_ssrf(root, st):
+    print("--- ssrf (unsafe fetcher x attacker-controlled DESTINATION x body returned) ---")
+    rows = []
+    for func, lines in st["bodies"].items():
+        blob = "\n".join(r for _rel, _l, r, _s in lines)
+        # download_url() is wp_safe_remote_get() underneath (§H-1); its value is as the head of an
+        # upload chain, which is the upload axis's job, not this one.
+        body_returns = bool(RE_SSRF_BODY_RETURN.search(blob) and RE_SSRF_ECHOES.search(blob))
+        for rel, lineno, raw, s in lines:
+            if RE_SSRF_SAFE.search(s):
+                continue                       # core validated this destination
+            for sev, label, argpos, rx in SSRF_FETCHERS:
+                m = rx.search(s)
+                if not m:
+                    continue
+                if argpos is None:             # curl_setopt(...CURLOPT_URL, <dest>)
+                    dest = raw[m.end():]
+                else:
+                    args = split_args(raw[m.end() - 1:])
+                    dest = args[argpos] if len(args) > argpos else ""
+                if not dest or RE_SSRF_FIXED_DEST.search(dest):
+                    break                      # plugin's own URL - not a destination the attacker picks
+                srcs = []
+                # A superglobal used DIRECTLY as the destination has no local variable to trace -
+                # `curl_setopt($ch, CURLOPT_URL, $_POST['endpoint'])` is the commonest raw-cURL
+                # shape and the first cut of this axis missed all of it, because classify_sql_var
+                # resolves *variables* and "$_POST" is not one.
+                for lbl, rxs in UNSLASHED_SOURCES:
+                    if rxs.search(dest):
+                        srcs.append(lbl)
+                if RE_SLASHED_SRC.search(dest):
+                    # slashing is irrelevant here: escaping quotes does not make a URL safe.
+                    srcs.append("SLASHED-REQUEST")
+                for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", dest[:200]):
+                    v = mv.group(1)
+                    if v in ("this", "wpdb") or v.startswith("_"):
+                        continue
+                    got = classify_sql_var(v, func, st)
+                    if got:
+                        srcs.append(got)
+                if not srcs:
+                    break                      # destination is a literal/constant -> not SSRF
+                worst = min(srcs, key=lambda x: _SQLI_ORDER.get(x, 9))
+                rows.append((sev, label, worst, func, rel, lineno, body_returns,
+                             raw.strip()[:130]))
+                break
+    rows.sort(key=lambda r: (0 if r[6] else 1, _SQLI_ORDER.get(r[2], 9)))
+    out = []
+    if not rows:
+        print("    (none)")
+    for sev, label, src, func, rel, lineno, body_returns, snip in rows[:20]:
+        guard = guard_label(func, st)
+        tags = sorted(reach_of(func, st)) or ["?"]
+        # Starred = unguarded AND the response body comes back. Without body-return it is still a
+        # real SSRF worth reporting, but it is a WPScan-only one (§H-7b), so it does not get to
+        # block the round gate - the same "printed, not starred" rule the other axes use.
+        star = not guarded(func, st) and body_returns
+        print("    [%-4s %-28s %-17s %s] %s (%s:%s) reach=%s%s%s" % (
+            sev, label, src, guard, func, rel, lineno, ",".join(tags),
+            "  BODY-RETURNED" if body_returns else "  blind(no body back)",
+            " <<<" if star else ""))
+        print("        %s" % snip)
+        if star:
+            out.append((sev, label, src, func, rel, lineno, snip))
+    return out
+
+
 def axis_authbypass(root, st):
     print("--- authbypass (who the site thinks you are, decided by a request) ---")
     rows = []
@@ -1272,7 +1381,8 @@ def axis_nonce(root, st):
 
 
 AXES = {"sqli": axis_sqli, "xss": axis_xss, "upload": axis_upload, "poi": axis_poi,
-        "rce": axis_rce, "authbypass": axis_authbypass, "nonce": axis_nonce}
+        "rce": axis_rce, "ssrf": axis_ssrf, "authbypass": axis_authbypass,
+        "nonce": axis_nonce}
 
 
 # ---------------------------------------------------------------- pipeline entry point
@@ -1286,12 +1396,14 @@ _AXIS_CLASS = {
     "upload": "file_upload",
     "poi": "php_object_injection",
     "rce": "rce",
+    "ssrf": "ssrf",
     "authbypass": "auth_bypass",
     "nonce": "broken_access_control",
 }
 _AXIS_SEVERITY = {
     "sqli": "high", "xss": "medium", "upload": "high",
-    "poi": "high", "rce": "critical", "authbypass": "critical", "nonce": "medium",
+    "poi": "high", "rce": "critical", "ssrf": "high",
+    "authbypass": "critical", "nonce": "medium",
 }
 
 
@@ -1306,7 +1418,7 @@ def _finding(slug, version, rel, line, axis, sink, code, message, guards, source
 
 
 def scan_tree(root: Path, slug: str, version: str, quiet: bool = True) -> list[Finding]:
-    """engine 7: run all six axes over one plugin, return the starred rows as Findings.
+    """engine 7: run all eight axes over one plugin, return the starred rows as Findings.
 
     Silent by default - the pipeline prints its own one-line summary.  Never raises: an axis
     crashing must not take down a bulk run (same contract as engine 1b).
@@ -1358,6 +1470,13 @@ def scan_tree(root: Path, slug: str, version: str, quiet: bool = True) -> list[F
                     slug, version, rel, line, "rce", label, snip,
                     "axis rce: %s (%s) reached from %s in %s - no allowlist and no capability check"
                     % (label, sev, rsrc, func), ["sev:" + sev], source=rsrc))
+            for sev, label, ssrc, func, rel, line, snip in axis_ssrf(root, st):
+                out.append(_finding(
+                    slug, version, rel, line, "ssrf", label, snip,
+                    "axis ssrf: %s reaches an unvalidated %s from %s in %s, and the fetched body "
+                    "is returned to the caller (read-SSRF - the only shape Patchstack has accepted, "
+                    "see §H-7b)" % (ssrc, label, ssrc, func),
+                    ["sev:" + sev, "body:returned"], source=ssrc))
             for sev, label, asrc, func, rel, line, snip in axis_authbypass(root, st):
                 out.append(_finding(
                     slug, version, rel, line, "authbypass", label, snip,

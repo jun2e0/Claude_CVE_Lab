@@ -42,6 +42,7 @@ FINDINGS_DIR = config.KNOWLEDGE_DIR / "findings"
 FAILED_DIR = config.KNOWLEDGE_DIR / "failed"
 SOURCES_DIR = config.KNOWLEDGE_DIR / "sources"
 SINKS_DIR = config.KNOWLEDGE_DIR / "sinks"
+SWEEPS_DIR = config.KNOWLEDGE_DIR / "sweeps"   # engine 8 per-target coverage evidence
 # Cross-cutting -> core/knowledge/ (shared across ecosystems)
 PATCHES_DIR = config.SHARED_KB_DIR / "patches"
 PAYLOADS_DIR = config.SHARED_KB_DIR / "payloads"
@@ -379,6 +380,40 @@ def mark_manual_fp(target: str, file: str, line: int, reason: str) -> str:
         {"at": _now(), "engine": "manual", "verdict": "false_positive", "evidence": reason})
     _write_record(FAILED_DIR, fid, match)
     return "moved"
+
+
+def record_sweep(slug: str, version: str, stats: dict) -> str:
+    """Persist engine-8 entry-point sweep COVERAGE for one target.
+
+    This is not a finding, it is evidence that the target was looked at. It exists because the
+    round gate could not previously distinguish "swept and there was nothing" from "never swept":
+    a target with no candidates has no unread candidates, so it was marked OK either way, and ten
+    of twenty targets in the 2026-08-04b round passed on that technicality.
+
+    Stored per target (not per finding) and overwritten on re-scan - the newest sweep of a plugin
+    is the one that matters, and keeping history here would just duplicate the report files.
+    """
+    rec = {
+        "target": slug,
+        "version": version,
+        "swept_at": _now(),
+        "entry_points": int(stats.get("entry_points", 0)),
+        "guarded": len(stats.get("guarded", [])),
+        "no_guard": len(stats.get("open", [])),
+        "nonce_only": len(stats.get("nonce_only", [])),
+        "closures": len(stats.get("closures", [])),
+        "sensitive_total": len(stats.get("sensitive", [])),
+        "sensitive_unguarded": len([s for s in stats.get("sensitive", []) if not s[3]]),
+        "guard_suspects": sorted(stats.get("suspects", {})),
+        "error": stats.get("error", ""),
+    }
+    _write_record(SWEEPS_DIR, slug, rec)
+    return "swept"
+
+
+def load_sweep(slug: str) -> dict | None:
+    """The stored engine-8 sweep for one target, or None if it was never swept."""
+    return _read_record(SWEEPS_DIR, slug)
 
 
 def record_payload(vuln_class: str, payload: str, outcome: str, example: str) -> None:

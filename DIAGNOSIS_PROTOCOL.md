@@ -435,6 +435,15 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
 
 ### H-1. SSRF — WP 에서의 판정 기준은 딱 하나: **safe 변형을 썼는가**
 
+> ✅ **2026-08-05: engine 7 에 `ssrf` 축이 생겼다.** 아래 기준을 그대로 인코딩한다 —
+> 안전 변형(`wp_safe_remote_*`/`wp_http_validate_url`)이면 제외, **목적지**가 요청 것일 때만 후보
+> (본문만 제어되는 `wp-google-map-plugin` 모양은 CWE-862 이지 918 이 아니다), `home_url()` 류 고정
+> 목적지 제외. **별표는 §H-7b 조건 — 가져온 본문이 호출자에게 돌아올 때만** 붙는다(그것이 Patchstack
+> 이 실제로 받은 유일한 SSRF 모양이라서). 본문이 안 돌아오는 건은 여전히 출력되고 WPScan 행이다.
+> `file_get_contents` 는 일부러 sink 에서 뺐다 — 로컬 경로 형태가 압도적이고(실측: wp-staging·
+> surecart 가 첫 실행에서 바로 오탐), URL 로 쓰려면 `allow_url_fopen` 이 필요한데 Wordfence 는
+> 그걸 common false positive 로 명시한다.
+
 `wp_remote_get()` 은 검증을 **안 한다**. `wp_safe_remote_get()`(및 `_post/_head/_request`)만
 `reject_unsafe_urls = true` 를 붙여 `wp_http_validate_url()` 을 태운다. 그 함수는
 **`gethostbyname()` 으로 사설/루프백 IP 를 차단하고 포트를 80/443/8080 으로 제한**한다(로컬 코어 확인).
@@ -937,11 +946,13 @@ BAC(누락 인가)의 확정 질문은 "입력이 sink에 닿나"가 아니라 *
 ## Round Summary 필수 항목
 ```
 Targets / T1(전체정독 8) / T2(흐름슬라이스 12) / 후보0(스윕만) / NOT COVERED / Candidates / Confirmed / Manual-FP / precision-suppressed
+  ※ 이 줄과 아래 스윕·축 줄은 `python scripts/coverage_reconcile.py --slugs-file <파일>` 이
+     '--- 라운드 요약에 그대로 옮길 줄 (기계 생성) ---' 아래에 찍어준다. 손으로 세지 말 것.
 T1 정독 플러그인: <list>
 T2 슬라이스 플러그인: <list>
 후보0(guard_sweep 만): <count>  ·  NOT COVERED(초과분, 있으면 미독으로 표기): <count/list>
 고위험 클래스 커버리지(§H): SSRF / XSS / SQLi / RCE / upload — 각 한 줄 (후보 수 + 어디까지 봤는지)
-VDP 자격 스윕(§H-7c): guard_sweep --sensitive 완주 N/N + POI/RCE/SQLi/설정변경/권한상승 스윕 히트 수(양성 대조군 포함)
+VDP 자격 스윕(§H-7c): **게이트가 생성한다** — `coverage_reconcile.py` 가 `진입점 스윕(§H-7c): 완주 N/N, ...` 줄을 찍으니 그대로 옮긴다
 에스컬레이션 패스(§I): 확정건마다 한 줄 — 올랐으면 무엇으로 얼마나, 안 올랐으면 무엇을 시도해서 안 됐는지
 VDP-submittable: <list or 0, with reason>
 CVE due-diligence: <existing CVE / none>

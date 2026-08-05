@@ -71,8 +71,16 @@ _RECEIVER = (r"(?:&?\$this(?:->\w+)*|&?\$\w+(?:->\w+)*|self|static|__CLASS__"
 # exactly what resolves.
 _NS_CALLBACK = (r"(?:__NAMESPACE__|['\"][\w\\]*['\"])\s*\.\s*['\"]\\?(\w+)['\"]"  # __NAMESPACE__ . '\fn'
                 r"|['\"][\w\\]*\\(\w+)['\"]")                                     # 'Ns\fn' / '\Ns\Sub\fn'
+# `wc_ajax_` / `wc_ajax_nopriv_` are WooCommerce's own AJAX family, routed by WC_AJAX::do_wc_ajax
+# from `?wc-ajax=<action>`. They are ordinary unauthenticated/authenticated entry points and this
+# sweep was blind to all of them until 2026-08-05: fluid-checkout registers ten, three of them
+# nopriv (including its checkout LOGIN handler), and the sweep printed "0 entry point(s) scanned"
+# - a silent zero (rule 0-b) on a plugin whose entry points we had already read by hand.
+# nopriv must stay ordered before the bare prefix, like the wp_ajax_ pair, or the shorter
+# alternative wins and every nopriv route is misfiled as authenticated.
 REG = re.compile(
-    r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
+    r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|wc_ajax_nopriv_|wc_ajax_|"
+    r"admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|" + _NS_CALLBACK +
@@ -115,7 +123,8 @@ REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
 # Closure callbacks cannot be resolved by name. Count them and SAY SO rather than
 # dropping them, so the total never implies coverage the sweep does not have.
 REG_CLOSURE = re.compile(
-    r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
+    r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|wc_ajax_nopriv_|wc_ajax_|"
+    r"admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:static\s+)?function\s*\(")
 
 FUNC = re.compile(r"function\s+(\w+)\s*\(")
@@ -284,11 +293,17 @@ def _chain(path: tuple, label: str) -> str:
     return " -> ".join([p + "()" for p in path] + [label])
 
 
-def reaches_guard(fn: str, funcs: dict, depth: int, seen: set = None) -> str | None:
-    """Return the guard token reached from `fn` within `depth` hops, else None."""
-    for f, path in walk(fn, funcs, depth, skip=GUARD_TOKENS):
+def reaches_guard(fn: str, funcs: dict, depth: int, seen: set = None,
+                  tokens: list | None = None) -> str | None:
+    """Return the guard token reached from `fn` within `depth` hops, else None.
+
+    `tokens` lets a caller add the plugin's own guard wrappers (G-4) without mutating the module
+    global, which matters now that the pipeline calls this in a loop over many plugins.
+    """
+    toks = GUARD_TOKENS if tokens is None else tokens
+    for f, path in walk(fn, funcs, depth, skip=toks):
         for _f, _ln, body in funcs.get(f, []):
-            for tok in GUARD_TOKENS:
+            for tok in toks:
                 if re.search(r"\b" + tok + r"\s*\(", body):
                     return _chain(path, tok)
     return None
@@ -322,28 +337,25 @@ def reaches_sensitive(fn: str, funcs: dict, depth: int, seen: set = None) -> str
     return None
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("root", help="plugin directory")
-    ap.add_argument("--guards", default="",
-                    help="comma-separated custom guard wrappers to treat as guards (G-4)")
-    ap.add_argument("--depth", type=int, default=3, help="call hops to follow (default 3)")
-    ap.add_argument("--unauth-only", action="store_true",
-                    help="only report nopriv entry points (unauthenticated reach)")
-    ap.add_argument("--sensitive", action="store_true",
-                    help="also report which entry points reach a sensitive object "
-                         "(API key/secret, password hash, backup/SQL) -- the §H-7 "
-                         "criterion that decides whether a BAC is VDP-eligible")
-    a = ap.parse_args()
+def sweep_tree(root, guards=(), depth: int = 3, unauth_only: bool = False,
+               sensitive: bool = True) -> dict:
+    """Enumerate entry points and return the result as data (no printing).
 
-    for g in (x.strip() for x in a.guards.split(",")):
-        if g:
-            GUARD_TOKENS.append(g)
+    Extracted from main() on 2026-08-05 so the pipeline can run this on EVERY target instead of
+    it being a command someone has to remember.  It was prescribed in four places in
+    DIAGNOSIS_PROTOCOL.md as the mandatory fallback for zero-candidate targets, and it was wired
+    into nothing: the round gate marked such targets OK because they had no open candidates, which
+    a target with no candidates trivially satisfies.  Ten of twenty targets passed that way in the
+    2026-08-04b round.  This is the same failure that left the round-4/5 axes unused for two
+    months, and it gets the same fix.
 
-    root = Path(a.root)
-    if not root.is_dir():
-        print(f"not a directory: {root}")
-        return 2
+    Returns {entry_points, guarded, open, nonce_only, sensitive, suspects}.
+    """
+    root = Path(root)
+    # Custom guards are applied LOCALLY.  main() used to append them to the module-level
+    # GUARD_TOKENS, which is harmless in a one-shot CLI and a cross-contamination bug in a loop:
+    # plugin A's custom wrapper would go on counting as a guard for plugins B..Z.
+    tokens = list(GUARD_TOKENS) + [g for g in (x.strip() for x in guards) if g]
 
     funcs = index_functions(root)
     guarded: list[tuple[str, str, str]] = []
@@ -385,15 +397,15 @@ def main() -> int:
             if (hook, fn) in seen_hooks:
                 continue
             seen_hooks.add((hook, fn))
-            if a.unauth_only and not is_open:
+            if unauth_only and not is_open:
                 continue
             if fn not in funcs:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
             # For REST, permission_callback IS the guard; __return_true means none.
             hit = None if is_open else f"permission_callback={perm_txt[:40]}"
-            if a.sensitive:
-                s = reaches_sensitive(fn, funcs, a.depth, set())
+            if sensitive:
+                s = reaches_sensitive(fn, funcs, depth)
                 if s:
                     sensitive_hits.append((hook, fn, s, bool(hit)))
             if hit:
@@ -409,7 +421,7 @@ def main() -> int:
             if (hook, "<closure>") in seen_hooks:
                 continue
             seen_hooks.add((hook, "<closure>"))
-            if a.unauth_only and "nopriv" not in cm.group(1):
+            if unauth_only and "nopriv" not in cm.group(1):
                 continue
             closures.append((hook, str(php.relative_to(root)),
                              text[:cm.start()].count("\n") + 1))
@@ -422,15 +434,15 @@ def main() -> int:
             if (hook, fn) in seen_hooks:
                 continue
             seen_hooks.add((hook, fn))
-            if a.unauth_only and "nopriv" not in m.group(1):
+            if unauth_only and "nopriv" not in m.group(1):
                 continue
             if fn not in funcs:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
-            hit = reaches_guard(fn, funcs, a.depth, set())
+            hit = reaches_guard(fn, funcs, depth, tokens=tokens)
             # nopriv + nonce-only is NOT authorization (§G-2) - bucket it separately.
             nonce_only = bool(hit) and "nopriv" in hook and _terminal_token(hit) in NONCE_TOKENS
-            sens = reaches_sensitive(fn, funcs, a.depth, set()) if a.sensitive else None
+            sens = reaches_sensitive(fn, funcs, depth) if sensitive else None
             if sens:
                 sensitive_hits.append((hook, fn, sens, bool(hit) and not nonce_only))
             if nonce_only:
@@ -443,9 +455,32 @@ def main() -> int:
                 f, ln, _ = funcs[fn][0]
                 open_.append((hook, fn, str(f.relative_to(root)), ln))
 
-    print(f"# {root.name}: {len(seen_hooks)} entry point(s) scanned "
-          f"(depth={a.depth}, custom guards={a.guards or 'none'})")
-    print(f"# guarded: {len(guarded)}   NO-GUARD hypotheses: {len(open_)}"
+    # G-4 assist: name the plugin's own auth helpers instead of waiting to be asked.
+    suspects: dict[str, set] = {}
+    for hook, fn, _w, _l in open_:
+        for c in set(guardish_calls(fn, funcs, depth)):
+            suspects.setdefault(c, set()).add(fn)
+
+    return {
+        "root": root,
+        "entry_points": len(seen_hooks),
+        "guarded": guarded,
+        "open": open_,
+        "nonce_only": nonce_gated,
+        "sensitive": sensitive_hits,
+        "suspects": suspects,
+        "closures": closures,
+        "depth": depth,
+    }
+
+
+def print_sweep(res: dict, guards: str = "", sensitive: bool = True) -> None:
+    """The CLI presentation of sweep_tree()'s result."""
+    root = res["root"]
+    open_, nonce_gated = res["open"], res["nonce_only"]
+    print(f"# {root.name}: {res['entry_points']} entry point(s) scanned "
+          f"(depth={res['depth']}, custom guards={guards or 'none'})")
+    print(f"# guarded: {len(res['guarded'])}   NO-GUARD hypotheses: {len(open_)}"
           f"   nopriv+nonce-only: {len(nonce_gated)}\n")
     for hook, fn, where, ln in sorted(open_):
         print(f"  [OPEN] {hook:<48} {fn:<30} {where}:{ln}")
@@ -461,33 +496,53 @@ def main() -> int:
         for hook, fn, tok, where, ln in sorted(nonce_gated):
             print(f"  [NONCE-ONLY] {hook:<42} {fn:<28} {tok}  {where}:{ln}")
 
-    # G-4 assist: name the plugin's own auth helpers instead of waiting to be asked.
-    suspects: dict[str, set] = {}
-    for hook, fn, _w, _l in open_:
-        for c in set(guardish_calls(fn, funcs, a.depth, set())):
-            suspects.setdefault(c, set()).add(fn)
-    if suspects:
+    if res["suspects"]:
         print("\n# ⚠ G-4: these OPEN handlers call functions that look like the plugin's OWN")
         print("#   auth helper. A custom check that uses no WordPress primitive is invisible")
         print("#   to GUARD_TOKENS, so 'NO GUARD' above may be wrong. Read them, then re-run")
-        print(f"#   with --guards {','.join(sorted(suspects))}")
-        for c, fns in sorted(suspects.items()):
+        print(f"#   with --guards {','.join(sorted(res['suspects']))}")
+        for c, fns in sorted(res["suspects"].items()):
             print(f"     {c:<32} called by: {', '.join(sorted(fns))[:70]}")
 
-    if a.sensitive:
-        unguarded_sens = [s for s in sensitive_hits if not s[3]]
-        print(f"\n# sensitive-object reach (§H-7): {len(sensitive_hits)} entry point(s), "
+    if sensitive:
+        hits = res["sensitive"]
+        unguarded_sens = [x for x in hits if not x[3]]
+        print(f"\n# sensitive-object reach (§H-7): {len(hits)} entry point(s), "
               f"{len(unguarded_sens)} of them with NO guard")
-        for hook, fn, label, was_guarded in sorted(sensitive_hits):
+        for hook, fn, label, was_guarded in sorted(hits):
             tag = "guarded" if was_guarded else "*** NO GUARD ***"
             print(f"  [{tag}] {hook:<44} {fn:<28} reaches: {label}")
-        if not sensitive_hits:
+        if not hits:
             print("  (none)")
         print("# An unguarded entry point reaching a credential/hash/backup is the "
               "shape Patchstack accepts as BAC.\n# The qualifier 'with demonstrated "
               "impact' is still a MANUAL call - read it and prove the leak.")
     print("\n# NOTE (G-4): these are hypotheses. Read each body and probe it "
           "dynamically before reporting.")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root", help="plugin directory")
+    ap.add_argument("--guards", default="",
+                    help="comma-separated custom guard wrappers to treat as guards (G-4)")
+    ap.add_argument("--depth", type=int, default=3, help="call hops to follow (default 3)")
+    ap.add_argument("--unauth-only", action="store_true",
+                    help="only report nopriv entry points (unauthenticated reach)")
+    ap.add_argument("--sensitive", action="store_true",
+                    help="also report which entry points reach a sensitive object "
+                         "(API key/secret, password hash, backup/SQL) -- the H-7 "
+                         "criterion that decides whether a BAC is VDP-eligible")
+    a = ap.parse_args()
+
+    root = Path(a.root)
+    if not root.is_dir():
+        print(f"not a directory: {root}")
+        return 2
+
+    res = sweep_tree(root, guards=a.guards.split(","), depth=a.depth,
+                     unauth_only=a.unauth_only, sensitive=a.sensitive)
+    print_sweep(res, guards=a.guards, sensitive=a.sensitive)
     return 0
 
 
