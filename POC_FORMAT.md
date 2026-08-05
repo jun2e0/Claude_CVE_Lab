@@ -130,25 +130,47 @@ poc/
   **적기 전에 그 명령을 실제로 실행해 볼 것** — 리뷰어가 첫 줄에서 막히면 리포트 신뢰도가 통째로 깎인다.
 - **테스트는 "눈에 보이게" 만든다 (2026-07-23 피드백).** XSS PoC 페이로드는 조용한 표식(`<script>MARKER</script>`)이 아니라 **`<script>alert(document.domain)</script>` 처럼 로드 시 팝업이 뜨는 것**을 쓴다 — 확인하는 사람이 성공을 즉시 시각적으로 안다. (helper 뿐 아니라 poc.py 도 같은 페이로드로 통일; poc.py 는 그 문자열이 응답에 미이스케이프로 있는지로 판정.) 저장형 XSS 는 "① 심기 버튼을 다시 누르면 페이로드가 덮어써짐"을 헬퍼 안내문에 명시. XSS 외 취약점도 상태표(🟢/🔴)로 결과를 한눈에 보이게.
 
-### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan + Wordfence 제출양식, 영문 값 + 한글 병기)
-일반 advisory가 아니라 **세 플랫폼 제출 폼에 그대로 옮겨 담도록** 필드별로 맞춘 문서. 아래 순서 고정:
-1. 제목 `# Submission Pack — <plugin> ≤ <ver> · <요약>` + `### Patchstack + WPScan + Wordfence · English & 한국어 (one document)`
-2. `## 0. Shared facts / 공통 정보` 표 — Component/Slug/WordPress.org/Affected/Class(CWE)/Access(권한요건)/Precondition/**CVSS 3.1 벡터+점수**/File(:line)/Researcher + One-line 요약(EN+KO)
-3. `# A. PATCHSTACK — English` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix) · Checkboxes
+### 3-3. submit.md — "Submission Pack" (Patchstack + WPScan + Wordfence 제출양식)
+
+**⭐ 2026-08-05 간소화 (사용자 지시).** 이 파일은 **제출 폼에 그대로 옮겨 담는 것**만 담는다.
+분석·근거·한계는 `VERIFY.md` 와 KB 레코드에 이미 있으므로 여기 두 번 쓰지 않는다.
+
+**구조 (고정):**
+1. 제목 `# Submission Pack — <plugin> ≤ <ver> · <요약>`
+2. **`## 제출처`** — **한국어**. 표 하나(플러그인 / **설치 수** / 영향 버전 / 권한 / **CVSS 벡터+점수**)
+   + **Patchstack·Wordfence 가 왜 안 되는지 각각 한 단락**. `python scripts/venue.py` 출력을 옮겨 쓴다
+   (§3-5). 게이트가 **여러 개** 걸리면 **전부** 적는다 — 하나만 적으면 "설치수만 늘면 되나"로 오독된다.
+3. `# A. PATCHSTACK` → `# B. WPSCAN` → `# C. WORDFENCE` — **순서 고정, 셋 다 항상 완전히 채운다.**
+   venue 판정이 어떻든 비우지 않는다(사용자가 제출처를 직접 고른다). **"접수 불가라 채워만 둔다" 같은
+   안내문은 붙이지 않는다** — 그 판단은 이미 §제출처에 있다.
+
+**⛔ 넣지 않는 것 (2026-08-05 제거):**
+- `## 0. Shared facts` · `0-1. Root cause` · `0-2. Honest impact bounds` — **VERIFY.md 에 있다**
+- `A′/B′/C′` **한국어 전용 섹션** — 아래 방식으로 대체
+- **Checkboxes** 칸 — 제출자가 직접 체크한다
+- **Video Demonstration 촬영 가이드** — 영상이 필요하면 그때 요청받아 따로 만든다
+  (Wordfence 폼에서 영상이 **필수 첨부**라는 사실 자체는 아래 ⑦에 남겨 둔다)
+- 템플릿이 나에게 주는 지시문(`아래 세 섹션은 …` 류)이 결과물에 남지 않게 할 것
+
+**한국어는 별도 섹션이 아니라 필드 바로 밑에 붙인다.** 번역이 필요한 **서술형 필드**
+(`Vulnerability description` · `How to reproduce` · `Additional information` · WPScan `Description` ·
+Wordfence `Environment`)의 코드블록 **직후**에 `> **한국어**: …` 인용구로 단다.
+`Component slug`·`Prefix`·`CWE` 처럼 그대로 옮기는 짧은 값에는 붙이지 않는다.
+
+3-1. `# A. PATCHSTACK` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix)
    - **patchstack.com/database/report 실제 드롭다운 값 (2026-07-24 폼 직접 열어 DOM 에서 추출 — OWASP 표준 명칭을 상상해서 쓰지 말 것):**
      - **OWASP 2021: Vulnerability class** (10개, `A01:2021 – …` 형식 **아님**): `A1: Broken Access Control · A2: Cryptographic Failures · A3: Injection · A4: Insecure Design · A5: Security Misconfiguration · A6: Vulnerable and Outdated Components · A7: Identification and Authentication Failures · A8: Software and Data Integrity Failures · A9: Security Logging and Monitoring Failures · A10: Server-Side Request Forgery (SSRF)`
      - **OWASP 2021: Vulnerability type** (42개): `SQL Injection · Cross Site Scripting (XSS) · Remote File Inclusion · Local File Inclusion · Session Hijacking · Cross Site Request Forgery (CSRF) · Open Redirection · Bypass Vulnerability · Multiple Vulnerabilities · Unknown · Arbitrary File Download · Sensitive Data Exposure · Arbitrary Code Execution · Arbitrary File Upload · Server Side Request Forgery (SSRF) · Full Path Disclosure (FPD) · Directory Traversal · Denial of Service Attack · Direct static code injection · CRLF Injection · PHP Object Injection · XML External Entity (XXE) · Insecure Direct Object References (IDOR) · Remote Code Execution (RCE) · Unvalidated Redirects and Forwards · Privilege Escalation · CSV Injection · Deserialization of untrusted data · Other Vulnerability Type · Broken Authentication · Arbitrary File Deletion · Content Spoofing · Clickjacking · Enumeration · Arbitrary Content Deletion · Cross-Frame Scripting (XFS) · Content Injection · Backdoor · Settings Change · Broken Access Control · Path Traversal · Race Condition`
      - ⚠ **`Missing Authorization` 은 목록에 없다** (2026-07-24 사용자 지적으로 발견 — 그 전까지 여러 submit.md 에 잘못 적혀 있었다). 미인가 계열 매핑: 일반 미인가 → **`Broken Access Control`**, 객체ID 조작 → `Insecure Direct Object References (IDOR)`, 옵션/설정 변경 → **`Settings Change`**, 콘텐츠 삭제 → **`Arbitrary Content Deletion`**, 권한 획득 → `Privilege Escalation`, 인증 우회 → `Broken Authentication` / `Bypass Vulnerability`.
      - 두 드롭다운은 **검색창이 달린 커스텀 Vue 컴포넌트**라 `<select>` 가 아니다. 값을 다시 확인할 땐 `preview_start` → `read_page` 로 `[role="option"]` 을 읽으면 된다(앞 10개가 class, 나머지가 type).
-4. `# A′. PATCHSTACK — 한국어 설명` — 필드→값 표(값은 영어로 제출) + 한글 설명/재현/원인
-5. `# B. WPSCAN — English` — 폼 필드별: Title · Vulnerability type · Affected plugin(s) · Affected theme(s)(플러그인이면 비움) · Min Required Access · Published date · Description · PoC(cURL) · Reference URLs · Checkboxes
+3-2. `# B. WPSCAN` — 폼 필드별: Title · Vulnerability type · Affected plugin(s) · Affected theme(s)(플러그인이면 비움) · Min Required Access · Published date · Description · PoC(cURL) · Reference URLs
    - **wpscan.com/submit 실제 드롭다운 값 (2026-07-24 폼 직접 확인 — 임의 라벨 쓰지 말고 이 enum 그대로):**
      - **Vulnerability type\***: `AUTHBYPASS · BYPASS · CSRF · FPD · LFI · MULTI · RCE · REDIRECT · RFI · SQLI · SSRF · UNKNOWN · UPLOAD · XSS · XXE · DOS · PRIVESC · OBJECT INJECTION · BACKDOOR · TRAVERSAL · INJECTION · SENSITIVE DATA DISCLOSURE · IDOR · ACCESS CONTROLS · INSUFFICIENT CRYPTOGRAPHY · FILE DELETION · CROSS FRAME SCRIPTING · CSV INJECTION · CONTENT INJECTION · FILE DOWNLOAD · RACE CONDITION · COMMAND INJECTION · NO AUTHORISATION · INCORRECT AUTHORISATION · TAB NABBING · CACHE POISONING · SPOOFING` (매핑: stored/reflected XSS→`XSS`, 미인가(nonce·cap 둘 다 없음)→`NO AUTHORISATION`, 인가검사 오류→`INCORRECT AUTHORISATION`, 경로순회→`TRAVERSAL`, 미인증 우회→`AUTHBYPASS`).
      - **Min Required Access\***: `Unauthenticated · Subscriber · Contributor · Author · Editor · Admin · Custom` (Patchstack과 달리 **Contributor·Author 있음** → Contributor XSS 는 여기로).
      - 폼엔 별도 "Affected version" 칸이 없다 → 버전은 Title/Description 에 적는다. XSS는 `unfiltered_html` 없이도 터져야 유효(WPScan test-bench 가 그 cap 을 끈다).
-6. `# B′. WPSCAN — 한국어 설명` — 표 + 한글 설명 + PoC 요약
-7. `# C. WORDFENCE — English` — 폼 필드별: Type of Software · **Software Name · Software Slug · Affected Version(s)** · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · **Video Demonstration(필수 첨부)** · **Environment / configuration(필수)** · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
-8. `# C′. WORDFENCE — 한국어 설명` — 표 + 한글 설명
+3-3. `# C. WORDFENCE` — 폼 필드별: Type of Software · **Software Name · Software Slug · Affected Version(s)** · Description of Vulnerability · Vulnerability Type(dropdown) · Impact Statement(**200자 제한**) · CWE(검색형) · Authentication Level Required(dropdown) · References to Affected Code · References · Contributing Researchers · Proof of Concept(타입 dropdown + 본문) · **Environment / configuration(필수)**
+   - ⚠ Wordfence 폼에는 **Video Demonstration 이 필수 첨부**로 있다. 다만 **submit.md 에는 넣지 않는다** — 영상이 실제로 필요해지면 그때 요청받아 따로 만든다(사용자 지시 2026-08-05).
+     촬영 규격은 아래 🎥 절에 남겨 두었다. · CVE requested from another CNA?(Y/N) · Reported to another vendor?(Y/N)
 
    - **wordfence.com/threat-intel/vulnerabilities/submit 실제 폼 값 (2026-07-29 사용자가 폼 DOM 을 그대로 제공 — 임의 라벨 쓰지 말 것):**
      - **Type of Software** (radio): `WordPress Core · WordPress Plugin · WordPress Theme`
@@ -170,7 +192,7 @@ poc/
        `Type of Software` 를 고르면 그제서야 **`Software Name` · `Software Slug` · `Affected Version(s)`**
        (셋 다 필수)가 나타난다. (2026-07-29: 내가 첫 DOM 만 보고 "영상 칸이 없다"고 사용자에게 잘못
        단언했다가 정정당했다. **조건부 렌더 폼은 항목을 실제로 선택해 보고 나서 목록을 확정한다.**)
-   - **🎥 Video Demonstration — 필수 첨부다 (Patchstack·WPScan 에 없는 유일한 추가 산출물).**
+   - **🎥 Video Demonstration — Wordfence 전용 필수 첨부. ⚠ 기본으로 만들지 않는다 (2026-08-05 사용자 지시): submit.md 에 촬영 가이드를 넣지 말고, 영상이 필요해지면 그때 요청받아 아래 규격대로 따로 만든다.**
      원문: *"Attach a video demonstrating the exploit. … deleted from our systems once triaged.
      Maximum file size: 250 MiB."* **파일 업로드는 이 영상 하나뿐이고, Proof of Concept 는 파일 첨부가
      아니라 폼에 붙여넣는 텍스트다**(타입 `script:python` 등을 고르면 코드 입력칸이 열린다).
