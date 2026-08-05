@@ -1,0 +1,88 @@
+{
+  "id": "74d10a37d4ddaa1f",
+  "target": "uicore-elements",
+  "version": "1.3.16",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via new WP_Query($attacker_array)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "severity_hint": "high",
+  "file": "includes/class-rest-api.php",
+  "line": 71,
+  "code": "$current_query = json_decode(urldecode($request->get_param('current_query')), true); ... $query_args = $default_query; ... new \\WP_Query($query_args);",
+  "source": "REST uielem/v1 /load_more (permission_callback=__return_true)",
+  "sink": "new WP_Query($attacker_array)",
+  "guards": [
+    "permission_callback:__return_true",
+    "capability:NONE",
+    "nonce:NONE"
+  ],
+  "engines": [
+    "engine8",
+    "engine1",
+    "engine3"
+  ],
+  "agreement": 2,
+  "rationale": "includes/class-rest-api.php:22 registers GET uielem/v1/load_more with permission_callback => '__return_true', i.e. fully unauthenticated. Its handler apg_load_more() (:71) takes the `current_query` request parameter, json_decode()s it, and hands the resulting ARRAY to the widget:\n    $current_query = json_decode( urldecode( $request->get_param('current_query') ), true );\n    $current_query['paged'] = $request->get_param('page');\n    $data = $widget->render_ajax( $current_query );\nrender_ajax() passes it to TRAIT_query_posts($settings, $current_query) (includes/utils/post-component.php:1094), where - when the widget is configured with posts-filter_post_type = 'current' - the plugin's own query args are DISCARDED and replaced wholesale by the attacker's array:\n    $query_args = $default_query;      // <- the decoded request parameter\n    ...\n    $this->_query = new \\WP_Query( $query_args );\nOnly `paged`, `tax_query` and `posts_per_page` are overwritten afterwards. `post_status`, `post_type`, `author`, `s`, `meta_query` and every other WP_Query argument stay under the caller's control, and WP_Query only applies an ownership restriction when a `perm` argument is present - which it is not. The rendered markup (title, full content, author, date, terms) is returned in the JSON response.\nThe plugin knows how to gate these routes: two of its four REST routes use permission_callback => [$this,'check_for_permission'] (current_user_can('manage_options')). load_more is public by design - it is front-end pagination - so the defect is not the missing permission callback, it is that a public route trusts a client-supplied query array.",
+  "diff": "  public function apg_load_more( \\WP_REST_Request $request ) {\n      ...\n-     $current_query = json_decode( urldecode( $request->get_param('current_query') ), true );\n+     // Never accept a WP_Query argument array from the caller. Take only the values the\n+     // front end legitimately needs, and pin the rest.\n+     $current_query = array(\n+         'post_type'   => $allowed_post_type,   // from the stored widget settings\n+         'post_status' => 'publish',            // never from the request\n+     );\n      $current_query['paged'] = (int) $request->get_param('page');\n",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "detail": "engine 8 (entry-point sweep, first round in the pipeline) enumerated 4 REST entry points and reported 2 with NO guard. This target produced ZERO candidates from engines 0/1b/2/4/7, so under the previous gate it would have closed as OK with no evidence anyone had looked at it."
+    },
+    {
+      "method": "manual-review",
+      "detail": "Traced load_more -> apg_load_more -> render_ajax -> TRAIT_query_posts and found the wholesale `$query_args = $default_query` assignment on the 'current' branch. This is the §G-2b class (client-supplied query trusted) that taint engines cannot see, because the sink is new WP_Query() rather than a dangerous function."
+    },
+    {
+      "method": "dynamic",
+      "detail": "Local lab, real Elementor page carrying the Advanced Post Grid widget in 'current' mode; the transient the route keys on was created by an ANONYMOUS page view, not seeded by hand. Unauthenticated GET, no cookies. Baseline (no current_query): only published posts. current_query={\"post_status\":\"private\"}: returned 'Private: RT SECRET PRIVATE POST' with canary RT-CANARY-PRIVATE-9f3a2b in the response body. Also confirmed for draft, pending/future/trash, and post_type=any."
+    },
+    {
+      "method": "escalation",
+      "detail": "The primitive is not limited to unpublished blog posts: post_type is equally attacker-controlled. Registered a `public => false` custom post type (the shape plugins use for form entries, orders and membership records) and read it unauthenticated - canary RT-CANARY-CPT-4d9e returned together with the simulated PII in its body. What does NOT work: targeting a single post with `p` returned an empty body, and the widget renders only title/content/author/date/terms, so post meta is filtered on but never printed. No write primitive: WP_Query is read-only."
+    },
+    {
+      "method": "chain",
+      "detail": "Chain conclusion: unauthenticated arbitrary read of any post type in any status, rendered with full content. It does not chain into a write or a privilege gain - WP_Query cannot mutate state and no other parameter of this route reaches a writer. The escalation is in BREADTH rather than depth: on a site whose plugins store records in a non-public CPT, the same single request returns those records, which is why the honest impact statement is 'any post-type content' and not 'unpublished posts'."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "escalation_attempted": true,
+    "attacker_role": "unauthenticated",
+    "impact": "reads private/draft/pending/trashed posts and non-public CPT records, full content, via one GET",
+    "not_reached": "no write; single-post `p` targeting returned empty; post meta not rendered"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/unauth-query",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-05T04:49:54.282878+00:00",
+  "updated_at": "2026-08-05T04:50:18.405764+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T04:50:18.405767+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD knows 4 CVEs for this plugin. Three are CWE-79 stored XSS (CVE-2025-58196, CVE-2026-39708, CVE-2025-1054) - a different class. The one same-family candidate is CVE-2025-6253 (CWE-862, CVSS 7.5, <=1.3.0), and it names its function: \"Arbitrary File Read ... via the prepare_template() function due to a missing capability check\". Checked at SOURCE depth by downloading 1.3.0: all FOUR REST routes were permission_callback => __return_true there, and the 2025 fix added check_for_permission (current_user_can(manage_options)) to exactly two of them - prepare_template and check_connection. load_more and submit_actions are still __return_true in 1.3.16, but that is by design: load_more is front-end pagination. The defect reported here is a DIFFERENT root cause in a DIFFERENT function - apg_load_more() trusting a client-supplied WP_Query argument array - and apg_load_more already had the same json_decode(current_query) shape in 1.3.0, so it is not a regression of the 2025 fix either. Distinct issue, not an incomplete fix of CVE-2025-6253."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-05T04:50:18.405743+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "CVE-2025-6253",
+    "evidence": "NVD knows 4 CVEs for this plugin. Three are CWE-79 stored XSS (CVE-2025-58196, CVE-2026-39708, CVE-2025-1054) - a different class. The one same-family candidate is CVE-2025-6253 (CWE-862, CVSS 7.5, <=1.3.0), and it names its function: \"Arbitrary File Read ... via the prepare_template() function due to a missing capability check\". Checked at SOURCE depth by downloading 1.3.0: all FOUR REST routes were permission_callback => __return_true there, and the 2025 fix added check_for_permission (current_user_can(manage_options)) to exactly two of them - prepare_template and check_connection. load_more and submit_actions are still __return_true in 1.3.16, but that is by design: load_more is front-end pagination. The defect reported here is a DIFFERENT root cause in a DIFFERENT function - apg_load_more() trusting a client-supplied WP_Query argument array - and apg_load_more already had the same json_decode(current_query) shape in 1.3.0, so it is not a regression of the 2025 fix either. Distinct issue, not an incomplete fix of CVE-2025-6253.",
+    "candidates": []
+  },
+  "cve_relationship": "new CVE-2025-6253"
+}

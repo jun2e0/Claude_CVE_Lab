@@ -1121,6 +1121,28 @@ def axis_ssrf(root, st):
     return out
 
 
+# A user id that the handler MINTED is not a user id the caller chose. Ordinary registration is
+#     $user_id = wp_create_user( $_POST['name'], $_POST['pass'], $_POST['email'] );
+#     wp_set_auth_cookie( $user_id, true );
+# and the variable tracer correctly reports $user_id as request-derived - the arguments ARE request
+# values - which made the axis call every registration form a "login as request-chosen user".
+# Measured 2026-08-05 on sensei-lms (nonce-gated registration, 9,000 installs): the attacker is
+# logged in as the account they just created for themselves, which is what registration means.
+# The distinction that matters for CWE-287 is whether the caller PICKS the identity, so an id
+# returned by a creation call breaks the chain.
+RE_ID_MINTING = re.compile(
+    r"""=\s*(?:wp_create_user|wp_insert_user|register_new_user|wp_update_user)\s*\(""", re.I)
+
+
+def minted_identity(var: str, func: str, st) -> bool:
+    """Was `$var` assigned from a call that CREATES the account, rather than read from input?"""
+    pat = re.compile(r"""\$""" + re.escape(var) + r"""\s*""")
+    for _rel, _l, raw, s in body(func, st):
+        if pat.match(s.strip()) and RE_ID_MINTING.search(s):
+            return True
+    return False
+
+
 def axis_authbypass(root, st):
     print("--- authbypass (who the site thinks you are, decided by a request) ---")
     rows = []
@@ -1134,6 +1156,8 @@ def axis_authbypass(root, st):
                 srcs = []
                 for a in args[:1] or [""]:
                     for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", a[:200]):
+                        if minted_identity(mv.group(1), func, st):
+                            continue      # the id was MINTED here, not chosen by the caller
                         got = classify_sql_var(mv.group(1), func, st, casts_sanitize=False)
                         if got:
                             srcs.append(got)
@@ -1142,7 +1166,14 @@ def axis_authbypass(root, st):
                                  min(srcs, key=lambda x: _SQLI_ORDER.get(x, 9)),
                                  verifies, func, rel, lineno, raw.strip()[:130]))
                     continue
-                if RE_USER_LOOKUP.search(blob) and not verifies:
+                # Same exemption as above, or the row just demotes from CRITICAL to HIGH and the
+                # false positive survives: a registration handler looks up the account it has just
+                # created (get_user_by('id', $new_id)) and has no password check BECAUSE there is
+                # no existing password to check.
+                minted = any(minted_identity(mv.group(1), func, st)
+                             for a in (split_args(raw[m.end() - 1:])[:1] or [""])
+                             for mv in re.finditer(r"""\$([A-Za-z_]\w*)""", a[:200]))
+                if RE_USER_LOOKUP.search(blob) and not verifies and not minted:
                     rows.append(("HIGH", "login after lookup, nothing verified", "LOOKUP",
                                  verifies, func, rel, lineno, raw.strip()[:130]))
                 continue

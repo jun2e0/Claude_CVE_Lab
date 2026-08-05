@@ -201,6 +201,20 @@ function xxs_self_ping() {
 }
 add_action('wp_ajax_nopriv_xxs_ping', 'xxs_self_ping');
 """,
+    # NEGATIVE: ordinary registration. The id handed to wp_set_auth_cookie() was MINTED by
+    # wp_create_user() on the line above, so the caller did not choose the identity - they are
+    # logged in as the account they just made. sensei-lms (9,000 installs, nonce-gated) tripped
+    # both the CRITICAL and the HIGH branch of this axis on exactly this shape.
+    "authbypass_neg_registration.php": """<?php
+function xxa_process_registration() {
+    if ( ! wp_verify_nonce( $_POST['_wpnonce'], 'xxa-register' ) ) { return; }
+    $user_id = wp_create_user( sanitize_user($_POST['u']), $_POST['p'], $_POST['e'] );
+    if ( ! $user_id || is_wp_error( $user_id ) ) { return; }
+    $current_user = get_user_by( 'id', $user_id );
+    wp_set_auth_cookie( $user_id, true );
+}
+add_action('init', 'xxa_process_registration');
+""",
     # ---------------------------------------------------------------- rce
     "rce_pos_eval.php": """<?php
 function xx_render_snippet() {
@@ -373,6 +387,9 @@ def run_axis(name, tmp):
 
 CASES = [
     # (axis, must_contain, must_not_contain, why)
+    ("authbypass", [], ["authbypass_neg_registration.php"],
+     "NEGATIVE: registration mints the id with wp_create_user() before logging in - the caller "
+     "never picked the identity (sensei-lms' shape; it tripped BOTH branches before the fix)"),
     ("ssrf", ["ssrf_pos_read.php", "BODY-RETURNED", "<<<"], [],
      "unvalidated wp_remote_get on a request URL whose body is returned = read-SSRF (H-7b)"),
     ("ssrf", ["ssrf_pos_curl.php", "raw cURL"], [],

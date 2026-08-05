@@ -323,8 +323,11 @@ def reconcile(slugs: list[str]) -> int:
           f"nopriv+논스만 {no}, 미가드∩민감객체 {su}")
     axis_line = ", ".join(f"{ax} {v[0]}/{v[1]}" for ax, v in sorted(axis_seen.items())) or "none"
     print(f"engine7 축(§H): {axis_line}")
-    print("고위험 클래스(§H) — 위 축 수치가 sqli/xss/upload/rce 커버리지다. "
-          "SSRF 는 전용 축이 없으니 engine0 rules.py 히트 수를 직접 적을 것.")
+    missing_ax = [a for a in ("sqli", "xss", "upload", "rce", "ssrf") if a not in axis_seen]
+    print("고위험 클래스(§H) — 위 축 수치가 sqli/xss/upload/rce/ssrf 커버리지다"
+          + ("." if not missing_ax else
+             ". 이 라운드에 **후보 0** 이었던 축: " + ", ".join(missing_ax)
+             + "  ← '0건'과 '안 봄'은 다른 말이므로, 요약에는 '축은 돌았고 별표 0' 으로 적는다."))
 
     if dup_detail:
         print(f"\n### 주의: 확정건과 같은 file:line 에 별도 레코드 {len(dup_detail)}건 ###")

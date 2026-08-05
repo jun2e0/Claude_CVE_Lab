@@ -1,0 +1,60 @@
+{
+  "id": "a6ac018bfcf60924",
+  "target": "sensei-lms",
+  "version": "4.26.2",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-sensei-utils.php",
+  "line": 399,
+  "code": "$file_return  = wp_handle_upload( $file, $file_upload_args );",
+  "source": "",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches wp_handle_upload",
+  "diff": "--- a/includes/class-sensei-utils.php\n+++ b/includes/class-sensei-utils.php\n@@ -399 +399 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n $file_return  = wp_handle_upload( $file, $file_upload_args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": null,
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "525511f92df864480cbf9ec3d1169e4910ddf118449ce35b104caca18bc9ddfa",
+  "os": "Windows 11",
+  "first_seen": "2026-08-05T04:41:15.574043+00:00",
+  "updated_at": "2026-08-05T04:53:25.208803+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T04:53:25.208817+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "9 axis rows, all closed by reading. The authbypass row on sensei_process_registration (includes/class-sensei-frontend.php:1665) was a FALSE POSITIVE OF THE AXIS and was fixed in it this round: the handler is nonce-gated ('sensei-register') and the id passed to wp_set_auth_cookie() is the return value of wp_create_user() two lines above - the attacker is logged in as the account they just created for themselves, which is what registration means. The axis flagged it because the ARGUMENTS to wp_create_user are request-derived; minted_identity() now breaks that chain, with the shape kept as a negative control in test_axes.py. The 8 poi rows are the plugin's own settings/course structure writers reached from admin screens. engine 8 enumerated 73 entry points, 4 with no guard, none reaching a sensitive object. Note for venue if anything ever lands here: Sensei is an Automattic product, and Wordfence's Out-Of-Scope Asset List excludes all Automattic products outright."
+    }
+  ],
+  "manual_review": "9 axis rows, all closed by reading. The authbypass row on sensei_process_registration (includes/class-sensei-frontend.php:1665) was a FALSE POSITIVE OF THE AXIS and was fixed in it this round: the handler is nonce-gated ('sensei-register') and the id passed to wp_set_auth_cookie() is the return value of wp_create_user() two lines above - the attacker is logged in as the account they just created for themselves, which is what registration means. The axis flagged it because the ARGUMENTS to wp_create_user are request-derived; minted_identity() now breaks that chain, with the shape kept as a negative control in test_axes.py. The 8 poi rows are the plugin's own settings/course structure writers reached from admin screens. engine 8 enumerated 73 entry points, 4 with no guard, none reaching a sensitive object. Note for venue if anything ever lands here: Sensei is an Automattic product, and Wordfence's Out-Of-Scope Asset List excludes all Automattic products outright."
+}
