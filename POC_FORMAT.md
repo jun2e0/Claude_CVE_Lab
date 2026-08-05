@@ -705,6 +705,25 @@ poc/
 ### 3-4. poc.py — 자동 익스플로잇 (영문)
 - 자체 완결 HTTP 스크립트(로그인→토큰/nonce→공격→성공판정). 상단 docstring에 엔드포인트·CWE·전제조건·"LOCAL LAB ONLY".
 
+## 3-5. ⭐ venue 헤더는 `venue.py` 가 생성한다 — 기억으로 쓰지 않는다 (2026-08-05 신설)
+
+PoC 폴더를 만들면 **제일 먼저** 이걸 돌리고, 출력 블록을 `submit.md` 맨 위(§0 위)에 그대로 붙인다.
+
+```bash
+python scripts/venue.py --slug <slug> --type <타입> --privilege <역할> --cvss <점수>
+python scripts/venue.py --list-types      # 캐노니컬 타입 목록
+```
+
+- **설치수는 wordpress.org API 로 자동 조회**되어 헤더에 찍힌다 — 내가 기억하거나 빠뜨릴 수 없다.
+- 게이트를 **순서대로** 적용하고 각 단계 판정을 남긴다(Patchstack §3-3 ①-O / Wordfence 판정 순서).
+- **`CONDITIONAL` 은 "된다"가 아니다.** `bac` 의 민감객체, 업로드의 경로+확장자 완전제어, XSS 의
+  사이트 전역 여부처럼 **코드를 읽어야 아는 조건**은 자동 판정하지 않는다. 확인한 뒤에만
+  `--met <조건키>` 로 다시 돌려 `IN` 을 받는다.
+- ⛔ **이 도구가 존재하는 이유:** 규칙은 전부 이 문서에 적혀 있었는데도 2026-08-04/05 에 venue 를
+  **두 번 틀렸다**(둘 다 게이트를 순서대로 안 밟고 눈에 먼저 띈 근거로 결론). 그리고 Patchstack 은
+  *"reports containing incorrect AI-generated assumptions"* 를 **자동 1주 밴** 사유로 명시한다.
+- 회귀 테스트 `python scripts/tests/test_venue.py` — 그 두 오판을 케이스로 박아 뒀다(19케이스).
+
 ## 4. 견본 — `templates/poc/` 에서 복사해 시작한다
 
 ```bash

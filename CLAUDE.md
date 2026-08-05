@@ -83,6 +83,16 @@ python scripts/pick_targets.py --count 20 --min <사용자값> --max <사용자�
 
 플래그별 동작·실측 수치의 상세는 [scripts/README.md](scripts/README.md) 의 `pick_targets.py` 절.
 
+**⭐ PoC 를 만들면 `venue.py` 로 제출처 헤더를 생성해 `submit.md` 맨 위에 붙인다 (2026-08-05).**
+```bash
+python scripts/venue.py --slug <slug> --type <타입> --privilege <역할> --cvss <점수>
+```
+**설치수가 자동 조회되어 헤더에 찍히고**, Patchstack/Wordfence 게이트를 순서대로 적용한 판정이 나온다.
+규칙은 [POC_FORMAT.md](POC_FORMAT.md) §3-3 에 다 있었는데도 2026-08-04/05 에 venue 를 **두 번 틀렸다**
+(둘 다 게이트 순서를 안 밟았다) — 그래서 계산으로 바꿨다. **`CONDITIONAL` 은 "된다"가 아니다**:
+민감객체 도달·경로+확장자 완전제어 같은 조건은 코드로 확인한 뒤 `--met` 로 다시 돌린다.
+⛔ Patchstack 은 *"reports containing incorrect AI-generated assumptions"* 를 **자동 1주 밴** 사유로 명시한다.
+
 **확정 취약점이 나오면 CVE 조사 결과를 결론과 무관하게 보고한다** — `duplicate`여도 조용히 닫지 않는다(프로토콜 F-3-R).
 
 **⭐ 접근제어만 보지 않는다 — 미인증 SSRF·XSS·SQLi·RCE·file upload 를 함께 사냥한다 (사용자 지시 2026-07-26).**

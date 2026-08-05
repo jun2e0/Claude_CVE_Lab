@@ -1,0 +1,104 @@
+"""Regression for scripts/venue.py — the venue decision, computed instead of recalled.
+
+Every case below is either a real venue call this project got WRONG, or the negative control that
+stops the fix from over-correcting. The two headline cases are the errors from 2026-08-04/05:
+
+  wp-nested-pages          claimed Wordfence in scope because `editor` appears in the submission
+                           form's Authentication Level dropdown. The scope document excludes
+                           Administrator/Editor/Shop Manager BY NAME as PR:H.
+  wp-remote-users-sync     claimed Wordfence in scope because Arbitrary Content Deletion is on the
+                           in-scope list. True, and irrelevant at 6,000 installs: that type sits in
+                           neither the >=25 nor the >=500 tier, so it needed >=50,000.
+
+Install counts are passed with --installs so the suite never depends on the network or on a
+vendor's current numbers.
+
+Run:  python scripts/tests/test_venue.py
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+import venue  # noqa: E402
+
+fails = 0
+
+
+def check(name, slug, vtype, priv, cvss, installs, want_ps, want_wf, met=(), zero_day=False):
+    global fails
+    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day)
+    ps = res["patchstack"][0]
+    wf = res["wordfence"][0]
+    ok = (ps == want_ps and wf == want_wf)
+    print("%s  %s" % ("PASS" if ok else "FAIL", name))
+    if not ok:
+        print(f"        want Patchstack={want_ps} Wordfence={want_wf}; got {ps} / {wf}")
+        for r in res["patchstack"][1]:
+            print(f"        PS: {r.splitlines()[0]}")
+        for r in res["wordfence"][1]:
+            print(f"        WF: {r.splitlines()[0]}")
+    fails += 0 if ok else 1
+
+
+print("--- the two real errors this tool exists to prevent ---")
+check("wp-nested-pages: Editor is PR:H, excluded by name at BOTH venues",
+      "wp-nested-pages", "settings-change", "editor", 4.9, 90_000, "OUT", "OUT")
+check("wp-remote-users-sync: type is in scope at Wordfence but 6,000 installs is not",
+      "wp-remote-users-sync", "content-deletion", "subscriber", 4.3, 6_000, "OUT", "OUT")
+
+print("\n--- install thresholds are per TYPE, which is the gate that got skipped ---")
+check("RCE at 30 installs clears Wordfence (High Threat tier is >=25)",
+      "x", "rce", "unauthenticated", 9.8, 30, "OUT", "IN")          # PS: <100 always out
+check("SQLi at 600 installs clears Wordfence (Common and Dangerous is >=500)",
+      "x", "sqli", "unauthenticated", 9.8, 600, "IN", "IN")          # PS: 100-999 needs 8.5+, ok
+check("SQLi at 600 installs with CVSS 6.0 fails Patchstack (needs 8.5+ below 1,000)",
+      "x", "sqli", "unauthenticated", 6.0, 600, "OUT", "IN")
+check("NEGATIVE: 90 installs is out of Patchstack no matter how severe",
+      "x", "rce", "unauthenticated", 10.0, 90, "OUT", "IN")
+check("stored XSS at 400 installs misses even the >=500 tier",
+      "x", "stored-xss", "unauthenticated", 6.1, 400, "OUT", "OUT")
+
+print("\n--- privilege gates ---")
+check("contributor is mid-level at Wordfence and above Subscriber at Patchstack",
+      "x", "sqli", "contributor", 8.8, 200_000, "OUT", "OUT")
+check("customer is in scope at Patchstack",
+      "x", "sqli", "customer", 8.8, 200_000, "IN", "IN")
+check("shop_manager is PR:H at Wordfence",
+      "x", "sqli", "shop_manager", 8.8, 200_000, "OUT", "OUT")
+
+print("\n--- conditions must be asserted, never assumed (Patchstack bans bad AI assumptions) ---")
+check("BAC without the sensitive-object condition verified is CONDITIONAL, not IN",
+      "x", "bac", "subscriber", 7.5, 200_000, "CONDITIONAL", "IN")
+check("BAC becomes IN only once the condition is asserted with --met",
+      "x", "bac", "subscriber", 7.5, 200_000, "IN", "IN", met=["sensitive-object"])
+check("file upload without path+extension control is CONDITIONAL",
+      "x", "file-upload", "unauthenticated", 9.1, 200_000, "CONDITIONAL", "IN")
+
+print("\n--- SSRF: rejected by type, but the zero-day path exists (user, 2026-08-05) ---")
+check("blind SSRF is rejected at Patchstack and SSRF is out of scope at Wordfence",
+      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "OUT", "IN")
+check("plain SSRF is not on the accepted list -> OUT at Patchstack",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT")
+check("read-SSRF claimed as a zero-day becomes CONDITIONAL, not IN",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT", zero_day=True)
+
+print("\n--- mVDP-only and expected-functionality categories route to WPScan ---")
+check("payment bypass is mVDP-only at Patchstack and business-logic at Wordfence",
+      "x", "payment-bypass", "unauthenticated", 7.5, 200_000, "OUT", "OUT")
+check("price manipulation likewise",
+      "x", "price-manipulation", "unauthenticated", 7.5, 200_000, "OUT", "OUT")
+check("re-ordering data is expected functionality",
+      "x", "reorder", "unauthenticated", 5.3, 200_000, "OUT", "IN")
+
+print("\n--- Wordfence CVSS floor ---")
+check("CVSS 3.9 is a Wordfence common false positive unless leveraged higher",
+      "x", "sqli", "unauthenticated", 3.9, 200_000, "IN", "CONDITIONAL")
+
+total = 19
+print("\n%d/%d cases pass" % (total - fails, total))
+sys.exit(1 if fails else 0)
