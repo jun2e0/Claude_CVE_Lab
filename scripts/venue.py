@@ -162,7 +162,7 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     else:
         ps.append(f"(1) installs {installs:,} -> passes")
 
-    if ps_verdict != "OUT":
+    if True:
         if priv not in PS_OK_ROLES:
             ps_verdict = "OUT"
             ps.append(f"(2) privilege '{priv}' -> only Unauthenticated / Subscriber / Customer / "
@@ -170,12 +170,12 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         else:
             ps.append(f"(2) privilege '{priv}' -> passes")
 
-    if ps_verdict != "OUT":
+    if True:
         if vtype in PS_OUT and not (zero_day and vtype == "ssrf"):
             ps_verdict = "OUT"
             ps.append(f"(3/4) {PS_OUT[vtype]}")
         elif zero_day and vtype not in PS_ACCEPTED:
-            ps_verdict = "CONDITIONAL"
+            ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
             ps.append("(3) zero-day path (guideline 22.4): needs latest stable version, DEFAULT "
                       "settings, a working exploit, and FULL SITE COMPROMISE. Verify all four.")
         elif vtype in PS_ACCEPTED:
@@ -185,7 +185,7 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             elif "conditions" in met or vtype in met or _cond_key(vtype) in met:
                 ps.append(f"(3) '{vtype}' accepted; condition asserted met: {cond}")
             else:
-                ps_verdict = "CONDITIONAL"
+                ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
                 ps.append(f"(3) '{vtype}' is accepted ONLY IF: {cond}\n"
                           f"          -> re-run with --met {_cond_key(vtype)} once you have "
                           f"verified that by reading the code")
@@ -206,7 +206,7 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     else:
         wf.append(f"(1) installs {installs:,} >= {floor:,} ({tier}) -> passes")
 
-    if wf_verdict != "OUT":
+    if True:
         if priv in WF_PRH:
             wf_verdict = "OUT"
             wf.append(f"(2) privilege '{priv}' is PR:H - 'Administrator, Editor, and Shop Manager "
@@ -217,12 +217,12 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         else:
             wf.append(f"(2/3) privilege '{priv}' -> passes")
 
-    if wf_verdict != "OUT" and vtype in WF_OUT:
+    if vtype in WF_OUT:
         wf_verdict = "OUT"
         wf.append(f"(4) {WF_OUT[vtype]}")
 
-    if wf_verdict != "OUT" and cvss < 4.0:
-        wf_verdict = "CONDITIONAL"
+    if cvss < 4.0:
+        wf_verdict = "CONDITIONAL" if wf_verdict != "OUT" else wf_verdict
         wf.append(f"(5) CVSS {cvss} < 4.0 -> common false positive UNLESS it can be leveraged to "
                   f"a higher impact. Say which, or expect a reject.")
 
