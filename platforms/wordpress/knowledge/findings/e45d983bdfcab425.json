@@ -58,8 +58,28 @@
     "class": "sql_injection",
     "privilege": "editor+ to plant; frontend sink executes unauthenticated",
     "evidence": "Time-based confirmation on sister sink shortcode.php:39 (same root cause as counter.php:488). Seeded wp_anc_6310_style.counterids='(SELECT SLEEP(5))' exactly as number-counter-save.php's `UPDATE ... counterids=%s` stores it (sanitize_text_field leaves the payload byte-for-byte). Anonymous GET of a page containing [anc_6310_number_counter id=N]: EVIL 15.12s vs benign 0.12s (SLEEP*3 counter rows). counter.php:488 is the same defect reachable via the iconids writer (counter.php:30, `iconids=%s` <- $_POST['rearrange_list']) and the Editor rearrange-icon modal.",
-    "escalation_attempted": "DB read primitive proven: comma-free boolean-time oracle `0 OR (SELECT ASCII(SUBSTRING(user_pass FROM 1 FOR 1)) FROM wp_users WHERE ID=1)=36 AND SLEEP(2)` returned 6.10s when testing admin hash[0]=='$' (0x24) vs 0.10s for =='A'. Admin hash confirmed '$wp$...'. => an Editor (who cannot normally run SQL or read password hashes) exfiltrates wp_users hashes and wp_options secret/auth keys via the injection, and because the shortcode sink fires on EVERY unauthenticated frontend view of the planted page, extraction can be driven by anonymous requests after a single plant. Impact escalates Editor -> full administrator account takeover / site compromise. Not stackable (get_row single-statement) so injection is read-oriented (C:H, I:L).",
-    "cvss_floor": "AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:L/A:N ~6.5 (Editor=PR:H); ~7.1 if plant treated PR:L"
+    "escalation_attempted": "DB read primitive proven: comma-free boolean-time oracle `0 OR (SELECT ASCII(SUBSTRING(user_pass FROM 1 FOR 1)) FROM wp_users WHERE ID=1)=36 AND SLEEP(2)` returned 6.10s when testing admin hash[0]=='$' (0x24) vs 0.10s for =='A'. Admin hash confirmed '$wp$...'. => an Editor (who cannot normally run SQL or read password hashes) exfiltrates wp_users hashes and wp_options secret/auth keys via the injection, and because the shortcode sink fires on EVERY unauthenticated frontend view of the planted page, extraction can be driven by anonymous requests after a single plant. Impact escalates Editor -> full administrator account takeover / site compromise. Not stackable (get_row single-statement) so injection is read-oriented (C:H, I:L).\n\nMULTISITE SCOPE-CHANGE (measured 2026-08-06, isolated lab converted to subdirectory multisite): a user who is Editor on CHILD site /site2/ ONLY (verified confined: role=editor on blog 2, EMPTY on blog 1, NOT a network super-admin) plants via the plugin's real writer path into the child site's own wp_2_anc_6310_style.counterids, then an UNAUTHENTICATED visitor of the child-site shortcode page executes it. control(counterids='1') anon=0.05s vs (SELECT SLEEP(1)) x3 rows anon=3.06s. The injected subquery reads the GLOBAL, network-shared wp_users table (there is no per-site wp_2_users -- users are global in multisite): a comma-free boolean-time oracle `0 OR (SELECT ASCII(SUBSTRING(user_pass FROM p FOR 1)) FROM wp_users WHERE ID=1)>mid AND SLEEP(1)` BLIND-EXTRACTED the network super-admin (ID=1) password hash prefix byte-for-byte = '$wp$2y$10$mz' == DB ground truth (12/12 chars). => a subsite Editor (authority confined to one subsite) reads the network super-admin credential and can take over the ENTIRE network. Vulnerable component (one subsite's plugin) impacts resources beyond its security scope => CVSS Scope:Changed.\n\nAVAILABILITY (measured 2026-08-06): the stored payload runs on EVERY unauthenticated front-end render, so it is a persistent unauth resource-exhaustion primitive. One free anonymous GET with (SELECT SLEEP(10)) x3 rows held a worker+DB connection for 30.1s (attacker-chosen duration; MySQL SLEEP does not count against PHP max_execution_time). 20 concurrent anonymous GETs ran concurrently (wall 18.1s vs ~300s serial), confirming linear worker/connection consumption; the Apache prefork ceiling is 150 MaxRequestWorkers and MySQL 151 max_connections, so trivially parallelizing these free unauth requests reaches total denial of service. A:H.",
+    "cvss_floor": "AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:L/A:H = 8.8 (multisite S:C demonstrated; A:H via unauth resource exhaustion). Prior single-site read-only base corrected to 5.5 (AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:L/A:N); the earlier '6.5' was an arithmetic error. Read-only sink (get_row) so I:L not I:H; I:N->8.6 if a reviewer scores pure-read integrity; full-takeover chain C:H/I:H/A:H->8.9.",
+    "multisite_scope_change": {
+      "verified": true,
+      "date": "2026-08-06",
+      "confinement": "rtsub2editor = editor on blog 2 only; no role on blog 1; not super-admin",
+      "control_anon_s": 0.05,
+      "sleep1x3_anon_s": 3.06,
+      "blind_extracted_superadmin_hash_prefix": "$wp$2y$10$mz",
+      "db_ground_truth_prefix": "$wp$2y$10$mz",
+      "match": "12/12"
+    },
+    "availability": {
+      "verified": true,
+      "date": "2026-08-06",
+      "single_req_sleep10x3_s": 30.1,
+      "concurrent20_wall_s": 18.1,
+      "serial_estimate_s": 300,
+      "apache_maxrequestworkers": 150,
+      "mysql_max_connections": 151,
+      "rating": "A:H"
+    }
   },
   "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
   "rule_id": "",
@@ -69,7 +89,7 @@
   "plugin_sha256": "e546ff93caf06cfb63197b27be70413858fbbab3bbdec10f2781f3f5b16e67af",
   "os": "Windows 10",
   "first_seen": "2026-08-05T10:23:50.547486+00:00",
-  "updated_at": "2026-08-05T10:46:57.915890+00:00",
+  "updated_at": "2026-08-06",
   "attempts": 2,
   "history": [
     {
@@ -83,6 +103,10 @@
       "engine": "engine6-cve",
       "verdict": "new",
       "evidence": "Read v2.9 (latest, vulnerable) source directly and dynamically confirmed (frontend SLEEP 15.1s vs 0.12s + admin-hash read oracle 6.1s/0.1s). Public DBs checked: Patchstack + Wordfence list only 2 disclosed vulns for this slug -- Editor+ LFI (CVE-2024-7435, <=2.1, CWE-98) and XSS (CVE-2023-24393, <=1.6, CWE-79). NVD returns those same 2. Both are different CWE and different code paths: the LFI fix (style_name allowlist) is present in 2.9 and does NOT touch the counterids/iconids columns this CWE-89 second-order SQLi abuses. No SQLi advisory exists for this plugin -> novel."
+    },
+    {
+      "date": "2026-08-06",
+      "note": "CVSS raised to 8.8 (AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:L/A:H): multisite scope-change (subsite Editor blind-read network super-admin hash) and availability (unauth resource exhaustion) both dynamically demonstrated. Prior '6.5' arithmetic error corrected (real single-site value 5.5)."
     }
   ],
   "dynamic_verdict": "confirmed",
@@ -96,5 +120,7 @@
     "cve": "",
     "evidence": "Read v2.9 (latest, vulnerable) source directly and dynamically confirmed (frontend SLEEP 15.1s vs 0.12s + admin-hash read oracle 6.1s/0.1s). Public DBs checked: Patchstack + Wordfence list only 2 disclosed vulns for this slug -- Editor+ LFI (CVE-2024-7435, <=2.1, CWE-98) and XSS (CVE-2023-24393, <=1.6, CWE-79). NVD returns those same 2. Both are different CWE and different code paths: the LFI fix (style_name allowlist) is present in 2.9 and does NOT touch the counterids/iconids columns this CWE-89 second-order SQLi abuses. No SQLi advisory exists for this plugin -> novel.",
     "candidates": []
-  }
+  },
+  "cvss_vector": "AV:N/AC:L/PR:H/UI:N/S:C/C:H/I:L/A:H",
+  "cvss": 8.8
 }
