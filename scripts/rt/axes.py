@@ -117,8 +117,72 @@ ADMIN_PATH = re.compile(r"(^|[\\/])(admin|backend|back-end|dashboard)[\\/]", re.
 
 
 def strip_lit(s):
-    """Blank out string bodies and comments so brace counting is not fooled by "{$x}" or /* } */."""
+    """Blank out string bodies and comments so brace counting is not fooled by "{$x}" or /* } */.
+
+    Single-line only. Prefer strip_lit_stream() for whole files - see why there.
+    """
     return RE_STRIP.sub(lambda m: " " * len(m.group(0)), s)
+
+
+# `<<<EOT`, `<<<"EOT"`, `<<<'EOT'` (nowdoc). The label must be the last thing on the line.
+RE_HEREDOC_OPEN = re.compile(r"""<<<[ \t]*(?:"(\w+)"|'(\w+)'|(\w+))[ \t]*\r?$""")
+
+
+def strip_lit_stream(lines):
+    """Blank strings and comments across a whole file, carrying MULTI-LINE state.
+
+    strip_lit() is per-line and its patterns require the closing quote on the SAME line, so a
+    string that spans lines leaves every continuation line looking like ordinary code. Measured
+    2026-08-05 on wonderplugin-slider-lite, where
+
+        $sql = "CREATE TABLE $table_name (
+                  id ...
+                )";
+
+    made the RCE axis star `$table_name (` as a HIGH "variable function call" on a plugin that
+    contains no variable function call at all. The same blindness lets a `{` or `}` inside a
+    multi-line string corrupt the brace depth that decides where functions begin and end, which
+    silently mis-attributes every later line in the file to the wrong function.
+
+    Returns one blanked line per input line, same lengths, so callers can keep using it
+    positionally alongside the raw text.
+    """
+    out, state, heredoc = [], None, None      # state: None | "'" | '"' | "/*"
+    for raw in lines:
+        if heredoc is not None:
+            # A closing label sits alone on its line (PHP 7.3+ allows leading whitespace).
+            if re.match(r"^\s*" + re.escape(heredoc) + r"\s*[;,)\]]*\s*$", raw):
+                heredoc = None
+            out.append(" " * len(raw))
+            continue
+        buf, i, n = [], 0, len(raw)
+        while i < n:
+            ch = raw[i]
+            if state == "/*":
+                if raw.startswith("*/", i):
+                    buf.append("  ")
+                    state, i = None, i + 2
+                    continue
+                buf.append(" "); i += 1; continue
+            if state in ("'", '"'):
+                if ch == "\\" and i + 1 < n:
+                    buf.append("  "); i += 2; continue
+                if ch == state:
+                    state = None
+                buf.append(" "); i += 1; continue
+            if raw.startswith("//", i) or ch == "#":
+                buf.append(" " * (n - i)); i = n; continue
+            if raw.startswith("/*", i):
+                state = "/*"; buf.append("  "); i += 2; continue
+            mh = RE_HEREDOC_OPEN.match(raw, i)
+            if mh:
+                heredoc = mh.group(1) or mh.group(2) or mh.group(3)
+                buf.append(" " * (n - i)); i = n; continue
+            if ch in ("'", '"'):
+                state = ch; buf.append(" "); i += 1; continue
+            buf.append(ch); i += 1
+        out.append("".join(buf))
+    return out
 
 
 def php_files(root, include_vendor=False):
@@ -161,8 +225,9 @@ def scan(root, include_vendor=False):
                                            (perms[0] if perms else "MISSING"))
         cur, depth, pending, cls = None, 0, None, None
         filescope = "@file:" + rel
+        stripped = strip_lit_stream(lines)      # multi-line aware; see strip_lit_stream()
         for i, raw in enumerate(lines):
-            s = strip_lit(raw)
+            s = stripped[i]
             mc = RE_CLASS.match(raw)
             if mc:
                 cls = mc.group(1)
@@ -1010,6 +1075,14 @@ RE_LOOSE_SECRET_CMP = re.compile(
     r"""(===|==|!=|!==)\s*(.+?)\s*(?:\)|;|\|\||&&|$)""", re.I)
 RE_INERT_RHS = re.compile(
     r"""^(?:''|""|null|true|false|-?\d+(?:\.\d+)?|array\s*\(\s*\)|\[\s*\])$""", re.I)
+# `foreach ($things as $key => $value)` binds $key to an ARRAY KEY, not to a credential. The
+# secret-name pattern above matches on substrings, so bare `$key` - one of the most common
+# identifiers in PHP - looked like a secret every time it was compared. Measured 2026-08-05 on
+# wonderplugin-slider-lite, which was starred HIGH "secret compared with == not hash_equals" for
+#     foreach ($languages as $key => $lang) { if ($key == $default_lang) ... }
+# and for `$key == 'customjs'`. Neither is an authentication decision. A variable bound as a
+# foreach key ANYWHERE in the same function is excluded; a genuine secret is not also a loop key.
+RE_FOREACH_KEY = re.compile(r"""foreach\s*\([^)]*?\bas\s*&?\s*\$(\w+)\s*=>""", re.I)
 
 
 # ---------------------------------------------------------------- ssrf axis
@@ -1149,6 +1222,7 @@ def axis_authbypass(root, st):
     for func, lines in st["bodies"].items():
         blob = "\n".join(r for _rel, _l, r, _s in lines)
         verifies = bool(RE_AUTH_VERIFY.search(blob))
+        loop_keys = {m.group(1) for m in RE_FOREACH_KEY.finditer(blob)}
         for rel, lineno, raw, s in lines:
             m = RE_LOGIN_SINK.search(s)
             if m:
@@ -1179,6 +1253,8 @@ def axis_authbypass(root, st):
                 continue
             mc = RE_LOOSE_SECRET_CMP.search(s)
             if mc and "hash_equals" not in raw:
+                if mc.group(1) in loop_keys:
+                    continue        # an array key from foreach, not a credential (RE_FOREACH_KEY)
                 rhs = mc.group(3).strip()
                 if RE_INERT_RHS.match(rhs):
                     continue        # presence/status check, not an authentication decision

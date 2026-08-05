@@ -55,6 +55,28 @@ _LITERAL_OR_CONST = re.compile(
         | \bstatic::[A-Z_]
     )""", re.X)
 _SSRF_CALL = re.compile(r"\bwp_remote_(?:get|post|request|head)\s*\(\s*([^,()]*)")
+# Where the URL argument is itself a CALL, `[^,()]*` above stops at that call's open paren and
+# hands back just the function name, so the literal host inside it is never seen. Measured
+# 2026-08-05 on cf7-invisible-recaptcha, which was reported as an unauthenticated SSRF for
+#     wp_remote_get( add_query_arg( array(...), 'https://www.google.com/recaptcha/api/siteverify' ) )
+# where the host is a hardcoded literal and the caller controls only query parameters.
+_SSRF_CALL_OPEN = re.compile(r"\bwp_remote_(?:get|post|request|head)\s*\(")
+
+
+def _balanced_arg(text: str, open_idx: int) -> str:
+    """Text between the paren at `open_idx` and its match (or end of text if unterminated)."""
+    depth, out = 0, []
+    for ch in text[open_idx:]:
+        if ch == "(":
+            depth += 1
+            if depth == 1:
+                continue
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        out.append(ch)
+    return "".join(out)
 _SAMEORIGIN = re.compile(
     r"\bwp_(?:safe_)?redirect\s*\(\s*(?:home_url|site_url|admin_url|self_admin_url|"
     r"wp_login_url|network_admin_url|get_permalink|get_author_posts_url)\s*\(")
@@ -70,6 +92,18 @@ def _url_is_hardcoded(code: str, lines: list[str], idx: int) -> bool:
     # literal or constant directly in the call
     if _LITERAL_OR_CONST.search(arg):
         return True
+    # The URL argument is a CALL (add_query_arg / esc_url_raw / sprintf / trailingslashit ...).
+    # Read its FULL balanced text instead of the truncated name. Suppress only when that text
+    # holds a literal host AND carries no request source of its own: a request source anywhere
+    # in there means the base URL may be attacker-influenced, so the candidate must survive.
+    mo = _SSRF_CALL_OPEN.search(code)
+    if mo:
+        full = _balanced_arg(code, mo.end() - 1)
+        if full and "(" in full:
+            if rules.SOURCE_RE.search(full):
+                return False
+            if _LITERAL_OR_CONST.search(full):
+                return True
     # a bare variable -> 1-hop trace its assignment in the enclosing function
     vm = re.match(r"\$(\w+)\b", arg)
     if not vm:

@@ -100,7 +100,29 @@ abandoned rather than guessed at.
 
 ---
 
-## n-day — `manual-image-crop` ≤ 1.13 (BAC, subscriber+)
+## n-day — `manual-image-crop` ≤ 1.13 (BAC, subscriber+) — **CONFIRMED, PoC built**
+
+**8,000 installs · CVSS 6.5 `AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N` · CWE-862 · WPScan only.**
+PoC pack: `poc/wp_manual-image-crop_1.13_subscriber-arbitrary-attachment-image-overwrite/`.
+
+Confirmed dynamically after the fixes below. Subscriber user 113 — for whom
+`current_user_can('edit_post', 560)` is **false** — overwrote admin-owned attachment 560:
+
+| | |
+|---|---|
+| unauthenticated | `0` (login genuinely required; `wp_ajax_` only) |
+| subscriber cookie, **no nonce** | `{"status":"ok"}` |
+| thumbnail on disk | **1090 B `126c0f5c…` → 348 B `69e29938…`** |
+
+Chaining: walking ids × sizes destroyed every derivative of two attachments (non-existent ids
+return an empty body, so no knowledge of the media library is needed). Does **not** work:
+full-size original (`'full'` is not a registered intermediate size → "wrong dimensions"), path
+traversal (same allowlist), arbitrary content/webshell (`WP_Image_Editor` re-encodes from the
+source), memory DoS (dimensions `min()`'d), unauthenticated reach. Patchstack OUT twice — its
+BAC entry requires reaching a *sensitive object* (this reaches image files) **and** it wants the
+latest version, while this is fixed in 1.14.
+
+### Original engine-5 note
 
 engine 5 caught v1.14 **silently adding the entire authorization layer**. v1.13 was literally:
 
@@ -170,11 +192,32 @@ New regression tests: `test_kb.py` (real cache untouched by a redirected dir),
 unauthenticated, in both guard_sweep and engine 4, with negative controls). `run_all.py` → ALL
 SUITES PASS.
 
+## Precision defects — now FIXED (follow-up in the same session)
+
+All three were fixed after the round closed, each with negative controls
+(`scripts/tests/test_precision_fps.py`, wired into `run_all.py`):
+
+1. **`strip_lit()` was per-line**, and its string patterns require the closing quote on the same
+   line — so every continuation line of a multi-line string looked like bare code. That is what
+   made `INSERT INTO $table_name (` a HIGH "variable function call". Replaced with
+   `strip_lit_stream()`, which carries quote/comment/heredoc state across lines. This was the
+   biggest of the three: **a `{` inside a multi-line string was corrupting the brace depth that
+   decides where functions begin and end**, silently mis-attributing later lines to the wrong
+   function for *every* axis.
+2. **`foreach ($x as $key => $v)` binds an array key, not a credential.** The secret-name pattern
+   matches substrings, so bare `$key` looked like a secret every time it was compared. Variables
+   bound as a foreach key in the same function are now excluded — with a negative control proving
+   a real `$token` comparison still fires when some *other* loop uses `$key`.
+3. **`_SSRF_CALL` stopped at a nested call's open paren** and returned just the function name, so
+   the literal host in `wp_remote_get(add_query_arg(..., 'https://…'))` was never seen. Now reads
+   the balanced argument; suppresses only when it holds a literal host **and** carries no request
+   source, so a tainted base URL still survives as a candidate.
+
+Verified on the plugins that produced them: `wonderplugin-slider-lite` went from
+`engine7(axes)=2 starred (authbypass=1, rce=1)` to **0**.
+
 ## Still open
 
-- The three precision defects above (`axes/rce` SQL-string match, `axes/authbypass` `$key`
-  loop-variable match, `hardcoded_ssrf` missing nested-call literals) are **identified but not
-  fixed**.
 - Corpus-wide scope of the `woocommerce_api_` blind spot is unmeasured.
 - `bulk_scan.py` stdout buffering: the log stayed 0 bytes for 13 minutes, indistinguishable from a
   hang. `python -u` did not help because the first `print()` is preceded by `kb.summary()`.
