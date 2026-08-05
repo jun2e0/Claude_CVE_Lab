@@ -46,6 +46,10 @@
     {
       "method": "chain",
       "detail": "Chain conclusion: unauthenticated arbitrary read of any post type in any status, rendered with full content. It does not chain into a write or a privilege gain - WP_Query cannot mutate state and no other parameter of this route reaches a writer. The escalation is in BREADTH rather than depth: on a site whose plugins store records in a non-public CPT, the same single request returns those records, which is why the honest impact statement is 'any post-type content' and not 'unpublished posts'."
+    },
+    {
+      "method": "escalation",
+      "detail": "Second escalation pass (2026-08-05, after the round closed - I had said I would test password-protected posts and had not). MEASURED NEGATIVE: a password-protected post leaks its TITLE through this route (\"Protected: RT PW PROTECTED\" is returned) but NOT its body - canary RT-CANARY-PWPROT-b81c was absent, because WordPress applies the password gate inside the content filters the widget renders through. So the disclosure stops at unpublished/non-public content and does not extend to password-protected content. Author filtering (author=N + post_status=any) works as a FILTER but adds no disclosure of its own - it narrows results, it does not unlock anything new."
     }
   ],
   "dynamic": {
@@ -53,7 +57,7 @@
     "escalation_attempted": true,
     "attacker_role": "unauthenticated",
     "impact": "reads private/draft/pending/trashed posts and non-public CPT records, full content, via one GET",
-    "not_reached": "no write; single-post `p` targeting returned empty; post meta not rendered"
+    "not_reached": "no write; single-post `p` targeting returned empty; post meta not rendered; password-protected post BODY is not disclosed (title is)"
   },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "sweep/unauth-query",
