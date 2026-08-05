@@ -59,7 +59,7 @@ def scan_plugin(
     if verbose:
         print(f"  [scan] engine4(authz)={len(authz_findings)} access-control candidate(s)")
 
-    # 3c. engine 7 (VDP-class axes) — six purpose-built axes for the accepted-type shapes the
+    # 3c. engine 7 (VDP-class axes) — eight purpose-built axes for the accepted-type shapes the
     #     generic engines rank poorly: sqli cases (2)/(4) and unquoted context, xss traced
     #     backwards from the render surface, upload denylists only, poi on the writer side, plus
     #     nonce-provenance x write-power. Only rows the axis itself starred become candidates.
