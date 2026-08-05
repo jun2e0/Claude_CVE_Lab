@@ -51,7 +51,12 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slugs", nargs="*", help="explicit plugin slugs")
     ap.add_argument("--popular", type=int, metavar="N", help="scan top N popular plugins")
-    ap.add_argument("--file", help="file with one slug per line")
+    # --slugs-file is an alias, not a second option: coverage_reconcile.py (the tool you run at the
+    # END of the same round, on the SAME file) spells it --slugs-file, and typing that here is an
+    # argparse error. Cost me two aborted starts in one session before I stopped blaming myself and
+    # made the two tools accept the same word.
+    ap.add_argument("--file", "--slugs-file", dest="file",
+                    help="file with one slug per line")
     ap.add_argument("--no-semgrep", action="store_true", help="skip engine2 (semgrep)")
     ap.add_argument("--no-dataflow", action="store_true",
                     help="skip engine1b (interprocedural/second-order dataflow taint)")
