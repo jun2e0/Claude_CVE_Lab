@@ -220,11 +220,78 @@ def test_wc_ajax_family_is_seen():
     print("ok  wc_ajax_ / wc_ajax_nopriv_ resolve in guard_sweep AND engine 4")
 
 
+WC_API_PLUGIN = """<?php
+class WC_Elegro_Payment extends WC_Payment_Gateway {
+    public function __construct() {
+        // Fired by WC_API::handle_api_requests() for /?wc-api=wc_elegro_payment.
+        // No login, no nonce, no capability - and no 'nopriv' token in the hook name.
+        add_action( 'woocommerce_api_wc_elegro_payment', array( $this, 'check_ipn_response' ) );
+    }
+    function check_ipn_response() {
+        $requestHeaders = getallheaders();
+        $private_api_key_client = $this->get_option('private_api_key');
+        if ($private_api_key_client !== $requestHeaders[AUTHHEADER]) { wp_die('Access denied!'); }
+        $order = new WC_Order( $_POST['orderId'] );
+        $order->update_status( 'processing' );
+    }
+}
+"""
+
+
+def test_woocommerce_api_family_is_seen_and_is_unauthenticated():
+    """`woocommerce_api_*` is the /?wc-api= route - always public, and where IPN handlers live.
+
+    Found 2026-08-05 on elegro-payment: the sweep printed "0 entry point(s)" for the plugin that
+    turned out to hold the round's only confirmed finding - an unauthenticated caller marking any
+    WooCommerce order paid. Two separate defects had to be fixed:
+      1. the prefix was absent from REG entirely, so the hook was not an entry point at all;
+      2. unauth-ness was decided by `"nopriv" in prefix`, and this prefix carries no such token,
+         so even once matched it would have been filed as AUTHENTICATED - i.e. as needing a login
+         it does not need.
+    A test that only checked (1) would pass while the tool still lied about who can reach it.
+    """
+    root = _tree("elegro-payment", WC_API_PLUGIN)
+    text = gs.strip_comments((root / "plugin.php").read_text(encoding="utf-8"))
+
+    hooks = {m.group(1) + m.group(2) for m in gs.REG.finditer(text)}
+    assert "woocommerce_api_wc_elegro_payment" in hooks, f"wc-api entry point missed: {hooks}"
+
+    # (2) it must be classified UNAUTHENTICATED despite carrying no 'nopriv' token.
+    prefixes = {m.group(1) for m in gs.REG.finditer(text)}
+    assert "woocommerce_api_" in prefixes, f"prefix not captured: {prefixes}"
+    assert gs._is_unauth("woocommerce_api_"), \
+        "woocommerce_api_ must count as unauthenticated - it is the public ?wc-api= route"
+
+    # NEGATIVE controls: the helper must not start calling everything unauthenticated.
+    assert not gs._is_unauth("wp_ajax_"), "wp_ajax_ requires a login; must not be unauth"
+    assert not gs._is_unauth("admin_post_"), "admin_post_ requires a login; must not be unauth"
+    assert gs._is_unauth("wp_ajax_nopriv_"), "nopriv detection must still work"
+
+    # and end-to-end: --unauth-only must actually surface it, since that is the flag a
+    # reviewer uses when hunting unauthenticated reach.
+    stats = gs.sweep_tree(root, unauth_only=True)
+    found = {h for h, *_ in stats["open"]}
+    assert "woocommerce_api_wc_elegro_payment" in found, \
+        f"--unauth-only still hides the wc-api handler: {stats['open']}"
+
+    # engine 4 is the engine whose entire job is unauthenticated access control, so it must
+    # see the same family. It reported "0 access-control candidate(s)" on elegro-payment.
+    from rt import authz  # noqa: PLC0415
+    wcapi = {m.group(1) for m in authz.WC_API_RE.finditer(text)}
+    assert "wc_elegro_payment" in wcapi, f"engine 4 still blind to woocommerce_api_: {wcapi}"
+    # NEGATIVE control: it must not be swallowed by the authenticated-ajax bucket.
+    authed = {m.group(1) for m in authz.AUTHED_AJAX_RE.finditer(text)}
+    assert "wc_elegro_payment" not in authed, \
+        f"wc-api route misfiled as authenticated ajax: {authed}"
+    print("ok  woocommerce_api_ resolves AND is classified unauthenticated (sweep + engine 4)")
+
+
 def main() -> int:
     test_namespaced_callbacks_are_seen()
     test_return_true_permission_callback_is_open()
     test_static_method_string_callback_is_seen()
     test_wc_ajax_family_is_seen()
+    test_woocommerce_api_family_is_seen_and_is_unauthenticated()
     print("\nall guard_sweep blind-spot tests passed")
     return 0
 

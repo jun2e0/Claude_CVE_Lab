@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sendwp` v1.4.9
 
-- Generated: 2026-08-02 07:18:58Z
+- Generated: 2026-08-05 06:34:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8a48c02bce4d07a5b5bb4df86d5586d9e8e795339eeb6a9ec8fcd0063d650f94`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

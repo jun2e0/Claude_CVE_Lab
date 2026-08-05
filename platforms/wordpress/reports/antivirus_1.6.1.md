@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `antivirus` v1.6.1
 
-- Generated: 2026-08-02 07:54:30Z
+- Generated: 2026-08-05 06:34:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `23c0ea7bdc79f51d87720ccc6955c4ce5b20b2cee5613aa0fdd58dad6c5ef0fb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

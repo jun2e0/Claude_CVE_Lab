@@ -80,6 +80,7 @@ _NS_CALLBACK = (r"(?:__NAMESPACE__|['\"][\w\\]*['\"])\s*\.\s*['\"]\\?(\w+)['\"]"
 # alternative wins and every nopriv route is misfiled as authenticated.
 REG = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|wc_ajax_nopriv_|wc_ajax_|"
+    r"woocommerce_api_|"
     r"admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:array\s*\(\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
     r"|\[\s*" + _RECEIVER + r"\s*,\s*['\"](\w+)['\"]"
@@ -124,8 +125,27 @@ REST_NS = re.compile(r"register_rest_route\s*\(\s*([^,]+),\s*([^,]+),")
 # dropping them, so the total never implies coverage the sweep does not have.
 REG_CLOSURE = re.compile(
     r"add_action\s*\(\s*['\"](wp_ajax_nopriv_|wp_ajax_|wc_ajax_nopriv_|wc_ajax_|"
+    r"woocommerce_api_|"
     r"admin_post_nopriv_|admin_post_)([\w-]+)['\"]\s*,\s*"
     r"(?:static\s+)?function\s*\(")
+
+# Prefixes that carry NO 'nopriv' token yet are always reachable unauthenticated, so
+# `"nopriv" in prefix` misfiles them as authenticated.
+#
+# `woocommerce_api_<lowercased class>` is fired by WC_API::handle_api_requests() for
+# /?wc-api=<class>, with no login, nonce or capability of any kind - it is where payment
+# gateways put their IPN/webhook handlers, i.e. exactly where payment bypasses live.
+# Added 2026-08-05 after elegro-payment: the sweep reported "0 entry point(s)" for a
+# plugin whose /?wc-api=wc_elegro_payment handler lets an unauthenticated caller mark
+# any WooCommerce order paid. Silent zero (rule 0-b) on the round's only confirmed
+# finding - had the sweep been trusted, the plugin would have closed as having nothing
+# to read.
+UNAUTH_PREFIXES = ("woocommerce_api_",)
+
+
+def _is_unauth(prefix: str) -> bool:
+    """Is this registration prefix reachable without authentication?"""
+    return "nopriv" in prefix or prefix in UNAUTH_PREFIXES
 
 FUNC = re.compile(r"function\s+(\w+)\s*\(")
 # calls we should follow: $this->foo(, self::foo(, Some_Class::foo(, plain foo(
@@ -421,7 +441,7 @@ def sweep_tree(root, guards=(), depth: int = 3, unauth_only: bool = False,
             if (hook, "<closure>") in seen_hooks:
                 continue
             seen_hooks.add((hook, "<closure>"))
-            if unauth_only and "nopriv" not in cm.group(1):
+            if unauth_only and not _is_unauth(cm.group(1)):
                 continue
             closures.append((hook, str(php.relative_to(root)),
                              text[:cm.start()].count("\n") + 1))
@@ -434,14 +454,17 @@ def sweep_tree(root, guards=(), depth: int = 3, unauth_only: bool = False,
             if (hook, fn) in seen_hooks:
                 continue
             seen_hooks.add((hook, fn))
-            if unauth_only and "nopriv" not in m.group(1):
+            if unauth_only and not _is_unauth(m.group(1)):
                 continue
             if fn not in funcs:
                 open_.append((hook, fn, "HANDLER-NOT-FOUND (dead registration?)", 0))
                 continue
             hit = reaches_guard(fn, funcs, depth, tokens=tokens)
             # nopriv + nonce-only is NOT authorization (§G-2) - bucket it separately.
-            nonce_only = bool(hit) and "nopriv" in hook and _terminal_token(hit) in NONCE_TOKENS
+            # Keyed on the PREFIX, not the whole hook: woocommerce_api_ carries no
+            # 'nopriv' token but is just as unauthenticated (see UNAUTH_PREFIXES).
+            nonce_only = (bool(hit) and _is_unauth(m.group(1))
+                          and _terminal_token(hit) in NONCE_TOKENS)
             sens = reaches_sensitive(fn, funcs, depth) if sensitive else None
             if sens:
                 sensitive_hits.append((hook, fn, sens, bool(hit) and not nonce_only))

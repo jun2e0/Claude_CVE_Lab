@@ -1,0 +1,60 @@
+{
+  "id": "14b96e272a7d169b",
+  "target": "manual-image-crop",
+  "version": "1.14",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "lib/ManualImageCropEditorWindow.php",
+  "line": 282,
+  "code": "<div style=\"width: <?php echo $smallPreviewWidth; ?>px; height: <?php echo $smallPreviewHeight; ?>px; overflow: hidden;\">",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/lib/ManualImageCropEditorWindow.php\n+++ b/lib/ManualImageCropEditorWindow.php\n@@ -282 +282 @@\n+// FIX: esc_html( $smallPreviewWidth )   /* or esc_attr / wp_kses_post depending on context */\n <div style=\"width: <?php echo $smallPreviewWidth; ?>px; height: <?php echo $smallPreviewHeight; ?>px; overflow: hidden;\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aa25f74598385822465c0398eadcdb512c705ef5e762291e0e44d71cf9b1b14b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-05T06:37:01.098120+00:00",
+  "updated_at": "2026-08-05T07:16:55.865279+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T07:16:55.865294+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read in full at v1.14, which is guarded correctly: mic_ajax_authorize_crop_image / mic_ajax_authorize_editor_window run at priority 1 on the same hooks and enforce check_ajax_referer('mic_crop') + get_post_type()==='attachment' + current_user_can('edit_post', $attachment_id), each terminating via wp_send_json/wp_die. The priority-5 handlers (handleGifCrop, handlePhotonCrop) read the SAME attachmentId parameter and only add filters, so there is no parameter-confusion gap. Engine 8's 5 NO-GUARD rows are a known blind spot: the guard lives in a separate function on the same hook at an earlier priority. NOTE: v1.13 and earlier lack this layer entirely - tracked separately as an n-day."
+    }
+  ],
+  "manual_review": "Read in full at v1.14, which is guarded correctly: mic_ajax_authorize_crop_image / mic_ajax_authorize_editor_window run at priority 1 on the same hooks and enforce check_ajax_referer('mic_crop') + get_post_type()==='attachment' + current_user_can('edit_post', $attachment_id), each terminating via wp_send_json/wp_die. The priority-5 handlers (handleGifCrop, handlePhotonCrop) read the SAME attachmentId parameter and only add filters, so there is no parameter-confusion gap. Engine 8's 5 NO-GUARD rows are a known blind spot: the guard lives in a separate function on the same hook at an earlier priority. NOTE: v1.13 and earlier lack this layer entirely - tracked separately as an n-day."
+}

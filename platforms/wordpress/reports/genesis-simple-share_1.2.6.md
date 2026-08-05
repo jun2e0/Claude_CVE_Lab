@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `genesis-simple-share` v1.2.6
 
-- Generated: 2026-08-03 03:27:55Z
+- Generated: 2026-08-05 06:36:03Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3d2dd166d38fe619aa456ab2940d7695fa4c8e400869f081a9672d569be787f4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

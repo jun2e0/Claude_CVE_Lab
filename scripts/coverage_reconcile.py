@@ -365,7 +365,13 @@ def _load_slugs(args) -> list[str]:
     if args.slugs_file:
         txt = (config.WORKSPACE / args.slugs_file if not __import__("os").path.isabs(args.slugs_file)
                else __import__("pathlib").Path(args.slugs_file)).read_text(encoding="utf-8")
-        return [re.sub(r"\s+", "", s) for s in txt.splitlines() if s.strip()]
+        # Skip '#' comments and blanks, exactly like bulk_scan.py --file does. Without this
+        # the picker's own header ("# 20/856 targets ...") and its per-target comment lines
+        # were counted as SLUGS: the 2026-08-05 round reported 42 targets instead of 20 and
+        # invented 22 SWEEP-MISSING rows whose names were run-together comment text. The two
+        # tools have to agree on the format of the file they both consume.
+        return [re.sub(r"\s+", "", s) for s in txt.splitlines()
+                if s.strip() and not s.lstrip().startswith("#")]
     raise SystemExit("need --slugs or --slugs-file")
 
 

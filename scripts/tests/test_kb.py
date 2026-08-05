@@ -197,6 +197,53 @@ def test_promote_upgrades_the_engine_row_in_place():
         _kb.invalidate_cache()
 
 
+def test_a_redirected_kb_dir_cannot_clobber_the_real_disk_cache() -> bool:
+    """A temp KB must not write its consolidated cache over the real one.
+
+    This is not hypothetical: on 2026-08-05 a test run left
+    .cache/kb/wordpress_failed.json holding ONE record instead of 24,230, because
+    the cache filename was keyed on the dir's basename ("failed") while
+    config.WORKSPACE stayed pointed at the real tree.  Nothing failed and nothing
+    was logged - the only symptom was that the next round spent >13 minutes
+    re-reading 24k shards before printing its first line.  Silent, and it would
+    have recurred after every test run.
+    """
+    import tempfile, json
+    from pathlib import Path as _P
+    from rt import kb as _kb, config as _cfg
+
+    real = _kb._disk_cache_path(_kb.FAILED_DIR)
+    before = real.read_bytes() if real.exists() else None
+
+    tmp = _P(tempfile.mkdtemp(prefix="kbcache_"))
+    saved = (_kb.FINDINGS_DIR, _kb.FAILED_DIR)
+    _kb.FINDINGS_DIR, _kb.FAILED_DIR = tmp / "findings", tmp / "failed"
+    _kb.FINDINGS_DIR.mkdir(parents=True); _kb.FAILED_DIR.mkdir(parents=True)
+    _kb.invalidate_cache()
+    try:
+        (_kb.FAILED_DIR / "only.json").write_text(
+            json.dumps({"id": "only", "target": "p"}), encoding="utf-8")
+        _kb.load_failed()          # populates + persists the consolidated cache
+
+        redirected = _kb._disk_cache_path(_kb.FAILED_DIR)
+        ok_elsewhere = redirected != real
+        ok_inside = tmp in redirected.parents          # dies with the temp tree
+        after = real.read_bytes() if real.exists() else None
+        ok_untouched = after == before
+
+        print("  [%s] redirected dir gets its OWN cache path" % ("ok" if ok_elsewhere else "FAIL"))
+        print("  [%s] that cache lives inside the temp tree" % ("ok" if ok_inside else "FAIL"))
+        print("  [%s] the real cache is byte-identical afterwards"
+              % ("ok" if ok_untouched else "FAIL"))
+        if not ok_untouched:
+            n = len(json.loads(after or b'{}').get("records") or {}) if after else 0
+            print("       real cache now holds %d records" % n)
+        return all([ok_elsewhere, ok_inside, ok_untouched])
+    finally:
+        (_kb.FINDINGS_DIR, _kb.FAILED_DIR) = saved
+        _kb.invalidate_cache()
+
+
 print()
 print("case: mark_manual_fp must never demote a Confirmed finding")
 _ok = test_manual_fp_never_demotes_a_confirmed_finding()
@@ -209,6 +256,13 @@ print("case: promote() upgrades the engine row instead of duplicating it")
 _ok2 = test_promote_upgrades_the_engine_row_in_place()
 print("  ->", "PASS" if _ok2 else "FAIL")
 if not _ok2:
+    raise SystemExit(1)
+
+print()
+print("case: a redirected KB dir must not clobber the real consolidated cache")
+_ok3 = test_a_redirected_kb_dir_cannot_clobber_the_real_disk_cache()
+print("  ->", "PASS" if _ok3 else "FAIL")
+if not _ok3:
     raise SystemExit(1)
 
 if __name__ == "__main__":

@@ -1,0 +1,52 @@
+{
+  "id": "769780a63f7392ef",
+  "target": "email-customizer-for-woocommerce",
+  "version": "2.7.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:thwecm_deactivation_reason",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/class-wecmf-settings.php",
+  "line": 67,
+  "code": "wp_ajax_thwecm_deactivation_reason -> thwecm_deactivation_reason()",
+  "source": "",
+  "sink": "authed-ajax:thwecm_deactivation_reason",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax thwecm_deactivation_reason() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax thwecm_deactivation_reason() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": null,
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5226f0b150a17587f0e46dc7e12b739af236f5676d33a9a8ceb4af06c535cbb5",
+  "os": "Windows 11",
+  "first_seen": "2026-08-05T06:34:57.960646+00:00",
+  "updated_at": "2026-08-05T07:16:55.441820+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T07:16:55.441844+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read in full. thwecm_deactivation_reason() is nonce-gated (check_ajax_referer('thwecm_deactivate_nonce')) and its only write is update_user_meta(get_current_user_id(), ...) - the caller's OWN user meta, so there is no cross-user or privilege boundary. The remaining semgrep row is a hardcoded vendor host, already suppressed by the precision layer."
+    }
+  ],
+  "manual_review": "Read in full. thwecm_deactivation_reason() is nonce-gated (check_ajax_referer('thwecm_deactivate_nonce')) and its only write is update_user_meta(get_current_user_id(), ...) - the caller's OWN user meta, so there is no cross-user or privilege boundary. The remaining semgrep row is a hardcoded vendor host, already suppressed by the precision layer."
+}

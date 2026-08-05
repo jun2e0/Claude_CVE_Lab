@@ -81,6 +81,13 @@ SENSITIVE_WRITE = re.compile(
     r"|wp_set_auth_cookie|wp_set_current_user|wp_clear_auth_cookie"                 # auth/session
     r"|->add_creds|mycred_add|mycred_update_option|->set_prefs"                     # points/credits
     r"|move_uploaded_file|wp_handle_upload|file_put_contents|\bfwrite\s*\("         # file writes
+    # WooCommerce order state. Added 2026-08-05: elegro-payment's unauthenticated IPN handler
+    # calls $order->update_status('processing') - marking an order PAID - and engine 4 scored the
+    # handler as having no sensitive write at all, because the generic '->update(' alternative
+    # below needs exactly `update(` and never matches `update_status(`. For a payment plugin the
+    # order's status IS the asset, so a money-moving handler read as inert.
+    r"|->\s*(?:update_status|payment_complete|add_order_note|set_total|set_status)\s*\("
+    r"|\bwc_update_order\s*\(|\bwc_create_order\s*\("                               # WooCommerce
     r"|->\s*(?:insert|update|delete|replace)\s*\(|->query\s*\(\s*['\"]?\s*(?:INSERT|UPDATE|DELETE|REPLACE)"  # direct DB
 )
 
@@ -123,6 +130,12 @@ _H = (r"(?:\[\s*\$this\s*,\s*['\"](\w+)['\"]\s*\]"
 # wc_ajax_nopriv_ handlers (one of them the checkout LOGIN) and both tools reported zero.
 NOPRIV_AJAX_RE = re.compile(r"add_action\(\s*['\"]w[pc]_ajax_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
 ADMINPOST_NOPRIV_RE = re.compile(r"add_action\(\s*['\"]admin_post_nopriv_([\w-]+)['\"]\s*,\s*" + _H)
+# /?wc-api=<class>, dispatched by WC_API::handle_api_requests(). Unauthenticated with no
+# 'nopriv' token in the name, so the nopriv patterns above can never match it. This is the
+# standard home of payment-gateway IPN/webhook handlers. Added 2026-08-05 after elegro-payment,
+# where engine 4 reported "0 access-control candidate(s)" for a handler that lets an
+# unauthenticated caller mark any WooCommerce order paid.
+WC_API_RE = re.compile(r"add_action\(\s*['\"]woocommerce_api_([\w-]+)['\"]\s*,\s*" + _H)
 AUTHED_AJAX_RE = re.compile(r"add_action\(\s*['\"]w[pc]_ajax_(?!nopriv_)([\w-]+)['\"]\s*,\s*" + _H)
 UNPROTECTED_ACTION_RE = re.compile(
     r"register_ajax_action\(\s*['\"]([\w-]+)['\"]\s*,\s*" + _H + r"\s*,\s*(false|0|null)\s*\)")
@@ -314,6 +327,8 @@ def scan_file(path: Path, root: Path, plugin: str, version: str,
         emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-ajax")
     for m in ADMINPOST_NOPRIV_RE.finditer(text):
         emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-admin-post")
+    for m in WC_API_RE.finditer(text):
+        emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unauth-wc-api")
     for m in UNPROTECTED_ACTION_RE.finditer(text):
         emit_unauth(m.group(1), _handler_name(m, 1), _line_of(text, m.start()), "unprotected-ajax")
     # authenticated ajax that WRITES: nonce/login are NOT a privilege boundary

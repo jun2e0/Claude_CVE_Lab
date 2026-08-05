@@ -1,0 +1,67 @@
+{
+  "id": "e4bad2fb60433a56",
+  "target": "remove-admin-menus-by-role",
+  "version": "1.38",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "remove-admin-menus-by-role.php",
+  "line": 357,
+  "code": "$menus_hidden = unserialize($profile->menus_hidden);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches unserialize, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/remove-admin-menus-by-role.php\n+++ b/remove-admin-menus-by-role.php\n@@ -357 +357 @@\n+\t\t\t\t// FIX: json_decode($menus_hidden) OR unserialize($menus_hidden, ['allowed_classes' => false])\n \t\t\t\t$menus_hidden = unserialize($profile->menus_hidden);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "804a2eaaf1127e3501036a6448c54e7998539987d5b2252d435b96d1d14476af",
+  "os": "Windows 11",
+  "first_seen": "2026-08-05T06:36:11.576932+00:00",
+  "updated_at": "2026-08-05T07:16:55.804535+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-05T07:16:55.804547+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Read in full. The settings page callback is registered with add_menu_page(..., 'manage_options', ...) at :142 and the save path calls check_admin_referer('rambr') at :274, so the only writer of the serialized profile columns is an administrator holding a valid nonce. The unserialize() calls at :156/:158/:160 and :356-358 therefore read data no lower-privileged user can influence - second-order only, with no privilege boundary crossed. The $wpdb->query at :339 uses $wpdb->prepare with %s/%d placeholders."
+    }
+  ],
+  "manual_review": "Read in full. The settings page callback is registered with add_menu_page(..., 'manage_options', ...) at :142 and the save path calls check_admin_referer('rambr') at :274, so the only writer of the serialized profile columns is an administrator holding a valid nonce. The unserialize() calls at :156/:158/:160 and :356-358 therefore read data no lower-privileged user can influence - second-order only, with no privilege boundary crossed. The $wpdb->query at :339 uses $wpdb->prepare with %s/%d placeholders."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-jquery-lightbox` v2.3.5
 
-- Generated: 2026-07-29 01:32:35Z
+- Generated: 2026-08-05 06:33:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ddcc28943032065c925b12331abea3786628e605a1d32be15789b26c3214a651`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

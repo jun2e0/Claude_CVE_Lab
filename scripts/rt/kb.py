@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -159,7 +160,22 @@ def _scan_dir(dirp: Path) -> dict[str, float]:
 
 
 def _disk_cache_path(dirp: Path) -> Path:
-    return config.WORKSPACE / ".cache" / "kb" / f"{config.PLATFORM}_{dirp.name}.json"
+    """Where the consolidated cache for `dirp` lives.
+
+    Keyed on the dir's IDENTITY, not just its basename.  Tests redirect
+    FINDINGS_DIR/FAILED_DIR at a temp tree but leave config.WORKSPACE alone, so a
+    basename-only key made a 1-record tmp/failed/ overwrite the real 24k-record
+    cache — silently.  Nothing errored; every later round just paid a cold re-read
+    of 24k shards (measured 2026-08-05: >13 min before the first line of output).
+    A redirected dir now caches INSIDE its own tree, so it dies with the temp tree
+    and can never reach the real one.
+    """
+    base = config.WORKSPACE / ".cache" / "kb"
+    try:
+        dirp.resolve().relative_to(config.WORKSPACE.resolve())
+    except (ValueError, OSError):
+        return dirp.parent / f".kbcache_{dirp.name}.json"
+    return base / f"{config.PLATFORM}_{dirp.name}.json"
 
 
 def _load_disk_cache(dirp: Path) -> dict[str, tuple[float, dict]]:
@@ -444,9 +460,35 @@ def summary() -> dict:
 
 
 # ---------------------------------------------------------------------- persist
+# Reproducibility fields (CLAUDE.md) that a caller may supply via `context`.
+_CONTEXT_REPRO = ("wordpress", "php", "docker_image", "plugin_sha256", "os")
+# Evidence the ROUND GATE reads back out of the record. These used to be accepted in
+# `context` and silently dropped, because _entry_from only ever looked at vf.dynamic /
+# vf.verification. On 2026-08-05 that cost a full re-record: elegro-payment was promoted
+# with its chaining conclusion and CVE due-diligence passed in `context`, both vanished,
+# and coverage_reconcile correctly failed the round with CHAIN-MISSING/CVE-DD-MISSING for
+# evidence that had in fact been gathered. Silent drop (rule 0-b) in the KB writer itself.
+_CONTEXT_EVIDENCE = ("dynamic", "verification", "cve_due_diligence")
+# Descriptive metadata worth keeping on the record for the report/submission.
+_CONTEXT_META = ("installs", "cvss", "cvss_vector", "cwe", "venue", "precondition")
+_CONTEXT_KNOWN = frozenset(_CONTEXT_REPRO + _CONTEXT_EVIDENCE + _CONTEXT_META)
+
+
 def _entry_from(vf: VerifiedFinding, context: dict | None) -> dict:
     context = context or {}
+    unknown = sorted(set(context) - _CONTEXT_KNOWN)
+    if unknown:
+        # Loud, not fatal: a typo'd key must not silently discard evidence again.
+        print(f"  [kb] WARNING: unknown context key(s) ignored: {', '.join(unknown)}",
+              file=sys.stderr)
+    # vf wins when it carries the field; context supplements it. verification is a LIST,
+    # so the two are concatenated rather than one replacing the other.
+    dynamic = vf.dynamic or context.get("dynamic") or {}
+    verification = list(vf.verification or []) + list(context.get("verification") or [])
+    entry_extra = {k: context[k] for k in _CONTEXT_META + ("cve_due_diligence",)
+                   if context.get(k) is not None}
     return {
+        **entry_extra,
         "id": vf.fingerprint(),
         "target": vf.plugin,
         "version": vf.version,
@@ -466,8 +508,8 @@ def _entry_from(vf: VerifiedFinding, context: dict | None) -> dict:
         "agreement": vf.agreement,
         "rationale": vf.rationale,
         "diff": vf.diff,
-        "verification": vf.verification,
-        "dynamic": vf.dynamic,
+        "verification": verification,
+        "dynamic": dynamic,
         "patch": PATCH_HINT.get(vf.vuln_class, ""),
         "rule_id": vf.rule_id,
         # reproducibility (CLAUDE.md requirement)
@@ -501,6 +543,21 @@ def _upsert(dirp: Path, entry: dict) -> str:
             refresh = ("status", "verdict", "confidence") + refresh
         for k in refresh:
             e[k] = entry[k]
+        # Evidence and submission metadata were NOT in the refresh list, so on an existing
+        # record they could only ever land at first insert - a second write silently kept the
+        # old (usually empty) value. That is how elegro-payment's chaining conclusion and CVE
+        # due diligence went missing on 2026-08-05 even though both had been gathered: the
+        # round gate reported CHAIN-MISSING for evidence the caller had actually supplied.
+        # Written only when the incoming value is non-empty, so a plain re-scan (which carries
+        # none of this) can never erase what a manual confirmation already established.
+        for k in _CONTEXT_EVIDENCE + _CONTEXT_META:
+            new = entry.get(k)
+            if not new:
+                continue
+            if k == "dynamic" and isinstance(e.get(k), dict) and isinstance(new, dict):
+                e[k] = {**e[k], **new}          # merge, so neither side's keys are dropped
+            else:
+                e[k] = new
         _write_record(dirp, key, e)
         return "updated"
     _write_record(dirp, key, entry)
@@ -516,6 +573,45 @@ def record(vf: VerifiedFinding, context: dict | None = None) -> str:
     _catalog_sink(vf)
     _catalog_patch(vf)
     return action
+
+
+def mark_duplicate_of(entry_id: str, confirmed_id: str, reason: str) -> str:
+    """Close a candidate that is a CORRECT detection of an already-confirmed defect.
+
+    Not every open row is either a false positive or a new finding. When several engines see the
+    same defect from different angles they raise rows at different lines - registration site,
+    handler entry, the guard itself - and only one of them gets promoted. The others are true
+    positives; they are just not separate vulnerabilities.
+
+    Before this existed the only closer was mark_manual_fp(), so those rows got filed as FALSE
+    positives to make the gate green. That is actively harmful: failed/ is the RAG the scanner
+    consults to suppress known-bad patterns on the next run, so mislabelling a correct detection
+    teaches the toolkit to stay quiet about the very shape it got right. Found 2026-08-05, when
+    fixing the woocommerce_api_ blind spot made engines 4 and 8 raise two new (correct) rows for
+    the elegro-payment IPN bypass that was already confirmed at another line.
+
+    The record stays in findings/ as a Candidate carrying a manual_review note, which is what the
+    round gate reads as "a human resolved this" - so it is honest in both directions: not counted
+    as a second finding, not slandered as a false positive.
+    """
+    rec = _read_record(FINDINGS_DIR, entry_id)
+    if rec is None:
+        return "not_found"
+    if str(rec.get("status", "")).lower() == "confirmed":
+        return "refused_confirmed"      # never quietly reclassify the confirmed record itself
+    target = _read_record(FINDINGS_DIR, confirmed_id)
+    if target is None:
+        return "target_not_found"
+    if str(target.get("status", "")).lower() != "confirmed":
+        return "target_not_confirmed"   # a duplicate must point at something actually settled
+    rec["duplicate_of"] = confirmed_id
+    rec["manual_review"] = f"duplicate of {confirmed_id} (same defect, confirmed there): {reason}"
+    rec["updated_at"] = _now()
+    rec.setdefault("history", []).append(
+        {"at": _now(), "engine": "manual", "verdict": "duplicate",
+         "evidence": f"same defect as {confirmed_id}: {reason}"})
+    _write_record(FINDINGS_DIR, entry_id, rec)
+    return "linked"
 
 
 def promote(vf: VerifiedFinding, context: dict | None = None) -> dict:
