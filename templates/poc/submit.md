@@ -16,10 +16,25 @@
 >  `probably_new` 는 "이 검색으로는 충돌이 안 걸렸다"는 뜻이지 신규 증명이 아니다 — 그렇게 적는다.>
 > **Verdict: `<new | probably_new | incomplete_fix | duplicate>`**
 >
-> ⚠ **VENUE / 제출처: <WPScan | Patchstack | Wordfence>.** <왜 그쪽인지. Patchstack 스코프 조건(민감객체 BAC /
->  경로+확장자 완전제어 업로드 / 사이트 전역 stored XSS 등)에 **맞지 않으면 맞지 않는다고** 쓴다.
->  Wordfence 는 **Contributor·Author 를 명시 제외**하고 **CVSS 4.0 미만**을 받지 않는다 — 해당되면 그렇게 쓴다.
->  **부풀려 끼워맞추지 말 것.** 아래 세 섹션은 그래도 완전히 채워 둔다.>
+> ⚠ **VENUE / 제출처: <WPScan | Patchstack | Wordfence>.**
+> **게이트를 순서대로 적고 각 단계의 판정을 남긴다.** "in-scope 목록에 있으니 된다"는 미완성 문장이다 —
+> 2026-08-05 까지 이 판정을 두 번 틀렸고, 두 번 다 눈에 먼저 띈 근거로 결론을 냈기 때문이다.
+>
+> **Patchstack** (§3-3 ①-O): ①설치수(**<100 무조건 탈락**, 100–999 는 CVSS 8.5+만, ≥1,000 통과)
+> → ②권한(**미인증·Subscriber·Customer·동급 custom role 만**; Contributor 이상 탈락)
+> → ③수용 경로 셋 중 하나(제로데이 22.4 / accepted type+조건 / mVDP)
+> → ④**REJECT 절**(가격조작·결제우회·주문 IDOR·재정렬·캐시비움·크론실행·blind SSRF …)
+> → ⑤제출 요건(**원격 HTTP PoC 필수, WP-CLI 전용 절차 반려**)
+> ⚠ ③을 통과해도 ④에서 떨어진다 — 원문이 *"even if they overlap with an accepted type"*.
+>
+> **Wordfence** (§3-3 ②③④): ①**설치수 × 취약점 티어**(High Threat ≥25 / stored XSS·SQLi ≥500 /
+> 그 외 ≥50,000) → ②PR:H?(**Administrator·Editor·Shop Manager 이름으로 제외**)
+> → ③mid-level?(Contributor·Author) → ④Explicitly Out of Scope → ⑤Common False Positive
+>
+> **WPScan**: 사실상 대부분 받는다. Editor+ 는 **멀티사이트에서 악용 가능해야** 한다(§3-3 하단).
+>
+> **부풀려 끼워맞추지 말 것.** 어디에도 안 맞으면 안 맞는다고 쓴다.
+> 아래 세 섹션은 venue 판정과 무관하게 **전부 완전히 채운다**(사용자가 제출처를 직접 고른다).>
 
 ---
 

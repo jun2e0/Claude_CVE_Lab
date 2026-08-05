@@ -225,7 +225,28 @@ poc/
      **그 규칙을 스스로 어긴 자리가 남아 있었다.** 나머지 벤더 문서도 같은 의심을 할 것.
    - **⭐⭐ 캐노니컬 수용 타입 원문 — 사용자가 직접 준 것 (2026-07-30). 요약·의역 금지, 이게 원본이다.**
 
-     **① PATCHSTACK — accepted vulnerability types (조건 포함 원문):**
+     **① PATCHSTACK — 출처 `https://patchstack.com/database/report` (2026-08-05 원문 대조).**
+     ⛔ **그 전까지 우리가 저장한 것은 accepted types 12개뿐이었고, 페이지의 `WHAT WE REJECT` 절이
+     통째로 빠져 있었다.** Wordfence 에서 겪은 것과 같은 누락이다.
+
+     **⭐⭐ 수용 경로가 셋이다 — 우리는 ②번 하나만 알고 있었다.**
+     원문: *"As of June 1, 2026, submitted reports must meet **at least one** of the criteria below."*
+     ```
+     1. Zero-day reports that meet every requirement in guideline 22.4 — latest stable version,
+        default settings, working exploit, full site compromise as Unauthenticated, Subscriber,
+        or Customer.
+     2. One of the accepted vulnerability types listed below, with the listed conditions met.
+     3. Reports targeting software included in the Patchstack mVDP scope, demonstrating measurable
+        security impact. The contributor role remains in scope for mVDP submissions, though they
+        may no longer receive XP.
+     ```
+     ⇒ **①번(제로데이) 경로는 타입 목록을 통과하지 않아도 된다.** 대신 조건이 훨씬 무겁다 —
+     최신 안정판 · 기본 설정 · 동작하는 익스플로잇 · **full site compromise** · 권한은 미인증/구독자/고객.
+     - 이것이 **read-SSRF 가 받아들여진 경로**다(사용자 확인 2026-08-05): 수용 타입 목록에 SSRF 는
+       없지만, **화면으로 데이터를 읽어오는 SSRF 가 제로데이 요건을 채우면** ①번으로 성립한다.
+       **blind SSRF 는 아래 REJECT 목록에 명시**돼 있다.
+
+     **accepted vulnerability types (조건 포함 원문) — ②번 경로:**
      ```
      * SQL injection
      * Arbitrary file upload, deletion, or download — Must provide full control over the path and extension.
@@ -243,6 +264,96 @@ poc/
      ⚠ **DoS 가 조건부로 수용 목록에 있다** — 지금까지 우리는 "DoS 는 전 벤더 제외"로 알고 있었는데
      Patchstack 은 **"사이트 전체를 크래시/디페이스 + 어떤 환경에서든 재현 + 과도한 입력량에 의존하지 않음"**
      이면 받는다. Wordfence 는 여전히 `All DoS Vulnerabilities` 전면 제외다. **벤더별로 다르다.**
+
+     **①-R. PATCHSTACK — `WHAT WE REJECT` 원문 (2026-08-05 신규 저장).**
+     전제문: *"Reports falling into any of the categories below are out of scope and will be
+     rejected — **even if they overlap with an accepted vulnerability type above**."*
+     ⇒ **수용 타입에 들어도 여기 걸리면 탈락**한다. accepted 목록 통과가 끝이 아니다.
+
+     **(a) User roles**
+     ```
+     Contributor-and-higher pre-requisite — only Unauthenticated, Subscriber, Customer, and
+       similar custom roles remain in scope for the standard program.
+     Custom roles whose capabilities exceed those of a Subscriber or Customer.
+     ```
+     **(b) Vulnerability types not in the accepted list**
+     ```
+     Sensitive data exposure, enumeration, content spoofing, full path disclosure, and similar
+       low-impact information disclosures.
+     Race conditions and blind SSRF.
+     Open redirects, CRLF injection, XXE on non-impactful sinks, unvalidated redirects,
+       CSV injection, clickjacking, and cross-frame scripting.
+     ```
+     **(c) Accepted types submitted without their conditions**
+     ```
+     XSS that is contributor-level stored, HTML-only, reflected involving nonces, or otherwise
+       not site-wide stored / reflected with JS execution.
+     DoS that does not crash or deface the entire site, depends on excessive user input volume,
+       or is just expected functionality.
+     File upload / deletion / download or LFI / RFI without full control over both path and extension.
+     Privilege escalation that does not lead to contributor access or higher.
+     Settings change without significant site impact.
+     CSRF that does not chain into one of the accepted write actions.
+     Broken access control on non-sensitive objects.
+     ```
+     **(d) Not processed outside the mVDP program**
+     ```
+     Price tampering or price manipulation — e.g. altering product prices, cart totals, discounts,
+       or coupon values.
+     Payment bypass — obtaining paid products, subscriptions, or access without completing payment.
+     IDOR or broken access control limited to PII leakage, attachments, tickets, events, orders,
+       or appointments.
+     Stored XSS that does not affect all frontend or backend pages.
+     Components with fewer than 1,000 active installations, unless the resulting CVSS score is
+       8.5 or higher. Fewer than 100 active installations is always out of scope.
+     ```
+     **(e) Configuration & expected functionality**
+     ```
+     Vulnerabilities that only exist because a high-privilege user explicitly configured the
+       component that way.
+     Vulnerabilities where the plugin's own Permissions UI lets administrators grant a capability
+       to a lower-priv role, exposing the issue to that role.
+     Expected functionality is not a vulnerability — e.g. a contact form that allows uploads does
+       not qualify as DoS just because someone could submit large quantities of entries.
+     Re-ordering data, clearing cache, or manually triggering cronjobs / scheduled tasks.
+     Vulnerabilities that stem from the underlying WordPress core version rather than the
+       component itself.
+     ```
+     **(f) Submission requirements (걸리면 반려)**
+     ```
+     Reports must be written in English.  ·  tested against the LATEST version.
+     Correct component slug/link/version (pro 이슈를 free 버전으로 내지 말 것).
+     PoC must be step-by-step from a REMOTE ATTACKER's perspective, with HTTP requests,
+       screenshots or videos. **WP-CLI or other server-side-only steps are NOT accepted.**
+     Attach files; expiring third-party links are not accepted.
+     Duplicates / already-published CVEs.  ·  같은 타입 다건은 한 리포트로 합칠 것.
+     Vendor self-submissions (공개는 되지만 바운티 대상 아님).
+     Unrealistic pre-requisites.  ·  Closed/abandoned/비공개 배포 컴포넌트.
+     ```
+     **(g) ⛔⛔ AUTOMATIC ONE-WEEK BANS — 이 프로젝트에 직접 걸리는 항목이 있다**
+     ```
+     Reports containing incorrect AI-generated assumptions.
+     Reports that were clearly not tested against the actual plugin or theme.
+     Reports that clearly do not meet the Patchstack bug bounty program rules.
+     ```
+     ⚠ **첫 줄이 우리다.** 이 저장소의 진단은 AI 보조이고, 실제로 이번 세션에만 venue 를 두 번 틀렸다.
+     ⇒ **정적 판단만으로 제출하지 않는다** — 동적 재현(engine 3)과 §I 체이닝 결론이 붙지 않은 건은
+     Patchstack 에 내지 않는다. "AI 가 이렇게 추정했다"가 리포트에 드러나면 **일주일 밴**이다.
+     ⇒ WP-CLI 만으로 만든 재현 절차도 반려 사유다(f) — PoC 는 **원격 공격자 시점의 HTTP** 로 쓴다.
+     우리 `poc.py`/`helper.php` 규격이 이미 그 형태라 맞지만, VERIFY 의 `wp eval` 명령을 제출 본문에
+     그대로 옮기지 말 것.
+
+     **①-O. PATCHSTACK 판정 순서 (Wordfence 와 별개다 — 순서대로 적고 각 단계 판정을 남긴다):**
+     1. **설치수** — `< 100` **무조건 탈락** / `100–999` 는 **CVSS 8.5+** 일 때만 / `≥ 1,000` 통과
+     2. **권한** — 미인증 · Subscriber · Customer · (Subscriber/Customer 를 넘지 않는) custom role 만.
+        **Contributor 이상은 표준 프로그램 탈락**(mVDP 경로는 별개)
+     3. **수용 경로 셋 중 하나에 드는가** — ①제로데이(22.4: 최신판·기본설정·동작 익스플로잇·
+        **full site compromise**) / ②accepted type + 그 조건 / ③mVDP 등록 소프트웨어
+     4. **REJECT 절에 걸리지 않는가** — 타입 미해당(b) · 조건 미충족(c) · mVDP 전용(d: **가격조작·
+        결제우회·주문/첨부 IDOR·전역 아닌 stored XSS**) · 설정탓(e: **재정렬·캐시비움·크론 수동실행**)
+     5. **제출 요건**(f) — 영문 · 최신버전 · **원격 공격자 시점 HTTP PoC**(WP-CLI 전용 절차 불가)
+     ⇒ 3번을 통과해도 4번에서 떨어진다. 원문이 *"even if they overlap with an accepted vulnerability
+     type above"* 라고 못 박는다.
 
      **② WORDFENCE — High Threat (설치수 ≥ 25 에서도 접수) + in-scope 목록 원문:**
      ```
@@ -584,6 +695,8 @@ poc/
   - **받는 타입 + 조건(하나라도 충족):** SQLi · 임의 파일 업로드/삭제/다운로드(**경로+확장자 완전제어**) · RCE · PHP Object Injection · 설정변경(**사이트에 유의미한 영향**) · 권한상승(**최소 Contributor 획득**) · LFI/RFI(**경로+확장자 완전제어**) · **BAC(민감객체 접근 — API키/시크릿/비번해시/백업·SQL, 임팩트 입증)** · **IDOR(유의미한 보안영향;** ⚠ **명시적 제외: 단순 PII 단독 · 첨부/티켓/이벤트/주문(order)/예약과의 상호작용 → 바운티 불가, mVDP 만.** 2026-07-26 R50 에서 내가 이 줄을 안 보고 wp-helper-lite 미인증 주문취소/결제확인위조 건의 submit.md 에 'Patchstack 시도 가능'이라 잘못 적었다가 사용자 지적으로 정정 — **venue 를 쓰기 전에 반드시 이 줄을 다시 읽을 것.** 그리고 **막혔다고 다른 타입으로 갈아끼우지 말 것**: BAC 는 *민감객체*(API키/시크릿/비번해시/백업) 요구, Settings Change 는 *WP 옵션/설정* 요구, DoS 는 *사이트 전체 크래시/디페이스* 요구 — 주문 상태 조작은 어디에도 정직하게 안 맞고 리뷰어가 IDOR-on-orders 로 재분류해 리젝한다. → **WPScan 행**) · **CSRF(위 accepted write 액션 중 하나로 이어져야)** · **XSS(사이트 전역 stored 또는 JS실행 reflected만; contributor-level·HTML-only·nonce끼는 reflected 리젝)** · DoS(전체 사이트 크래시/디페이스).
   - **명시적 리젝(중요):** contributor-level stored XSS / **비민감 객체 BAC** / accepted write 로 안 이어지는 CSRF / **admin-notice dismiss 만 하는 CSRF·access-control** / multi-step CSRF / Contributor 미만 권한상승 / 유의미영향 없는 설정변경 / open redirect(원천 제외) / blind SSRF / race condition(<7.1) / AC:H 필요건.
   - **설치수:** **1,000 미만이면 CVSS 8.5+ 아니면 mVDP만.**
+    ⭐ **추가 (2026-08-05 원문): `Fewer than 100 active installations is always out of scope.`**
+    100 미만은 CVSS 와 무관하게 **무조건 제외**다 — 8.5+ 예외가 적용되는 것은 100~999 구간뿐이다.
   - **⇒ venue 판단:** 위 조건 다 통과하면 Patchstack 바운티; **아니면 (a) WPScan**(Contributor/Author 받고 저임팩트 BAC/CSRF·XSS 도 CVE 발급) **또는 (b) Patchstack mVDP**(해당 소프트가 mVDP 등록 시, 조율만·상금 없음). **권한/임팩트를 부풀려 끼워맞추지 말 것** — 정직하게 두고 제출처를 바꾼다. submit.md 상단에 venue 명시.
   - **Patchstack 폼 필드 순서:** Submitter(name/email/website) → Component type(dropdown) · Affected component · Component slug · Component link · **Prefix**(dropdown, 기본 `≤`) · **Affected version(s)** · **Pre-requisite**(dropdown) · **OWASP 2021 Vulnerability class**(dropdown) · **OWASP 2021 Vulnerability type**(dropdown) · Vulnerability description(1–2문장) · How to reproduce · Additional information · 파일첨부(최대 5개/100MB) · 동의 체크. (WPScan 과 달리 **Affected version 칸이 따로 있음**, PoC 는 "How to reproduce"에 넣고 첨부로.)
   - **진짜 Subscriber/Unauth 로 트리거되는지 코드로 전수확인:** 그 sink 를 쓰는 모든 `update_post_meta`/write + 모든 `wp_ajax`(nopriv 포함) + REST 라우트.

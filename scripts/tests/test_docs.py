@@ -111,6 +111,20 @@ ANCHORS = {
     "Must result in access to significant or sensitive objects": "Patchstack BAC condition",
     # Patchstack XSS condition.
     "site-wide stored XSS or reflected XSS with JavaScript execution": "Patchstack XSS condition",
+    # Patchstack's REJECT section - stored 2026-08-05 after it turned out to be missing entirely.
+    # The preamble is the load-bearing part: clearing the accepted-type list is NOT sufficient.
+    "even if they overlap with an accepted vulnerability type above": "Patchstack REJECT preamble",
+    # The zero-day acceptance path - the only route by which a read-SSRF can qualify, since SSRF
+    # is not on the accepted-type list and blind SSRF is explicitly rejected.
+    "guideline 22.4": "Patchstack zero-day acceptance path",
+    "Race conditions and blind SSRF": "Patchstack blind-SSRF rejection",
+    # The absolute install floor. We had the <1,000 rule but not this one.
+    "Fewer than 100 active installations is always out of scope": "Patchstack absolute install floor",
+    # mVDP-only categories: this is what routes payment/price/order findings to WPScan.
+    "Price tampering or price manipulation": "Patchstack mVDP-only category",
+    "Re-ordering data, clearing cache": "Patchstack expected-functionality rejection",
+    # The ban list. The first item names our own failure mode.
+    "incorrect AI-generated assumptions": "Patchstack automatic-ban list",
     # WPScan Editor+ multisite requirement.
     "multisite": "WPScan Editor+ multisite requirement",
 }
