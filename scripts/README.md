@@ -8,9 +8,14 @@
 
 ## 엔진 구성
 
+> **판정의 주체는 engine 1 = Claude 의 수동 코드리뷰다.** 아래 스크립트들은 판정자가 아니라 "어디를 볼지"를
+> 알려주는 정찰 지도 + "빠뜨림"을 잡는 백스톱이다. 자동 결과가 조용하다고 안전하다는 뜻이 아니다.
+
 | 엔진 | 파일 | 역할 |
 |---|---|---|
-| **engine 1 (메인)** | `rt/scanner.py` | 커스텀 taint-flow 스캐너 (정규식, 단일행). 넓게 잡고 diff 패치 제안 생성 |
+| **engine 0 (정찰)** | `rt/scanner.py` + `rt/authz.py` + `rt/semgrep_engine.py` | **판정하지 않는다.** 엔트리포인트·source·sink·파일 목록을 뽑아 Claude 가 정독할 **공격표면 지도**를 만든다. 대량 라운드에서 20개 전부의 지도를 싸게 생성 |
+| **engine 1 (메인 = Claude)** | (사람) | engine0 지도를 입력으로 **구조적 수동 코드리뷰**(진입점→sink 흐름 + 인증경계 + 정제 + 도달성 + 심각도 정직표기). **verdict 의 실제 주체.** 정독 배분은 `rt/triage.py` 표면점수로 **T1 8(전체정독) + T2 12(흐름슬라이스) = 20** |
+| **engine 1 보조** | `rt/scanner.py` | 커스텀 taint-flow 스캐너 (정규식, 단일행). 넓게 잡고 diff 패치 제안 생성 |
 | **engine 1b (함수간)** | `rt/dataflow.py` | 함수간(interprocedural)·다단계·문자열concat·2차(stored→read) taint. engine1이 못 보는 흐름 전담. `--no-dataflow`로 비활성 |
 | **engine 2 (교차)** | `rt/semgrep_engine.py` | Semgrep(Docker) AST/taint 분석. `docker/semgrep/rules/wp-taint.yml` 룰 사용. 독립된 2번째 판정 |
 | **engine 3 (확정)** | `rt/verifier.py` + `rt/dynamic.py` | 엔진 결과 상관 + 로컬 Docker 동적 PoC(XSS/SQLi/SSRF/LFI/redirect + **BAC 미인증 프로버**) |
@@ -18,6 +23,29 @@
 | **engine 7 (VDP-클래스 축)** | `rt/axes.py` | 여덟 축을 한 파서 위에서: **sqli**(magic quotes 통과 케이스 ②④ + 따옴표 없는 문맥) · **xss**(역방향: 렌더 지점 → 그 키의 writer 가드) · **upload**(블랙리스트만 + 빠뜨린 실행 확장자) · **poi**(writer 축, 가젯 없으면 강등) · **rce**(실행 값 역추적, 콜러블 위치 고정) · **authbypass**(요청이 신원을 정하는가) · **nonce**(누가 그 논스를 읽나) · **write**(도달성 × 쓰기 권능). **별표 행만** `axis_review` 후보로 KB 에 올라가고 `coverage_reconcile` 이 강제한다. `--no-axes` 로 비활성.<br>**호출그래프 탐색은 `_walk()`(정렬 BFS) 하나로 통일** — 예전의 공유-`seen` DFS 는 순회 대상이 `set` 이라 `PYTHONHASHSEED` 에 따라 답이 달라졌다(120개 중 **9개가 실행마다 불일치**, `wp-staging` 의 capability 있는 핸들러 10개를 `NO-GUARD` 로 오판). 쓰기 추적은 **`WRITE_HOPS=2`**(1홉은 `wp-clone` 의 전역 search-and-replace 를 놓쳤다), SQL sink 는 `$wpdb` 핸들뿐 아니라 **SQL 문 리터럴**도 본다 |
 | **engine 5 (n-day)** | `rt/versiondiff.py` | 최신 vs 직전 버전 diff → 조용히 추가된 인가가드/정제 또는 제거된 고위험 sink = 이전버전 n-day 후보 |
 | **engine 6 (CVE 실사)** | `rt/cvecheck.py` | 확정건이 정말 '신규'인지 검증. NVD 조회 → 충돌 후보(같은 CWE/동일 CVSS 벡터/같은 권한) → 결론 기록. `coverage_reconcile.py` 가 게이트로 강제. **기본은 `--quick`(검색만)** — 같은 CWE 충돌은 `중복 의심`으로 사람에게 올리고, 아니면 `probably_new`. `new`(단정)는 취약버전 소스를 읽었을 때만(`depth=source`) |
+
+### engine 7 세부 — 별표 규칙과 강등 (CLAUDE.md 에서 이관, 2026-08-05)
+
+- **별표(`<<<`) 행만** KB 후보(`axis_review`)로 올라가고 `coverage_reconcile` 이 강제한다. 나머지는 출력에만
+  남는다(= "봤고 자격 미달"). 실측(2026-08-04): 20개 플러그인에 별표 44행 vs 전체 100여 행이었고, 그 라운드
+  확정 2건은 **둘 다 별표 안에** 있었다.
+- **별표 강등 규칙 둘 (둘 다 실측 근거가 있다).** 둘 다 **출력에는 남는다** — 게이트를 막느냐의 문제이지
+  보이느냐의 문제가 아니다.
+  1. **파일-스코프 관리자 페이지** — capability 가 `add_menu_page` 인자에 있어 핸들러 본문에서는 안 보인다.
+     `facebook-auto-publish` 19행이 전부 `manage_options` 였다.
+  2. **가젯 없는 poi WRITER** — 매직 메서드도 vendor 트리도 없으면 심은 객체를 터뜨릴 게 없다
+     (`cozy-essential-addons`·`aiko-developer-lite`·`forget-about-shortcode-buttons` 세 곳이 25행 중 18행).
+     ⚠ 가젯은 다른 플러그인·테마·코어에도 있을 수 있으므로 이건 **랭킹 신호이지 안전 증명이 아니다.**
+  - 실측(2026-08-04, 같은 20개 대상): 이 둘로 축 후보 **30 → 8**, 그러면서 그 라운드 확정 SQLi 는 그대로 남았다.
+- ⚠ **"정제"의 뜻이 축마다 다르다.** `classify_sql_var(..., casts_sanitize=)` 가 그래서 파라미터다 —
+  `intval()` 은 SQLi 를 끝내지만 인증 우회는 **아무것도 안 끝낸다**(`wp_set_auth_cookie(intval($_GET['user_id']))`
+  는 완전한 우회이고, 캐스팅은 오히려 id 를 *유효하게* 만든다). 같은 이유로 `precision.py` 는 축 후보에
+  클래스-일반적 sanitizer 판정을 적용하지 않는다(vendor·dead code 같은 구조적 억제만 적용).
+- **민감객체 정의는 `rt/sensitive.py` 한 곳뿐이다** — `guard_sweep.py` 와 engine 7 이 같이 임포트한다.
+  이 목록이 **venue 를 정하므로**(BAC 가 Patchstack 조건을 넘느냐) 두 벌로 두면 안 된다.
+- ⚠ **아직 전용 축이 없는 수용 타입:** IDOR · 콘텐츠 삭제 · 백도어. (IDOR 은 "유의미한 임팩트" 조건이
+  코드만으로 판정이 안 돼 축의 효용이 낮고, 백도어는 자동 탐지가 원래 어렵다.)
+- 회귀 테스트: `test_axes.py`(36케이스, 전부 짝) + `test_axes_walk.py`(10케이스, 해시시드 4개 결정성 포함).
 
 ## 판정(verdict) 체계
 
