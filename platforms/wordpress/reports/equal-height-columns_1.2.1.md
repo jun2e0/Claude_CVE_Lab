@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `equal-height-columns` v1.2.1
 
-- Generated: 2026-08-02 09:00:11Z
+- Generated: 2026-08-06 04:41:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `12fffc4893b9c8979c295aa42a8e052222cc597f457243ca43a799e724736f3c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
