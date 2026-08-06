@@ -1,0 +1,50 @@
+{
+  "id": "f9e5408cb4c7a775",
+  "target": "wp-contact-slider",
+  "version": "2.5.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:dismiss_wpcs_notice",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/wpcs_update_notice.php",
+  "line": 205,
+  "code": "wp_ajax_dismiss_wpcs_notice -> wpcs_dismiss_update_notice()",
+  "source": "",
+  "sink": "authed-ajax:dismiss_wpcs_notice",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Authenticated ajax wpcs_dismiss_update_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpcs_dismiss_update_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "012c7e785d3a22cb51f2472b41f11992d4b887a2b613cfeacd1c399939db2333",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T05:14:02.834754+00:00",
+  "updated_at": "2026-08-06T05:30:12.629090+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T05:30:12.629103+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The file-upload sinks (meta-box/inc/fields/file.php:279/458/485, media_handle_upload/wp_handle_upload) and call_user_func at meta-box/inc/field.php:577 are in the vendored RwMB Meta Box library: field.php:577 is call_user_func_array(RWMB_Helpers_Field::get_class($field),$method) = internal field-type dispatch from plugin meta-box config; handle_upload_custom_dir uses $field['upload_dir'] (config) validated inside ABSPATH and wp_handle_upload keeps WP's default mime allowlist (no arbitrary PHP). Meta boxes are attached (rwmb_meta_boxes) to the 'wpcs' CPT whose capability_type='page' -> editing requires edit_pages (Editor+); ajax_delete_file is check_ajax_referer-gated. The dismiss_wpcs_notice authed-ajax (wpcs_update_notice.php:205) has no nonce/cap but only update_option('wpcs_display_notice_2_2','no') = dismisses a marketing upsell notice, negligible impact, not submittable. FP."
+    }
+  ],
+  "manual_review": "The file-upload sinks (meta-box/inc/fields/file.php:279/458/485, media_handle_upload/wp_handle_upload) and call_user_func at meta-box/inc/field.php:577 are in the vendored RwMB Meta Box library: field.php:577 is call_user_func_array(RWMB_Helpers_Field::get_class($field),$method) = internal field-type dispatch from plugin meta-box config; handle_upload_custom_dir uses $field['upload_dir'] (config) validated inside ABSPATH and wp_handle_upload keeps WP's default mime allowlist (no arbitrary PHP). Meta boxes are attached (rwmb_meta_boxes) to the 'wpcs' CPT whose capability_type='page' -> editing requires edit_pages (Editor+); ajax_delete_file is check_ajax_referer-gated. The dismiss_wpcs_notice authed-ajax (wpcs_update_notice.php:205) has no nonce/cap but only update_option('wpcs_display_notice_2_2','no') = dismisses a marketing upsell notice, negligible impact, not submittable. FP."
+}

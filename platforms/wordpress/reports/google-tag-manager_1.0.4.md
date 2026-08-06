@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `google-tag-manager` v1.0.4
 
-- Generated: 2026-08-03 05:24:29Z
+- Generated: 2026-08-06 05:10:56Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `19476214c6f4802c91479468bbe04fbc30c5db04315b3b4d5a4ab7019dc32aeb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

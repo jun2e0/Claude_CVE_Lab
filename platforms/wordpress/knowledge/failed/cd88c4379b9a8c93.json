@@ -1,0 +1,61 @@
+{
+  "id": "cd88c4379b9a8c93",
+  "target": "forms-3rdparty-integration",
+  "version": "1.8",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "3rd-parties/service_test.php",
+  "line": 17,
+  "code": "<?php print_r($_POST) ?>",
+  "source": "$_POST",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches print_r with no sanitizer/guard on the path.",
+  "diff": "--- a/3rd-parties/service_test.php\n+++ b/3rd-parties/service_test.php\n@@ -17 +17 @@\n+// FIX: esc_html( $_POST )   /* or esc_attr / wp_kses_post depending on context */\n <?php print_r($_POST) ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "214efac46dc9c94f4305f4706eb7cd5b46c4148350558e9f8ed2bdd206a2354c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T05:11:51.396917+00:00",
+  "updated_at": "2026-08-06T05:30:11.903194+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T05:30:11.903208+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The print_r/echo 'XSS' at 3rd-parties/service_test.php:17/20/23/27/61 is a standalone debug ECHO endpoint that sends header('Content-Type: text/plain') then print_r($_POST/$_GET/raw): text/plain is not rendered as HTML by browsers, so reflected input is not executed = not XSS; it is a deliberate 'point your form here to see what gets sent' test target. plugin-ui.php:74/80/85 echoes are on the plugin's admin settings UI (manage_options) = admin self-view. FP."
+    }
+  ],
+  "manual_review": "The print_r/echo 'XSS' at 3rd-parties/service_test.php:17/20/23/27/61 is a standalone debug ECHO endpoint that sends header('Content-Type: text/plain') then print_r($_POST/$_GET/raw): text/plain is not rendered as HTML by browsers, so reflected input is not executed = not XSS; it is a deliberate 'point your form here to see what gets sent' test target. plugin-ui.php:74/80/85 echoes are on the plugin's admin settings UI (manage_options) = admin self-view. FP."
+}

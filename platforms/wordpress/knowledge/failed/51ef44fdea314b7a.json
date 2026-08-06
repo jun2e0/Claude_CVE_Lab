@@ -1,0 +1,52 @@
+{
+  "id": "51ef44fdea314b7a",
+  "target": "lws-optimize",
+  "version": "4.1.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:lws_optimize_set_url_to_preload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Classes/Admin/LwsOptimizeManageAdmin.php",
+  "line": 145,
+  "code": "wp_ajax_lws_optimize_set_url_to_preload -> lwsop_set_url_preload()",
+  "source": "",
+  "sink": "authed-ajax:lws_optimize_set_url_to_preload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Authenticated ajax lwsop_set_url_preload() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax lwsop_set_url_preload() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c4069b709dc0b190a9adc74f1d5eb130db4d4ead91c24f79d87f490e75d8717a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T05:12:46.246949+00:00",
+  "updated_at": "2026-08-06T05:30:10.491086+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T05:30:10.491100+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All 29 authz candidates (lws_optimize_*/lwsop_*/lws_op_*/lws_clear_* wp_ajax handlers) are gated by a plugin-wide capability gate lwsop_enforce_admin_ajax_capability() hooked on admin_init priority 0 (LwsOptimizeManageAdmin.php:19,372): for any wp_doing_ajax() request whose action matches ^(lws_optimize_|lwsop_|lws_op_|lws_clear_) (except public lwsop_rum_collect) it wp_send_json_error(403) unless current_user_can('manage_options'). admin-ajax.php fires do_action('admin_init') at line 45 (verified in lab core), so the gate runs before every wp_ajax_{action} handler -> engine4 missed this custom global gate. SSRF at LwsOptimizeCloudFlare.php:198/236/367 targets hardcoded https://api.cloudflare.com/... (only Bearer token is user-supplied+sanitized). XSS at lwsop_cache_serve.php:162 echoes the on-disk page-cache HTML (the site's own rendered page) = page-cache serving by design. Path traversal at CriticalCSS.php:106/111 writes critical_<md5($url)>.css (md5 filename cannot contain / or ..); content is a hardcoded-vendor-API ($this->apiUrl) response. FP."
+    }
+  ],
+  "manual_review": "All 29 authz candidates (lws_optimize_*/lwsop_*/lws_op_*/lws_clear_* wp_ajax handlers) are gated by a plugin-wide capability gate lwsop_enforce_admin_ajax_capability() hooked on admin_init priority 0 (LwsOptimizeManageAdmin.php:19,372): for any wp_doing_ajax() request whose action matches ^(lws_optimize_|lwsop_|lws_op_|lws_clear_) (except public lwsop_rum_collect) it wp_send_json_error(403) unless current_user_can('manage_options'). admin-ajax.php fires do_action('admin_init') at line 45 (verified in lab core), so the gate runs before every wp_ajax_{action} handler -> engine4 missed this custom global gate. SSRF at LwsOptimizeCloudFlare.php:198/236/367 targets hardcoded https://api.cloudflare.com/... (only Bearer token is user-supplied+sanitized). XSS at lwsop_cache_serve.php:162 echoes the on-disk page-cache HTML (the site's own rendered page) = page-cache serving by design. Path traversal at CriticalCSS.php:106/111 writes critical_<md5($url)>.css (md5 filename cannot contain / or ..); content is a hardcoded-vendor-API ($this->apiUrl) response. FP."
+}

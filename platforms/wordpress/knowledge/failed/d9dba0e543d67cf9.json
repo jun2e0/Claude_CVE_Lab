@@ -1,0 +1,60 @@
+{
+  "id": "d9dba0e543d67cf9",
+  "target": "forms-3rdparty-integration",
+  "version": "1.8",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "3rd-parties/service_test.php",
+  "line": 61,
+  "code": "print_r($headers);",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/3rd-parties/service_test.php\n+++ b/3rd-parties/service_test.php\n@@ -61 +61 @@\n+// FIX: esc_html( $headers )   /* or esc_attr / wp_kses_post depending on context */\n print_r($headers);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "214efac46dc9c94f4305f4706eb7cd5b46c4148350558e9f8ed2bdd206a2354c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T05:11:51.448899+00:00",
+  "updated_at": "2026-08-06T05:30:12.116551+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T05:30:12.116564+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The print_r/echo 'XSS' at 3rd-parties/service_test.php:17/20/23/27/61 is a standalone debug ECHO endpoint that sends header('Content-Type: text/plain') then print_r($_POST/$_GET/raw): text/plain is not rendered as HTML by browsers, so reflected input is not executed = not XSS; it is a deliberate 'point your form here to see what gets sent' test target. plugin-ui.php:74/80/85 echoes are on the plugin's admin settings UI (manage_options) = admin self-view. FP."
+    }
+  ],
+  "manual_review": "The print_r/echo 'XSS' at 3rd-parties/service_test.php:17/20/23/27/61 is a standalone debug ECHO endpoint that sends header('Content-Type: text/plain') then print_r($_POST/$_GET/raw): text/plain is not rendered as HTML by browsers, so reflected input is not executed = not XSS; it is a deliberate 'point your form here to see what gets sent' test target. plugin-ui.php:74/80/85 echoes are on the plugin's admin settings UI (manage_options) = admin self-view. FP."
+}

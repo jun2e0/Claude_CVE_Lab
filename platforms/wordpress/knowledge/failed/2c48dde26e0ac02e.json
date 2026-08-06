@@ -1,0 +1,60 @@
+{
+  "id": "2c48dde26e0ac02e",
+  "target": "weaverx-theme-support",
+  "version": "7.0.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/admin-lib-ts.php",
+  "line": 145,
+  "code": "$restore = unserialize(substr($contents, 10));",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $theme)]: taint reaches unserialize",
+  "diff": "--- a/admin/admin-lib-ts.php\n+++ b/admin/admin-lib-ts.php\n@@ -145 +145 @@\n+// FIX: json_decode($restore) OR unserialize($restore, ['allowed_classes' => false])\n $restore = unserialize(substr($contents, 10));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $theme)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "66fb2abebd8ef7dfa34ff927e2614e8da23b649109997944df9747a1fd35a90d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T05:14:23.172099+00:00",
+  "updated_at": "2026-08-06T05:30:10.188373+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T05:30:10.188388+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "This is the option-SAPI library for the Weaver Xtreme THEME. admin-lib-ts.php (unserialize at 145/806, file read at 133, echo XSS at admin-saverestore4.php:171) defines weaverx_process_options_themes()/weaverx_ex_set_current_to_serialized_values() but NOTHING in the plugin calls them, and their dependencies (weaverx_submitted/weaverx_filter_textarea/weaverx_f_get_contents) live in the theme. Inclusion is gated by current_user_can('edit_posts') on the admin_head hook (add-weaverx-sapi-options.php:8) and the actual option processing + nonce enforcement + the invocation happen inside the theme's admin options page (weaver_xtreme_load_admin action; theme options require edit_theme_options + the theme's own nonce). engine8 sweep found 0 independent entry points. The runtime-lib XSS at 146/185 is capability-guarded. So the unserialize/LFI/XSS execute only inside the theme's Administrator-gated options flow -> admin-only, not submittable. FP."
+    }
+  ],
+  "manual_review": "This is the option-SAPI library for the Weaver Xtreme THEME. admin-lib-ts.php (unserialize at 145/806, file read at 133, echo XSS at admin-saverestore4.php:171) defines weaverx_process_options_themes()/weaverx_ex_set_current_to_serialized_values() but NOTHING in the plugin calls them, and their dependencies (weaverx_submitted/weaverx_filter_textarea/weaverx_f_get_contents) live in the theme. Inclusion is gated by current_user_can('edit_posts') on the admin_head hook (add-weaverx-sapi-options.php:8) and the actual option processing + nonce enforcement + the invocation happen inside the theme's admin options page (weaver_xtreme_load_admin action; theme options require edit_theme_options + the theme's own nonce). engine8 sweep found 0 independent entry points. The runtime-lib XSS at 146/185 is capability-guarded. So the unserialize/LFI/XSS execute only inside the theme's Administrator-gated options flow -> admin-only, not submittable. FP."
+}
