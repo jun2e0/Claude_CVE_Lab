@@ -1,0 +1,60 @@
+{
+  "id": "2ffac056d9be5706",
+  "target": "theme-test-drive",
+  "version": "2.9.1",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "themedrive.php",
+  "line": 50,
+  "code": "$result = $unzipArchive->extract(PCLZIP_OPT_PATH, $dir);",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $file)]: taint reaches extract",
+  "diff": "--- a/themedrive.php\n+++ b/themedrive.php\n@@ -50 +50 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n $result = $unzipArchive->extract(PCLZIP_OPT_PATH, $dir);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $file)]: taint reaches extract"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e1571e07aae643a78fdaa7172622111ea7712143bb088b833a0c267aef6f0c1e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:50:16.866714+00:00",
+  "updated_at": "2026-08-06T07:07:33.386728+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T07:07:33.386768+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "extract in themedrive_handle_theme_liberal (theme install/unzip): reached only from themedrive_options_page (add_theme_page cap=edit_theme_options + check_admin_referer('theme-drive')), and themedrive_unzip additionally checks current_user_can('edit_files'). Admin-gated (this is the documented <=2.9 file-upload CVE, admin path)."
+    }
+  ],
+  "manual_review": "extract in themedrive_handle_theme_liberal (theme install/unzip): reached only from themedrive_options_page (add_theme_page cap=edit_theme_options + check_admin_referer('theme-drive')), and themedrive_unzip additionally checks current_user_can('edit_files'). Admin-gated (this is the documented <=2.9 file-upload CVE, admin path)."
+}

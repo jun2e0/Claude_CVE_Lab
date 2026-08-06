@@ -1,0 +1,81 @@
+{
+  "id": "d660594b5d11eceb",
+  "target": "theme-test-drive",
+  "version": "2.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via add_filter('template'/'stylesheet') -> themedrive_determine_theme() reads $_GET['theme'] with NO capability check",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "themedrive.php",
+  "line": 195,
+  "code": "if(!isset($_GET['theme'])){ if(!current_user_can(themedrive_get_level())) return false; ...} $all=$_GET+$_POST; if(isset($all['theme'])) $theme=$all['theme']; ... return $theme_data;  // cap check skipped entirely when ?theme= is present",
+  "source": "unauthenticated (front-end template/stylesheet filter, $_GET['theme'])",
+  "sink": "add_filter('template'/'stylesheet') -> themedrive_determine_theme() reads $_GET['theme'] with NO capability check",
+  "guards": [
+    "current_user_can(level_10) — but BYPASSED when ?theme= set",
+    "theme Status must == 'publish' (default for installed themes)"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "themedrive_determine_theme() gates the admin-defined-theme path with current_user_can(themedrive_get_level()) (default level_10=admin), but that check lives inside `if(!isset($_GET['theme']))`. When the request supplies ?theme=<stylesheet>, the whole block is skipped and $theme is taken from $_GET/$_POST with no auth check. The template/stylesheet filters are added unconditionally on plugins_loaded (no 'enabled' check either). Result: any unauthenticated visitor forces the site to render with any installed theme whose Status=='publish' (the default). CWE-862 missing authorization on the theme test-drive preview.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "engine": "engine3",
+      "result": "confirmed",
+      "evidence": "Lab: active theme twentytwentyfive. Unauth GET / (no cookies) -> homepage references wp-content/themes/twentytwentyfive (4x). Unauth GET /?theme=twentytwentyfour (no cookies) -> homepage references wp-content/themes/twentytwentyfour (9x), zero twentytwentyfive. Theme override applied for an anonymous request with no capability. All 4 installed themes report Status='publish' so the Status!='publish' gate passes."
+    },
+    {
+      "method": "escalation",
+      "engine": "manual",
+      "result": "conditional",
+      "evidence": "Chaining: the override makes an INACTIVE theme's front-end code run for unauthenticated requests (theme confusion). This is a primitive to (a) enumerate/disclose installed inactive themes, and (b) activate a dormant front-end vuln (e.g., reflected XSS in an inactive theme's search/404 template) by sending victims /?theme=<vuln-theme>&<payload>. Direct escalation is CONDITIONAL on an installed inactive theme carrying its own front-end vuln (not demonstrated with a specific theme here). No persistence (per-request; no cookie/option set). Theme name is not reflected -> no XSS via ?theme itself."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "escalation_attempted": true,
+    "escalated": "conditional",
+    "impact": "unauthenticated per-request theme override to any installed published-status theme; theme-confusion primitive"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-unauth-theme-switch",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-06T06:59:35.156180+00:00",
+  "updated_at": "2026-08-06T07:01:02.642146+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T06:59:50.613361+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'theme-test-drive' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-08-06T07:01:02.642149+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Read 2.9.1 source + dynamically confirmed on 2.9.1. Public advisories for Theme Test Drive <=2.9 (Patchstack grouped 'Multiple Vulnerabilities'; Acunetix) describe XSS + arbitrary file upload in the ADMIN options/theme-install path (edit_theme_options/edit_files + nonce) - a DIFFERENT class than this. This finding is unauth theme-switching BAC (CWE-862) via ?theme= (front-end template/stylesheet filter, no cap check). NVD has no matching CVE. Plugin abandoned (last update 2017; 2.9.1 latest). Patchstack ≤2.9 group is non-enumerated -> human should verify against original cinu.pl research + route disclosure via wordpress.org plugin team (vendor inactive) before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-06T07:01:02.642131+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Read 2.9.1 source + dynamically confirmed on 2.9.1. Public advisories for Theme Test Drive <=2.9 (Patchstack grouped 'Multiple Vulnerabilities'; Acunetix) describe XSS + arbitrary file upload in the ADMIN options/theme-install path (edit_theme_options/edit_files + nonce) - a DIFFERENT class than this. This finding is unauth theme-switching BAC (CWE-862) via ?theme= (front-end template/stylesheet filter, no cap check). NVD has no matching CVE. Plugin abandoned (last update 2017; 2.9.1 latest). Patchstack ≤2.9 group is non-enumerated -> human should verify against original cinu.pl research + route disclosure via wordpress.org plugin team (vendor inactive) before submission.",
+    "candidates": []
+  }
+}

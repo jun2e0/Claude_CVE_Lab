@@ -1,0 +1,60 @@
+{
+  "id": "1eda24ad5973fdb9",
+  "target": "zippy",
+  "version": "1.7.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "ZippyCore.php",
+  "line": 176,
+  "code": "readfile($path);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/ZippyCore.php\n+++ b/ZippyCore.php\n@@ -176 +176 @@\n+// FIX: use an allowlist; validate_file($path) and restrict to a known base dir\n readfile($path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e59c1724c5befc08e1a53817ac0bbd31a032ee9ea167b4db8f4941f79c5ea379",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:51:35.330901+00:00",
+  "updated_at": "2026-08-06T07:07:33.970463+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T07:07:33.970477+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "readfile($path) where $path=self::zipPost($postId) is a generated .zip path (not an include, not request-controlled). Whole adminInit dispatcher gated by current_user_can('edit_pages') at line 153. Editor+ gated. FP."
+    }
+  ],
+  "manual_review": "readfile($path) where $path=self::zipPost($postId) is a generated .zip path (not an include, not request-controlled). Whole adminInit dispatcher gated by current_user_can('edit_pages') at line 153. Editor+ gated. FP."
+}

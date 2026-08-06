@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-live-chat-software-for-wordpress` v5.0.12
 
-- Generated: 2026-07-26 23:56:29Z
+- Generated: 2026-08-06 06:49:02Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `195f07e5ee72645f60bb8c8f88384e3d94dc911404ef394d48397ae9c2371578`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

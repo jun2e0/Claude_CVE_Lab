@@ -1,0 +1,61 @@
+{
+  "id": "5f347f13c48cd118",
+  "target": "wp-tab-widget",
+  "version": "1.2.11",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-tab-widget.php",
+  "line": 390,
+  "code": "<img src=\"<?php echo plugins_url( 'img/' . $thumb_size . 'thumb.png', __FILE__ ); ?>\" alt=\"<?php the_title(); ?>\"  class=\"wp-post-image\" />",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/wp-tab-widget.php\n+++ b/wp-tab-widget.php\n@@ -390 +390 @@\n+// FIX: esc_html( $thumb_size )   /* or esc_attr / wp_kses_post depending on context */\n <img src=\"<?php echo plugins_url( 'img/' . $thumb_size . 'thumb.png', __FILE__ ); ?>\" alt=\"<?php the_title(); ?>\"  class=\"wp-post-image\" />\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a683853bf1df47df8840d554e6cfb1889d97b97ca928738ee923a2a6c01838d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:50:01.443501+00:00",
+  "updated_at": "2026-08-06T07:07:33.113015+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T07:07:33.113030+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "plugins_url with whitelisted $thumb_size (small/large). FP."
+    }
+  ],
+  "manual_review": "plugins_url with whitelisted $thumb_size (small/large). FP."
+}
