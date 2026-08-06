@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sqlite-object-cache` v1.6.4
 
-- Generated: 2026-07-30 00:01:28Z
+- Generated: 2026-08-06 02:34:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e82463bd4a70afbe972bc2666196b9c1fb68a95605e3a2d0941bb24524f58e31`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

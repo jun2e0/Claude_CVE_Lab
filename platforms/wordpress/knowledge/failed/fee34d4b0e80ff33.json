@@ -1,0 +1,60 @@
+{
+  "id": "fee34d4b0e80ff33",
+  "target": "products-extractor-for-woocommerce",
+  "version": "2.2.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Utils/Options.php",
+  "line": 72,
+  "code": "return update_option(self::ORDER_STATUS_ENABLED_OPTION, self::normalize_bool($enabled), true);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $enabled)]: taint reaches update_option",
+  "diff": "--- a/includes/Utils/Options.php\n+++ b/includes/Utils/Options.php\n@@ -72 +72 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n return update_option(self::ORDER_STATUS_ENABLED_OPTION, self::normalize_bool($enabled), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $enabled)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "973bee099ba852dc1a7883d890c02eb256b8a2106fb23031c2c55673ab990608",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T02:31:59.605792+00:00",
+  "updated_at": "2026-08-06T02:51:23.273645+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T02:51:23.273659+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST /orders,/order-status,/set-token,/products all use permission_callback=TorobTokenValidator::validate_token (Ed25519-signed JWT with Key pinned to EdDSA -> no alg-confusion/none; aud=site domain; or Torob remote validation) = unforgeable. options_write gated at AdminPage by manage_woocommerce + check_admin_referer. setcookie 'header injection' blocked by sanitize_torob_clid (^[A-Za-z0-9_-]+$, 128 max). FP."
+    }
+  ],
+  "manual_review": "REST /orders,/order-status,/set-token,/products all use permission_callback=TorobTokenValidator::validate_token (Ed25519-signed JWT with Key pinned to EdDSA -> no alg-confusion/none; aud=site domain; or Torob remote validation) = unforgeable. options_write gated at AdminPage by manage_woocommerce + check_admin_referer. setcookie 'header injection' blocked by sanitize_torob_clid (^[A-Za-z0-9_-]+$, 128 max). FP."
+}

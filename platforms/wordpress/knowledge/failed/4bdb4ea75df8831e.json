@@ -1,0 +1,60 @@
+{
+  "id": "4bdb4ea75df8831e",
+  "target": "wps-cleaner",
+  "version": "1.6.10.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "blocks/menu.php",
+  "line": 33,
+  "code": "<div class=\"wps-nav-menu <?php echo ( $_GET[ 'page' ] === 'wps-cleaner' && isset( $_GET[ 'tab' ] ) && $_GET[ 'tab' ] === 'plugin_theme' ) ? 'current' : ''; ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/blocks/menu.php\n+++ b/blocks/menu.php\n@@ -33 +33 @@\n+\t\t// FIX: esc_html( $_GET[ 'page' ] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t<div class=\"wps-nav-menu <?php echo ( $_GET[ 'page' ] === 'wps-cleaner' && isset( $_GET[ 'tab' ] ) && $_GET[ 'tab' ] === 'plugin_theme' ) ? 'current' : ''; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1e9a2b62ddc2e9679da8ab399ec2437766dc2780908cba9ec6d174100e7e5bab",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T02:33:05.881514+00:00",
+  "updated_at": "2026-08-06T02:51:22.116815+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T02:51:22.116830+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "zip/file-delete AJAX handlers (delete_zip_archive_medias/files, create_zip_archive_files, delete_old_files, delete_dir_file) lack current_user_can but are gated by nonces (create-zip / download-zip / per-path) printed ONLY inside blocks rendered on the manage_options Tools>WPS Cleaner page (add_management_page cap=manage_options; admin_enqueue_scripts hook-gated to that page and localizes NO nonce). Unreachable by lower-priv/unauth; CSRF blocked by nonce. menu.php XSS = $_GET compared, not echoed (output is fixed 'current'/''); POI = integer stats + maybe_serialize guard; SQLi helpers.php:306 = dead code in /* */ comment; FILE_DELETE settings_media.php:79 admin+nonce. FP."
+    }
+  ],
+  "manual_review": "zip/file-delete AJAX handlers (delete_zip_archive_medias/files, create_zip_archive_files, delete_old_files, delete_dir_file) lack current_user_can but are gated by nonces (create-zip / download-zip / per-path) printed ONLY inside blocks rendered on the manage_options Tools>WPS Cleaner page (add_management_page cap=manage_options; admin_enqueue_scripts hook-gated to that page and localizes NO nonce). Unreachable by lower-priv/unauth; CSRF blocked by nonce. menu.php XSS = $_GET compared, not echoed (output is fixed 'current'/''); POI = integer stats + maybe_serialize guard; SQLi helpers.php:306 = dead code in /* */ comment; FILE_DELETE settings_media.php:79 admin+nonce. FP."
+}

@@ -1,0 +1,66 @@
+{
+  "id": "ceacd763874c00bd",
+  "target": "wp-datepicker",
+  "version": "2.1.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/wpdp_settings.php",
+  "line": 60,
+  "code": "update_option( 'wp_datepicker', sanitize_wpdp_data($_POST['wp_datepicker']));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/wpdp_settings.php\n+++ b/inc/wpdp_settings.php\n@@ -60 +60 @@\n+\t\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\t\tupdate_option( 'wp_datepicker', sanitize_wpdp_data($_POST['wp_datepicker']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ebf13d968d3d08b84a38e5ce247fd31420cecc9697a8f1be473feb3ced858e64",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T02:33:19.930484+00:00",
+  "updated_at": "2026-08-06T02:51:22.921101+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T02:51:22.921115+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-datepicker: admin settings save (current_user_can('administrator') + wp_verify_nonce('wpdp_nonce_action')/speed_opt nonce), fixed option names; XSS axis renders admin-written options sanitized by sanitize_text_field (tags stripped) -> not low-priv exploitable. FP."
+    }
+  ],
+  "manual_review": "wp-datepicker: admin settings save (current_user_can('administrator') + wp_verify_nonce('wpdp_nonce_action')/speed_opt nonce), fixed option names; XSS axis renders admin-written options sanitized by sanitize_text_field (tags stripped) -> not low-priv exploitable. FP."
+}

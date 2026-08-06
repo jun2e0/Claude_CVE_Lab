@@ -1,0 +1,64 @@
+{
+  "id": "322da65a50ab55d1",
+  "target": "wp-datepicker",
+  "version": "2.1.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/speed_opt_template.php",
+  "line": 25,
+  "code": "update_option('wpdp_enqueue_url', $wpdp_enqueue_url);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/inc/speed_opt_template.php\n+++ b/inc/speed_opt_template.php\n@@ -25 +25 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('wpdp_enqueue_url', $wpdp_enqueue_url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ebf13d968d3d08b84a38e5ce247fd31420cecc9697a8f1be473feb3ced858e64",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T02:33:19.884446+00:00",
+  "updated_at": "2026-08-06T02:51:21.968375+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T02:51:21.968391+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp-datepicker: admin settings save (current_user_can('administrator') + wp_verify_nonce('wpdp_nonce_action')/speed_opt nonce), fixed option names; XSS axis renders admin-written options sanitized by sanitize_text_field (tags stripped) -> not low-priv exploitable. FP."
+    }
+  ],
+  "manual_review": "wp-datepicker: admin settings save (current_user_can('administrator') + wp_verify_nonce('wpdp_nonce_action')/speed_opt nonce), fixed option names; XSS axis renders admin-written options sanitized by sanitize_text_field (tags stripped) -> not low-priv exploitable. FP."
+}

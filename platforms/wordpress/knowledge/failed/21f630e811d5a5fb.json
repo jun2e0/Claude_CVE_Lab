@@ -1,0 +1,60 @@
+{
+  "id": "21f630e811d5a5fb",
+  "target": "simple-post-type-permalinks",
+  "version": "2.0.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Module/Option.php",
+  "line": 134,
+  "code": "update_option( 'sptp_options', $options );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/includes/Module/Option.php\n+++ b/includes/Module/Option.php\n@@ -134 +134 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'sptp_options', $options );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f91735e2a8f7187426767bf08ab031abba5dbe4c0aa2087022536541ee51b09a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T02:31:48.031268+00:00",
+  "updated_at": "2026-08-06T02:51:21.879366+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T02:51:21.879383+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "options_write to fixed 'sptp_options' in save_options() gated by check_admin_referer + _wpnonce('update-permalink') + referer must contain options-permalink.php (manage_options). FP."
+    }
+  ],
+  "manual_review": "options_write to fixed 'sptp_options' in save_options() gated by check_admin_referer + _wpnonce('update-permalink') + referer must contain options-permalink.php (manage_options). FP."
+}

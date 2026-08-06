@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `disable-feeds-wp` v1.8
 
-- Generated: 2026-08-04 12:58:32Z
+- Generated: 2026-08-06 02:32:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6bb333f53a6b2e793fe5c7ad607f8e5757e64f93868fa02713c641168f4b6285`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

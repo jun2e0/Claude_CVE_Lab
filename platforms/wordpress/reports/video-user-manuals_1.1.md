@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `video-user-manuals` v1.1
 
-- Generated: 2026-08-02 08:57:39Z
+- Generated: 2026-08-06 02:32:30Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `47355c5756d71a3fa4132b18b1b0c02341a010bd6a6bcf6c7c974a8a91b6dbe2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
