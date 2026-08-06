@@ -1,0 +1,68 @@
+{
+  "id": "dbee6fb56b46b523",
+  "target": "the-pack-addon",
+  "version": "2.1.6",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/inc/dash.php",
+  "line": 201,
+  "code": "$file_url = json_decode(wp_remote_retrieve_body(wp_remote_get($remote . 'wp-json/wp/v2/thepack_site_xml/?id=' . sanitize_text_field(wp_unslash($_POST['xml'])) )), true);",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 3 engines agree input reaches wp_remote, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/inc/dash.php\n+++ b/admin/inc/dash.php\n@@ -201 +201 @@\n+\t\t// FIX: wp_http_validate_url( $file_url ) + host allowlist before the request\n \t\t$file_url = json_decode(wp_remote_retrieve_body(wp_remote_get($remote . 'wp-json/wp/v2/thepack_site_xml/?id=' . sanitize_text_field(wp_unslash($_POST['xml'])) )), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ddd1e32879bf9a51328d04a477feee51c4458009579f2d654e4056ee977daf0b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-05T23:07:48.272003+00:00",
+  "updated_at": "2026-08-06T03:23:31.323827+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T03:23:31.323827+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SSRF: gated with manage_options + wp_verify_nonce. Admin-only."
+    }
+  ],
+  "manual_review": "SSRF: gated with manage_options + wp_verify_nonce. Admin-only."
+}

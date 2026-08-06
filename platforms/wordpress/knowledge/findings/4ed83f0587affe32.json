@@ -1,0 +1,60 @@
+{
+  "id": "4ed83f0587affe32",
+  "target": "blog-designer",
+  "version": "3.1.8",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "admin/class-blog-designer-lite-admin.php",
+  "line": 386,
+  "code": "$settings = is_array( $settings ) ? $settings : maybe_unserialize( $settings );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches maybe_unserialize, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/class-blog-designer-lite-admin.php\n+++ b/admin/class-blog-designer-lite-admin.php\n@@ -386 +386 @@\n+\t\t\t\t// FIX: json_decode($settings) OR unserialize($settings, ['allowed_classes' => false])\n \t\t\t\t$settings = is_array( $settings ) ? $settings : maybe_unserialize( $settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "753852e8c8a65fe0515207d041e907aa86cbdb0c949dbf2b4c152bb8a44f74b5",
+  "os": "Windows 10",
+  "first_seen": "2026-08-05T23:08:22.638835+00:00",
+  "updated_at": "2026-08-05T23:08:22.638835+00:00",
+  "attempts": 1,
+  "history": []
+}
