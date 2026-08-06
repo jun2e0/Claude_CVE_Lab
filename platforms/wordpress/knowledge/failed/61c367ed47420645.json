@@ -1,0 +1,52 @@
+{
+  "id": "61c367ed47420645",
+  "target": "yourchannel",
+  "version": "1.2.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yrc_clear_keys",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "YourChannel.php",
+  "line": 68,
+  "code": "wp_ajax_yrc_clear_keys -> clearKeys()",
+  "source": "",
+  "sink": "authed-ajax:yrc_clear_keys",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax clearKeys() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax clearKeys() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a880be1a1d8646972ae887fde2289fc3433669f9df82f67cdbf2f163fe0a3e5",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T04:44:09.680643+00:00",
+  "updated_at": "2026-08-06T04:58:02.666652+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T04:58:02.666666+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "save/delete/saveLang/deleteLang all start with dieIfNotAllowed() = check_ajax_referer('yrc_nonce') + current_user_can(yrc_permission='manage_options') (engine4 missed the custom wrapper). Arbitrary-option-name write (459) is constrained to existing yrc_* keys. XSS 432/503 echo the update_option() bool/int return, not tainted data. upgradeNagDismiss writes a fixed option name with internally-computed ints. get() discloses YouTube apikey but that key is already emitted to the frontend in the shortcode's data-yrc-channel attribute (YouTube Data API keys are referrer-restricted public keys). FP."
+    }
+  ],
+  "manual_review": "save/delete/saveLang/deleteLang all start with dieIfNotAllowed() = check_ajax_referer('yrc_nonce') + current_user_can(yrc_permission='manage_options') (engine4 missed the custom wrapper). Arbitrary-option-name write (459) is constrained to existing yrc_* keys. XSS 432/503 echo the update_option() bool/int return, not tainted data. upgradeNagDismiss writes a fixed option name with internally-computed ints. get() discloses YouTube apikey but that key is already emitted to the frontend in the shortcode's data-yrc-channel attribute (YouTube Data API keys are referrer-restricted public keys). FP."
+}

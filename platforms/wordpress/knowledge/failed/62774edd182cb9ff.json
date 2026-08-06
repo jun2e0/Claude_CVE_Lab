@@ -1,0 +1,60 @@
+{
+  "id": "62774edd182cb9ff",
+  "target": "cachify",
+  "version": "2.4.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "inc/class-cachify.php",
+  "line": 1221,
+  "code": "call_user_func( array( self::$method, 'delete_item' ), $hash, $url );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/inc/class-cachify.php\n+++ b/inc/class-cachify.php\n@@ -1221 +1221 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $method ) + allowlist\n \t\tcall_user_func( array( self::$method, 'delete_item' ), $hash, $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf6df81968d02520a7dc16eaf39edbeb604034fa4a21b4d9bb5ba9b8da491c96",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T04:41:57.139863+00:00",
+  "updated_at": "2026-08-06T04:58:02.694487+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T04:58:02.694503+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "options_page() is the manage_options admin settings page; $current_tab only set when isset($cachify_tabs[$_GET['cachify_tab']]) (valid plugin key, else 'settings'), so include $cachify_tabs[$current_tab]['page'] is a plugin-hardcoded path (no LFI). call_user_func([self::$method,'delete_item']) uses the internal cache-backend class name, not request input. FP."
+    }
+  ],
+  "manual_review": "options_page() is the manage_options admin settings page; $current_tab only set when isset($cachify_tabs[$_GET['cachify_tab']]) (valid plugin key, else 'settings'), so include $cachify_tabs[$current_tab]['page'] is a plugin-hardcoded path (no LFI). call_user_func([self::$method,'delete_item']) uses the internal cache-backend class name, not request input. FP."
+}

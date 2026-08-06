@@ -1,0 +1,65 @@
+{
+  "id": "3824e0117819eaed",
+  "target": "anycomment",
+  "version": "0.3.6",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via setcookie",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Rest/AnyCommentSocialAuth.php",
+  "line": 171,
+  "code": "setcookie( $cookie_redirect, $redirect, time() + 3600 );",
+  "source": "",
+  "sink": "setcookie",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches setcookie with no sanitizer/guard on the path. Dataflow: HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie",
+  "diff": "--- a/includes/Rest/AnyCommentSocialAuth.php\n+++ b/includes/Rest/AnyCommentSocialAuth.php\n@@ -171 +171 @@\n+\t\t\t// FIX: strip CR/LF and sanitize before header( $cookie_redirect )\n \t\t\tsetcookie( $cookie_redirect, $redirect, time() + 3600 );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches setcookie"
+    }
+  ],
+  "dynamic": {},
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f667007bec29c1b73d1f90bb1edd6eb837e248e1c58a79ade4716b113be55783",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T04:43:52.882379+00:00",
+  "updated_at": "2026-08-06T04:58:02.433346+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T04:58:02.433362+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Social login (process_socials, nopriv) relies on Hybridauth OAuth token exchange (getUserProfile from provider) with email-reuse guards + wp_safe_redirect; /keys (nopriv) only stores an app_id/api_key whose AnyComment-cloud-registered URL host must equal the site host (attacker cannot register an app for the victim domain); SQLi AnyCommentUser uses $wpdb->prepare with a fixed column; document upload is gated by can_upload() (login/guest-setting) + is_allowed_mime_type() allowlist + wp_handle_upload. FP."
+    }
+  ],
+  "manual_review": "Social login (process_socials, nopriv) relies on Hybridauth OAuth token exchange (getUserProfile from provider) with email-reuse guards + wp_safe_redirect; /keys (nopriv) only stores an app_id/api_key whose AnyComment-cloud-registered URL host must equal the site host (attacker cannot register an app for the victim domain); SQLi AnyCommentUser uses $wpdb->prepare with a fixed column; document upload is gated by can_upload() (login/guest-setting) + is_allowed_mime_type() allowlist + wp_handle_upload. FP."
+}
