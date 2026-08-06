@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `amazon-web-services` v1.0.5
+
+- Generated: 2026-08-06 05:39:51Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `bd7baa660d4c80100e19fbc4f21b065c7e8a8fdc2a7f30fe3650a7aa3cb30365`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          amazon-web-services
+Version:         1.0.5
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

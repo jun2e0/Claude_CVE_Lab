@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `featured-image-admin-thumb-fiat` v1.6.1
 
-- Generated: 2026-07-28 05:05:06Z
+- Generated: 2026-08-06 05:40:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `98c5a7dae245ec68d16bd3598ae7745b5494c7716583e16bd1c7f375394da38a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
