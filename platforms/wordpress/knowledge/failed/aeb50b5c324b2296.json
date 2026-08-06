@@ -1,0 +1,60 @@
+{
+  "id": "aeb50b5c324b2296",
+  "target": "schema-app-structured-data-for-schemaorg",
+  "version": "2.3.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/SchemaEditor.php",
+  "line": 160,
+  "code": "<a class=\"Edit dashicons dashicons-edit\" style=\"<?php print $MarkupCustom ? 'display: none;' : ''; ?> position: absolute; bottom: 10px; right: 32px;\" href=\"#\"></a>",
+  "source": "",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches print",
+  "diff": "--- a/lib/SchemaEditor.php\n+++ b/lib/SchemaEditor.php\n@@ -160 +160 @@\n+// FIX: esc_html( $MarkupCustom )   /* or esc_attr / wp_kses_post depending on context */\n <a class=\"Edit dashicons dashicons-edit\" style=\"<?php print $MarkupCustom ? 'display: none;' : ''; ?> position: absolute; bottom: 10px; right: 32px;\" href=\"#\"></a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches print"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "78b3e6cf27f22b37a2610bb39d8436b40693e6258fef03b90b95cbdbc58a666d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:10:46.575130+00:00",
+  "updated_at": "2026-08-06T06:35:59.052976+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T06:35:59.052999+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Post-edit meta box (Schema markup editor), gated by edit_posts/edit_pages; output is print esc_attr($jsonLd)/esc_attr($MarkupDefault) - escaped. Editor-context stored, esc_attr'd. Not unauth XSS."
+    }
+  ],
+  "manual_review": "Post-edit meta box (Schema markup editor), gated by edit_posts/edit_pages; output is print esc_attr($jsonLd)/esc_attr($MarkupDefault) - escaped. Editor-context stored, esc_attr'd. Not unauth XSS."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gravityformscli` v1.9
 
-- Generated: 2026-07-29 03:56:29Z
+- Generated: 2026-08-06 06:09:05Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `45a155796823959eaf421900631f39fb17d05a8ea867320e5deb9eb7df4aa36e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,6 +9,22 @@
 
 | Verdict | Count |
 |---|---|
+| 🔶 axis_review | 1 |
+
+## Findings (candidates / confirmed)
+
+### 🔶 FILE_UPLOAD — `includes/class-gf-cli-entry.php:905` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `NO-EXT-CHECK`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/upload`
+- **Rationale (cross-verification):** axis upload: NO-EXT-CHECK in export_entries_csv (reach=?) - no whitelist and no blacklist in this function
+
+**Suggested fix (diff):**
+
+```diff
+
+```
 
 ---
 
@@ -18,11 +34,11 @@ Round Summary
 
 Target:          gravityformscli
 Version:         1.9
-Finding:         none
-Status:          clean
-Candidates:      0  FalsePositives(x-verified): 0
-Root Cause:      -
+Finding:         file_upload via NO-EXT-CHECK
+Status:          axis_review
+Candidates:      1  FalsePositives(x-verified): 0
+Root Cause:      no whitelist and no blacklist in this function
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       no candidates; move on
+Next Step:       dynamic PoC on top candidate
 ======================================
 ```

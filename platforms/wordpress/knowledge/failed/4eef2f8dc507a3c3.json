@@ -1,0 +1,60 @@
+{
+  "id": "4eef2f8dc507a3c3",
+  "target": "template-kit-export",
+  "version": "1.0.23",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "admin/partials/template-kit-export-admin-wrapper.php",
+  "line": 65,
+  "code": "require plugin_dir_path( __FILE__ ) . 'template-kit-export-step-' . $current_active_step . '.php';",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/admin/partials/template-kit-export-admin-wrapper.php\n+++ b/admin/partials/template-kit-export-admin-wrapper.php\n@@ -65 +65 @@\n+// FIX: use an allowlist; validate_file($current_active_step) and restrict to a known base dir\n require plugin_dir_path( __FILE__ ) . 'template-kit-export-step-' . $current_active_step . '.php';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fcfd30dc0e75a8ba5d2e5d9a17430b0890b71a3e742881f938591e9d0201d9a7",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:11:05.747541+00:00",
+  "updated_at": "2026-08-06T06:39:31.425624+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T06:39:31.425637+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "require of 'template-kit-export-step-'.$current_active_step.'.php' where $current_active_step=(int)$_GET['step'] AND is checked against the 1..5 whitelist before the require. Int-cast + whitelist -> no path traversal. Admin export wizard page. FP."
+    }
+  ],
+  "manual_review": "require of 'template-kit-export-step-'.$current_active_step.'.php' where $current_active_step=(int)$_GET['step'] AND is checked against the 1..5 whitelist before the require. Int-cast + whitelist -> no path traversal. Admin export wizard page. FP."
+}

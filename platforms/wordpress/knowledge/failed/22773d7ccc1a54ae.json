@@ -1,0 +1,60 @@
+{
+  "id": "22773d7ccc1a54ae",
+  "target": "wp-mailto-links",
+  "version": "3.1.4",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "core/includes/classes/class-wp-mailto-links-run.php",
+  "line": 416,
+  "code": "echo $image;",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/core/includes/classes/class-wp-mailto-links-run.php\n+++ b/core/includes/classes/class-wp-mailto-links-run.php\n@@ -416 +416 @@\n+// FIX: esc_html( $image )   /* or esc_attr / wp_kses_post depending on context */\n echo $image;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "631c0f9ce58665f1fa7eece568914698454de099c82fb3fd4f726269647ab415",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:11:15.834335+00:00",
+  "updated_at": "2026-08-06T06:39:31.186346+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T06:39:31.186364+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "display_email_image echoes $image as binary PNG (header Content-type: image/png) only AFTER generate_email_signature($email,$secret)===$hash HMAC check and is_email() validation. Signature requires server secret; output is a PNG. Not XSS."
+    }
+  ],
+  "manual_review": "display_email_image echoes $image as binary PNG (header Content-type: image/png) only AFTER generate_email_signature($email,$secret)===$hash HMAC check and is_email() validation. Signature requires server secret; output is a PNG. Not XSS."
+}

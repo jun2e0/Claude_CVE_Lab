@@ -1,0 +1,60 @@
+{
+  "id": "792d777c7693ae15",
+  "target": "smart-grid-gallery",
+  "version": "1.1.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/admin/video-galleries-page.php",
+  "line": 140,
+  "code": "$rows = $wpdb->get_results( $query );",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/admin/video-galleries-page.php\n+++ b/includes/admin/video-galleries-page.php\n@@ -140 +140 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $rows )   /* never interpolate raw */\n $rows = $wpdb->get_results( $query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c721a9da9f535fe57c29be2f1d00e97f627ead43ec8f0d8a92ca25ebb165efd4",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T06:09:52.603174+00:00",
+  "updated_at": "2026-08-06T06:39:31.096676+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T06:39:31.096691+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin Video Galleries management page gated by capability delete_pages (Editor+); LIKE '%$search_tag%' search query. Editor-gated -> not VDP-eligible; magic-quotes-limited in quoted context anyway."
+    }
+  ],
+  "manual_review": "admin Video Galleries management page gated by capability delete_pages (Editor+); LIKE '%$search_tag%' search query. Editor-gated -> not VDP-eligible; magic-quotes-limited in quoted context anyway."
+}
