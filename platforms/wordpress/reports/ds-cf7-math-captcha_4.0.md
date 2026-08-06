@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ds-cf7-math-captcha` v4.0
 
-- Generated: 2026-08-03 03:02:02Z
+- Generated: 2026-08-06 07:47:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fc25763949ae5c6864dc05a5a494149d9a0686900e454f0dac516c9a9ecdb897`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
