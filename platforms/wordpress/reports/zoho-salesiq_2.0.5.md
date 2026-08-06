@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `zoho-salesiq` v2.0.5
 
-- Generated: 2026-08-03 03:00:38Z
+- Generated: 2026-08-06 01:16:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c15768d0ceb54080b7ff921e9da777fd805795f20ecd44747fe825bb96a969e3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

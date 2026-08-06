@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `printify-for-woocommerce` v3.2
 
-- Generated: 2026-08-03 00:33:53Z
+- Generated: 2026-08-06 01:16:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e70dc0b0cc437984b8b3ada9ab105da09a58f7cfdbb57337cbf5a1d6c64e3006`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

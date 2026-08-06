@@ -1,0 +1,77 @@
+{
+  "id": "205138ba1ae74caa",
+  "target": "fv-wordpress-flowplayer",
+  "version": "7.5.53.7212",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "models/checker.php",
+  "line": 212,
+  "code": "$request = wp_remote_get(",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/models/checker.php\n+++ b/models/checker.php\n@@ -212 +212 @@\n+// FIX: wp_http_validate_url( $request ) + host allowlist before the request\n $request = wp_remote_get(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic + escalation/chain",
+      "evidence": "Contributor SSRF confirmed on LATEST 7.5.53.7212. Entry: wp_ajax_fv_wp_flowplayer_retrieve_video_data (models/db.php:1857); nonce 'fv-player-retrieve_video_data' is localized on post-new.php (edit_posts=Contributor). Flow: retrieve_video_data -> flowplayer::get_video_src (strip_tags/trim only, NO host allowlist) -> FV_Player_Checker::check_mimetype -> FV_Player_Checker::http_request (models/checker.php:514, raw curl_exec). The guard added by the CVE-2024-32955 fix rejects ONLY literal private/reserved IP hosts + 'localhost'; it does not resolve hostnames and CURLOPT_FOLLOWLOCATION=true is never re-validated. LAB PROOF via the real http_request(): http://127.0.0.1/ and http://169.254.169.254/ -> error='Invalid URL' (blocked); http://internal-secret/ (hostname resolving to private 172.18.0.2, no published port) -> HTTP 206, 498-byte body retrieved incl. secret RT-SSRF-PROOF-8f31c0a9d7e24b6f. Full Contributor AJAX chain proven end-to-end: internal-secret nginx access log shows GET /?probe=CONTRIB_AJAX_SSRF 206 with UA 'FV Flowplayer video checker/7.5.53.7212'.",
+      "cve": "Incomplete fix / bypass of CVE-2024-32955 (SSRF, <=7.5.43.7212, fixed 7.5.45.7212). Patchstack/Wordfence list NO SSRF advisory for >=7.5.45; the literal-IP-only guard is the fix and it is bypassable on the current 7.5.53.7212.",
+      "escalation": "Chaining assessed and MEASURED: hostname->internal + FOLLOWLOCATION reach internal HTTP services and the cloud-metadata endpoint (169.254.169.254 via an attacker A-record or a 302 redirect from an attacker host). The AJAX response is semi-blind (returns mimetype/duration/is_live/is_audio/error, NOT the body), so direct exfil of metadata credentials through the AJAX JSON is NOT achieved; internal-service interaction, existence/port probing and blind GET side-effects ARE. Did not escalate to full-response SSRF or RCE.",
+      "privilege": "Contributor (edit_posts). CVE-2024-32955 was rated Subscriber; the confirmed path here needs the post-editor nonce.",
+      "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N (~5.0, blind-ish authenticated SSRF; guard-bypass of a 4.9 CVE)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic + escalation/chain",
+    "evidence": "Contributor SSRF confirmed on LATEST 7.5.53.7212. Entry: wp_ajax_fv_wp_flowplayer_retrieve_video_data (models/db.php:1857); nonce 'fv-player-retrieve_video_data' is localized on post-new.php (edit_posts=Contributor). Flow: retrieve_video_data -> flowplayer::get_video_src (strip_tags/trim only, NO host allowlist) -> FV_Player_Checker::check_mimetype -> FV_Player_Checker::http_request (models/checker.php:514, raw curl_exec). The guard added by the CVE-2024-32955 fix rejects ONLY literal private/reserved IP hosts + 'localhost'; it does not resolve hostnames and CURLOPT_FOLLOWLOCATION=true is never re-validated. LAB PROOF via the real http_request(): http://127.0.0.1/ and http://169.254.169.254/ -> error='Invalid URL' (blocked); http://internal-secret/ (hostname resolving to private 172.18.0.2, no published port) -> HTTP 206, 498-byte body retrieved incl. secret RT-SSRF-PROOF-8f31c0a9d7e24b6f. Full Contributor AJAX chain proven end-to-end: internal-secret nginx access log shows GET /?probe=CONTRIB_AJAX_SSRF 206 with UA 'FV Flowplayer video checker/7.5.53.7212'.",
+    "cve": "Incomplete fix / bypass of CVE-2024-32955 (SSRF, <=7.5.43.7212, fixed 7.5.45.7212). Patchstack/Wordfence list NO SSRF advisory for >=7.5.45; the literal-IP-only guard is the fix and it is bypassable on the current 7.5.53.7212.",
+    "escalation": "Chaining assessed and MEASURED: hostname->internal + FOLLOWLOCATION reach internal HTTP services and the cloud-metadata endpoint (169.254.169.254 via an attacker A-record or a 302 redirect from an attacker host). The AJAX response is semi-blind (returns mimetype/duration/is_live/is_audio/error, NOT the body), so direct exfil of metadata credentials through the AJAX JSON is NOT achieved; internal-service interaction, existence/port probing and blind GET side-effects ARE. Did not escalate to full-response SSRF or RCE.",
+    "privilege": "Contributor (edit_posts). CVE-2024-32955 was rated Subscriber; the confirmed path here needs the post-editor nonce.",
+    "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N (~5.0, blind-ish authenticated SSRF; guard-bypass of a 4.9 CVE)"
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c0ea3b8bcf2535f1c1da30622d7d494dfed3d6db846497de77d017e59c5a55b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T01:05:04.970514+00:00",
+  "updated_at": "2026-08-06T01:30:09.791289+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-06T01:30:09.791303+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Contributor SSRF confirmed on LATEST 7.5.53.7212. Entry: wp_ajax_fv_wp_flowplayer_retrieve_video_data (models/db.php:1857); nonce 'fv-player-retrieve_video_data' is localized on post-new.php (edit_posts=Contributor). Flow: retrieve_video_data -> flowplayer::get_video_src (strip_tags/trim only, NO host allowlist) -> FV_Player_Checker::check_mimetype -> FV_Player_Checker::http_request (models/checker.php:514, raw curl_exec). The guard added by the CVE-2024-32955 fix rejects ONLY literal private/reserved IP hosts + 'localhost'; it does not resolve hostnames and CURLOPT_FOLLOWLOCATION=true is never re-validated. LAB PROOF via the real http_request(): http://127.0.0.1/ and http://169.254.169.254/ -> error='Invalid URL' (blocked); http://internal-secret/ (hostname resolving to private 172.18.0.2, no published port) -> HTTP 206, 498-byte body retrieved incl. secret RT-SSRF-PROOF-8f31c0a9d7e24b6f. Full Contributor AJAX chain proven end-to-end: internal-secret nginx access log shows GET /?probe=CONTRIB_AJAX_SSRF 206 with UA 'FV Flowplayer video checker/7.5.53.7212'."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}

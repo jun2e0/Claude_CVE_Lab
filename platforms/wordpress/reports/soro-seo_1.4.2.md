@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `soro-seo` v1.4.2
 
-- Generated: 2026-08-03 04:20:51Z
+- Generated: 2026-08-06 01:19:58Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `435ce508569c1aa71acef964baf4f894a689e6f96fe5b74633092c980c05cdcc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,60 @@
+{
+  "id": "7d1acabf6a37baaf",
+  "target": "bulletproof-security",
+  "version": "7.2",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/wizard/wizard.php",
+  "line": 2091,
+  "code": "if ( move_uploaded_file($bps_tmp_file, $bps_uploaded_zip) ) {",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. 3 engines agree input reaches move_uploaded_file, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/wizard/wizard.php\n+++ b/admin/wizard/wizard.php\n@@ -2091 +2091 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\tif ( move_uploaded_file($bps_tmp_file, $bps_uploaded_zip) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "rules.rt-wp-file-upload",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "46c6a2f2cd5b83c61be792c96ed25c19e9241ad497790ce3ece7a929f61fefd0",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T01:19:29.499949+00:00",
+  "updated_at": "2026-08-06T01:19:29.499957+00:00",
+  "attempts": 1,
+  "history": []
+}

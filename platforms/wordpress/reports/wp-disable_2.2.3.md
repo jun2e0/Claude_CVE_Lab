@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-disable` v2.2.3
 
-- Generated: 2026-08-03 03:26:57Z
+- Generated: 2026-08-06 01:15:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d6f1e0a0ace44688054c83cf2aa14e961b67823d927ac9350d97831c08117df0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

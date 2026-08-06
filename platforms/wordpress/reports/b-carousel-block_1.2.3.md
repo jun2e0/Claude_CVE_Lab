@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `b-carousel-block` v1.2.3
 
-- Generated: 2026-07-26 11:24:26Z
+- Generated: 2026-08-06 01:23:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a6be1b61f8196baafde7f438fb6450e15064d14a29b10a4d2daca9534c3b8389`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

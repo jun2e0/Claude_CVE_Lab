@@ -1,0 +1,53 @@
+{
+  "id": "0ec1b2463d612d4e",
+  "target": "ssh-sftp-updater-support",
+  "version": "1.1.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "sftp.php",
+  "line": 88,
+  "code": "$credentials['private_key'] = file_get_contents($_FILES['private_key_file']['tmp_name']); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- it's a file",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [second-order stored->read]: taint reaches file_get_contents",
+  "diff": "--- a/sftp.php\n+++ b/sftp.php\n@@ -88 +88 @@\n+\t\t\t// FIX: use an allowlist; validate_file($credentials['private_key']) and restrict to a known base dir\n \t\t\t$credentials['private_key'] = file_get_contents($_FILES['private_key_file']['tmp_name']); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- it's a file\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [second-order stored->read]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5813eb6fe9006e2fafd04fb7930d06bc856a845e7afd2d71162a7c43cea9ea0a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T01:18:41.538785+00:00",
+  "updated_at": "2026-08-06T01:18:41.538795+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,53 @@
+{
+  "id": "a91de8fa92f496f4",
+  "target": "fv-wordpress-flowplayer",
+  "version": "7.5.53.7212",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controller/track.php",
+  "line": 185,
+  "code": "file_put_contents( $this->wp_content.'/fv-player-track-error.log', date('r') . \" flock or other error:\\n\".var_export($_REQUEST,true).\"\\n\", FILE_APPEND ); // todo: remove",
+  "source": "$_REQUEST",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_put_contents with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/controller/track.php\n+++ b/controller/track.php\n@@ -185 +185 @@\n+      // FIX: sanitize_file_name( basename( $this ) ) + base-dir containment check\n       file_put_contents( $this->wp_content.'/fv-player-track-error.log', date('r') . \" flock or other error:\\n\".var_export($_REQUEST,true).\"\\n\", FILE_APPEND ); // todo: remove\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c0ea3b8bcf2535f1c1da30622d7d494dfed3d6db846497de77d017e59c5a55b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T01:05:04.851541+00:00",
+  "updated_at": "2026-08-06T01:05:04.851551+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,0 +1,53 @@
+{
+  "id": "a6c6ead728eac1f3",
+  "target": "visa-acceptance-solutions",
+  "version": "2.2.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "vendor-prefixed/Symfony/Component/Console/Cursor.php",
+  "line": 26,
+  "code": "$this->input = $input ?? (\\defined('STDIN') ? \\STDIN : fopen('php://input', 'r+'));",
+  "source": "php://input",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/vendor-prefixed/Symfony/Component/Console/Cursor.php\n+++ b/vendor-prefixed/Symfony/Component/Console/Cursor.php\n@@ -26 +26 @@\n+        // FIX: use an allowlist; validate_file($this) and restrict to a known base dir\n         $this->input = $input ?? (\\defined('STDIN') ? \\STDIN : fopen('php://input', 'r+'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f5216c0d2d5c2c70c550b5ba8437447782b66c6a9b97a57f5065151abe2fc57a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T01:12:53.895735+00:00",
+  "updated_at": "2026-08-06T01:12:53.895744+00:00",
+  "attempts": 1,
+  "history": []
+}

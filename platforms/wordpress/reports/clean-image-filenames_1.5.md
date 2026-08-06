@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `clean-image-filenames` v1.5
 
-- Generated: 2026-08-03 03:56:01Z
+- Generated: 2026-08-06 01:14:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ffddae248aab767028b1e625249b7091bc5cb1d9d7bb9b0cdfa649bfe5705dff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
