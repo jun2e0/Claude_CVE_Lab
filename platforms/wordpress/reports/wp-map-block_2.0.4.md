@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `wp-map-block` v2.0.4
 
-- Generated: 2026-08-04 02:21:14Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-08-06 00:27:01Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `22f3ddec5c5a7e6e91e9fd8f8936f7cef997593a2a20fc822b45e9c071f66cd2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

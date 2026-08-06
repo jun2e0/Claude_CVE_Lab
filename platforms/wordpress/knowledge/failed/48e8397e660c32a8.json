@@ -1,0 +1,60 @@
+{
+  "id": "48e8397e660c32a8",
+  "target": "doubly",
+  "version": "1.0.47",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc_php/operations.class.php",
+  "line": 559,
+  "code": "$zipContent = file_get_contents($pathFile);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/inc_php/operations.class.php\n+++ b/inc_php/operations.class.php\n@@ -559 +559 @@\n+// FIX: use an allowlist; validate_file($zipContent) and restrict to a known base dir\n $zipContent = file_get_contents($pathFile);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ff427a7c56729041db253fa91f75885f7a9db9fd204aac886e3b7a08965d5324",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T00:26:25.668945+00:00",
+  "updated_at": "2026-08-06T00:45:04.583730+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T00:45:04.583743+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: front-copy actions default OFF (enabled_elementor_front_copy_free='no', pro-gated) behind isFrontCopyPermittedForPost; file_get_contents reads $_FILES['file']['tmp_name'] (PHP server temp path, not arbitrary) in the login+nonce-gated import branch — not LFI."
+    }
+  ],
+  "manual_review": "engine1 manual: front-copy actions default OFF (enabled_elementor_front_copy_free='no', pro-gated) behind isFrontCopyPermittedForPost; file_get_contents reads $_FILES['file']['tmp_name'] (PHP server temp path, not arbitrary) in the login+nonce-gated import branch — not LFI."
+}

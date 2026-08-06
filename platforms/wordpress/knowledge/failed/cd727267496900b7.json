@@ -1,0 +1,65 @@
+{
+  "id": "cd727267496900b7",
+  "target": "wp-magazine-modules-lite",
+  "version": "1.1.3",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class-wpmagazine-modules-lite.php",
+  "line": 154,
+  "code": "extract( $attributes );",
+  "source": "",
+  "sink": "extract",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 engines agree input reaches extract, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-wpmagazine-modules-lite.php\n+++ b/includes/class-wpmagazine-modules-lite.php\n@@ -154 +154 @@\n+            // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $attributes ) + allowlist\n             extract( $attributes );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches extract"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1bde0f64505ed2946a2df4035d52cad73b0e819310d0f349d826abbdc7b820b1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T00:24:23.978938+00:00",
+  "updated_at": "2026-08-06T00:45:03.576314+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T00:45:03.576337+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: post_filter_load_new_posts has a bypassable nonce (no die) + extract($_POST['attributes']) — a real but sub-threshold defect: include() path is basename()-guarded (no LFI/RCE), WP_Query orderby is core-whitelisted, template outputs are esc_*; renders only published posts. Not the RCE the axis flagged. Documented in round report."
+    }
+  ],
+  "manual_review": "engine1 manual: post_filter_load_new_posts has a bypassable nonce (no die) + extract($_POST['attributes']) — a real but sub-threshold defect: include() path is basename()-guarded (no LFI/RCE), WP_Query orderby is core-whitelisted, template outputs are esc_*; renders only published posts. Not the RCE the axis flagged. Documented in round report."
+}

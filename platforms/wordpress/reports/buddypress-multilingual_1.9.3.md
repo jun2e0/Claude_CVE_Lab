@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `buddypress-multilingual` v1.9.3
 
-- Generated: 2026-07-27 05:43:39Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-08-06 00:27:21Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `0be01d0fac504784f87a7dc600fbb74096560dd2bdcc691cc88d58a8ee74220c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

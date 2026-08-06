@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `search-by-sku-for-woocommerce` v0.8.0
 
-- Generated: 2026-08-03 03:55:14Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-08-06 00:30:54Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `db5ce049ab6167e81e1806944be2d1a976b7ca21e1204b04595230c31c0b1267`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

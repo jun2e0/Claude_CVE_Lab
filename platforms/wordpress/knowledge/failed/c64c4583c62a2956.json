@@ -1,0 +1,60 @@
+{
+  "id": "c64c4583c62a2956",
+  "target": "royal-backup-reset",
+  "version": "1.0.27",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "royal-backup-reset.php",
+  "line": 2946,
+  "code": "readfile( $log_file );",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/royal-backup-reset.php\n+++ b/royal-backup-reset.php\n@@ -2946 +2946 @@\n+// FIX: use an allowlist; validate_file($log_file) and restrict to a known base dir\n readfile( $log_file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7ecd338fb3a1c89459076a2a3f4f193f69fb9b72ed74b82b4e5c9849ab053ee9",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T00:27:47.685528+00:00",
+  "updated_at": "2026-08-06T00:45:05.134708+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T00:45:05.134719+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: every AJAX handler gated by check_ajax_referer('royalbr_nonce')+current_user_can('manage_options'); download_component uses sanitize_file_name+realpath containment; unserialize targets admin's own backup cache. manage_options=code-exec boundary, no privilege crossing."
+    }
+  ],
+  "manual_review": "engine1 manual: every AJAX handler gated by check_ajax_referer('royalbr_nonce')+current_user_can('manage_options'); download_component uses sanitize_file_name+realpath containment; unserialize targets admin's own backup cache. manage_options=code-exec boundary, no privilege crossing."
+}

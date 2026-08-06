@@ -1,0 +1,64 @@
+{
+  "id": "aecc39319ab2145a",
+  "target": "wp-copy-protect-with-color-design",
+  "version": "2.4.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "manage/admin.php",
+  "line": 92,
+  "code": "update_option('protect_plugin_value_select_text', $protect_plugin_value_select_text);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/manage/admin.php\n+++ b/manage/admin.php\n@@ -92 +92 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('protect_plugin_value_select_text', $protect_plugin_value_select_text);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c40847095ee13161153d04ddf4f42a86eeb1d02df24c890305a95c5354e2aa4",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T00:29:11.580803+00:00",
+  "updated_at": "2026-08-06T00:45:05.623963+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T00:45:05.623975+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 manual: settings save gated by check_admin_referer('WPprotect_plugin') on a manage_options add_options_page; front-end echo of admin-set option = admin-only stored XSS, single-site admin has unfiltered_html (not a privilege boundary; PS/WF won't-fix)."
+    }
+  ],
+  "manual_review": "engine1 manual: settings save gated by check_admin_referer('WPprotect_plugin') on a manage_options add_options_page; front-end echo of admin-set option = admin-only stored XSS, single-site admin has unfiltered_html (not a privilege boundary; PS/WF won't-fix)."
+}

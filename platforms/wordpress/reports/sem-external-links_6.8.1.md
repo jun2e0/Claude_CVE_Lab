@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `sem-external-links` v6.8.1
 
-- Generated: 2026-08-04 00:09:27Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Generated: 2026-08-06 00:29:19Z
+- WordPress:   |  PHP:   |  Image: wordpress:latest
 - Plugin SHA256: `b0d1d07cbc7cb71475260f20ffc36f55c09ab8fa0b59ed256524322e602c767b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
