@@ -1,0 +1,57 @@
+{
+  "id": "7902390e3663b6d8",
+  "target": "subscribe-to-comments",
+  "version": "2.3.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "subscribe-to-comments.php",
+  "line": 1456,
+  "code": "$all_pm_subscriptions = $wpdb->get_results( \"SELECT DISTINCT LCASE(meta_value) as email, count(post_id) as ccount FROM $wpdb->postmeta WHERE meta_key = '_sg_subscribe-to-comments' GROUP BY email ORDER BY ccount DESC $stc_limit\" );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches wpdb->get_results, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/subscribe-to-comments.php\n+++ b/subscribe-to-comments.php\n@@ -1456 +1456 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $all_pm_subscriptions )   /* never interpolate raw */\n \t\t\t\t$all_pm_subscriptions = $wpdb->get_results( \"SELECT DISTINCT LCASE(meta_value) as email, count(post_id) as ccount FROM $wpdb->postmeta WHERE meta_key = '_sg_subscribe-to-comments' GROUP BY email ORDER BY ccount DESC $stc_limit\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0e1a79b49bdcc0341731e92cd0a5d3f980b968da67b9385d7b084ebb18830afc",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T07:47:41.964402+00:00",
+  "updated_at": "2026-08-06T07:47:41.964410+00:00",
+  "attempts": 1,
+  "history": []
+}

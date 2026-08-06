@@ -1,0 +1,52 @@
+{
+  "id": "f279c54035bd43bd",
+  "target": "foxtool",
+  "version": "2.5.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:foxtool_login_google",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/goo.php",
+  "line": 124,
+  "code": "foxtool_login_google -> foxtool_login_google()",
+  "source": "",
+  "sink": "unauth-ajax:foxtool_login_google",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler foxtool_login_google() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler foxtool_login_google() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0da3858951288908abccabdd741c9ad13e133054ee6982307b54d5132cdb030b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T07:48:53.419765+00:00",
+  "updated_at": "2026-08-06T08:18:52.942896+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T08:18:52.942912+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Google OAuth login flow: state=front nonce but the OAuth `code` is exchanged with Google (fetchAccessTokenWithAuthCode); $userData['email'] is Google-verified, so wp_set_auth_cookie only logs in the attacker's own Google-verified account or creates a subscriber. LFI flags are the bundled Google API client require()s. Not auth-bypass/LFI."
+    }
+  ],
+  "manual_review": "Google OAuth login flow: state=front nonce but the OAuth `code` is exchanged with Google (fetchAccessTokenWithAuthCode); $userData['email'] is Google-verified, so wp_set_auth_cookie only logs in the attacker's own Google-verified account or creates a subscriber. LFI flags are the bundled Google API client require()s. Not auth-bypass/LFI."
+}

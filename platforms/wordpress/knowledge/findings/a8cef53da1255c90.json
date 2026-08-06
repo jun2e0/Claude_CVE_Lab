@@ -1,0 +1,76 @@
+{
+  "id": "a8cef53da1255c90",
+  "target": "auto-upload-images",
+  "version": "3.3.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote_get($url) on post-content <img src> URL (no wp_safe_remote_*, no private-IP filter)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/ImageUploader.php",
+  "line": 192,
+  "code": "downloadImage($url){ $response = wp_remote_get($url, $args); } ; validate(){ if($imgHost === $siteHost) return false; } // external-host-only -> internal/private IPs pass",
+  "source": "authenticated (Contributor+, wp_insert_post_data)",
+  "sink": "wp_remote_get($url) on post-content <img src> URL (no wp_safe_remote_*, no private-IP filter)",
+  "guards": [
+    "external-host-only check (permits internal/private IPs)",
+    "response must be image-mime to be SAVED (fetch still happens)"
+  ],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "wp_insert_post_data filter -> save() extracts <img src>/srcset from post_content -> ImageUploader::downloadImage() does wp_remote_get() (NOT wp_safe_remote_get). validate() only rejects same-host/exclude-list, so private/link-local IPs (127.0.0.1, 192.168.x, 169.254.169.254) are fetched. Fires on Contributor draft saves -> Contributor-level SSRF (CWE-918).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "engine": "engine3",
+      "result": "confirmed",
+      "evidence": "Activated auto-upload-images 3.3.2; pre_http_request interceptor logged outbound URL; wp_insert_post with post_content '<img src=\"http://169.254.169.254/latest/meta-data/iam/security-credentials/\">' -> logged 'FETCH: http://169.254.169.254/latest/meta-data/iam/security-credentials/'. Attacker-controlled metadata URL reached wp_remote_get."
+    },
+    {
+      "method": "escalation",
+      "engine": "manual",
+      "result": "conditional",
+      "evidence": "On AWS EC2/IMDSv1 the SSRF hits 169.254.169.254 IAM metadata -> credential theft; else internal port scan / internal HTTP. Read-exfil CONDITIONAL: response saved as attachment only when mime is image/* (wp_get_image_mime gate); text/JSON fetched blind. Contributor privilege required (not unauth). Not run against a live metadata endpoint (lab short-circuits outbound)."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "escalation_attempted": true,
+    "escalated": "conditional",
+    "impact": "Contributor SSRF via post-content <img src>; wp_remote_get to arbitrary/internal/metadata URLs; read limited to image-mime"
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "manual-ssrf-remote-get",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-06T08:11:08.651839+00:00",
+  "updated_at": "2026-08-06T08:12:27.805924+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T08:12:27.805927+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "DUPLICATE of CVE-2025-49985 (Patchstack: 'SSRF in Auto Upload Images <= 3.3.2', CVSS 4.9, requires Contributor). Exact match: same plugin, same version 3.3.2, same CWE-918, same Contributor-level privilege, same vector (post-content <img src> -> wp_remote_get in ImageUploader::downloadImage). Confirmed dynamically on 3.3.2 but already publicly disclosed. Plugin has 13 NVD CVEs (recurring SSRF/CSRF/XSS). Not new; do not submit as original."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-06T08:12:27.805906+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-49985",
+    "evidence": "DUPLICATE of CVE-2025-49985 (Patchstack: 'SSRF in Auto Upload Images <= 3.3.2', CVSS 4.9, requires Contributor). Exact match: same plugin, same version 3.3.2, same CWE-918, same Contributor-level privilege, same vector (post-content <img src> -> wp_remote_get in ImageUploader::downloadImage). Confirmed dynamically on 3.3.2 but already publicly disclosed. Plugin has 13 NVD CVEs (recurring SSRF/CSRF/XSS). Not new; do not submit as original.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-49985"
+}

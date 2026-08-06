@@ -1,0 +1,60 @@
+{
+  "id": "bf07a44dbfc33472",
+  "target": "foxtool",
+  "version": "2.5.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "inc/tool.php",
+  "line": 139,
+  "code": "wp_redirect($redirect_url);",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/inc/tool.php\n+++ b/inc/tool.php\n@@ -139 +139 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $redirect_url, home_url() ) )\n wp_redirect($redirect_url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0da3858951288908abccabdd741c9ad13e133054ee6982307b54d5132cdb030b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T07:48:53.365083+00:00",
+  "updated_at": "2026-08-06T08:18:53.225042+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T08:18:53.225070+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "foxtool_add_open_classic_query_arg builds an admin row-action URL via add_query_arg; not a request-input open redirect (destination is admin_url based). FP."
+    }
+  ],
+  "manual_review": "foxtool_add_open_classic_query_arg builds an admin row-action URL via add_query_arg; not a request-input open redirect (destination is admin_url based). FP."
+}
