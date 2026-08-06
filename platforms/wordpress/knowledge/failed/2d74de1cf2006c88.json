@@ -1,0 +1,60 @@
+{
+  "id": "2d74de1cf2006c88",
+  "target": "wptelegram",
+  "version": "4.2.15",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/p2tg/restApi/RulesController.php",
+  "line": 99,
+  "code": "public static function get_rule_values( $param, $search = '', $include = [] ) {",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/modules/p2tg/restApi/RulesController.php\n+++ b/modules/p2tg/restApi/RulesController.php\n@@ -99 +99 @@\n+\t// FIX: use an allowlist; validate_file($param) and restrict to a known base dir\n \tpublic static function get_rule_values( $param, $search = '', $include = [] ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a7f7e7143a28646a2aaa52137eca3ed69eb132134f7bd1d7191a50f6da2a8ca6",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T09:05:22.957986+00:00",
+  "updated_at": "2026-08-06T09:16:24.756632+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T09:16:24.756644+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST RulesController.rules_permissions=current_user_can('manage_options'); the 'LFI' lines are a switch($param) building author/term/post option lists (get_author_list/get_term_list) - no include/require. Upgrade POI is internal upgrade data. Admin-gated, semgrep FP."
+    }
+  ],
+  "manual_review": "REST RulesController.rules_permissions=current_user_can('manage_options'); the 'LFI' lines are a switch($param) building author/term/post option lists (get_author_list/get_term_list) - no include/require. Upgrade POI is internal upgrade data. Admin-gated, semgrep FP."
+}

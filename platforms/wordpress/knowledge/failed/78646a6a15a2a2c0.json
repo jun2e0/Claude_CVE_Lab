@@ -1,0 +1,52 @@
+{
+  "id": "78646a6a15a2a2c0",
+  "target": "social-warfare",
+  "version": "4.5.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:swp_register_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/Social_Warfare_Addon.php",
+  "line": 66,
+  "code": "wp_ajax_swp_register_plugin -> register_plugin()",
+  "source": "",
+  "sink": "authed-ajax:swp_register_plugin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax register_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax register_plugin() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "17041993fd4533c1a48eb5c41c83d614e40ce23a9ab28a24047e794c7b631bb1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T09:03:39.501468+00:00",
+  "updated_at": "2026-08-06T09:16:25.633099+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T09:16:25.633112+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv handlers are gated (SWP_Notice::dismiss -> SWP_Utility::auth()=manage_options; build_buttons_panels renders public share buttons for a numeric post_id; link-shortener is a Bitly OAuth callback). register_plugin/delete_network_tokens are nonce+manage_options gated. SSRF sinks (wp_remote_post) target fixed social-warfare/network hosts. FP."
+    }
+  ],
+  "manual_review": "nopriv handlers are gated (SWP_Notice::dismiss -> SWP_Utility::auth()=manage_options; build_buttons_panels renders public share buttons for a numeric post_id; link-shortener is a Bitly OAuth callback). register_plugin/delete_network_tokens are nonce+manage_options gated. SSRF sinks (wp_remote_post) target fixed social-warfare/network hosts. FP."
+}

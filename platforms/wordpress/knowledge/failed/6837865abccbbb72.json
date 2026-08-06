@@ -1,0 +1,52 @@
+{
+  "id": "6837865abccbbb72",
+  "target": "sitemap-by-click5",
+  "version": "1.0.42",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via REST click5_sitemap/API /reset_sitemap_order -> click5_sitemap_API_post_reset_sitemap_order",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "api.php",
+  "line": 4702,
+  "code": "",
+  "source": "REST click5_sitemap/API /reset_sitemap_order",
+  "sink": "REST click5_sitemap/API /reset_sitemap_order -> click5_sitemap_API_post_reset_sitemap_order",
+  "guards": [
+    "guard:NONE"
+  ],
+  "engines": [
+    "sweep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. engine8 sweep: entry point REST click5_sitemap/API /reset_sitemap_order reaches click5_sitemap_API_post_reset_sitemap_order() with NO authorization guard, and that path touches click5_sitemap_requestAuthentication() -> credential option. §H-7: an unguarded entry point reaching a credential/hash/backup is the shape Patchstack accepts as BAC - but 'with demonstrated impact' is a MANUAL call, so read it and prove the value actually reaches the response before reporting.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "result": "hit",
+      "detail": "REST click5_sitemap/API /reset_sitemap_order -> click5_sitemap_API_post_reset_sitemap_order reaches click5_sitemap_requestAuthentication() -> credential option, no guard within depth"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/sensitive",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aa7305f0ef8a38720b750595ae031fe7b377ba50022c388ec502498b04bda9ad",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T09:04:26.937572+00:00",
+  "updated_at": "2026-08-06T09:16:25.431525+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T09:16:25.431535+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "click5_sitemap/API REST routes use permission_callback=__return_true BUT each sensitive handler calls click5_sitemap_requestAuthentication() in-body (token/user headers vs get_option('click5_sitemap_authentication_token_<user>') secret = md5(uniqid(rand())), admin-only exposed; empty token rejected). 35/40 handlers are token-gated; the 6 without it (get_nestedElements/get_sitemap_order/display_order_list*/debug) only read stored public sitemap structure or return a pagination int. No unforgeable-token bypass; unauth reads are low-value public data. FP/low."
+    }
+  ],
+  "manual_review": "click5_sitemap/API REST routes use permission_callback=__return_true BUT each sensitive handler calls click5_sitemap_requestAuthentication() in-body (token/user headers vs get_option('click5_sitemap_authentication_token_<user>') secret = md5(uniqid(rand())), admin-only exposed; empty token rejected). 35/40 handlers are token-gated; the 6 without it (get_nestedElements/get_sitemap_order/display_order_list*/debug) only read stored public sitemap structure or return a pagination int. No unforgeable-token bypass; unauth reads are low-value public data. FP/low."
+}

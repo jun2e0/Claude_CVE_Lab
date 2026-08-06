@@ -1,0 +1,61 @@
+{
+  "id": "36ccd1cbaca6c7ef",
+  "target": "disable-right-click-for-wp",
+  "version": "1.1.6",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions.php",
+  "line": 9,
+  "code": "if (esc_html(get_option('amm_drcfw_show_msg')) === sanitize_text_field($_POST['amm_drcfw_show_msg']) || update_option('amm_drcfw_show_msg', sanitize_text_field($_POST['amm_drcfw_show_msg']))) {",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -9 +9 @@\n+        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n         if (esc_html(get_option('amm_drcfw_show_msg')) === sanitize_text_field($_POST['amm_drcfw_show_msg']) || update_option('amm_drcfw_show_msg', sanitize_text_field($_POST['amm_drcfw_show_msg']))) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ebfc99ade054051c7785d078aacbb2ea924d97e3bd3bc4b6d848ca958bf803d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-06T09:05:55.167526+00:00",
+  "updated_at": "2026-08-06T09:16:24.994759+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T09:16:24.994775+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "disable_right_click_for_wp_settings is the admin settings page render callback; update_option('amm_drcfw_show_msg', sanitize_text_field($_POST)) lacks a nonce (CSRF) but writes a single sanitize_text_field text message and requires reaching the admin settings page. Negligible/ineligible."
+    }
+  ],
+  "manual_review": "disable_right_click_for_wp_settings is the admin settings page render callback; update_option('amm_drcfw_show_msg', sanitize_text_field($_POST)) lacks a nonce (CSRF) but writes a single sanitize_text_field text message and requires reaching the admin settings page. Negligible/ineligible."
+}
