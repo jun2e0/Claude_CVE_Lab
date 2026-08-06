@@ -1,0 +1,66 @@
+{
+  "id": "5612b690ce525dd1",
+  "target": "sliced-invoices",
+  "version": "3.10.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/includes/sliced-admin-tools.php",
+  "line": 494,
+  "code": "echo wp_strip_all_tags( $_POST['sliced-sysinfo'] );",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 3 engines agree input reaches echo, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/includes/sliced-admin-tools.php\n+++ b/admin/includes/sliced-admin-tools.php\n@@ -494 +494 @@\n+\t\t// FIX: esc_html( $_POST['sliced-sysinfo'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\techo wp_strip_all_tags( $_POST['sliced-sysinfo'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aa1f21a39982fc3baff1731b9117533a54d45723ec245cfe2445e49431617ddc",
+  "os": "Windows 10",
+  "first_seen": "2026-08-06T04:10:43.444586+00:00",
+  "updated_at": "2026-08-06T04:28:19.234956+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T04:28:19.234956+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo wp_strip_all_tags($_POST['sliced-sysinfo']) with Content-Type: text/plain + Content-Disposition: attachment - downloaded as a .txt file, never rendered as HTML. Not XSS. Admin tools page (manage_options)."
+    }
+  ],
+  "manual_review": "echo wp_strip_all_tags($_POST['sliced-sysinfo']) with Content-Type: text/plain + Content-Disposition: attachment - downloaded as a .txt file, never rendered as HTML. Not XSS. Admin tools page (manage_options)."
+}

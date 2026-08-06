@@ -1,0 +1,65 @@
+{
+  "id": "de5e72a03dc3e587",
+  "target": "add-to-home-screen-wp",
+  "version": "2.7.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "add-to-home-screen-wp.php",
+  "line": 1177,
+  "code": "var isIOS = <?php echo $is_ios ? 'true' : 'false'; ?>;",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/add-to-home-screen-wp.php\n+++ b/add-to-home-screen-wp.php\n@@ -1177 +1177 @@\n+                    // FIX: esc_html( $is_ios )   /* or esc_attr / wp_kses_post depending on context */\n                     var isIOS = <?php echo $is_ios ? 'true' : 'false'; ?>;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "52022fe907e2524d4d205747e6a0b89a94630987ed40f27f6b6038b256286338",
+  "os": "Windows 10",
+  "first_seen": "2026-08-06T04:12:33.132055+00:00",
+  "updated_at": "2026-08-06T04:28:19.770968+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-06T04:28:19.770968+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echoes $is_ios (User-Agent-derived boolean) as literal 'true'/'false' inside a <script>; not user-controlled input. FP."
+    }
+  ],
+  "manual_review": "echoes $is_ios (User-Agent-derived boolean) as literal 'true'/'false' inside a <script>; not user-controlled input. FP."
+}
