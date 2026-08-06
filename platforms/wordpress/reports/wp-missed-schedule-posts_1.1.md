@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-missed-schedule-posts` v1.1
 
-- Generated: 2026-08-06 04:11:48Z
+- Generated: 2026-08-06 05:41:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `460a99e40a38da0ce1e292213281b0d8a3a0a3564c3224c15cde297c18991b52`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

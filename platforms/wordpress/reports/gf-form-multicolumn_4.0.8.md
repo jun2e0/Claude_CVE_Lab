@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `gf-form-multicolumn` v4.0.8
 
-- Generated: 2026-08-03 02:38:07Z
+- Generated: 2026-08-06 05:43:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `a11f70d1f2327128ea93286498d3e671e389cd2686b51337f46bf9394470a0f0`
+- Plugin SHA256: `ab365b4dc452ce8277737abea7cf4c7a47af44b00456cf2b930c68babb71f653`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

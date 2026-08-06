@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `seed-fonts` v2.4.2
 
-- Generated: 2026-08-02 12:33:45Z
+- Generated: 2026-08-06 05:40:45Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `65ec9980e2cbe08f24b2696a00c3f617c84a59ced40a5bb147925153054907bb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
