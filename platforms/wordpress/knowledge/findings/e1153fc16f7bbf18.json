@@ -1,0 +1,88 @@
+{
+  "id": "e1153fc16f7bbf18",
+  "target": "post-type-x",
+  "version": "1.8.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ic_assign_listing",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/templates/shortcode-catalog.php",
+  "line": 23,
+  "code": "wp_ajax_ic_assign_listing -> assign_listing()",
+  "source": "",
+  "sink": "authed-ajax:ic_assign_listing",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax assign_listing() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax assign_listing() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "class": "broken_access_control",
+      "method": "dynamic http PoC as subscriber + escalation/chain attempted",
+      "evidence": "Local Docker (wordpress:latest, WP7.0.1/PHP8.3). Logged in as role=subscriber (bacsub); GET /wp-admin/options-general.php -> HTTP 403 (proves low-priv). Then POST /wp-admin/admin-ajax.php action=ic_assign_listing page_id=114 with NO nonce and NO capability header -> HTTP 200; product_archive and product_archive_page_id options went from unset to 114. Confirms CWE-862 Missing Authorization on wp_ajax_ic_assign_listing (assign_listing()).",
+      "escalation_attempted": true,
+      "escalation": "Chain/escalation attempt: (1) stored values are integer post IDs consumed as the product-archive page id -> no XSS/SQLi/RCE sink, no data disclosure; (2) write constrained by is_ic_shortcode_integration() (target page must contain [show_product_catalog]) -> cannot point archive at an arbitrary attacker page; (3) sibling handler ic_add_catalog_shortcode is reachable by the SAME subscriber because the ic-ajax-nonce is localized to every is_user_logged_in() user with no capability (content-functions.php:134) and can create/publish the catalog page + flush permalinks. Net: settings/integrity tampering + CSRF (no nonce). Did NOT escalate to a higher-impact primitive.",
+      "severity": "low",
+      "cvss": 4.3,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "broken_access_control",
+    "method": "dynamic http PoC as subscriber + escalation/chain attempted",
+    "evidence": "Local Docker (wordpress:latest, WP7.0.1/PHP8.3). Logged in as role=subscriber (bacsub); GET /wp-admin/options-general.php -> HTTP 403 (proves low-priv). Then POST /wp-admin/admin-ajax.php action=ic_assign_listing page_id=114 with NO nonce and NO capability header -> HTTP 200; product_archive and product_archive_page_id options went from unset to 114. Confirms CWE-862 Missing Authorization on wp_ajax_ic_assign_listing (assign_listing()).",
+    "escalation_attempted": true,
+    "escalation": "Chain/escalation attempt: (1) stored values are integer post IDs consumed as the product-archive page id -> no XSS/SQLi/RCE sink, no data disclosure; (2) write constrained by is_ic_shortcode_integration() (target page must contain [show_product_catalog]) -> cannot point archive at an arbitrary attacker page; (3) sibling handler ic_add_catalog_shortcode is reachable by the SAME subscriber because the ic-ajax-nonce is localized to every is_user_logged_in() user with no capability (content-functions.php:134) and can create/publish the catalog page + flush permalinks. Net: settings/integrity tampering + CSRF (no nonce). Did NOT escalate to a higher-impact primitive.",
+    "severity": "low",
+    "cvss": 4.3,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "558cd686e8946b857781a9a14ab94602168dd66cc17ab480c11b2ce1b3032325",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:56:31.287811+00:00",
+  "updated_at": "2026-08-07T10:26:05.134871+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-07T10:22:48.619768+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Local Docker (wordpress:latest, WP7.0.1/PHP8.3). Logged in as role=subscriber (bacsub); GET /wp-admin/options-general.php -> HTTP 403 (proves low-priv). Then POST /wp-admin/admin-ajax.php action=ic_assign_listing page_id=114 with NO nonce and NO capability header -> HTTP 200; product_archive and product_archive_page_id options went from unset to 114. Confirms CWE-862 Missing Authorization on wp_ajax_ic_assign_listing (assign_listing())."
+    },
+    {
+      "at": "2026-08-07T10:26:05.134871+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Read 1.8.4->1.8.6 diff (version_diff.py): vendor's recent CSRF hardening (Patchstack 'CSRF <= 1.8.4', patched 2025-10-16) added wp_verify_nonce($_POST['nonce'],'ic-ajax-nonce') to FIVE handlers (hide_empty_bar_message, submit_deactivation_reason, ajax_search_docs, implecode_ajax_wp_tooltip_hide, implecode_wp_tooltip_dismiss_all) but LEFT ic_assign_listing untouched -> still no nonce AND no capability in 1.8.6 (dynamically confirmed subscriber-reachable). Known post-type-x advisories (CVE-2023-25049 stored XSS; implecode_save_products_meta CSRF; ic_system_status CSRF <=1.7.5; reflected XSS <=1.6.17; sensitive-data <=1.7.6; XSS <=1.8.1/1.8.2; CSRF <=1.8.4/1.5.12) cover DIFFERENT handlers. No conflict on ic_assign_listing. Human must verify exact <=1.8.4 CSRF advisory handler-scope before submitting (adjacency = possible dup/incomplete-fix framing)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-07T10:26:05.134871+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Read 1.8.4->1.8.6 diff (version_diff.py): vendor's recent CSRF hardening (Patchstack 'CSRF <= 1.8.4', patched 2025-10-16) added wp_verify_nonce($_POST['nonce'],'ic-ajax-nonce') to FIVE handlers (hide_empty_bar_message, submit_deactivation_reason, ajax_search_docs, implecode_ajax_wp_tooltip_hide, implecode_wp_tooltip_dismiss_all) but LEFT ic_assign_listing untouched -> still no nonce AND no capability in 1.8.6 (dynamically confirmed subscriber-reachable). Known post-type-x advisories (CVE-2023-25049 stored XSS; implecode_save_products_meta CSRF; ic_system_status CSRF <=1.7.5; reflected XSS <=1.6.17; sensitive-data <=1.7.6; XSS <=1.8.1/1.8.2; CSRF <=1.8.4/1.5.12) cover DIFFERENT handlers. No conflict on ic_assign_listing. Human must verify exact <=1.8.4 CSRF advisory handler-scope before submitting (adjacency = possible dup/incomplete-fix framing).",
+    "candidates": []
+  }
+}

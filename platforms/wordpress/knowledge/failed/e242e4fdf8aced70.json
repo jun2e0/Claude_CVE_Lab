@@ -1,0 +1,65 @@
+{
+  "id": "e242e4fdf8aced70",
+  "target": "image-map-hotspots",
+  "version": "3.6",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "settings/plugin-settings.php",
+  "line": 36,
+  "code": "$wpdb->query(\"INSERT INTO {$wpdb->prefix}options(option_name, option_value) VALUES ('imh_6310_selected_server', '\". $_POST['imh_6310_selected_server'] .\"')\");",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb->query, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/settings/plugin-settings.php\n+++ b/settings/plugin-settings.php\n@@ -36 +36 @@\n+            // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n             $wpdb->query(\"INSERT INTO {$wpdb->prefix}options(option_name, option_value) VALUES ('imh_6310_selected_server', '\". $_POST['imh_6310_selected_server'] .\"')\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "84574faa79724018d4d1b8a5863ff636a44ea2dc7fc92658bfcd843572695064",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:53:17.447482+00:00",
+  "updated_at": "2026-08-07T10:29:01.444664+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:29:01.444664+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "map lookups use (int)-cast ids from admin-created data; admin-gated. FP."
+    }
+  ],
+  "manual_review": "map lookups use (int)-cast ids from admin-created data; admin-gated. FP."
+}

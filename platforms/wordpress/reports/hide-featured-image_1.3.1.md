@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hide-featured-image` v1.3.1
 
-- Generated: 2026-07-23 10:46:31Z
+- Generated: 2026-08-07 09:54:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4b39bfca9dad120993e27537f9ca97998b3d44851a5fa9d3712a454c2cb1ad0f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

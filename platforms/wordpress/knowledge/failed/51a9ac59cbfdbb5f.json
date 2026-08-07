@@ -1,0 +1,60 @@
+{
+  "id": "51a9ac59cbfdbb5f",
+  "target": "recaptcha-in-wp-comments-form",
+  "version": "9.1.2",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "recaptcha/examples/example-captcha.php",
+  "line": 103,
+  "code": "echo '<tt>' , $code , '</tt> ';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/recaptcha/examples/example-captcha.php\n+++ b/recaptcha/examples/example-captcha.php\n@@ -103 +103 @@\n+// FIX: esc_html( $code )   /* or esc_attr / wp_kses_post depending on context */\n echo '<tt>' , $code , '</tt> ';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "94cc060837a9babbb3434f8ac89594844a83729de47c73de0c688eb250154901",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:53:06.864217+00:00",
+  "updated_at": "2026-08-07T10:28:59.326330+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:28:59.326330+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "nopriv griwpc_verify_reCAPTCHA sends $_POST['resp'] to the fixed Google siteverify URL and returns json_encode()'d result; REMOTE_ADDR only, no HTML sink. FP."
+    }
+  ],
+  "manual_review": "nopriv griwpc_verify_reCAPTCHA sends $_POST['resp'] to the fixed Google siteverify URL and returns json_encode()'d result; REMOTE_ADDR only, no HTML sink. FP."
+}

@@ -1,0 +1,61 @@
+{
+  "id": "010be7f592bd3574",
+  "target": "post-type-x",
+  "version": "1.8.6",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/includes/settings/csv.php",
+  "line": 99,
+  "code": "if ( move_uploaded_file( $_FILES['product_csv']['tmp_name'], $filepath ) ) {",
+  "source": "$_FILES",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file",
+  "diff": "--- a/core/includes/settings/csv.php\n+++ b/core/includes/settings/csv.php\n@@ -99 +99 @@\n+            // FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n             if ( move_uploaded_file( $_FILES['product_csv']['tmp_name'], $filepath ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "558cd686e8946b857781a9a14ab94602168dd66cc17ab480c11b2ce1b3032325",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:56:30.732869+00:00",
+  "updated_at": "2026-08-07T10:28:58.270405+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:28:58.270405+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "csv.php import validates ext via wp_check_filetype and requires ext=='csv'; runs inside product-settings admin page (manage_product_settings). No executable upload, not unauth. FP."
+    }
+  ],
+  "manual_review": "csv.php import validates ext via wp_check_filetype and requires ext=='csv'; runs inside product-settings admin page (manage_product_settings). No executable upload, not unauth. FP."
+}

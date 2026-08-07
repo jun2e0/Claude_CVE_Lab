@@ -1,0 +1,61 @@
+{
+  "id": "89951c0249ad175b",
+  "target": "post-type-x",
+  "version": "1.8.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "core/includes/product-filter.php",
+  "line": 374,
+  "code": "$filter_value = is_array( $_GET[ $this->name ] ) ? array_map( $this->sanitization, $_GET[ $this->name ] ) : call_user_func( $this->sanitization, $_GET[ $this->name ] );",
+  "source": "$_GET",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/core/includes/product-filter.php\n+++ b/core/includes/product-filter.php\n@@ -374 +374 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $filter_value ) + allowlist\n \t\t\t\t$filter_value = is_array( $_GET[ $this->name ] ) ? array_map( $this->sanitization, $_GET[ $this->name ] ) : call_user_func( $this->sanitization, $_GET[ $this->name ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "558cd686e8946b857781a9a14ab94602168dd66cc17ab480c11b2ce1b3032325",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:56:30.693693+00:00",
+  "updated_at": "2026-08-07T10:29:00.182799+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:29:00.182799+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "product-filter.php:374 call_user_func($this->sanitization, $_GET[...]) — the CALLBACK ($this->sanitization) is a fixed sanitizer set in the filter class; only the DATA argument is tainted. Not attacker-controlled callable. FP."
+    }
+  ],
+  "manual_review": "product-filter.php:374 call_user_func($this->sanitization, $_GET[...]) — the CALLBACK ($this->sanitization) is a fixed sanitizer set in the filter class; only the DATA argument is tainted. Not attacker-controlled callable. FP."
+}

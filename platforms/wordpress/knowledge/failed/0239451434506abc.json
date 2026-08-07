@@ -1,0 +1,52 @@
+{
+  "id": "0239451434506abc",
+  "target": "post-type-x",
+  "version": "1.8.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ic_self_submit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/includes/product-ajax.php",
+  "line": 20,
+  "code": "ic_self_submit -> ajax_self_submit()",
+  "source": "",
+  "sink": "unauth-ajax:ic_self_submit",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_self_submit() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ic_ajax'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_self_submit() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['ic_ajax'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "558cd686e8946b857781a9a14ab94602168dd66cc17ab480c11b2ce1b3032325",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:56:31.204580+00:00",
+  "updated_at": "2026-08-07T10:28:58.300971+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:28:58.300971+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "post-type-x: except ic_assign_listing (CONFIRMED e1153fc16f7bbf18), the other authed-ajax handlers are either input-sanitized (ic_self_submit query vars via ic_sanitize=sanitize_text_field into WP_Query, post_status forced), no-op for unauth (ic_user_hide_content returns early when get_current_user_id()==0), or nonce-gated writes of low-impact flags (hide notices/messages/tooltips). Reviewed to conclusion."
+    }
+  ],
+  "manual_review": "post-type-x: except ic_assign_listing (CONFIRMED e1153fc16f7bbf18), the other authed-ajax handlers are either input-sanitized (ic_self_submit query vars via ic_sanitize=sanitize_text_field into WP_Query, post_status forced), no-op for unauth (ic_user_hide_content returns early when get_current_user_id()==0), or nonce-gated writes of low-impact flags (hide notices/messages/tooltips). Reviewed to conclusion."
+}

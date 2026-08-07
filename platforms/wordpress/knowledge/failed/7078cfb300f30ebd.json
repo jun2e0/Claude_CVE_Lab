@@ -1,0 +1,66 @@
+{
+  "id": "7078cfb300f30ebd",
+  "target": "wppizza",
+  "version": "3.20.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/modules/mod.additives.additives.php",
+  "line": 87,
+  "code": "print\"\".$output.\"\";",
+  "source": "",
+  "sink": "print",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 engines agree input reaches print, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/modules/mod.additives.additives.php\n+++ b/classes/modules/mod.additives.additives.php\n@@ -87 +87 @@\n+\t\t\t// FIX: esc_html( $output )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\tprint\"\".$output.\"\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a41314e997c9e999b54e895ad501a95f699e365aee17fe92633daf44a03a554c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-07T09:52:37.399981+00:00",
+  "updated_at": "2026-08-07T10:28:59.811606+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-07T10:28:59.811606+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wppizza mature/hardened: order userdata sanitized via wppizza_sanitize_post_vars_recursive (htmlentities ENT_QUOTES + wp_kses($,array())); admin ajax (admin-delete/view/change-status/order-history) gated by wp_verify_nonce + is_user_logged_in + cap wppizza_cap_orderhistory/_delete_order; other echoes render fixed/escaped strings. Not exploitable."
+    }
+  ],
+  "manual_review": "wppizza mature/hardened: order userdata sanitized via wppizza_sanitize_post_vars_recursive (htmlentities ENT_QUOTES + wp_kses($,array())); admin ajax (admin-delete/view/change-status/order-history) gated by wp_verify_nonce + is_user_logged_in + cap wppizza_cap_orderhistory/_delete_order; other echoes render fixed/escaped strings. Not exploitable."
+}
