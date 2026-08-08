@@ -1,0 +1,60 @@
+{
+  "id": "7f1f767ae660b91f",
+  "target": "opt-out-for-google-analytics",
+  "version": "2.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "2.4/lib/csstidy/css_optimiser.php",
+  "line": 246,
+  "code": "if ($is_custom) echo",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/2.4/lib/csstidy/css_optimiser.php\n+++ b/2.4/lib/csstidy/css_optimiser.php\n@@ -246 +246 @@\n+\t\t\t\t // FIX: esc_html( $is_custom )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t if ($is_custom) echo\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f8c9f791265652c48ebe954ee51ba4958be7a1e42dae2eaa9a98497431789bb1",
+  "os": "Windows 10",
+  "first_seen": "2026-08-08T05:11:01.323015+00:00",
+  "updated_at": "2026-08-08T05:22:57.174393+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-08T05:22:57.174393+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "head_script echoes tracking_code raw and ua_code into <script> -- both are admin-set by design (a GA snippet); ua_code passes validate_ua_code (UA-XXXXXX-Y / G-XXXXXXXXXX regex). Settings save is gated by wp_verify_nonce('gaoo-settings') + add_options_page(manage_options). CSSTidy demo echoes are htmlspecialchars(ENT_QUOTES)'d and unreachable. No low-priv write path -> at most admin self-XSS. FP."
+    }
+  ],
+  "manual_review": "head_script echoes tracking_code raw and ua_code into <script> -- both are admin-set by design (a GA snippet); ua_code passes validate_ua_code (UA-XXXXXX-Y / G-XXXXXXXXXX regex). Settings save is gated by wp_verify_nonce('gaoo-settings') + add_options_page(manage_options). CSSTidy demo echoes are htmlspecialchars(ENT_QUOTES)'d and unreachable. No low-priv write path -> at most admin self-XSS. FP."
+}

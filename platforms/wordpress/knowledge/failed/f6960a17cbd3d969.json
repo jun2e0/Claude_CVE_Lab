@@ -1,0 +1,62 @@
+{
+  "id": "f6960a17cbd3d969",
+  "target": "bulk-edit-publish-date",
+  "version": "1.0",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "bulk-edit-publish-date.php",
+  "line": 125,
+  "code": "printf($format, $date, $count);",
+  "source": "",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches printf with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches printf",
+  "diff": "--- a/bulk-edit-publish-date.php\n+++ b/bulk-edit-publish-date.php\n@@ -125 +125 @@\n+            // FIX: esc_html( $format )   /* or esc_attr / wp_kses_post depending on context */\n             printf($format, $date, $count);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches printf"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "96b0aa339a7408cc989907505bca3f6a368dbccbde43c8be9e89beac210523c3",
+  "os": "Windows 10",
+  "first_seen": "2026-08-08T05:09:10.779384+00:00",
+  "updated_at": "2026-08-08T05:22:57.559600+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-08T05:22:57.559600+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bulk_action_admin_notice reflects bepd_date only through date(get_option('date_format'), strtotime($_REQUEST['bepd_date'])) -> a formatted date string, and bepd_updated_count via intval; printf format is a translated literal. No raw HTML sink. The bulk handler itself relies on core edit.php check_admin_referer('bulk-posts'). FP."
+    }
+  ],
+  "manual_review": "bulk_action_admin_notice reflects bepd_date only through date(get_option('date_format'), strtotime($_REQUEST['bepd_date'])) -> a formatted date string, and bepd_updated_count via intval; printf format is a translated literal. No raw HTML sink. The bulk handler itself relies on core edit.php check_admin_referer('bulk-posts'). FP."
+}

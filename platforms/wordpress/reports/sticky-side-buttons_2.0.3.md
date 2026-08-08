@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `sticky-side-buttons` v2.0.3
 
-- Generated: 2026-08-06 07:49:03Z
+- Generated: 2026-08-08 05:10:22Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `96bafc95684acf7cdc728d29bba83aca469702bd4b6b720bed52e716c3889560`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
