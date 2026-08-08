@@ -1,0 +1,60 @@
+{
+  "id": "6ba267fbae6a6082",
+  "target": "wp-shopify",
+  "version": "1.6.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "inc/graphql.php",
+  "line": 219,
+  "code": "curl_setopt_array($curl, $curl_data);",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/graphql.php\n+++ b/inc/graphql.php\n@@ -219 +219 @@\n+// FIX: wp_http_validate_url( $curl ) + host allowlist before the request\n curl_setopt_array($curl, $curl_data);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8709e8eae82416730e7874a231487dda9cfd0fbed7bcd746518514be389a69e9",
+  "os": "Windows 10",
+  "first_seen": "2026-08-08T05:50:09.642727+00:00",
+  "updated_at": "2026-08-08T06:09:13.367376+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-08T06:09:13.367376+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "graphql curl URL host = get_option('wpsy_db_data')['wpsy_url'] (the admin-configured Shopify store domain), not request-controlled; by-design outbound to the store owner's own Shopify. FP."
+    }
+  ],
+  "manual_review": "graphql curl URL host = get_option('wpsy_db_data')['wpsy_url'] (the admin-configured Shopify store domain), not request-controlled; by-design outbound to the store owner's own Shopify. FP."
+}

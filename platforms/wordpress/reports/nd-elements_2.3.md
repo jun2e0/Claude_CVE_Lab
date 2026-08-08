@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `nd-elements` v2.3
 
-- Generated: 2026-08-06 00:24:33Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-08 05:51:47Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `436a5ba8199d28586ff994f415ef1b8713ce5033b98938d71d929115ac46c445`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

@@ -1,0 +1,52 @@
+{
+  "id": "81592259a5e41c81",
+  "target": "yith-pre-order-for-woocommerce",
+  "version": "3.18.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 86,
+  "code": "wp_ajax_yith_plugin_fw_save_toggle_element_metabox -> save_toggle_element()",
+  "source": "",
+  "sink": "authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2bd338806038e3209809632d50946bf34a5ddb495ca4cfaaa58a8810c098a672",
+  "os": "Windows 10",
+  "first_seen": "2026-08-08T05:52:46.750146+00:00",
+  "updated_at": "2026-08-08T06:09:13.614540+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-08T06:09:13.614540+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The plugin-fw nopriv json_search_orders lacks an explicit cap check but its only gate, check_ajax_referer('search-posts'), uses a nonce created (class-yit-assets.php:287) and localized ONLY on admin_enqueue_scripts (admin context); unauth/subscriber users cannot obtain it, so the handler is not reachable by a lower privilege. json_search_posts additionally filters per-post via current_user_can('read_post'). Defense-in-depth gap, not exploitable. FP."
+    }
+  ],
+  "manual_review": "The plugin-fw nopriv json_search_orders lacks an explicit cap check but its only gate, check_ajax_referer('search-posts'), uses a nonce created (class-yit-assets.php:287) and localized ONLY on admin_enqueue_scripts (admin context); unauth/subscriber users cannot obtain it, so the handler is not reachable by a lower privilege. json_search_posts additionally filters per-post via current_user_can('read_post'). Defense-in-depth gap, not exploitable. FP."
+}

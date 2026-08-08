@@ -1,0 +1,61 @@
+{
+  "id": "81c10434801ada7f",
+  "target": "botblocker-security",
+  "version": "1.7.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/botblocker/traits/class-botblocker-cookie-trait.php",
+  "line": 165,
+  "code": "if ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && strtolower( trim( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) === 'https' ) {    // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- HTTP_X_FORWARDED_PROTO is not user input and does not require nonce verification. It is used for detecting secure connections when behind certain types of proxies.",
+  "source": "$_SERVER['HTTP_",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/botblocker/traits/class-botblocker-cookie-trait.php\n+++ b/includes/botblocker/traits/class-botblocker-cookie-trait.php\n@@ -165 +165 @@\n+\t\t// FIX: use an allowlist; validate_file($_SERVER['HTTP_X_FORWARDED_PROTO']) and restrict to a known base dir\n \t\tif ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && strtolower( trim( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ) === 'https' ) {    // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- HTTP_X_FORWARDED_PROTO is not user input and does not require nonce verification. It is used for detecting secure connections when behind certain types of proxies.\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c91df2f0f78242ceaca2bf1cb1a262aaaec583b7ca29f74e41cb5c23f2a41e87",
+  "os": "Windows 10",
+  "first_seen": "2026-08-08T05:49:44.043507+00:00",
+  "updated_at": "2026-08-08T06:09:13.641095+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-08T06:09:13.641095+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Debug-log download reads a FIXED path (WP_CONTENT_DIR.'/debug.log') and backup download readfile()s a plugin-generated zip, both behind a per-token wp_verify_nonce('bbcs_debug_log_'/'bbcs_download_backup_'.$token) + current_user_can(canManage()); no request-controlled path component. FP."
+    }
+  ],
+  "manual_review": "Debug-log download reads a FIXED path (WP_CONTENT_DIR.'/debug.log') and backup download readfile()s a plugin-generated zip, both behind a per-token wp_verify_nonce('bbcs_debug_log_'/'bbcs_download_backup_'.$token) + current_user_can(canManage()); no request-controlled path component. FP."
+}
