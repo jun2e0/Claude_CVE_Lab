@@ -1,0 +1,52 @@
+{
+  "id": "3c9609495591b8b1",
+  "target": "elex-hide-woocommerce-shipping-methods-basic",
+  "version": "1.4.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:elex_hs_create_rule",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/elex-hs-ajax-functions.php",
+  "line": 7,
+  "code": "wp_ajax_elex_hs_create_rule -> elex_hs_create_rule_callback()",
+  "source": "",
+  "sink": "authed-ajax:elex_hs_create_rule",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax elex_hs_create_rule_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax elex_hs_create_rule_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2a53f3e702ae30b1499e96f6fdc09eca9b9ca5497fdbb181125eb2e866f0de04",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:29:52.033796+00:00",
+  "updated_at": "2026-08-10T11:52:55.743530+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:52:55.743530+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "create_rule: check_ajax_referer('elex_hs_ajax_nonce') and the nonce is rendered ONLY on the manage_options admin page (add_menu_page cap manage_options). Low-priv cannot obtain it; writes own plugin option."
+    }
+  ],
+  "manual_review": "create_rule: check_ajax_referer('elex_hs_ajax_nonce') and the nonce is rendered ONLY on the manage_options admin page (add_menu_page cap manage_options). Low-priv cannot obtain it; writes own plugin option."
+}

@@ -1,0 +1,62 @@
+{
+  "id": "ac6364af488cbd85",
+  "target": "cloudguard",
+  "version": "1.4.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "cloudguard.php",
+  "line": 196,
+  "code": "if (isset($_SERVER['HTTP_CF_IPCOUNTRY'])){ ?><p><?php _e('Your current location:', 'cloudguard'); ?> <?php echo strip_tags(strtoupper($_SERVER[\"HTTP_CF_IPCOUNTRY\"])); ?></p><?php }",
+  "source": "$_SERVER['HTTP_",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/cloudguard.php\n+++ b/cloudguard.php\n@@ -196 +196 @@\n+\t// FIX: esc_html( $_SERVER['HTTP_CF_IPCOUNTRY'] )   /* or esc_attr / wp_kses_post depending on context */\n \tif (isset($_SERVER['HTTP_CF_IPCOUNTRY'])){ ?><p><?php _e('Your current location:', 'cloudguard'); ?> <?php echo strip_tags(strtoupper($_SERVER[\"HTTP_CF_IPCOUNTRY\"])); ?></p><?php }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "00d31c80ec8dac90a6099b52132c1ad27290df760375ca0d953c8798620c4ac9",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:27:20.475514+00:00",
+  "updated_at": "2026-08-10T11:52:55.833202+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:52:55.833202+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "echo strip_tags(strtoupper($_SERVER['HTTP_CF_IPCOUNTRY'])) in a <p> text context, rendered only inside the manage_options settings-section callback. strip_tags removes tags; self-set header on own admin page. No XSS."
+    }
+  ],
+  "manual_review": "echo strip_tags(strtoupper($_SERVER['HTTP_CF_IPCOUNTRY'])) in a <p> text context, rendered only inside the manage_options settings-section callback. strip_tags removes tags; self-set header on own admin page. No XSS."
+}

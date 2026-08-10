@@ -1,0 +1,60 @@
+{
+  "id": "03e761228827852f",
+  "target": "different-menus-in-different-pages",
+  "version": "2.4.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/includes/menu-item-settings.php",
+  "line": 171,
+  "code": "<p class=\"different-menu-item user-roles for-logged-in-users description  description-wide\" style=\"display: <?php echo $who_will_see_the_link == \"logged_in_users\" ? 'block' : 'none'; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/admin/includes/menu-item-settings.php\n+++ b/admin/includes/menu-item-settings.php\n@@ -171 +171 @@\n+// FIX: esc_html( $who_will_see_the_link )   /* or esc_attr / wp_kses_post depending on context */\n <p class=\"different-menu-item user-roles for-logged-in-users description  description-wide\" style=\"display: <?php echo $who_will_see_the_link == \"logged_in_users\" ? 'block' : 'none'; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa58296ad78ba70eeacb6a745edc486c9ee923d7d1b23316e01564dae381d768",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:27:52.359507+00:00",
+  "updated_at": "2026-08-10T11:52:55.534826+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:52:55.534826+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Role checkboxes built with esc_attr/esc_html; display style is literal block/none. Admin-only. No XSS."
+    }
+  ],
+  "manual_review": "Role checkboxes built with esc_attr/esc_html; display style is literal block/none. Admin-only. No XSS."
+}

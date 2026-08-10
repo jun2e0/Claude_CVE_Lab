@@ -1,0 +1,104 @@
+{
+  "id": "0da180c42436255b",
+  "target": "category-custom-post-order",
+  "version": "1.5.0",
+  "vuln_class": "sqli",
+  "finding": "Authenticated stored SQL injection (frontend) via term_order['postmetatype']/['postmeta']",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/PostsOrder.php",
+  "line": 283,
+  "code": "extract( $term_meta );",
+  "source": "$_POST['term_meta']['postmetatype'|'postmeta'] -> sanitize_text_field -> update_term_meta('term_order') -> extract() -> posts_clauses",
+  "sink": "wpdb query — ORDER BY CAST(...AS $as) unquoted + JOIN/WHERE meta_key single-quoted",
+  "guards": [
+    "auth: manage_categories (editor) in default block-editor config; term-store has NO capability gate"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "extract() of stored term_order meta hydrates $postmeta/$postmetatype which are interpolated into an unprepared query in posts_clauses (frontend, !is_admin). postmetatype lands UNQUOTED in ORDER BY CAST(...AS $as). sanitize_text_field does not neutralise SQL metacharacters. Confirmed dynamically.",
+  "diff": "--- a/src/PostsOrder.php\n+++ b/src/PostsOrder.php\n@@ -249 +249 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $term_meta ) + allowlist\n \t\textract( $term_meta );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3_http_error_based + escalation/chain",
+      "result": "hit",
+      "evidence": "Unauthenticated GET http://localhost/?cat=185 (no cookies) executed the injected ORDER BY; EXTRACTVALUE error leaked '~admin:$wp$2y$10$mz' = admin login + bcrypt(user_pass) prefix from wp_users. Payload stored through the real handler taxonomy_save_meta on create_term/edit_term; postmetatype interpolated UNQUOTED into CAST(sort.meta_value AS $as) in posts_clauses.",
+      "escalation_attempted": true,
+      "escalation_result": "READ primitive only: ORDER-BY subquery position and $wpdb (mysqli, no multi_query) block stacked writes -> no direct INSERT/UPDATE/RCE. Confidentiality = full arbitrary DB read (repeatable EXTRACTVALUE/UNION, offset-paged): dumps all wp_users hashes, wp_usermeta, wp_options secrets (3rd-party API keys/SMTP), and any pending user_activation_key -> admin account takeover.",
+      "min_privilege": "editor (manage_categories) = clean single-actor path in DEFAULT block-editor config (verified end-to-end over HTTP via editedtag term-edit form). The term_order store itself has NO capability check (create_term/edit_term + sanitize_text_field only), so lower roles reach it wherever a UI creates terms - e.g. the CLASSIC-editor tag box lets a contributor plant on a new tag (detonates once that post/tag is published & browsed); not reachable via block-editor/REST since tag creation there needs manage_categories.",
+      "unauth_trigger": "read/execution is unauthenticated (public taxonomy archive); only the one-time write needs contributor+",
+      "wp": "7.0.1",
+      "php": "8.3.32",
+      "plugin_version": "1.5.0"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3_http_error_based + escalation/chain",
+    "result": "hit",
+    "evidence": "Unauthenticated GET http://localhost/?cat=185 (no cookies) executed the injected ORDER BY; EXTRACTVALUE error leaked '~admin:$wp$2y$10$mz' = admin login + bcrypt(user_pass) prefix from wp_users. Payload stored through the real handler taxonomy_save_meta on create_term/edit_term; postmetatype interpolated UNQUOTED into CAST(sort.meta_value AS $as) in posts_clauses.",
+    "escalation_attempted": true,
+    "escalation_result": "READ primitive only: ORDER-BY subquery position and $wpdb (mysqli, no multi_query) block stacked writes -> no direct INSERT/UPDATE/RCE. Confidentiality = full arbitrary DB read (repeatable EXTRACTVALUE/UNION, offset-paged): dumps all wp_users hashes, wp_usermeta, wp_options secrets (3rd-party API keys/SMTP), and any pending user_activation_key -> admin account takeover.",
+    "min_privilege": "editor (manage_categories) = clean single-actor path in DEFAULT block-editor config (verified end-to-end over HTTP via editedtag term-edit form). The term_order store itself has NO capability check (create_term/edit_term + sanitize_text_field only), so lower roles reach it wherever a UI creates terms - e.g. the CLASSIC-editor tag box lets a contributor plant on a new tag (detonates once that post/tag is published & browsed); not reachable via block-editor/REST since tag creation there needs manage_categories.",
+    "unauth_trigger": "read/execution is unauthenticated (public taxonomy archive); only the one-time write needs contributor+",
+    "wp": "7.0.1",
+    "php": "8.3.32",
+    "plugin_version": "1.5.0"
+  },
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9717022862dd77b862c1bf6f244672df2e895260d2226956ec3b0c8143347b0",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:29:59.952787+00:00",
+  "updated_at": "2026-08-10T11:50:15.461018+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-10T11:47:33.511365+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated GET http://localhost/?cat=185 (no cookies) executed the injected ORDER BY; EXTRACTVALUE error leaked '~admin:$wp$2y$10$mz' = admin login + bcrypt(user_pass) prefix from wp_users. Payload stored through the real handler taxonomy_save_meta on create_term/edit_term; postmetatype interpolated UNQUOTED into CAST(sort.meta_value AS $as) in posts_clauses."
+    },
+    {
+      "at": "2026-08-10T11:50:15.461018+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Reviewed latest & only-affected version 1.5.0 (abandoned since 2023-01). Ruled out the sole CWE-89 conflict CVE-2023-32508: that is a DIFFERENT plugin (Rolf van Gelder 'Order Your Posts Manually', slug order-your-posts-manually) vs this potreb/WPSmartLab 'Posts Order'/'Order Posts per Taxonomy', slug category-custom-post-order. Patchstack DB returns 404 for this slug (no record); Wordfence/web search show no advisory for this exact slug. Other tool matches (InfusedWoo, Export All Posts, Order Delivery Date, MyBB) are loose keyword FPs. Stored SQLi confirmed dynamically. Treat as undisclosed pending final human check before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-10T11:50:15.461018+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Reviewed latest & only-affected version 1.5.0 (abandoned since 2023-01). Ruled out the sole CWE-89 conflict CVE-2023-32508: that is a DIFFERENT plugin (Rolf van Gelder 'Order Your Posts Manually', slug order-your-posts-manually) vs this potreb/WPSmartLab 'Posts Order'/'Order Posts per Taxonomy', slug category-custom-post-order. Patchstack DB returns 404 for this slug (no record); Wordfence/web search show no advisory for this exact slug. Other tool matches (InfusedWoo, Export All Posts, Order Delivery Date, MyBB) are loose keyword FPs. Stored SQLi confirmed dynamically. Treat as undisclosed pending final human check before submission.",
+    "candidates": []
+  }
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `zenchef-widget-integration` v1.2.0
 
-- Generated: 2026-07-27 12:01:10Z
+- Generated: 2026-08-10 11:28:51Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `685c5accaebbe821f585b19c95ef827cf8e17f20cf27936e8f6721ab3fa030c4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

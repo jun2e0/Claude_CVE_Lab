@@ -1,0 +1,60 @@
+{
+  "id": "f033a7aa59385f80",
+  "target": "category-custom-post-order",
+  "version": "1.5.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/PostsOrder.php",
+  "line": 539,
+  "code": "<p <?php echo $term_meta['orderby'] != 'postmeta' ? 'class=\"hidden\"' : ''; ?> id=\"tpo_meta_value\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/PostsOrder.php\n+++ b/src/PostsOrder.php\n@@ -539 +539 @@\n+                // FIX: esc_html( $term_meta['orderby'] )   /* or esc_attr / wp_kses_post depending on context */\n                 <p <?php echo $term_meta['orderby'] != 'postmeta' ? 'class=\"hidden\"' : ''; ?> id=\"tpo_meta_value\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a9717022862dd77b862c1bf6f244672df2e895260d2226956ec3b0c8143347b0",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:29:59.989182+00:00",
+  "updated_at": "2026-08-10T11:52:55.975152+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:52:55.975152+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin term-edit form; ternary emits literal 'class=\"hidden\"'/''; stored values reach only esc_attr/esc_html/selected(). No XSS. (Note: the SAME stored postmeta/postmetatype is the SQLi at PostsOrder.php:283 — confirmed separately.)"
+    }
+  ],
+  "manual_review": "Admin term-edit form; ternary emits literal 'class=\"hidden\"'/''; stored values reach only esc_attr/esc_html/selected(). No XSS. (Note: the SAME stored postmeta/postmetatype is the SQLi at PostsOrder.php:283 — confirmed separately.)"
+}

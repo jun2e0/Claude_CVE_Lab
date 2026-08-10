@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `digital-signature-for-contact-form-7` v1.0
 
-- Generated: 2026-07-26 15:07:39Z
+- Generated: 2026-08-10 11:30:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cf62ce56471520f528f21f57bf55dbe47444524ecd2ec9c8efa7affdea199b04`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
