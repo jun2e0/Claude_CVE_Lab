@@ -1,0 +1,91 @@
+{
+  "id": "21bbd4b39b62dd05",
+  "target": "slider-pro-wp",
+  "version": "1.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauth sensitive data disclosure via wp_ajax_nopriv_sliderpro_multiple_images (get_post any status)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-admin-settings.php",
+  "line": 294,
+  "code": "$attachment_data = get_post( (int)( $_POST[\"attachment_id\"] ) );",
+  "source": "$_POST[\"attachment_id\"]",
+  "sink": "get_post + echo post_title/post_excerpt/get_permalink()",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Manual review found nopriv handler with no capability/nonce/status guard. Sibling handler sliderpro_save_meta_value:205-207 does check wp_verify_nonce, proving this is an omission. get_post() returns any post regardless of status → private/draft/pending/revision titles leak.",
+  "diff": "--- a/admin/class-admin-settings.php\n+++ b/admin/class-admin-settings.php\n@@ -36,3 +36,3 @@\n-        add_action( \"wp_ajax_nopriv_sliderpro_multiple_images\", array( $this, \"sliderpro_multiple_images\" ) );\n+        // removed nopriv registration — admin-side media picker\n         add_action( \"wp_ajax_sliderpro_multiple_images\", array( $this, \"sliderpro_multiple_images\" ) );\n@@ -293,4 +293,9 @@\n     public function sliderpro_multiple_images() {\n+        if ( ! current_user_can( \"edit_posts\" ) ) { wp_send_json_error( \"\", 403 ); }\n+        if ( empty( $_POST[\"sp4wp_nonce\"] ) || ! wp_verify_nonce( $_POST[\"sp4wp_nonce\"], \"sp4wp_settings\" ) ) { wp_send_json_error( \"\", 403 ); }\n         $attachment_id = (int)( $_POST[\"attachment_id\"] );\n         $attachment_data = get_post( $attachment_id );\n+        if ( ! $attachment_data || \"attachment\" !== $attachment_data->post_type ) { wp_send_json_error( \"\", 404 ); }\n         $attachment_title = $attachment_data->post_title;\n",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "Found nopriv registration + missing all guards. Sibling has nonce."
+    },
+    {
+      "method": "engine3_dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "evidence": "Unauth POST action=sliderpro_multiple_images&attachment_id=117 returned HTTP 200 leaking PRIVATE_POST_TITLE_BETA in response body. Verified via poc.py against local Docker lab (wordpress:latest).",
+      "privilege": "unauthenticated",
+      "endpoint": "/wp-admin/admin-ajax.php"
+    },
+    {
+      "method": "engine6_cve_search",
+      "result": "no_match",
+      "depth": "search",
+      "detail": "Patchstack DB returned 404 for slug slider-pro-wp. Wordfence Intel empty. General web search: no CVE hits for slider-pro-wp/sliderpro_multiple_images. Plugin last updated 2020-10-03; only version 1.0.0 exists so no old-vs-new source diff possible.",
+      "verdict": "probably_new"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "unauth POST leaks private post title (canary PRIVATE_POST_TITLE_BETA)",
+    "privilege": "unauthenticated"
+  },
+  "chaining": {
+    "attempted": true,
+    "result": "no_escalation",
+    "detail": "Enumeration of IDs 1..N returns draft/private/pending/revision/attachment titles+excerpts+permalinks. No write, no XSS (esc_html/esc_attr/esc_textarea escape output), no RCE. Impact remains read-only info disclosure — CVSS stays 5.3, does not rise to C:H unless site drafts contain sensitive planning."
+  },
+  "venue": {
+    "submittable_to": [
+      "wpscan"
+    ],
+    "patchstack": "out (bac requires sensitive-object impact)",
+    "wordfence": "out (installs 2000 < 50000 tier)",
+    "wpscan": "in"
+  },
+  "cve_status": "probably_new_search_depth",
+  "cvss": "5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+  "cwe": [
+    "CWE-862",
+    "CWE-200"
+  ],
+  "patch": "Add current_user_can(\"edit_posts\") + wp_verify_nonce; remove wp_ajax_nopriv_ registration; filter get_post() by post_type=\"attachment\".",
+  "rule_id": "",
+  "wordpress": "wordpress:latest (lab)",
+  "php": "8.x (image default)",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11 (host) / Debian (container)",
+  "first_seen": "2026-08-10T00:51:23.404250+00:00",
+  "updated_at": "2026-08-10T00:51:23.404250+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T00:51:23.404250+00:00",
+      "engine": "engine3_dynamic",
+      "verdict": "confirmed",
+      "evidence": "unauth POST leaks private post title canary"
+    }
+  ],
+  "poc_pack": "poc/wp_slider-pro-wp_1.0.0_bac/",
+  "round": "20260810_r2",
+  "seed": 3075927658
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fixed-bottom-menu` v2.15
 
-- Generated: 2026-07-26 12:52:22Z
+- Generated: 2026-08-10 00:35:29Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `18a602848ce3727f4fcd2f547c04b5defb58127c0b6d254deedfbeb5728afc6d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
