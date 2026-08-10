@@ -1,0 +1,81 @@
+{
+  "target": "simpaisa-wallet-payment-services",
+  "version": "2.1.6",
+  "vuln_class": "idor",
+  "finding": "Unauth order PII disclosure via simpaisa_wallet_order_verify (get_order_details_id)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "simpaisa-wallet-payment-services.php",
+  "line": 421,
+  "code": "if (isset($_transactionId)) { ... echo json_encode([... first_name,last_name,phone,total ...]); }",
+  "source": "$_GET[orderid]",
+  "sink": "echo json_encode(order billing PII)",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "nopriv WC API. get_post_meta returns \"\" which isset() treats as set -> disclosure branch always runs for any orderid.",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "privilege": "unauthenticated",
+      "endpoint": "/?wc-api=simpaisa_wallet_order_verify&orderid=N",
+      "evidence": "Unauth GET orderid=119/121 returned first_name=VictimFirst,last_name=VictimLast,phone=03001234567,total=4999.00,orderStatus."
+    },
+    {
+      "method": "engine6_cve_search",
+      "result": "no_match",
+      "depth": "search",
+      "verdict": "probably_new"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "billing PII disclosed for any orderid",
+    "privilege": "unauthenticated"
+  },
+  "chaining": {
+    "attempted": true,
+    "result": "feeds_payment_bypass",
+    "detail": "oracle for the payment-bypass finding"
+  },
+  "venue": {
+    "submittable_to": [
+      "wpscan"
+    ],
+    "patchstack": "out (idor PII mVDP-only)",
+    "wordfence": "out (installs<50k)"
+  },
+  "cve_status": "probably_new_search_depth",
+  "cvss": "5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+  "cwe": [
+    "CWE-639",
+    "CWE-200"
+  ],
+  "patch": "Require capability or per-order token on get_order_details_id.",
+  "wordpress": "wordpress:latest (lab)",
+  "php": "8.x",
+  "docker_image": "wordpress:latest",
+  "os": "Windows 11 host",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T01:45:38.913363+00:00",
+      "engine": "engine3_dynamic",
+      "verdict": "confirmed",
+      "evidence": "PII disclosed"
+    }
+  ],
+  "poc_pack": "poc/wp_simpaisa-wallet-payment-services_2.1.6_payment-bypass/",
+  "round": "20260810_r3",
+  "seed": 2213226652,
+  "id": "ad8a8bd8293b48a7",
+  "first_seen": "2026-08-10T01:45:38.913363+00:00",
+  "updated_at": "2026-08-10T01:45:38.913363+00:00"
+}

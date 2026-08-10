@@ -1,0 +1,86 @@
+{
+  "target": "simpaisa-wallet-payment-services",
+  "version": "2.1.6",
+  "vuln_class": "payment_bypass",
+  "finding": "Unauth payment bypass via forged simpaisa_notify webhook (no signature verification)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "simpaisa-wallet-payment-services.php",
+  "line": 313,
+  "code": "$json = file_get_contents(\"php://input\"); ... if($status==\"0000\"){ $order->payment_complete(); }",
+  "source": "php://input body (userKey/status/merchantId)",
+  "sink": "WC_Order::payment_complete()",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "woocommerce_api_simpaisa_notify (nopriv WC API) trusts request body with no signature/HMAC; merchantId only isset-checked. status==0000 -> payment_complete on attacker-chosen order.",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "No signature/nonce/cap on notify webhook."
+    },
+    {
+      "method": "engine3_dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "privilege": "unauthenticated",
+      "endpoint": "/?wc-api=simpaisa_notify",
+      "evidence": "Unauth POST {\"userKey\":\"121-forged\",\"status\":\"0000\",\"merchantId\":\"attacker\"} flipped order 121 pending->completed. Verified via poc.py."
+    },
+    {
+      "method": "engine6_cve_search",
+      "result": "no_match",
+      "depth": "search",
+      "verdict": "probably_new",
+      "detail": "Patchstack 0 present/0 patched; Wordfence 404; web search no hit."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "order pending->completed via forged notify",
+    "privilege": "unauthenticated"
+  },
+  "chaining": {
+    "attempted": true,
+    "result": "chains_with_idor",
+    "detail": "IDOR (get_order_details_id) enumerates pending WALLET orders + totals + PII; then payment bypass marks each paid. Full unauth guest-checkout->free-goods."
+  },
+  "venue": {
+    "submittable_to": [
+      "wpscan"
+    ],
+    "patchstack": "out (payment-bypass mVDP-only)",
+    "wordfence": "out (business-logic OOS + installs<50k)"
+  },
+  "cve_status": "probably_new_search_depth",
+  "cvss": "7.5 AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+  "cwe": [
+    "CWE-862"
+  ],
+  "patch": "HMAC-verify postback with merchant secret before trusting status; compare merchantId to configured value.",
+  "wordpress": "wordpress:latest (lab)",
+  "php": "8.x",
+  "docker_image": "wordpress:latest",
+  "os": "Windows 11 host",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T01:45:38.913363+00:00",
+      "engine": "engine3_dynamic",
+      "verdict": "confirmed",
+      "evidence": "pending->completed"
+    }
+  ],
+  "poc_pack": "poc/wp_simpaisa-wallet-payment-services_2.1.6_payment-bypass/",
+  "round": "20260810_r3",
+  "seed": 2213226652,
+  "id": "28bbbb93a367c06c",
+  "first_seen": "2026-08-10T01:45:38.913363+00:00",
+  "updated_at": "2026-08-10T01:45:38.913363+00:00"
+}
