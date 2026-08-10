@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `disable-email-notification-for-auto-updates` v1.0.5
 
-- Generated: 2026-07-28 08:29:21Z
+- Generated: 2026-08-10 10:44:29Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1a49d6e4aceccae1648b7a0d4c2309ed5d5256c92a3c34d913258d7f2a685b9b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

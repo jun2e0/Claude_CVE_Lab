@@ -1,0 +1,60 @@
+{
+  "id": "a79cb7de2fd54570",
+  "target": "conditional-widgets",
+  "version": "3.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "form.php",
+  "line": 106,
+  "code": "echo \"<input type='checkbox' name='cw_custom[{$type}][{$tax}][all]' value='1' \" . checked( $custom_subdata['all'], 1, 0 ) . \" >\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/form.php\n+++ b/form.php\n@@ -106 +106 @@\n+\t\t\t\t\t\t\t\t// FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t\t\techo \"<input type='checkbox' name='cw_custom[{$type}][{$tax}][all]' value='1' \" . checked( $custom_subdata['all'], 1, 0 ) . \" >\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "779e3de4af8b4e4a0e6988307f656c83e6ab9259cbe8a10dac8ec41a21bc2b91",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T10:44:10.896985+00:00",
+  "updated_at": "2026-08-10T10:50:48.925014+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T10:50:48.925014+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin widget config form (Appearance>Widgets, edit_theme_options). $type/$tax are keys iterated from registered post types/taxonomies (WP registry slugs), not user input. Admin-only context. Not a tainted flow. FP."
+    }
+  ],
+  "manual_review": "Admin widget config form (Appearance>Widgets, edit_theme_options). $type/$tax are keys iterated from registered post types/taxonomies (WP registry slugs), not user input. Admin-only context. Not a tainted flow. FP."
+}

@@ -1,0 +1,53 @@
+{
+  "id": "42b87cc4978088ab",
+  "target": "my-favorites",
+  "version": "1.4.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ccc_my_favorite-update-action",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "function.php",
+  "line": 19,
+  "code": "wp_ajax_ccc_my_favorite-update-action -> usermeta_my_favorite_update()",
+  "source": "",
+  "sink": "authed-ajax:ccc_my_favorite-update-action",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax usermeta_my_favorite_update() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax usermeta_my_favorite_update() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "de482f7cf6aad99546856ff94ade099053c5569de15b68d4eeb7d54e71a8eaa3",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T10:41:56.047549+00:00",
+  "updated_at": "2026-08-10T10:50:48.730781+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T10:50:48.730781+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "usermeta_my_favorite_update (authed ajax): update_user_meta(wp_get_current_user()->ID, LITERAL 'ccc_my_favorite_post_ids', sanitize_text_field($_POST['post_ids'])). Writes ONLY the caller's own usermeta with a fixed key and sanitized value. Ownership is implicit (current user id); no cross-user write, no privilege escalation. FP."
+    }
+  ],
+  "manual_review": "usermeta_my_favorite_update (authed ajax): update_user_meta(wp_get_current_user()->ID, LITERAL 'ccc_my_favorite_post_ids', sanitize_text_field($_POST['post_ids'])). Writes ONLY the caller's own usermeta with a fixed key and sanitized value. Ownership is implicit (current user id); no cross-user write, no privilege escalation. FP."
+}

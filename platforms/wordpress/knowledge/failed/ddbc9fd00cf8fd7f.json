@@ -1,0 +1,65 @@
+{
+  "id": "ddbc9fd00cf8fd7f",
+  "target": "basic-user-avatars",
+  "version": "1.0.9",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "init.php",
+  "line": 355,
+  "code": "$avatar = wp_handle_upload( $_FILES['basic-user-avatar'], array( 'mimes' => $mimes, 'test_form' => false, 'unique_filename_callback' => array( $this, 'unique_filename_callback' ) ) );",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_handle_upload, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/init.php\n+++ b/init.php\n@@ -355 +355 @@\n+\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t$avatar = wp_handle_upload( $_FILES['basic-user-avatar'], array( 'mimes' => $mimes, 'test_form' => false, 'unique_filename_callback' => array( $this, 'unique_filename_callback' ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9f772830292dc81363e04d0d83ca29430cf288cb416ee2eee56c949b55cd241f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T10:43:23.189527+00:00",
+  "updated_at": "2026-08-10T10:50:48.891822+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T10:50:48.891822+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_handle_upload is called with an explicit mimes whitelist (jpg/jpeg/jpe,gif,png) + test_form=false, so wp_check_filetype_and_ext enforces image type/extension against that list; plus an explicit strstr('.php') filename block. Nonce-verified. Low-priv users can only upload images. No arbitrary/executable upload. FP."
+    }
+  ],
+  "manual_review": "wp_handle_upload is called with an explicit mimes whitelist (jpg/jpeg/jpe,gif,png) + test_form=false, so wp_check_filetype_and_ext enforces image type/extension against that list; plus an explicit strstr('.php') filename block. Nonce-verified. Low-priv users can only upload images. No arbitrary/executable upload. FP."
+}

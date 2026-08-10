@@ -1,0 +1,60 @@
+{
+  "id": "deaedc612e636635",
+  "target": "mailersend-official-smtp-integration",
+  "version": "1.0.8",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via add_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/ConfigData.php",
+  "line": 39,
+  "code": "return add_option( $key, $value, '', false );",
+  "source": "",
+  "sink": "add_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches add_option",
+  "diff": "--- a/src/ConfigData.php\n+++ b/src/ConfigData.php\n@@ -39 +39 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n return add_option( $key, $value, '', false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches add_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0fcc1829ab2543b29e8251b3b6f24991906be4edc3abd24181d7040a13346f74",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T10:42:04.414372+00:00",
+  "updated_at": "2026-08-10T10:50:48.594663+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T10:50:48.594663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ConfigData::set()'s add_option branch lacks a cap check, but it is unreachable unauthenticated: every caller (Actions.php) passes a LITERAL option key and is itself gated by current_user_can('manage_options') + check_admin_referer(). $key is never attacker-controlled; $value only flows after the caller's admin+nonce gate. Dataflow 'taint->add_option' entry is admin-gated. FP."
+    }
+  ],
+  "manual_review": "ConfigData::set()'s add_option branch lacks a cap check, but it is unreachable unauthenticated: every caller (Actions.php) passes a LITERAL option key and is itself gated by current_user_can('manage_options') + check_admin_referer(). $key is never attacker-controlled; $value only flows after the caller's admin+nonce gate. Dataflow 'taint->add_option' entry is admin-gated. FP."
+}
