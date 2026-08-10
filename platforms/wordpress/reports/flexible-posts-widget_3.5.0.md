@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `flexible-posts-widget` v3.5.0
 
-- Generated: 2026-08-06 04:43:30Z
+- Generated: 2026-08-10 05:00:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b3eedcc7616b2d7189182672497399e644e1e34d84b577d4f7f6cfd9a3722a96`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
