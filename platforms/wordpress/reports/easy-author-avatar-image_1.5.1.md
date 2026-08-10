@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `easy-author-avatar-image` v1.5.1
 
-- Generated: 2026-07-28 11:23:35Z
+- Generated: 2026-08-10 10:28:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3bf4dabdc789a484a28e18ec90c4bda2d3f5e2a7885bc8dd2fcf73ce89546387`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

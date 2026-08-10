@@ -1,0 +1,52 @@
+{
+  "id": "b616eb8750a97fa8",
+  "target": "writesonic",
+  "version": "1.0.6",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via login as request-chosen user",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "writesonic.php",
+  "line": 620,
+  "code": "wp_set_current_user(self::get_user_by_token($auth, $user));",
+  "source": "SLASHED-REQUEST",
+  "sink": "login as request-chosen user",
+  "guards": [
+    "sev:CRITICAL"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis authbypass: login as request-chosen user (CRITICAL) from SLASHED-REQUEST in checkAPIKeyAuth - nothing verified a secret first (a nonce is CSRF protection, not authentication)",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis authbypass: login as request-chosen user (CRITICAL) from SLASHED-REQUEST in checkAPIKeyAuth - nothing verified a secret first (a nonce is CSRF protection, not authentication)"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "axes/authbypass",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "978077b2e7c33054710deeae0b811e83c2c9d9180e76f460b8ec9da34f71b17b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T10:27:50.178992+00:00",
+  "updated_at": "2026-08-10T10:38:33.336998+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T10:38:33.336998+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "checkAPIKeyAuth authorizes only via in_array($auth, get_option(WRITESONIC_API_KEY_OPTION)) — requires the stored bearer secret token. wp_set_current_user(get_user_by_token($auth,$user)) maps a VALID token to its owner-email's user; unknown token -> null -> user 0 and the function returns false (request rejected by REST). $user is undefined in all call sites so the request cannot choose the user. Not an auth bypass."
+    }
+  ],
+  "manual_review": "checkAPIKeyAuth authorizes only via in_array($auth, get_option(WRITESONIC_API_KEY_OPTION)) — requires the stored bearer secret token. wp_set_current_user(get_user_by_token($auth,$user)) maps a VALID token to its owner-email's user; unknown token -> null -> user 0 and the function returns false (request rejected by REST). $user is undefined in all call sites so the request cannot choose the user. Not an auth bypass."
+}
