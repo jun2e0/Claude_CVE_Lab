@@ -1,0 +1,44 @@
+{
+  "slug": "elementinvader",
+  "version": "1.2.5",
+  "title": "Subscriber+ Missing Authorization on wp_ajax_elementinvader_action dispatcher",
+  "verdict": "confirmed",
+  "cwe": [
+    "CWE-862",
+    "CWE-352"
+  ],
+  "cvss": 5.4,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+  "privilege": "subscriber",
+  "endpoint": "wp_ajax_elementinvader_action",
+  "sink": "call_user_func_array via load_controller",
+  "root_cause": "admin/class-elementinvader-admin.php:108-123 elementinvader_action() dispatches to arbitrary controller methods via $_POST[function] without current_user_can() or nonce. import_pages/add_page were patched in 1.2.5 but 6+ other methods remain unguarded (incomplete patch).",
+  "affected_methods": [
+    "add_page_test",
+    "install_plugins",
+    "install_plugins_all",
+    "export_json",
+    "export_zip",
+    "login",
+    "icon_click"
+  ],
+  "impact": "Subscriber creates pages + nav menus (add_page_test). install_plugins can activate already-uploaded plugins without cap check. export_json/export_zip blocked by Elementor >=4.x self-validation. login/icon_click contact third-party (untested).",
+  "dynamic": {
+    "verified": true,
+    "method": "poc.py + helper.php mu-plugin",
+    "baseline": "HTTP 400 body=0",
+    "control": "HTTP 400 body=0 (nopriv not registered)",
+    "attack": "HTTP 200 body contains Page created",
+    "persisted_state": "subscriber-authored page + Element Invader nav menu created",
+    "escalation_attempted": "install_plugins chain: subscriber can activate already-uploaded plugins via elementinvader_run_activate_plugin() which directly manipulates active_plugins option. Requires plugin already in wp-content/plugins/. No arbitrary upload path. Escalation limited but meaningful if a vulnerable inactive plugin exists."
+  },
+  "cve_due_diligence": {
+    "status": "probably_new",
+    "depth": "source",
+    "notes": "CVE-2024-12059/CVE-2025-24618 affect elementinvader-addons-for-elementor (different plugin). Patchstack advisory for elementinvader <=1.2.4 covers import_pages/add_page only. This finding covers 6+ methods unpatched in 1.2.5 (latest).",
+    "checked_at": "2026-08-11"
+  },
+  "venue": "WPScan (IN), Patchstack (CONDITIONAL - sensitive object not reached), Wordfence (OUT - installs < 50000)",
+  "confirmed_at": "2026-08-11T08:16:02.837342",
+  "engine": "engine1-manual + engine3-dynamic"
+}
