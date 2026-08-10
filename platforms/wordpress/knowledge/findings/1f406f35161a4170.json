@@ -1,0 +1,81 @@
+{
+  "id": "1f406f35161a4170",
+  "target": "simple-page-access-restriction",
+  "version": "1.0.35",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauth content-restriction bypass via RSS feed -> restricted post content disclosure",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/restrictions/functions.php",
+  "line": 15,
+  "code": "get_request_type() has no is_feed() branch; exclude_restricted_posts() filters only search/REST-search",
+  "source": "GET /?feed=rss2",
+  "sink": "feed output of page_access_restricted=1 posts",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Restriction enforced on singular/archive/search/home/404/REST but not feeds. pre_get_posts filter only covers search + REST-search. No the_content_feed/the_excerpt_rss filter. Restricted posts leak in full via RSS.",
+  "verification": [
+    {
+      "method": "engine1_manual_review",
+      "result": "hit",
+      "detail": "get_request_type lacks is_feed; exclude_restricted_posts search/REST-only"
+    },
+    {
+      "method": "engine3_dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "privilege": "unauthenticated",
+      "evidence": "Restricted post id=122 (page_access_restricted=1): unauth GET /?p=122 -> HTTP 404 no content; unauth GET /?feed=rss2 -> HTTP 200 with <title>SECRET_RESTRICTED_POST_R6</title> + content:encoded body CONFIDENTIAL_BODY_DO_NOT_LEAK_R6. Verified via poc.py."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "restricted post content disclosed via RSS feed; direct access 404",
+    "privilege": "unauthenticated"
+  },
+  "chaining": {
+    "attempted": true,
+    "result": "no_escalation",
+    "detail": "read-only disclosure; also via category/tag/author feeds. Limited to feed-eligible post types (posts)."
+  },
+  "cve_status": "probably_new_incomplete_patch",
+  "cve_context": "Same class as CVE-2024-0965 (REST <=1.0.21) and <=1.0.29 content bypass; feed vector uncovered by those patches, persists in latest 1.0.35.",
+  "venue": {
+    "submittable_to": [
+      "wpscan",
+      "patchstack?"
+    ],
+    "wordfence": "out (installs<50k)"
+  },
+  "cvss": "7.5 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+  "cwe": [
+    "CWE-284",
+    "CWE-639",
+    "CWE-200"
+  ],
+  "patch": "Add is_feed() branch to restriction check; exclude page_access_restricted=1 posts from feed pre_get_posts; filter the_content_feed/the_excerpt_rss.",
+  "wordpress": "wordpress:latest (lab)",
+  "php": "8.x",
+  "docker_image": "wordpress:latest",
+  "os": "Windows 11 host",
+  "first_seen": "2026-08-10T04:31:38.024179+00:00",
+  "updated_at": "2026-08-10T04:31:38.024179+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T04:31:38.024179+00:00",
+      "engine": "engine3_dynamic",
+      "verdict": "confirmed",
+      "evidence": "feed leaks restricted post"
+    }
+  ],
+  "poc_pack": "poc/wp_simple-page-access-restriction_1.0.35_feed-bypass/",
+  "round": "20260810_r6",
+  "seed": 1562526205
+}

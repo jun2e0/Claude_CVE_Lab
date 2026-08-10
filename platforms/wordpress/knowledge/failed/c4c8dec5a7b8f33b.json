@@ -1,0 +1,57 @@
+{
+  "id": "c4c8dec5a7b8f33b",
+  "target": "force-reinstall",
+  "version": "1.1.11",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "src/Controller/Admin.php",
+  "line": 160,
+  "code": "wp_redirect(remove_query_arg(array(\"action\", Functions::get_plugin_slug(\"-nonce\"), Functions::get_plugin_slug(), Functions::get_plugin_slug(\"-target\")), $_SERVER['REQUEST_URI']));",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "wp_redirect",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/Controller/Admin.php\n+++ b/src/Controller/Admin.php\n@@ -160 +160 @@\n+                        // FIX: wp_safe_redirect( wp_validate_redirect( $_SERVER['REQUEST_URI'], home_url() ) )\n                         wp_redirect(remove_query_arg(array(\"action\", Functions::get_plugin_slug(\"-nonce\"), Functions::get_plugin_slug(), Functions::get_plugin_slug(\"-target\")), $_SERVER['REQUEST_URI']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "34315d4d086fcdbdb0b9dc8ee235305cd2a0bed9fa4d0bbe5ae571e151eb5060",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T04:17:31.668288+00:00",
+  "updated_at": "2026-08-10T04:17:31.668288+00:00",
+  "attempts": 1,
+  "history": []
+}
