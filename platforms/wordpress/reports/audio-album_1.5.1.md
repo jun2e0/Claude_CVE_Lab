@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `audio-album` v1.5.1
+
+- Generated: 2026-08-10 04:59:31Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `d04068e6ef10966272f00e1603a2971c9cf6d9de235f8bed42b8dbd20d1a880c`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          audio-album
+Version:         1.5.1
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```
