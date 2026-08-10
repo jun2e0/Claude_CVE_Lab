@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `very-simple-contact-form` v19.0
 
-- Generated: 2026-08-04 00:55:30Z
+- Generated: 2026-08-10 03:27:56Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `143e531eb14ef646c9df2870437ed085c27c777a457e68c8f97730b41f14c0a2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

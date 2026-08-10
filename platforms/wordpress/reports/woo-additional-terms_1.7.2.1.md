@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woo-additional-terms` v1.7.2.1
 
-- Generated: 2026-07-26 05:48:23Z
+- Generated: 2026-08-10 03:31:10Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b89865a170e58b6d0b0c8585aa9908709b9e009866619a95019e5122a208c224`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
