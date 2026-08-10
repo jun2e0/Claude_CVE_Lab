@@ -1,0 +1,65 @@
+{
+  "id": "158b55844c428bbf",
+  "target": "dashboard-welcome-for-elementor",
+  "version": "1.0.11",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class-dwel-admin.php",
+  "line": 446,
+  "code": "update_option( 'dwe_hide_from_subsites', isset( $_POST['dwe_hide_from_subsites'] ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/classes/class-dwel-admin.php\n+++ b/classes/class-dwel-admin.php\n@@ -446 +446 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'dwe_hide_from_subsites', isset( $_POST['dwe_hide_from_subsites'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0df014384511713be217f361ac9f300a6288524b9fa1c310b3e37f23ff8d0f36",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:03:01.580167+00:00",
+  "updated_at": "2026-08-10T11:10:42.023762+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:10:42.023762+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_settings() (admin_init) verifies the dwe_settings nonce, which is only minted via wp_nonce_field on the options-general settings page rendered behind current_user_can('manage_options') (add_submenu_page). A lower-privilege user cannot obtain a valid nonce, so the write is effectively admin-gated. Option NAMES are literals ('_dwe_templates','dwe_hide_from_subsites'); the flagged value is a boolean isset(). Missing explicit current_user_can is defense-in-depth only; not exploitable, cosmetic impact. FP."
+    }
+  ],
+  "manual_review": "update_settings() (admin_init) verifies the dwe_settings nonce, which is only minted via wp_nonce_field on the options-general settings page rendered behind current_user_can('manage_options') (add_submenu_page). A lower-privilege user cannot obtain a valid nonce, so the write is effectively admin-gated. Option NAMES are literals ('_dwe_templates','dwe_hide_from_subsites'); the flagged value is a boolean isset(). Missing explicit current_user_can is defense-in-depth only; not exploitable, cosmetic impact. FP."
+}

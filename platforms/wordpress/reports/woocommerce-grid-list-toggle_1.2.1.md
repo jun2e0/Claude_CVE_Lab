@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-grid-list-toggle` v1.2.1
 
-- Generated: 2026-08-06 09:02:44Z
+- Generated: 2026-08-10 11:04:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4eb4db8ed71dc7d9836c1f55e35931915e7cfb9ed451a553043abfb05bb6d626`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

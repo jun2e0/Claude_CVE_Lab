@@ -1,0 +1,61 @@
+{
+  "id": "1131ace9c222bc75",
+  "target": "skt-themes-demo-importer",
+  "version": "1.7",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via wp_handle_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-skt-helpers.php",
+  "line": 504,
+  "code": "$customizer_file_info  = wp_handle_upload( $_FILES['customizer_file'], $upload_overrides );",
+  "source": "$_FILES",
+  "sink": "wp_handle_upload",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_handle_upload with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [interprocedural (param $uploaded_files)]: taint reaches wp_handle_upload",
+  "diff": "--- a/inc/class-skt-helpers.php\n+++ b/inc/class-skt-helpers.php\n@@ -504 +504 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t$customizer_file_info  = wp_handle_upload( $_FILES['customizer_file'], $upload_overrides );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $uploaded_files)]: taint reaches wp_handle_upload"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5974b1374e65d356e30f690f174a762fc3f07b7f696bd79dbd3fc72cf63ad2e4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-10T11:04:38.512483+00:00",
+  "updated_at": "2026-08-10T11:10:42.374236+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-10T11:10:42.374236+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "process_uploaded_files (test_type=false) is reached only through import_demo_data_ajax_callback -> SKT_Helpers::verify_ajax_call(), which enforces check_ajax_referer('skt-ajax-verification') AND current_user_can('import'). The 'import' capability belongs to administrators only; an admin can already install plugins/themes (arbitrary PHP), so admin-gated file upload is not a privilege boundary crossing. Standard one-click demo-importer pattern (XML/WIE/DAT). By-design."
+    }
+  ],
+  "manual_review": "process_uploaded_files (test_type=false) is reached only through import_demo_data_ajax_callback -> SKT_Helpers::verify_ajax_call(), which enforces check_ajax_referer('skt-ajax-verification') AND current_user_can('import'). The 'import' capability belongs to administrators only; an admin can already install plugins/themes (arbitrary PHP), so admin-gated file upload is not a privilege boundary crossing. Standard one-click demo-importer pattern (XML/WIE/DAT). By-design."
+}
