@@ -1,0 +1,33 @@
+{
+  "slug": "basepress",
+  "version": "2.17.0.2",
+  "title": "Subscriber+ Missing Authorization via basepress_wizard_proceed (Setup Wizard)",
+  "verdict": "confirmed",
+  "cwe": [
+    "CWE-862"
+  ],
+  "cvss": 4.3,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:N",
+  "privilege": "subscriber",
+  "endpoint": "wp_ajax_basepress_wizard_proceed",
+  "precondition": "basepress_run_wizard option set = setup wizard pending (default state right after activation; deleted on wizard completion, closing the window)",
+  "root_cause": "admin/wizard.php:294 basepress_wizard_proceed() has no current_user_can and no nonce; parse_str($_POST[settings]) then wp_insert_post(page,publish)+wp_update_nav_menu_item+import_demo_content(local xml)+update_option(sidebars_widgets/widget_*)+KB options. Handler registered only while basepress_run_wizard set (wizard.php:28). Sibling basepress_new_product checks wp_verify_nonce(bp-kb-nonce) => missing check.",
+  "impact": "Subscriber creates published pages (attacker title/slug), nav menu items, widget/KB settings while setup pending. Not stored XSS (empty content, sanitized title). No SSRF (bundled local demo xml).",
+  "dynamic": {
+    "verified": true,
+    "method": "poc.py + helper.php (raw curl)",
+    "control_loggedout": "HTTP 400 body 0",
+    "attack": "HTTP 200 ready for action",
+    "persisted_state": "published page authored by subscriber (id 145); subscriber publish_pages=0 edit_pages=0 manage_options=0",
+    "escalation_attempted": "page content empty + title sanitized (no stored XSS); import_demo uses bundled local demo-content.xml (no SSRF); window closes on wizard completion. Did not escalate beyond unauthorized page/menu/settings creation."
+  },
+  "cve_due_diligence": {
+    "status": "probably_new",
+    "depth": "source",
+    "notes": "No CVE/advisory for basepress matching this handler. Source of 2.17.0.2 (latest) read directly.",
+    "checked_at": "2026-08-11"
+  },
+  "venue": "WPScan IN. Patchstack CONDITIONAL/likely-reject (BAC on non-sensitive object). Wordfence OUT (2000<50000).",
+  "confirmed_at": "2026-08-11T13:35:31.869410",
+  "engine": "engine1-manual + engine3-dynamic"
+}
