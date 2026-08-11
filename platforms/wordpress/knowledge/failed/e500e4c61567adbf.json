@@ -1,0 +1,60 @@
+{
+  "id": "e500e4c61567adbf",
+  "target": "templatespare",
+  "version": "4.2.2",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/companion/class-aftc-main.php",
+  "line": 271,
+  "code": "activate_plugins($plugin_path, '', false, true);",
+  "source": "",
+  "sink": "activate_plugin",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin",
+  "diff": "--- a/includes/companion/class-aftc-main.php\n+++ b/includes/companion/class-aftc-main.php\n@@ -271 +271 @@\n+// FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n activate_plugins($plugin_path, '', false, true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin"
+    }
+  ],
+  "dynamic": {},
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec1014651a2a75d9e4c2ee266275b35171bade59f6188a7ec67c3ee1e9601f1b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:02:05.838585+00:00",
+  "updated_at": "2026-08-11T09:12:03.639855+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T09:12:03.639870+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 browse=new (3k-50k, THOROUGH): surface 127.25 / unauth_critical=4 all FP. Every REST route uses permission_callback => check_permissions() (current_user_can('import') + wp_rest nonce); every flagged AJAX handler (import_demo_data, import_zip_Files) goes through AFTMLS_Helpers::verify_ajax_call() (check_ajax_referer + current_user_can('import')) or the import-zip class ctor's current_user_can('import') + nonce. process_uploaded_files (TEST_TYPE=false/NO-EXT-CHECK) is reachable only via verify_ajax_call. entry=rest-open / guards=none were the scanner failing to follow the shared guard helpers. 'import' cap = administrator only. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 browse=new (3k-50k, THOROUGH): surface 127.25 / unauth_critical=4 all FP. Every REST route uses permission_callback => check_permissions() (current_user_can('import') + wp_rest nonce); every flagged AJAX handler (import_demo_data, import_zip_Files) goes through AFTMLS_Helpers::verify_ajax_call() (check_ajax_referer + current_user_can('import')) or the import-zip class ctor's current_user_can('import') + nonce. process_uploaded_files (TEST_TYPE=false/NO-EXT-CHECK) is reachable only via verify_ajax_call. entry=rest-open / guards=none were the scanner failing to follow the shared guard helpers. 'import' cap = administrator only. Not VDP-reachable."
+}

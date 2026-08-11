@@ -1,0 +1,60 @@
+{
+  "id": "a5243410ec87dbd5",
+  "target": "templatespare",
+  "version": "4.2.2",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/site-backup/class-import-zip.php",
+  "line": 171,
+  "code": "file_put_contents($jsonFilePath, json_encode($democontent, JSON_PRETTY_PRINT));",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/includes/site-backup/class-import-zip.php\n+++ b/includes/site-backup/class-import-zip.php\n@@ -171 +171 @@\n+// FIX: sanitize_file_name( basename( $jsonFilePath ) ) + base-dir containment check\n file_put_contents($jsonFilePath, json_encode($democontent, JSON_PRETTY_PRINT));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec1014651a2a75d9e4c2ee266275b35171bade59f6188a7ec67c3ee1e9601f1b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:02:05.909450+00:00",
+  "updated_at": "2026-08-11T09:12:03.425499+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T09:12:03.425512+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 browse=new (3k-50k, THOROUGH): surface 127.25 / unauth_critical=4 all FP. Every REST route uses permission_callback => check_permissions() (current_user_can('import') + wp_rest nonce); every flagged AJAX handler (import_demo_data, import_zip_Files) goes through AFTMLS_Helpers::verify_ajax_call() (check_ajax_referer + current_user_can('import')) or the import-zip class ctor's current_user_can('import') + nonce. process_uploaded_files (TEST_TYPE=false/NO-EXT-CHECK) is reachable only via verify_ajax_call. entry=rest-open / guards=none were the scanner failing to follow the shared guard helpers. 'import' cap = administrator only. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 browse=new (3k-50k, THOROUGH): surface 127.25 / unauth_critical=4 all FP. Every REST route uses permission_callback => check_permissions() (current_user_can('import') + wp_rest nonce); every flagged AJAX handler (import_demo_data, import_zip_Files) goes through AFTMLS_Helpers::verify_ajax_call() (check_ajax_referer + current_user_can('import')) or the import-zip class ctor's current_user_can('import') + nonce. process_uploaded_files (TEST_TYPE=false/NO-EXT-CHECK) is reachable only via verify_ajax_call. entry=rest-open / guards=none were the scanner failing to follow the shared guard helpers. 'import' cap = administrator only. Not VDP-reachable."
+}

@@ -1,0 +1,50 @@
+{
+  "id": "d4c1907fd56b08a9",
+  "target": "restore-paypal-standard-for-woocommerce",
+  "version": "4.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-wc-api:rpsfw_stripe_webhook",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/stripe/stripe-webhook-handler.php",
+  "line": 15,
+  "code": "rpsfw_stripe_webhook -> rpsfw_stripe_webhook_handler()",
+  "source": "",
+  "sink": "unauth-wc-api:rpsfw_stripe_webhook",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-wc-api handler rpsfw_stripe_webhook_handler() dispatches request data to a runtime-resolved callable/shortcode (effect is bounded by what else the site registers, not by this body) (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-wc-api handler rpsfw_stripe_webhook_handler() dispatches request data to a runtime-resolved callable/shortcode (effect is bounded by what else the site registers, not by this body) (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b7524e4405ddf7ed67b4f681e54d136a6b4256aab2b1e8a058ecbce677a65c19",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:03:01.049661+00:00",
+  "updated_at": "2026-08-11T09:12:04.572329+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T09:12:04.572342+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 browse=new (3k-50k): the IPN call_user_func is array($this,'payment_status_'.$posted['payment_status']) gated by method_exists - it can only dispatch the handler's own payment_status_* methods (WooCommerce-core IPN pattern), not arbitrary code, and the IPN is validated with PayPal first. The ppcp cart handlers are logged_in+nonce (a customer paying their own cart); OPTIONS_WRITE is capability+nonce; the migration-notice BAC is nonce-gated. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 browse=new (3k-50k): the IPN call_user_func is array($this,'payment_status_'.$posted['payment_status']) gated by method_exists - it can only dispatch the handler's own payment_status_* methods (WooCommerce-core IPN pattern), not arbitrary code, and the IPN is validated with PayPal first. The ppcp cart handlers are logged_in+nonce (a customer paying their own cart); OPTIONS_WRITE is capability+nonce; the migration-notice BAC is nonce-gated. Not VDP-reachable."
+}

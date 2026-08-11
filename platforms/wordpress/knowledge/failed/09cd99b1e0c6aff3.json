@@ -1,0 +1,60 @@
+{
+  "id": "09cd99b1e0c6aff3",
+  "target": "llms-full-txt-generator",
+  "version": "2.1.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-llms-rest-api.php",
+  "line": 156,
+  "code": "update_option('llms_full_txt_generator_include_admin_email', !empty($data['includeAdminEmail']));",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/class-llms-rest-api.php\n+++ b/includes/class-llms-rest-api.php\n@@ -156 +156 @@\n+        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n         update_option('llms_full_txt_generator_include_admin_email', !empty($data['includeAdminEmail']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6f9042ed0f25e232489fe3a73a242b1524eb83ce3d6b8cfa7873d8cd3b62557a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:03:18.914203+00:00",
+  "updated_at": "2026-08-11T09:12:05.615892+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T09:12:05.615904+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 browse=new (3k-50k): the REST routes are check_permissions-gated; the OPTIONS_WRITE cluster writes FIXED llms_full_txt_generator_* option names with sanitized values (not arbitrary); delete_generated_files unlinks only the fixed ['llms.txt','llms-full.txt'] and the /delete/(?P<file>[\\w\\.\\-]+) route forbids slashes (no traversal). Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 browse=new (3k-50k): the REST routes are check_permissions-gated; the OPTIONS_WRITE cluster writes FIXED llms_full_txt_generator_* option names with sanitized values (not arbitrary); delete_generated_files unlinks only the fixed ['llms.txt','llms-full.txt'] and the /delete/(?P<file>[\\w\\.\\-]+) route forbids slashes (no traversal). Not VDP-reachable."
+}

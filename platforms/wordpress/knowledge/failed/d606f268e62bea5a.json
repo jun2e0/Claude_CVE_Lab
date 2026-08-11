@@ -1,0 +1,65 @@
+{
+  "id": "d606f268e62bea5a",
+  "target": "webp-conversion",
+  "version": "2.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "webp-conversion.php",
+  "line": 1201,
+  "code": "update_option('webpc_ico', isset($_POST['webpc_ico']) ? 1 : 0);",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/webp-conversion.php\n+++ b/webp-conversion.php\n@@ -1201 +1201 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('webpc_ico', isset($_POST['webpc_ico']) ? 1 : 0);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b2b2697479631017e166ab9f9c0da1053cdc51eb10da65c83e020a5f3b4c551",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:15:08.592445+00:00",
+  "updated_at": "2026-08-11T09:23:03.414069+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T09:23:03.414083+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 browse=new (3k-50k): sibling of the confirmed webpc_remove_all_originals BAC. These handlers (convert_certain/remove_single/restore_*/remove_originals_selected) DO check check_ajax_referer('webpc_nonce'), and that nonce is minted only via wp_localize_script on admin_enqueue_scripts (admin media page) -> not reachable by a logged-out user. webpc_update_settings checks check_ajax_referer('webpc-settings-group-options'); the POI rows are get_option maybe_unserialize on those nonce-gated settings. Not independently VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 browse=new (3k-50k): sibling of the confirmed webpc_remove_all_originals BAC. These handlers (convert_certain/remove_single/restore_*/remove_originals_selected) DO check check_ajax_referer('webpc_nonce'), and that nonce is minted only via wp_localize_script on admin_enqueue_scripts (admin media page) -> not reachable by a logged-out user. webpc_update_settings checks check_ajax_referer('webpc-settings-group-options'); the POI rows are get_option maybe_unserialize on those nonce-gated settings. Not independently VDP-reachable."
+}

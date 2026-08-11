@@ -1,0 +1,80 @@
+{
+  "id": "fdadd57c61429bba",
+  "target": "webp-conversion",
+  "version": "2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_nopriv_webpc_remove_all_originals -> webpc_remove_all_originals",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "webp-conversion.php",
+  "line": 996,
+  "code": "",
+  "source": "wp_ajax_nopriv_webpc_remove_all_originals",
+  "sink": "wp_ajax_nopriv_webpc_remove_all_originals -> webpc_remove_all_originals",
+  "guards": [
+    "guard:NONE"
+  ],
+  "engines": [
+    "sweep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. engine8 sweep: entry point wp_ajax_nopriv_webpc_remove_all_originals reaches webpc_remove_all_originals() with NO authorization guard, and that path touches backup/SQL/config file. §H-7: an unguarded entry point reaching a credential/hash/backup is the shape Patchstack accepts as BAC - but 'with demonstrated impact' is a MANUAL call, so read it and prove the value actually reaches the response before reporting.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "result": "hit",
+      "detail": "wp_ajax_nopriv_webpc_remove_all_originals -> webpc_remove_all_originals reaches backup/SQL/config file, no guard within depth"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "manual dynamic (curl, unauthenticated) + escalation review",
+      "evidence": "POST /wp-admin/admin-ajax.php with action=webpc_remove_all_originals and NO cookie/nonce returned {\"success\":true,...\"All original images were removed\"} and deleted the entire wp-content/uploads/webpc-backup/ folder + every _webpc_backup_file backup (lab: rt-test-original.jpg gone, folder removed). The nopriv handler has no check_ajax_referer/current_user_can - every sibling handler (webpc_convert_certain/remove_single/restore_*/remove_originals_selected) checks check_ajax_referer('webpc_nonce'); this one omits it.",
+      "escalation_attempted": "Chain: the deletion is terminal (permanent loss of all original-image backups). The sibling nopriv handlers (convert/remove_single/restore/remove_originals_selected) all require the webpc_nonce, minted only via wp_localize_script on admin_enqueue_scripts (admin media page), so a logged-out attacker cannot reach them - the unauth surface is limited to this single remove_all_originals handler. No privilege gain or further sink reachable."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "manual dynamic (curl, unauthenticated) + escalation review",
+    "evidence": "POST /wp-admin/admin-ajax.php with action=webpc_remove_all_originals and NO cookie/nonce returned {\"success\":true,...\"All original images were removed\"} and deleted the entire wp-content/uploads/webpc-backup/ folder + every _webpc_backup_file backup (lab: rt-test-original.jpg gone, folder removed). The nopriv handler has no check_ajax_referer/current_user_can - every sibling handler (webpc_convert_certain/remove_single/restore_*/remove_originals_selected) checks check_ajax_referer('webpc_nonce'); this one omits it.",
+    "escalation_attempted": "Chain: the deletion is terminal (permanent loss of all original-image backups). The sibling nopriv handlers (convert/remove_single/restore/remove_originals_selected) all require the webpc_nonce, minted only via wp_localize_script on admin_enqueue_scripts (admin media page), so a logged-out attacker cannot reach them - the unauth surface is limited to this single remove_all_originals handler. No privilege gain or further sink reachable."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/sensitive",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1b2b2697479631017e166ab9f9c0da1053cdc51eb10da65c83e020a5f3b4c551",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T09:15:09.120204+00:00",
+  "updated_at": "2026-08-11T09:24:15.434058+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-11T09:23:02.435219+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "POST /wp-admin/admin-ajax.php with action=webpc_remove_all_originals and NO cookie/nonce returned {\"success\":true,...\"All original images were removed\"} and deleted the entire wp-content/uploads/webpc-backup/ folder + every _webpc_backup_file backup (lab: rt-test-original.jpg gone, folder removed). The nopriv handler has no check_ajax_referer/current_user_can - every sibling handler (webpc_convert_certain/remove_single/restore_*/remove_originals_selected) checks check_ajax_referer('webpc_nonce'); this one omits it."
+    },
+    {
+      "at": "2026-08-11T09:24:15.434060+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD quick search for webp-conversion returned no CVE conflict (not_found); no public advisory matches the unauthenticated webpc_remove_all_originals arbitrary backup-deletion BAC. Search-only (depth=search) — weak negative; human must re-verify vs Patchstack/Wordfence DB before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-11T09:24:15.434050+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "NVD quick search for webp-conversion returned no CVE conflict (not_found); no public advisory matches the unauthenticated webpc_remove_all_originals arbitrary backup-deletion BAC. Search-only (depth=search) — weak negative; human must re-verify vs Patchstack/Wordfence DB before submission.",
+    "candidates": []
+  }
+}
