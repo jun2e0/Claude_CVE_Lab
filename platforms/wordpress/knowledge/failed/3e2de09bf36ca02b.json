@@ -1,0 +1,60 @@
+{
+  "id": "3e2de09bf36ca02b",
+  "target": "wp-post-disclaimer",
+  "version": "1.0.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-wppd-admin.php",
+  "line": 257,
+  "code": "<option value=\"<?php echo $tkey;?>\" <?php selected($tkey, $wppd_title_tag );?>><?php echo $tag;?></option>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/includes/class-wppd-admin.php\n+++ b/includes/class-wppd-admin.php\n@@ -257 +257 @@\n+// FIX: esc_html( $tkey )   /* or esc_attr / wp_kses_post depending on context */\n <option value=\"<?php echo $tkey;?>\" <?php selected($tkey, $wppd_title_tag );?>><?php echo $tag;?></option>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4fa270dde7ec0e1210804c1ae05d64fc47bc5746bf61379e1ca1ed7064ac22fb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-11T22:38:13.538265+00:00",
+  "updated_at": "2026-08-11T23:04:37.188759+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T23:04:37.188759+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Echoed values are static plugin option arrays (wppd_title_tag/style/icon/size_options()), not user input; $wppd_icon meta box gated by current_user_can('edit_post'). Not attacker-controlled."
+    }
+  ],
+  "manual_review": "Echoed values are static plugin option arrays (wppd_title_tag/style/icon/size_options()), not user input; $wppd_icon meta box gated by current_user_can('edit_post'). Not attacker-controlled."
+}

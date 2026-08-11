@@ -1,0 +1,52 @@
+{
+  "id": "8ad35c4d2467c160",
+  "target": "menu-ordering-reservations",
+  "version": "2.4.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "restaurant-system.php",
+  "line": 317,
+  "code": "$response = wp_remote_post( ($get_connection_type === 'staging' ? GLF_STAGING_API_URL : GLF_API_URL) . $route, array(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote",
+  "diff": "--- a/restaurant-system.php\n+++ b/restaurant-system.php\n@@ -317 +317 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post( ($get_connection_type === 'staging' ? GLF_STAGING_API_URL : GLF_API_URL) . $route, array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [second-order stored->read]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ef1aeb2ead60f8a931c990918aad84c07072726bf29109cfc2bd003b35757374",
+  "os": "Windows 10",
+  "first_seen": "2026-08-11T22:37:38.642418+00:00",
+  "updated_at": "2026-08-11T22:37:38.642418+00:00",
+  "attempts": 1,
+  "history": []
+}
