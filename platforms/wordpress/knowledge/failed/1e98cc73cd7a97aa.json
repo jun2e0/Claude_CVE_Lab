@@ -1,0 +1,60 @@
+{
+  "id": "1e98cc73cd7a97aa",
+  "target": "flat-preloader",
+  "version": "1.16.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "flat-preloader.php",
+  "line": 100,
+  "code": "<img src=\"<?php echo $image_url; ?>\" alt=\"<?php echo $alt; ?>\">",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/flat-preloader.php\n+++ b/flat-preloader.php\n@@ -100 +100 @@\n+// FIX: esc_html( $image_url )   /* or esc_attr / wp_kses_post depending on context */\n <img src=\"<?php echo $image_url; ?>\" alt=\"<?php echo $alt; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a316cae2b0da554e5b181414aebdb4d06c49df2714b085677fea214672ed4b0a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T05:10:45.647697+00:00",
+  "updated_at": "2026-08-11T05:18:07.924229+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T05:18:07.924243+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r2 (3k-50k): the settings save runs on admin_menu with no current_user_can, but its only guard is wp_verify_nonce('flat_preloader_option_saving'), and that nonce is minted only inside flat_preloader_settings_page() which WP renders only for manage_options — so a subscriber cannot obtain a valid (user-bound) nonce. option names are literals; custom_image_url is esc_url_raw'd (strips javascript:), and the :100 img src XSS needs an admin-set option. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r2 (3k-50k): the settings save runs on admin_menu with no current_user_can, but its only guard is wp_verify_nonce('flat_preloader_option_saving'), and that nonce is minted only inside flat_preloader_settings_page() which WP renders only for manage_options — so a subscriber cannot obtain a valid (user-bound) nonce. option names are literals; custom_image_url is esc_url_raw'd (strips javascript:), and the :100 img src XSS needs an admin-set option. Not VDP-reachable."
+}

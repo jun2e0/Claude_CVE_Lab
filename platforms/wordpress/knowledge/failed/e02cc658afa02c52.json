@@ -1,0 +1,65 @@
+{
+  "id": "e02cc658afa02c52",
+  "target": "ai-wp-writer",
+  "version": "4.6.2.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class.assistant.php",
+  "line": 590,
+  "code": "update_option('aiassist_gpt_key', sanitize_text_field( $_POST['key'] ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/class.assistant.php\n+++ b/class.assistant.php\n@@ -590 +590 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option('aiassist_gpt_key', sanitize_text_field( $_POST['key'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a300dc674832264428a633c87a228bf0d8379d777e860f823216cd7bc60e7f6b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T05:07:43.227982+00:00",
+  "updated_at": "2026-08-11T05:18:07.818134+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T05:18:07.818148+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r2 (3k-50k): assistcron is nopriv but takes NO request input — it runs a 60s-locked internal queue (admin-queued rewrites/articles) and only wp_die()s output when is_user_logged_in(); the 'direct SQL write' is literal SQL + update_option('aiWriterCronCheck',time()). All other ajax handlers (init/saveKey/getPayUrl/replaceImages*) check checkNonce()+current_user_can('manage_options'); options_write aiassist_gpt_key is one of those. XSS tpl/options.php:42 echoes a literal via isset()?'x':''. SQLi is $wpdb->prepare. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r2 (3k-50k): assistcron is nopriv but takes NO request input — it runs a 60s-locked internal queue (admin-queued rewrites/articles) and only wp_die()s output when is_user_logged_in(); the 'direct SQL write' is literal SQL + update_option('aiWriterCronCheck',time()). All other ajax handlers (init/saveKey/getPayUrl/replaceImages*) check checkNonce()+current_user_can('manage_options'); options_write aiassist_gpt_key is one of those. XSS tpl/options.php:42 echoes a literal via isset()?'x':''. SQLi is $wpdb->prepare. Not VDP-reachable."
+}
