@@ -1,0 +1,50 @@
+{
+  "id": "0bbfe95bbd6477a7",
+  "target": "simple-urls",
+  "version": "153",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:lasso_lite_disable_affiliate_promotions",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "pages/class-ajax.php",
+  "line": 49,
+  "code": "wp_ajax_lasso_lite_disable_affiliate_promotions -> lasso_lite_disable_affiliate_promotions()",
+  "source": "",
+  "sink": "authed-ajax:lasso_lite_disable_affiliate_promotions",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax lasso_lite_disable_affiliate_promotions() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax lasso_lite_disable_affiliate_promotions() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "63486b1892fb059475b82b6db8f0fd3000ce15ea1e6c4807ee8980cac45b90de",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:49:26.738432+00:00",
+  "updated_at": "2026-08-11T08:01:01.196187+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T08:01:01.196200+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r5 (3k-50k, THOROUGH): this is Lasso Lite. All 16 authz BAC are FALSE POSITIVES - every flagged wp_ajax_lasso_lite_* handler calls Helper::verify_access_and_nonce() (class-helper.php:1732) which requires current_user_can('manage_options') (or editor/author/contributor when allow_edit_post_access) PLUS a nonce; the authz engine did not follow the helper method call. The one genuinely nopriv handler, lasso_lite_realtime_ingest, verifies an HMAC-SHA256 signature with hash_equals (Realtime_Click::verify_signature/verify_beacon_token) + rate limit + timestamp skew and only enqueues a bounded click-queue option. OPTIONS_WRITE/POI are the update_option helper + get_option maybe_unserialize on admin-set settings. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r5 (3k-50k, THOROUGH): this is Lasso Lite. All 16 authz BAC are FALSE POSITIVES - every flagged wp_ajax_lasso_lite_* handler calls Helper::verify_access_and_nonce() (class-helper.php:1732) which requires current_user_can('manage_options') (or editor/author/contributor when allow_edit_post_access) PLUS a nonce; the authz engine did not follow the helper method call. The one genuinely nopriv handler, lasso_lite_realtime_ingest, verifies an HMAC-SHA256 signature with hash_equals (Realtime_Click::verify_signature/verify_beacon_token) + rate limit + timestamp skew and only enqueues a bounded click-queue option. OPTIONS_WRITE/POI are the update_option helper + get_option maybe_unserialize on admin-set settings. Not VDP-reachable."
+}

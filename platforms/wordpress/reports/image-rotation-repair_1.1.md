@@ -1,0 +1,28 @@
+# Vulnerability Scan Report — `image-rotation-repair` v1.1
+
+- Generated: 2026-08-11 07:50:51Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `f00db430ed74b3b55e1bb50563b3e150fba380c31615a6587f24c1d0c6982ab5`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          image-rotation-repair
+Version:         1.1
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 0
+Root Cause:      -
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       no candidates; move on
+======================================
+```

@@ -1,0 +1,65 @@
+{
+  "id": "6d326674fabab6b2",
+  "target": "news-kit-elementor-addons",
+  "version": "1.4.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/admin.php",
+  "line": 1810,
+  "code": "update_option( 'nekit_404_active_template', $option );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/admin.php\n+++ b/admin/admin.php\n@@ -1810 +1810 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tupdate_option( 'nekit_404_active_template', $option );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a7a828a678b825773f74502bdbdc3bc9141b1c4227183aa28a271bf195b1722",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:51:29.642492+00:00",
+  "updated_at": "2026-08-11T08:01:05.023170+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T08:01:05.023182+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r5 (3k-50k): the include/require LFI is in print_template_list() inside the manage_options Elementor-addon admin page with an internal fixed $template; the BAC ajax rows are nonce-gated admin builder actions; OPTIONS_WRITE is nonce-gated. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r5 (3k-50k): the include/require LFI is in print_template_list() inside the manage_options Elementor-addon admin page with an internal fixed $template; the BAC ajax rows are nonce-gated admin builder actions; OPTIONS_WRITE is nonce-gated. Not VDP-reachable."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "4d90df193a6413e6",
+  "target": "bp-verified-member",
+  "version": "1.2.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:bp_verified_member_request",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/class-bp-verified-member.php",
+  "line": 111,
+  "code": "bp_verified_member_request -> request_verification()",
+  "source": "",
+  "sink": "unauth-ajax:bp_verified_member_request",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler request_verification() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['bp-verified-member-request'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler request_verification() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['bp-verified-member-request'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4dd2e4f96e53f437751842408150994012b8ce2ef7a34278433eb03f599c5429",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:50:00.878060+00:00",
+  "updated_at": "2026-08-11T08:01:05.333384+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T08:01:05.333398+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r5 (3k-50k): toggle_verified_member has NO capability check (only a nonce), but the bp-verified-member-toggle nonce is minted ONLY in verified_column_content() - the manage_users_custom_column callback on the admin Users list (list_users) - so a subscriber cannot obtain a valid (user-bound) nonce; the localize does not carry it. request_verification requires get_current_user_id and only writes the caller's own 'pending' request meta. Type A / effectively admin-gated. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r5 (3k-50k): toggle_verified_member has NO capability check (only a nonce), but the bp-verified-member-toggle nonce is minted ONLY in verified_column_content() - the manage_users_custom_column callback on the admin Users list (list_users) - so a subscriber cannot obtain a valid (user-bound) nonce; the localize does not carry it. request_verification requires get_current_user_id and only writes the caller's own 'pending' request meta. Type A / effectively admin-gated. Not VDP-reachable."
+}

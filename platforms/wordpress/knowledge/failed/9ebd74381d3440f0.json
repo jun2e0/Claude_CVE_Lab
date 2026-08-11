@@ -1,0 +1,61 @@
+{
+  "id": "9ebd74381d3440f0",
+  "target": "pix-por-piggly",
+  "version": "2.1.2",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Core/Processors/ReceiptProcessor.php",
+  "line": 131,
+  "code": "if ( !\\move_uploaded_file($FILE_TMPNAME , $file) )",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file",
+  "diff": "--- a/src/Core/Processors/ReceiptProcessor.php\n+++ b/src/Core/Processors/ReceiptProcessor.php\n@@ -131 +131 @@\n+\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\tif ( !\\move_uploaded_file($FILE_TMPNAME , $file) )\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f7f284d0f1d77dd42bb6fb331f6c4063c45d3644f703c4002320f9ec578c047c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:49:51.101818+00:00",
+  "updated_at": "2026-08-11T08:01:05.265617+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T08:01:05.265631+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r5 (3k-50k): the receipt move_uploaded_file forces the stored extension to jpg/jpeg/png/pdf (validated by an extension whitelist AND a required MIME check) and names the file md5('pix-'.txid.time()).ext in uploads/.../receipts/ - no attacker-controlled name/extension, no .php, no RCE. POI is the get_option pattern; the admin XSS is nonce/admin. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r5 (3k-50k): the receipt move_uploaded_file forces the stored extension to jpg/jpeg/png/pdf (validated by an extension whitelist AND a required MIME check) and names the file md5('pix-'.txid.time()).ext in uploads/.../receipts/ - no attacker-controlled name/extension, no .php, no RCE. POI is the get_option pattern; the admin XSS is nonce/admin. Not VDP-reachable."
+}

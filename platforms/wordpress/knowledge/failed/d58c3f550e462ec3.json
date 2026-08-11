@@ -1,0 +1,60 @@
+{
+  "id": "d58c3f550e462ec3",
+  "target": "ninjascanner",
+  "version": "3.3.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "lib/ajax_hooks.php",
+  "line": 305,
+  "code": "$res = wp_remote_post( NSCAN_GSB . \"?key={$_POST['api_key']}\", $body);",
+  "source": "$_POST",
+  "sink": "wp_remote",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 3 engines agree input reaches wp_remote, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/ajax_hooks.php\n+++ b/lib/ajax_hooks.php\n@@ -305 +305 @@\n+\t// FIX: wp_http_validate_url( $res ) + host allowlist before the request\n \t$res = wp_remote_post( NSCAN_GSB . \"?key={$_POST['api_key']}\", $body);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "666337b10981b3eef6b9ddd5b5e519ccf10d934aaaf42a2075d4e89e860f6682",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:48:25.070084+00:00",
+  "updated_at": "2026-08-11T07:48:25.070094+00:00",
+  "attempts": 1,
+  "history": []
+}
