@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `goaffpro` v2.7.12
 
-- Generated: 2026-08-11 01:29:08Z
+- Generated: 2026-08-11 04:05:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `27f1ec58496e6bf5520eda0d19e44301cbd181847b1be5f480ce8e66bb7a43bb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

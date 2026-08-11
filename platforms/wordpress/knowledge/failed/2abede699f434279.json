@@ -1,0 +1,62 @@
+{
+  "id": "2abede699f434279",
+  "target": "wp-google-analytics-events",
+  "version": "2.8.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "include/Settings.php",
+  "line": 511,
+  "code": "<a href=\"<?=$settings_link?>\" class=\"nav-tab <?php if (!$is_report_tab) {echo \"nav-tab-active\";}?>\">Settings</a>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/include/Settings.php\n+++ b/include/Settings.php\n@@ -511 +511 @@\n+        // FIX: esc_html( $settings_link )   /* or esc_attr / wp_kses_post depending on context */\n         <a href=\"<?=$settings_link?>\" class=\"nav-tab <?php if (!$is_report_tab) {echo \"nav-tab-active\";}?>\">Settings</a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bbe19e92e8bdd38a9aa174e4493768ea183445462f0e0d8c2b44e640734c5e1f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T04:04:17.175924+00:00",
+  "updated_at": "2026-08-11T04:28:50.070636+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T04:28:50.070648+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 (3k-50k): the wpflow_* ajax BAC handlers check check_ajax_referer and the wpflow_add_event/save_view/ga_disconnect nonces are minted ONLY via wp_nonce_field on manage_options admin pages (frontend localizes only ga_options, no wpflow nonce) — WP nonces are user-bound so a subscriber cannot obtain a valid one. XSS are on the manage_options settings page echoing admin-set ga_events_options values or ternary comparison results. Admin-gated, not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 (3k-50k): the wpflow_* ajax BAC handlers check check_ajax_referer and the wpflow_add_event/save_view/ga_disconnect nonces are minted ONLY via wp_nonce_field on manage_options admin pages (frontend localizes only ga_options, no wpflow nonce) — WP nonces are user-bound so a subscriber cannot obtain a valid one. XSS are on the manage_options settings page echoing admin-set ga_events_options values or ternary comparison results. Admin-gated, not VDP-reachable."
+}

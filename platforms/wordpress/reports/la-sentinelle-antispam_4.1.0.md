@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `la-sentinelle-antispam` v4.1.0
 
-- Generated: 2026-08-08 05:51:30Z
+- Generated: 2026-08-11 04:06:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8de9fcb7ba0f659849ef2fe521eb42daed906282050afe8f58edae884a84be0b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
