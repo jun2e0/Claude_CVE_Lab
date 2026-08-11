@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hide-metadata` v2.1
 
-- Generated: 2026-08-05 10:22:24Z
+- Generated: 2026-08-11 00:22:52Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9898b2df7370dc80632a4aae758f23e28383920732a39eba7681c740a7aff1c3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
