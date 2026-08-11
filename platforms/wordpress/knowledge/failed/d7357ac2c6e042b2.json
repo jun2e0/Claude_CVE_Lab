@@ -1,0 +1,60 @@
+{
+  "id": "d7357ac2c6e042b2",
+  "target": "wp-post-branches",
+  "version": "2.3.4",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "wp-post-branches.php",
+  "line": 136,
+  "code": "echo '<div id=\"wpbs_notice\" class=\"updated fade\"><p>' . sprintf( __( \"This post is a copy of the post id <a href='%s' target='__blank' >%s</a> Overwrite the original post by pressing the publish button.\", WPBS_DOMAIN ),  get_permalink($old_id), $old_id ) . '</p></div>';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/wp-post-branches.php\n+++ b/wp-post-branches.php\n@@ -136 +136 @@\n+// FIX: esc_html( $old_id )   /* or esc_attr / wp_kses_post depending on context */\n echo '<div id=\"wpbs_notice\" class=\"updated fade\"><p>' . sprintf( __( \"This post is a copy of the post id <a href='%s' target='__blank' >%s</a> Overwrite the original post by pressing the publish button.\", WPBS_DOMAIN ),  get_permalink($old_id), $old_id ) . '</p></div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "56b94ff8eb6d5eb09c584399dc25011390b44e3766c6f47fe1c2bebbbe2b99b1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T00:24:52.514342+00:00",
+  "updated_at": "2026-08-11T01:01:40.552770+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:01:40.552783+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin_notices echo of $old_id=get_post_meta($id,'_wpbs_pre_post_id') (a post-id integer set by the plugin), not attacker-controlled; $_REQUEST['post'] only feeds get_post_meta. Not XSS. FP."
+    }
+  ],
+  "manual_review": "admin_notices echo of $old_id=get_post_meta($id,'_wpbs_pre_post_id') (a post-id integer set by the plugin), not attacker-controlled; $_REQUEST['post'] only feeds get_post_meta. Not XSS. FP."
+}

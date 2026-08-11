@@ -1,0 +1,60 @@
+{
+  "id": "b6275d74bac740e7",
+  "target": "wp-post-branches",
+  "version": "2.3.4",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-post-branches.php",
+  "line": 270,
+  "code": "wp_delete_post( $id );",
+  "source": "",
+  "sink": "wp_delete_post",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/wp-post-branches.php\n+++ b/wp-post-branches.php\n@@ -270 +270 @@\n+\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \twp_delete_post( $id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "56b94ff8eb6d5eb09c584399dc25011390b44e3766c6f47fe1c2bebbbe2b99b1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T00:24:52.536656+00:00",
+  "updated_at": "2026-08-11T01:01:40.585133+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:01:40.585146+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_delete_post($id) in wpbs_save_post on publish_{type}; $id=published post, $org_id=_wpbs_pre_post_id (protected '_' meta, set only when branching a post the user could edit). Bounded by edit capability, not arbitrary. FP."
+    }
+  ],
+  "manual_review": "wp_delete_post($id) in wpbs_save_post on publish_{type}; $id=published post, $org_id=_wpbs_pre_post_id (protected '_' meta, set only when branching a post the user could edit). Bounded by edit capability, not arbitrary. FP."
+}
