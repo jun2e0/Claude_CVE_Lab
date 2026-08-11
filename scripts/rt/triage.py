@@ -25,6 +25,21 @@ per-candidate weight (0.75) on purpose: every plugin has dozens of echo sinks, s
 a large weight would let echo noise, not signal, decide the tier — an
 unauthenticated XSS is instead lifted by the unauth bonuses. See
 DIAGNOSIS_PROTOCOL.md "H. 미인증 고위험 클래스 우선".
+
+⭐ 2026-08-11 user directive: "BAC 는 거의 VDP 에 해당하지 않으니, 저임팩트 BAC 에 쓰던
+토큰·시간을 VDP 범위 클래스에 더 쓰게 해줘." Refined to hit only the *low-value* subset:
+  Type A — an access-control candidate whose entry point precision.py POSITIVELY resolved to an
+           AUTHENTICATED boundary (`entry=authed`) and whose class carries no named impact.
+           This is the recurring nonce/capability-missing-on-a-login-gated-action FP class; it is
+           rarely VDP-eligible. It is DEPRIORITISED (weight _W_AUTHZ_AUTHREQ, well below an
+           injection sink) so it stops consuming read-budget the VDP classes want.
+  Type B — unauth / rest-open reachable BAC, OR a BAC whose boundary is UNKNOWN (tagger could not
+           resolve it), OR one that reaches a named-impact class (options_write/privesc/… still
+           add _B_VDP_HIGH on top). These keep the full authz weight — they are this project's
+           actual submission track record and the class automation is worst at.
+engine4(authz) stays ON and still counts (weight > 0, still swept); only the review ORDER changed.
+Deliberately conservative: we deprioritise ONLY what precision positively marked authenticated, so
+a real unauth BAC the tagger missed (boundary=unknown) is NOT sunk. See DIAGNOSIS_PROTOCOL.md §H.
 """
 from __future__ import annotations
 
@@ -99,7 +114,15 @@ _W_AXIS      = 3.0   # engine 7 — a purpose-built axis starred it, i.e. it alr
                      # axis's own qualification test. Parity with authz: 2026-08-04 measured 44
                      # starred rows over 20 plugins, and BOTH confirmed findings of that round were
                      # among them, so a starred row is worth reading before a generic sink hit.
-_W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy
+_W_AUTHZ     = 3.0   # authz_review / broken-access-control — taint-blind, real-bug heavy.
+                     # This full weight is kept for Type B: unauth/rest-open reachable, OR an
+                     # UNKNOWN boundary (we do not sink what precision could not classify).
+_W_AUTHZ_AUTHREQ = 1.0  # Type A: authz_review whose entry precision resolved to `entry=authed`
+                     # AND no named-impact class. The low-value, rarely-VDP-eligible BAC subset
+                     # (2026-08-11 directive). Above _W_OTHER (0.5) so engine4 still surfaces it,
+                     # but below every injection sink so it stops crowding out the VDP classes.
+                     # A sensitive class on the same candidate still adds _B_VDP_HIGH (3.0) —
+                     # so an authed BAC that reaches options_write/privesc is NOT deprioritised.
 _W_HIGH      = 3.0   # high-risk injection sink candidate (parity with authz, 2026-07-27)
 _W_DATAFLOW  = 2.5   # interprocedural / 2nd-order solo hit — sink-map-blind flow
 _W_XSS       = 0.75  # echo-family: noisy per candidate, so it leans on _B_UNAUTH*
@@ -148,13 +171,24 @@ def is_unauth(vf) -> bool:
     return "entry=unauth" in r or "entry=rest-open" in r
 
 
+def is_authed(vf) -> bool:
+    """True only when precision.py POSITIVELY resolved the entry point to an
+    authenticated boundary (`entry=authed`). An UNKNOWN / untagged boundary is
+    deliberately NOT authed here: we deprioritise Type-A BAC only when we are sure
+    a login is required, never on a boundary the tagger could not classify
+    (2026-08-11 directive — see module docstring)."""
+    r = getattr(vf, "rationale", "") or ""
+    return "entry=authed" in r
+
+
 def surface(vfs: list) -> tuple[float, dict]:
     """Attack-surface score + signal breakdown from one plugin's verified findings.
 
     Each positive candidate is counted once, into the heaviest bucket it matches
     (confirmed > authz > dataflow-solo > high-risk sink > other)."""
     pos = [v for v in vfs if getattr(v, "verdict", "") in POSITIVE_VERDICTS]
-    sig = {"authz": 0, "dataflow": 0, "high_risk": 0, "confirmed": 0, "axis": 0,
+    sig = {"authz": 0, "authz_authreq": 0, "dataflow": 0, "high_risk": 0,
+           "confirmed": 0, "axis": 0,
            "xss": 0, "other": 0, "unauth": 0, "unauth_critical": 0,
            "vdp": 0, "vdp_high": 0, "vdp_accepted": 0, "total": len(pos)}
     for v in pos:
@@ -163,7 +197,13 @@ def surface(vfs: list) -> tuple[float, dict]:
         if verdict == "confirmed":
             sig["confirmed"] += 1
         elif verdict == "authz_review":
-            sig["authz"] += 1
+            # 2026-08-11: split Type A (positively login-gated, low value) from Type B (unauth /
+            # unknown boundary / sensitive-reaching). A named-impact class still adds vdp_high
+            # below, so an authed BAC that reaches options_write/privesc is NOT deprioritised.
+            if is_authed(v) and cls not in _VDP_HIGH_THREAT:
+                sig["authz_authreq"] += 1
+            else:
+                sig["authz"] += 1
         elif verdict == "axis_review":
             sig["axis"] += 1
         elif verdict == "likely_true_positive_dataflow":
@@ -189,6 +229,7 @@ def surface(vfs: list) -> tuple[float, dict]:
     score = (sig["confirmed"] * _W_CONFIRMED
              + sig["axis"] * _W_AXIS
              + sig["authz"] * _W_AUTHZ
+             + sig["authz_authreq"] * _W_AUTHZ_AUTHREQ
              + sig["dataflow"] * _W_DATAFLOW
              + sig["high_risk"] * _W_HIGH
              + sig["xss"] * _W_XSS
@@ -240,7 +281,7 @@ def assign_tiers(results: list[dict], k1: int = DEFAULT_K1,
 
 def _sig_str(sig: dict) -> str:
     parts = [f"{k}={sig[k]}" for k in
-             ("confirmed", "authz", "dataflow", "high_risk", "xss",
+             ("confirmed", "authz", "authz_authreq", "dataflow", "high_risk", "xss",
               "unauth", "unauth_critical", "vdp", "vdp_high", "vdp_accepted",
               "other") if sig.get(k)]
     return ", ".join(parts) or "none"

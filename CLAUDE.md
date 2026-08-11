@@ -100,6 +100,22 @@ BAC/IDOR 는 계속 보되(자동화가 가장 못 보는 영역) **그것만 �
 라운드 요약엔 다섯 클래스 커버리지를 한 줄씩 남긴다 — **"후보 0" 과 "안 봄" 은 다른 말이다.**
 클래스별 판정 기준은 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) **§H**.
 
+**⭐ BAC 는 두 종류다 — A형은 강등, B형은 유지 (사용자 지시 2026-08-11, 위 2026-07-26 지시의 정밀화).**
+> "BAC 는 거의 VDP 에 해당하지 않으니, **저임팩트 BAC 진단에 쓰던 토큰·시간을 VDP 범위 클래스에 더 쓰게** 해줘."
+- **A형(강등) = 로그인 게이트 + 저임팩트.** admin AJAX 에 nonce/`current_user_can` 이 빠졌지만 트리거하려면
+  **여전히 로그인 세션이 필요**하고 민감 sink 에 안 닿는 것. 재현 오탐 최다 클래스이고 VDP 자격이 거의 없다.
+  ⇒ **정독에서 깊이 추적하지 않고, 그 예산을 VDP 클래스(SQLi·RCE·POI·SSRF·XSS·upload·권한상승·옵션쓰기 등)에 쓴다.**
+- **B형(유지) = 미인증/저권한이 민감 sink 에 도달.** 미인증 데이터 노출·옵션 쓰기·이메일 릴레이·계정탈취.
+  **이 프로젝트 제출 성과의 대부분이 B형이다**(예: advanced-posts-listing 미인증 meta 노출, juiz 미인증 이메일 릴레이).
+  **계속, 최우선으로 찾는다.**
+- ⛔ **A형을 "안 본다"가 아니라 "우선순위를 낮춘다"다.** engine4(authz)는 **끄지 않는다** — 여전히 돌고
+  후보를 낸다. nonce-gated admin BAC 는 **논스가 매 관리자 페이지에 찍히면 진짜 미인증 결함으로 뒤집힌다**
+  ([scan-recurring-fp-classes]) — 그래서 스윕은 남기고 순위만 내린다.
+- **툴킷이 강제한다 (2026-08-11):** `triage.py` 가 `entry=authed` 로 **확실히 로그인 게이트로 판명된**
+  authz 후보에만 낮은 가중치(`_W_AUTHZ_AUTHREQ=1.0`)를 준다. **미인증·경계 불명(`entry=unknown`)·민감클래스**
+  (options_write/privesc 등, vdp_high +3.0)는 **full 가중치를 유지**한다 — 태거가 못 잡은 진짜 B형을 실수로
+  가라앉히지 않게 보수적으로 잡았다. 회귀 테스트 `scripts/tests/test_triage.py`.
+
 **⭐ VDP 수용 타입을 사냥 조준선으로 쓴다 (사용자 지시 2026-07-27).**
 캐노니컬 원문은 [POC_FORMAT.md](POC_FORMAT.md) §3-3(요약 금지), 정독 중 무엇을 확인해야 자격이 생기는지는
 [DIAGNOSIS_PROTOCOL.md](DIAGNOSIS_PROTOCOL.md) **§H-7**. 여기서 기억할 것은 둘뿐이다:
