@@ -1,0 +1,90 @@
+{
+  "id": "da2a641053fca486",
+  "target": "juiz-social-post-sharer",
+  "version": "2.3.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:jsps-email-friend",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/front/actions.php",
+  "line": 13,
+  "code": "jsps-email-friend -> jsps_ajax_email_friend()",
+  "source": "",
+  "sink": "unauth-ajax:jsps-email-friend",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler jsps_ajax_email_friend() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['jsps-email-friend'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler jsps_ajax_email_friend() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['jsps-email-friend'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-http+mailhog",
+      "method": "unauth HTTP PoC + Mailhog capture + differential nonce control + chain/escalation trace",
+      "evidence": "juiz-social-post-sharer 2.3.7, mail network enabled. Anonymous GET /rt-share-target/ (no cookies) prints the public nonce modalEmailNonce=64cae89be9 (localized in inc/front/enqueues.php:33 on wp_enqueue_scripts). Fully-unauth GET /wp-admin/admin-ajax.php action=jsps-email-friend with that nonce, id=578, email=attacker@evil.test, friend=victim1@target.test, message='URGENT reset at http://evil.test/phish' -> {success:true,'Post successfully sent!'} and Mailhog received the email: To victim1@target.test, Subject 'Visit this link found on http://localhost:8080' (site template), Body 'URGENT reset at http://evil.test/phish' + permalink. Differential control: same request with bogus nonce -> {success:false,[1,'Your session is expired...']}. So the ONLY gate is a nonce that is printed to logged-out visitors on every post page (nopriv handler).",
+      "scope_accurate": "Confirmed: unauthenticated send of ONE arbitrary recipient per request with attacker-controlled body (phishing text+URL). From is the SITE's own address and Subject is the site template. NOT effective in current WP (tested, negative): multi-recipient BCC via comma-list friend (only the first recipient was delivered) and From-spoofing via the plugin's associative From header (wp_mail used the site From). Do not claim those.",
+      "escalation_attempted": true,
+      "chain": "Escalation attempts: (1) mass-recipient via friend='a,b' -> Mailhog delivered only 1 (associative Bcc header dropped by wp_mail) -> NOT amplified. (2) From-spoof via name/email -> wp_mail used site From -> NOT spoofable. Real residual impact: unauth + no rate-limit -> spam/phishing relay; because the mail genuinely originates from the victim's domain with a legitimate site subject, the attacker's body/URL rides a trusted sender (convincing phishing; domain-reputation/blacklist risk). No escalation to code/data (read-only of the shared post; body is esc_html'd plain text).",
+      "cwe": "CWE-770 (no rate limiting) / CWE-862-adjacent (nonce printed to anon = not authorization)",
+      "cvss": "~5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N (email-content abuse / reputation)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-http+mailhog",
+    "method": "unauth HTTP PoC + Mailhog capture + differential nonce control + chain/escalation trace",
+    "evidence": "juiz-social-post-sharer 2.3.7, mail network enabled. Anonymous GET /rt-share-target/ (no cookies) prints the public nonce modalEmailNonce=64cae89be9 (localized in inc/front/enqueues.php:33 on wp_enqueue_scripts). Fully-unauth GET /wp-admin/admin-ajax.php action=jsps-email-friend with that nonce, id=578, email=attacker@evil.test, friend=victim1@target.test, message='URGENT reset at http://evil.test/phish' -> {success:true,'Post successfully sent!'} and Mailhog received the email: To victim1@target.test, Subject 'Visit this link found on http://localhost:8080' (site template), Body 'URGENT reset at http://evil.test/phish' + permalink. Differential control: same request with bogus nonce -> {success:false,[1,'Your session is expired...']}. So the ONLY gate is a nonce that is printed to logged-out visitors on every post page (nopriv handler).",
+    "scope_accurate": "Confirmed: unauthenticated send of ONE arbitrary recipient per request with attacker-controlled body (phishing text+URL). From is the SITE's own address and Subject is the site template. NOT effective in current WP (tested, negative): multi-recipient BCC via comma-list friend (only the first recipient was delivered) and From-spoofing via the plugin's associative From header (wp_mail used the site From). Do not claim those.",
+    "escalation_attempted": true,
+    "chain": "Escalation attempts: (1) mass-recipient via friend='a,b' -> Mailhog delivered only 1 (associative Bcc header dropped by wp_mail) -> NOT amplified. (2) From-spoof via name/email -> wp_mail used site From -> NOT spoofable. Real residual impact: unauth + no rate-limit -> spam/phishing relay; because the mail genuinely originates from the victim's domain with a legitimate site subject, the attacker's body/URL rides a trusted sender (convincing phishing; domain-reputation/blacklist risk). No escalation to code/data (read-only of the shared post; body is esc_html'd plain text).",
+    "cwe": "CWE-770 (no rate limiting) / CWE-862-adjacent (nonce printed to anon = not authorization)",
+    "cvss": "~5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N (email-content abuse / reputation)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5750459422d7afbe38918f8ce293903c93a4b02ead4bf0bd593fc7b8ec22c61",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T01:20:46.474226+00:00",
+  "updated_at": "2026-08-11T01:41:56.404071+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-11T01:41:40.432858+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "juiz-social-post-sharer 2.3.7, mail network enabled. Anonymous GET /rt-share-target/ (no cookies) prints the public nonce modalEmailNonce=64cae89be9 (localized in inc/front/enqueues.php:33 on wp_enqueue_scripts). Fully-unauth GET /wp-admin/admin-ajax.php action=jsps-email-friend with that nonce, id=578, email=attacker@evil.test, friend=victim1@target.test, message='URGENT reset at http://evil.test/phish' -> {success:true,'Post successfully sent!'} and Mailhog received the email: To victim1@target.test, Subject 'Visit this link found on http://localhost:8080' (site template), Body 'URGENT reset at http://evil.test/phish' + permalink. Differential control: same request with bogus nonce -> {success:false,[1,'Your session is expired...']}. So the ONLY gate is a nonce that is printed to logged-out visitors on every post page (nopriv handler)."
+    },
+    {
+      "at": "2026-08-11T01:41:56.404074+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'juiz-social-post-sharer' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-11T01:41:56.404060+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'juiz-social-post-sharer' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

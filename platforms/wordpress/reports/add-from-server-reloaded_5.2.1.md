@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `add-from-server-reloaded` v5.2.1
 
-- Generated: 2026-07-29 05:43:54Z
+- Generated: 2026-08-11 01:21:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `74002c1ef9436981d78e90a619def231fae0d51ad60e9647df5baf3a9772a124`
+- Plugin SHA256: `03fabdb113b59abbc7013f102b7eb1865ce9a9d7b2c74c68cf17520d17664a9c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

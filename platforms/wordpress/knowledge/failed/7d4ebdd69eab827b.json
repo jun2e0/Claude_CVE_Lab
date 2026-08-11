@@ -1,0 +1,64 @@
+{
+  "id": "7d4ebdd69eab827b",
+  "target": "wps-bidouille",
+  "version": "1.33.3",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "blocks/menu.php",
+  "line": 39,
+  "code": "<div class=\"wps-nav-menu <?php echo ( $_GET[ 'page' ] === 'wps-bidouille-suggest-plugins' ) ? 'current' : ''; ?>\">",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/blocks/menu.php\n+++ b/blocks/menu.php\n@@ -39 +39 @@\n+            // FIX: esc_html( $_GET[ 'page' ] )   /* or esc_attr / wp_kses_post depending on context */\n             <div class=\"wps-nav-menu <?php echo ( $_GET[ 'page' ] === 'wps-bidouille-suggest-plugins' ) ? 'current' : ''; ?>\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b964b67346f8ce9a31fcd80ef5b34e55a940bc378d8137d4af17a2d46a8008f9",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T01:18:29.381871+00:00",
+  "updated_at": "2026-08-11T01:48:44.395285+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:48:44.395296+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wps-bidouille is an admin debug/dashboard toolkit; its blocks/, classes/ and admin_page/ render only inside the manage_options-gated dashboard (wps-bidouille.php:56 current_user_can('manage_options')). XSS/POI/options_write here are admin-only (trusted) and part of the tool's purpose (e.g. check_cache.php echoes fetched headers = admin SSRF/XSS by design). FP for reporting."
+    }
+  ],
+  "manual_review": "wps-bidouille is an admin debug/dashboard toolkit; its blocks/, classes/ and admin_page/ render only inside the manage_options-gated dashboard (wps-bidouille.php:56 current_user_can('manage_options')). XSS/POI/options_write here are admin-only (trusted) and part of the tool's purpose (e.g. check_cache.php echoes fetched headers = admin SSRF/XSS by design). FP for reporting."
+}

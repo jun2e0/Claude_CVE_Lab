@@ -1,0 +1,61 @@
+{
+  "id": "7fa56fcce27e8cfa",
+  "target": "cf7-polylang",
+  "version": "2.4.1",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-cf7-polylang-admin.php",
+  "line": 359,
+  "code": "file_put_contents($zipFile, fopen($plugin_locales[$locale], 'r'));",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_put_contents with no sanitizer/guard on the path. Dataflow: PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/admin/class-cf7-polylang-admin.php\n+++ b/admin/class-cf7-polylang-admin.php\n@@ -359 +359 @@\n+\t\t\t\t// FIX: sanitize_file_name( basename( $zipFile ) ) + base-dir containment check\n \t\t\t\tfile_put_contents($zipFile, fopen($plugin_locales[$locale], 'r'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e184f698d32cb33a81aebf5a51956aa3787947dc064d2dc8f31f17c58ef79f98",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T01:21:36.645343+00:00",
+  "updated_at": "2026-08-11T01:48:42.832288+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:48:42.832304+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "cf7-polylang get_translation: $plugin is hardcoded ('contact-form-7'+filter), the package URL comes from wordpress.org translations_api (trusted), $locale is a Polylang-registered locale (admin). None attacker-controlled via HTTP -> the fopen/file_put_contents/unlink/update_option are not exploitable. FP."
+    }
+  ],
+  "manual_review": "cf7-polylang get_translation: $plugin is hardcoded ('contact-form-7'+filter), the package URL comes from wordpress.org translations_api (trusted), $locale is a Polylang-registered locale (admin). None attacker-controlled via HTTP -> the fopen/file_put_contents/unlink/update_option are not exploitable. FP."
+}
