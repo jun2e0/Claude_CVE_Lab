@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `media-search-enhanced` v1.0.0
 
-- Generated: 2026-08-05 23:08:52Z
+- Generated: 2026-08-11 05:08:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5c216e1d2911341c8839cdf488212a314d8e88516877c1673f4f701da425b98a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

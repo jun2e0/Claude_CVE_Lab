@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wc-hide-shipping-methods` v2.0.6
 
-- Generated: 2026-08-03 03:27:05Z
+- Generated: 2026-08-11 05:07:19Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b1c918fed7ea5b3d65894c78128371b3dc4fb9fe52cb54adad16531cdaa3ae82`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

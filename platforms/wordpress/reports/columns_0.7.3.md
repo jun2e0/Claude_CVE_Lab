@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `columns` v0.7.3
 
-- Generated: 2026-08-04 04:51:50Z
+- Generated: 2026-08-11 05:09:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6c21f1e325196ec458bee3654bcf32381c08ad78ac8ccbec0459ad8a27866360`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
