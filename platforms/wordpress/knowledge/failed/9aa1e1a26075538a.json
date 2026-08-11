@@ -1,0 +1,52 @@
+{
+  "id": "9aa1e1a26075538a",
+  "target": "wp-google-analytics-events",
+  "version": "2.8.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:wpflow_ga_disconnect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "ga-scroll-event.php",
+  "line": 229,
+  "code": "wp_ajax_wpflow_ga_disconnect -> wpflow_ga_disconnect_event_ajax_handler()",
+  "source": "",
+  "sink": "authed-ajax:wpflow_ga_disconnect",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax wpflow_ga_disconnect_event_ajax_handler() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax wpflow_ga_disconnect_event_ajax_handler() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bbe19e92e8bdd38a9aa174e4493768ea183445462f0e0d8c2b44e640734c5e1f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T04:04:17.721844+00:00",
+  "updated_at": "2026-08-11T04:28:50.650805+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T04:28:50.650817+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 (3k-50k): the wpflow_* ajax BAC handlers check check_ajax_referer and the wpflow_add_event/save_view/ga_disconnect nonces are minted ONLY via wp_nonce_field on manage_options admin pages (frontend localizes only ga_options, no wpflow nonce) — WP nonces are user-bound so a subscriber cannot obtain a valid one. XSS are on the manage_options settings page echoing admin-set ga_events_options values or ternary comparison results. Admin-gated, not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 (3k-50k): the wpflow_* ajax BAC handlers check check_ajax_referer and the wpflow_add_event/save_view/ga_disconnect nonces are minted ONLY via wp_nonce_field on manage_options admin pages (frontend localizes only ga_options, no wpflow nonce) — WP nonces are user-bound so a subscriber cannot obtain a valid one. XSS are on the manage_options settings page echoing admin-set ga_events_options values or ternary comparison results. Admin-gated, not VDP-reachable."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "9670a8c39a2290dc",
+  "target": "e2pdf",
+  "version": "1.32.43",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "classes/extension/e2pdf-woocommerce.php",
+  "line": 1520,
+  "code": "$item_id = $wpdb->get_var($wpdb->prepare('SELECT `items`.`order_item_id` FROM `' . $wpdb->prefix . 'woocommerce_order_items` `items` INNER JOIN `' . $wpdb->prefix . \"woocommerce_order_itemmeta` `itemmeta` ON `itemmeta`.`order_item_id` = `items`.`order_item_id` AND (`itemmeta`.`meta_key` = '_product_id' OR `itemmeta`.`meta_key` = '_variation_id' ) AND `itemmeta`.`meta_value` = %d WHERE `items`.`order_id` = %d and `items`.`order_item_type` = 'line_item' and `items`.`order_item_id` NOT IN ( '\" . implode(\"','\", $item_ids) . \"' ) ORDER BY `items`.`order_item_id` ASC\", $download['product_id'], $download['order_id']));",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/classes/extension/e2pdf-woocommerce.php\n+++ b/classes/extension/e2pdf-woocommerce.php\n@@ -1520 +1520 @@\n+                    // FIX: $wpdb->prepare( \"... WHERE col = %s\", $item_id )   /* never interpolate raw */\n                     $item_id = $wpdb->get_var($wpdb->prepare('SELECT `items`.`order_item_id` FROM `' . $wpdb->prefix . 'woocommerce_order_items` `items` INNER JOIN `' . $wpdb->prefix . \"woocommerce_order_itemmeta` `itemmeta` ON `itemmeta`.`order_item_id` = `items`.`order_item_id` AND (`itemmeta`.`meta_key` = '_product_id' OR `itemmeta`.`meta_key` = '_variation_id' ) AND `itemmeta`.`meta_value` = %d WHERE `items`.`order_id` = %d and `items`.`order_item_type` = 'line_item' and `items`.`order_item_id` NOT IN ( '\" . implode(\"','\", $item_ids) . \"' ) ORDER BY `items`.`order_item_id` ASC\", $download['product_id'], $download['order_id']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f908778a058e51b4a6c6a26387a577c299c7b5f4b33d0370cfd0bcdfe0b1dc45",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T04:09:52.071031+00:00",
+  "updated_at": "2026-08-11T04:09:52.071039+00:00",
+  "attempts": 1,
+  "history": []
+}

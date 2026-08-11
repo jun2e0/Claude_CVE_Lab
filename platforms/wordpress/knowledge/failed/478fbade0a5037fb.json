@@ -1,0 +1,61 @@
+{
+  "id": "478fbade0a5037fb",
+  "target": "wp-file-upload",
+  "version": "5.1.10",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "lib/wfu_ajaxactions.php",
+  "line": 1317,
+  "code": "if ( !isset($_POST['code']) || !isset($_POST['token']) || !isset($_POST['page']) ) die();",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches die/exit with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches die/exit",
+  "diff": "--- a/lib/wfu_ajaxactions.php\n+++ b/lib/wfu_ajaxactions.php\n@@ -1317 +1317 @@\n+\t// FIX: esc_html( $_POST['code'] )   /* or esc_attr / wp_kses_post depending on context */\n \tif ( !isset($_POST['code']) || !isset($_POST['token']) || !isset($_POST['page']) ) die();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8e3d4a888b51d93d578130ed4d0718342847776d9f921df75225816f7064f888",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T04:04:54.672379+00:00",
+  "updated_at": "2026-08-11T04:28:48.936712+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T04:28:48.936725+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 (3k-50k): XSS sinks are die() with NO argument (flagged $_REQUEST is only in the isset() guard on the same line). SQLi are esc_sql'd+quoted, cap-gated admin, or magic-quote-protected (uniqueuploadid read in wfu_process_files is NOT unslashed, so quotes stay \\'-escaped). auth_bypass are server-side session-token/ticket CSRF checks (not credential compares). options_write is a fixed-name settings wrapper (value tainted, name literal). LFI reads a plugin-generated temp file via sanitized code inside sys_get_temp_dir. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 (3k-50k): XSS sinks are die() with NO argument (flagged $_REQUEST is only in the isset() guard on the same line). SQLi are esc_sql'd+quoted, cap-gated admin, or magic-quote-protected (uniqueuploadid read in wfu_process_files is NOT unslashed, so quotes stay \\'-escaped). auth_bypass are server-side session-token/ticket CSRF checks (not credential compares). options_write is a fixed-name settings wrapper (value tainted, name literal). LFI reads a plugin-generated temp file via sanitized code inside sys_get_temp_dir. Not VDP-reachable."
+}

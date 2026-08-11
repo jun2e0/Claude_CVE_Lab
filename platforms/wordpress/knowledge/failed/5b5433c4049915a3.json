@@ -1,0 +1,60 @@
+{
+  "id": "5b5433c4049915a3",
+  "target": "booking-activities",
+  "version": "1.18.5",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions/functions-forms.php",
+  "line": 1096,
+  "code": "$raw_login_field_data = isset( $raw_field_data[ $key ] ) ? maybe_unserialize( $raw_field_data[ $key ] ) : array();",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $raw_field_data)]: taint reaches maybe_unserialize",
+  "diff": "--- a/functions/functions-forms.php\n+++ b/functions/functions-forms.php\n@@ -1096 +1096 @@\n+// FIX: json_decode($raw_login_field_data) OR unserialize($raw_login_field_data, ['allowed_classes' => false])\n $raw_login_field_data = isset( $raw_field_data[ $key ] ) ? maybe_unserialize( $raw_field_data[ $key ] ) : array();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $raw_field_data)]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3339d0992faf39d10cef25dc95e85d2531abec2ebf983222cd5dea8606c2d27f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T04:07:38.666149+00:00",
+  "updated_at": "2026-08-11T04:28:51.475279+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T04:28:51.475294+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 (3k-50k): SQLi use $wpdb->prepare with %d placeholders + array_map('intval') on ids + order_by/order whitelisted via array_intersect on $sortable_columns and in_array asc/desc. unauth ajax endpoints (get/reload booking system, forgotten_password, login form) are intended-public and expose only public availability data (user_ids encrypted); no privileged write. RCE callback is the fixed 'switch_to_locale' with arg-only taint + bookacti_is_available_locale validation. deserialize is admin form-config data, no gadget chain. XSS are iCal/CSV export (non-HTML content-type) or admin views. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 (3k-50k): SQLi use $wpdb->prepare with %d placeholders + array_map('intval') on ids + order_by/order whitelisted via array_intersect on $sortable_columns and in_array asc/desc. unauth ajax endpoints (get/reload booking system, forgotten_password, login form) are intended-public and expose only public availability data (user_ids encrypted); no privileged write. RCE callback is the fixed 'switch_to_locale' with arg-only taint + bookacti_is_available_locale validation. deserialize is admin form-config data, no gadget chain. XSS are iCal/CSV export (non-HTML content-type) or admin views. Not VDP-reachable."
+}
