@@ -1,0 +1,66 @@
+{
+  "id": "a58a75afc205663f",
+  "target": "styles-and-layouts-for-gravity-forms",
+  "version": "6.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/fetch/stla-admin-fetch-anispam.php",
+  "line": 128,
+  "code": "$has_uploaded = update_option( 'gf_stla_antispam_settings_' . $form_id, $antispam_settings );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/includes/admin/fetch/stla-admin-fetch-anispam.php\n+++ b/includes/admin/fetch/stla-admin-fetch-anispam.php\n@@ -128 +128 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t$has_uploaded = update_option( 'gf_stla_antispam_settings_' . $form_id, $antispam_settings );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eaa2b802d99521163c1e1da3e762587064c8e2c19c9c4121f21906583a3aa728",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T05:52:50.950996+00:00",
+  "updated_at": "2026-08-11T06:06:02.725329+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T06:06:02.725346+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r3 (3k-50k): OPTIONS_WRITE are behind capability+nonce (entry=authed, cap-guard=yes); the review ajax_handler verifies wp_verify_nonce('gf_stla_review_action') and writes ONLY the caller's own user-meta (dismiss review nag). Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r3 (3k-50k): OPTIONS_WRITE are behind capability+nonce (entry=authed, cap-guard=yes); the review ajax_handler verifies wp_verify_nonce('gf_stla_review_action') and writes ONLY the caller's own user-meta (dismiss review nag). Not VDP-reachable."
+}

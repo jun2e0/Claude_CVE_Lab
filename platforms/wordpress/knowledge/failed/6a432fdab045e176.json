@@ -1,0 +1,50 @@
+{
+  "id": "6a432fdab045e176",
+  "target": "woo-paystack",
+  "version": "5.8.5",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-wc-api:wc_gateway_paystack",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-wc-gateway-paystack.php",
+  "line": 268,
+  "code": "wc_gateway_paystack -> verify_paystack_transaction()",
+  "source": "",
+  "sink": "unauth-wc-api:wc_gateway_paystack",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-wc-api handler verify_paystack_transaction() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-wc-api handler verify_paystack_transaction() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "61c0f4fed0292f2620013a2c3a602329d32ed5e1be1942b3c7552d00a914f5f8",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T05:55:17.454276+00:00",
+  "updated_at": "2026-08-11T06:06:02.900455+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T06:06:02.900468+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r3 (3k-50k): process_webhooks verifies the HMAC-SHA512 signature ($sig !== hash_hmac('sha512',$json,$secret_key) -> exit); verify_paystack_transaction fetches the transaction from Paystack's API server-side (get_paystack_transaction) and checks status==success + amount>=order_total, so client data is not trusted -> no payment bypass. The !== vs hash_equals is a theoretical HMAC timing nit; the file_get_contents reads php://input. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r3 (3k-50k): process_webhooks verifies the HMAC-SHA512 signature ($sig !== hash_hmac('sha512',$json,$secret_key) -> exit); verify_paystack_transaction fetches the transaction from Paystack's API server-side (get_paystack_transaction) and checks status==success + amount>=order_total, so client data is not trusted -> no payment bypass. The !== vs hash_equals is a theoretical HMAC timing nit; the file_get_contents reads php://input. Not VDP-reachable."
+}
