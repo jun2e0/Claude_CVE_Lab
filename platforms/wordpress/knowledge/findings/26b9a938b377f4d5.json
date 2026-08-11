@@ -1,0 +1,80 @@
+{
+  "id": "26b9a938b377f4d5",
+  "target": "advanced-posts-listing",
+  "version": "1.0.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via rest:__return_true -> get_post_meta (all meta)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "advanced-posts-listing.php",
+  "line": 1520,
+  "code": "register_rest_route('wpppro/v1','/get-post-by-id/', ['permission_callback'=>'__return_true', 'callback'=>'aplb_get_posts_type_by_id']); // returns 'meta'=>get_post_meta($post_id)",
+  "source": "",
+  "sink": "rest:__return_true -> get_post_meta (all meta)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated REST route /wp-json/wpppro/v1/get-post-by-id/?id=<ids> dumps get_post_meta() (ALL meta including protected _-prefixed keys) plus content/status/guid for arbitrary published post ids, bypassing WordPress core REST's show_in_rest meta allowlist. permission_callback=__return_true. Sibling /wpppro/v1/list-cpt/ enumerates CPTs/taxonomies (also __return_true).",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-http",
+      "method": "unauth REST PoC + core-REST differential + chain/escalation trace",
+      "evidence": "Lab: advanced-posts-listing 1.0.8 active. Published post 581 seeded with protected meta _secret_api_key=SK-LIVE-PRIVATE-9f83a1 and _internal_note. Fully-unauth GET /wp-json/wpppro/v1/get-post-by-id/?id=581 returned meta:{_pingme,_encloseme,_secret_api_key:[SK-LIVE-PRIVATE-9f83a1],_internal_note:[unpublished internal note]} + content/status. WP core /wp/v2/posts/581 exposes NO such protected meta (allowlist). Private post 582 -> [] (WP_Query defaults to publish for unauth, so drafts/private are NOT leaked).",
+      "escalation_attempted": true,
+      "chain": "Escalation: (1) tried private/draft id 582 -> [] (not leaked; only published posts). (2) id accepts a comma list (post__in) -> mass-harvest every published post's full meta in one request. Residual impact: unauth disclosure of protected/private post meta (API keys, license keys, internal notes, form data - whatever plugins store in published-post meta) that WP core deliberately hides from REST. post__in is int-sanitized -> no SQLi. No write/escalation - Confidentiality only.",
+      "cve": "no known CVE for this endpoint (web search) -> probably_new"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-http",
+    "method": "unauth REST PoC + core-REST differential + chain/escalation trace",
+    "evidence": "Lab: advanced-posts-listing 1.0.8 active. Published post 581 seeded with protected meta _secret_api_key=SK-LIVE-PRIVATE-9f83a1 and _internal_note. Fully-unauth GET /wp-json/wpppro/v1/get-post-by-id/?id=581 returned meta:{_pingme,_encloseme,_secret_api_key:[SK-LIVE-PRIVATE-9f83a1],_internal_note:[unpublished internal note]} + content/status. WP core /wp/v2/posts/581 exposes NO such protected meta (allowlist). Private post 582 -> [] (WP_Query defaults to publish for unauth, so drafts/private are NOT leaked).",
+    "escalation_attempted": true,
+    "chain": "Escalation: (1) tried private/draft id 582 -> [] (not leaked; only published posts). (2) id accepts a comma list (post__in) -> mass-harvest every published post's full meta in one request. Residual impact: unauth disclosure of protected/private post meta (API keys, license keys, internal notes, form data - whatever plugins store in published-post meta) that WP core deliberately hides from REST. post__in is int-sanitized -> no SQLi. No write/escalation - Confidentiality only.",
+    "cve": "no known CVE for this endpoint (web search) -> probably_new"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-11T02:08:39.297845+00:00",
+  "updated_at": "2026-08-11T02:08:58.305193+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-11T02:08:39.316949+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab: advanced-posts-listing 1.0.8 active. Published post 581 seeded with protected meta _secret_api_key=SK-LIVE-PRIVATE-9f83a1 and _internal_note. Fully-unauth GET /wp-json/wpppro/v1/get-post-by-id/?id=581 returned meta:{_pingme,_encloseme,_secret_api_key:[SK-LIVE-PRIVATE-9f83a1],_internal_note:[unpublished internal note]} + content/status. WP core /wp/v2/posts/581 exposes NO such protected meta (allowlist). Private post 582 -> [] (WP_Query defaults to publish for unauth, so drafts/private are NOT leaked)."
+    },
+    {
+      "at": "2026-08-11T02:08:58.305196+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'advanced-posts-listing' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-11T02:08:58.305183+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'advanced-posts-listing' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
