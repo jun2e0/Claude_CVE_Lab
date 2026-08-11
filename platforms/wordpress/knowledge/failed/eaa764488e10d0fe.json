@@ -1,0 +1,52 @@
+{
+  "id": "eaa764488e10d0fe",
+  "target": "bangla-date-display",
+  "version": "10.1.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:cal_get_post_days",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "ajax-archive-calendar.php",
+  "line": 129,
+  "code": "cal_get_post_days -> cal_widget_get_post_days()",
+  "source": "",
+  "sink": "unauth-ajax:cal_get_post_days",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler cal_widget_get_post_days() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cal_widget_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler cal_widget_get_post_days() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['cal_widget_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "018075433a9d5d418be9656654ad65a8a2fb0b4c32ca20ee410ffc4db412d527",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:12:53.834092+00:00",
+  "updated_at": "2026-08-11T07:24:39.359779+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T07:24:39.359790+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r4 (3k-50k): cal_get_post_days (nopriv, public cal_widget_nonce) intval()s year/month and runs a WP_Query restricted to post_status=publish; it returns only which days have published posts - no injection, no private data. Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r4 (3k-50k): cal_get_post_days (nopriv, public cal_widget_nonce) intval()s year/month and runs a WP_Query restricted to post_status=publish; it returns only which days have published posts - no injection, no private data. Not VDP-reachable."
+}

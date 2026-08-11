@@ -1,0 +1,61 @@
+{
+  "id": "8ddc842804ecab49",
+  "target": "gutenverse",
+  "version": "3.8.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/framework/includes/class-api.php",
+  "line": 2107,
+  "code": "$include   = $request->get_param( 'include' );",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/lib/framework/includes/class-api.php\n+++ b/lib/framework/includes/class-api.php\n@@ -2107 +2107 @@\n+\t\t// FIX: use an allowlist; validate_file($include) and restrict to a known base dir\n \t\t$include   = $request->get_param( 'include' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5903bbae87043cf38ac71531975237bb3c2762fb2324f7f7f62148a9f72d2480",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T07:13:56.370277+00:00",
+  "updated_at": "2026-08-11T07:24:38.438681+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T07:24:38.438693+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review 2026-08-11 r4 (3k-50k, THOROUGH): every class-api.php REST route sets a permission_callback (gutenverse_permission_check_admin=manage_options / _check_author=edit_posts / _change_global_variable=edit_pages) in helper.php:1763+, so entry=rest-open is a tagger misresolution of the named callback. The LFI candidates (:2075-2114) are $request->get_param('include') passed as the 'include' ARG to get_terms()/get_posts() (term/post id list), NOT a PHP include. switch_theme (:2435,:813) and gvnews_settings (:1859) handlers are gutenverse_permission_check_admin (manage_options). save_option (:2061-2063 arbitrary add_option/update_option) is DEAD CODE - it has no caller (only save_meta is used, with fixed names). The banner/upgrader ajax 'arbitrary option NAME' rows use LITERAL or wp_get_theme()->template-computed option names (next_review_time / review_flag / gutenverse_<theme>_upgrader_*) and only toggle dismiss flags; notice_close (author) sets gutenverse_<suffix>=true (fixed prefix + fixed value). Not VDP-reachable."
+    }
+  ],
+  "manual_review": "Manual review 2026-08-11 r4 (3k-50k, THOROUGH): every class-api.php REST route sets a permission_callback (gutenverse_permission_check_admin=manage_options / _check_author=edit_posts / _change_global_variable=edit_pages) in helper.php:1763+, so entry=rest-open is a tagger misresolution of the named callback. The LFI candidates (:2075-2114) are $request->get_param('include') passed as the 'include' ARG to get_terms()/get_posts() (term/post id list), NOT a PHP include. switch_theme (:2435,:813) and gvnews_settings (:1859) handlers are gutenverse_permission_check_admin (manage_options). save_option (:2061-2063 arbitrary add_option/update_option) is DEAD CODE - it has no caller (only save_meta is used, with fixed names). The banner/upgrader ajax 'arbitrary option NAME' rows use LITERAL or wp_get_theme()->template-computed option names (next_review_time / review_flag / gutenverse_<theme>_upgrader_*) and only toggle dismiss flags; notice_close (author) sets gutenverse_<suffix>=true (fixed prefix + fixed value). Not VDP-reachable."
+}
