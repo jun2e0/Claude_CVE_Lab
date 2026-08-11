@@ -1,0 +1,39 @@
+{
+  "slug": "elex-request-a-quote",
+  "version": "2.3.9",
+  "title": "Unauthenticated arbitrary (WP-allowed-type) file upload via elex_raq_submit_form",
+  "verdict": "confirmed",
+  "cwe": [
+    "CWE-434"
+  ],
+  "cvss": 5.3,
+  "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+  "privilege": "unauthenticated",
+  "endpoint": "wp_ajax_nopriv_elex_raq_submit_form",
+  "root_cause": "elex_place_order() (QuoteListController.php:48 nopriv) checks only public nonce request-a-quote-ajax-nonce (localized into request_a_quote_ajax_obj on front end, RequestAQuote.php:361), then elex_raq_create_order_address() (QuoteListModel.php:858+) does wp_upload_bits($_FILES[billing_*][name], null, file_get_contents(tmp_name)) before cart validation. No login/cap.",
+  "impact": "Unauthenticated write of WP-allowed-type files (images/pdf/docs/zip/txt) to wp-content/uploads, web-accessible. NOT RCE (wp_upload_bits->wp_check_filetype blocks .php). NOT stored XSS (svg/html disallowed by default).",
+  "dynamic": {
+    "verified": true,
+    "method": "poc.py (host) + helper.php browser fetch credentials:omit",
+    "attack": "anon POST elex_raq_submit_form with public nonce + file in billing_first_name -> file lands in uploads/YYYY/MM and is anon-readable; response says No item but upload precedes cart check",
+    "control_php": ".php upload rejected by wp_upload_bits (not RCE)",
+    "nonce": "public: request_a_quote_ajax_obj.nonce printed on / and /?post_type=product for anonymous visitors (verified)",
+    "escalation_attempted": ".php blocked (no RCE); default WP disallows svg/html (no stored XSS); upload confined to uploads dir with WP-allowed extensions. Did not escalate beyond limited file upload."
+  },
+  "cve_due_diligence": {
+    "status": "probably_new",
+    "depth": "source",
+    "notes": "No CVE/advisory for elex-request-a-quote matching this handler. Source of 2.3.9 (latest) read directly.",
+    "checked_at": "2026-08-11"
+  },
+  "venue": "WPScan IN (UPLOAD). Patchstack CONDITIONAL/reject (no full extension control). Wordfence OUT (2000<50000).",
+  "confirmed_at": "2026-08-11T15:12:07.329822",
+  "engine": "engine1-manual-deep + engine3-dynamic",
+  "chaining": {
+    "escalation": "On sites with SVG uploads enabled (Safe SVG or similar - very common in production), the same unauth handler accepts an SVG containing <script>/onload. Dynamically confirmed: uploaded SVG lands in uploads, is served unauthenticated with Content-Type image/svg+xml, and returns the live script -> UNAUTHENTICATED STORED XSS (executes when the URL is opened; admin session theft / account takeover possible).",
+    "default_config": "CVSS 5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N (limited file upload; .php blocked, svg/html not default-allowed).",
+    "svg_enabled_config": "CVSS ~6.1 AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N (unauthenticated stored XSS via SVG). Scope changes; also becomes Wordfence-eligible as Stored XSS (>=500 installs tier; elex has 2000).",
+    "dos_note": "Order is created (wc_create_order) and file uploaded BEFORE the cart check, with no rate/size limit -> unauth resource exhaustion (orphan orders + disk) = availability angle, but DoS is venue-unfriendly."
+  },
+  "cvss_range": "5.3 (default) -> ~6.1 (SVG-enabled stored XSS chain)"
+}

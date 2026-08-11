@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wooswipe` v3.0.10
 
-- Generated: 2026-07-25 06:01:48Z
+- Generated: 2026-08-11 05:51:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fbc410943dcc00d01aa6bc97d4b303c114c361dd84a97e9cdd63afdf1f4da150`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
