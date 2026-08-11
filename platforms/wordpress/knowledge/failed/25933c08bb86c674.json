@@ -1,0 +1,60 @@
+{
+  "id": "25933c08bb86c674",
+  "target": "yaycurrency",
+  "version": "3.3.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Helpers/Helper.php",
+  "line": 795,
+  "code": "update_option( 'woocommerce_price_decimal_sep', get_post_meta( $currency_id, 'decimal_separator', true ) );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $currency_id); second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/includes/Helpers/Helper.php\n+++ b/includes/Helpers/Helper.php\n@@ -795 +795 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'woocommerce_price_decimal_sep', get_post_meta( $currency_id, 'decimal_separator', true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $currency_id); second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5a0fff378d129cfc9d3fc5094566ce163bafe72b2d00f31f2c93c2d50fb1cd1f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T00:23:28.834511+00:00",
+  "updated_at": "2026-08-11T01:01:41.276778+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:01:41.276790+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option('woocommerce_price_decimal_sep', get_post_meta(...)) same admin-gated currency settings flow. FP."
+    }
+  ],
+  "manual_review": "update_option('woocommerce_price_decimal_sep', get_post_meta(...)) same admin-gated currency settings flow. FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "438ba0adfd607b85",
+  "target": "yaycurrency",
+  "version": "3.3.4",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Engine/Register/RestAPI.php",
+  "line": 291,
+  "code": "$is_deleted  = $currency_id ? wp_delete_post( $currency_id ) : false;",
+  "source": "",
+  "sink": "wp_delete_post",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post",
+  "diff": "--- a/includes/Engine/Register/RestAPI.php\n+++ b/includes/Engine/Register/RestAPI.php\n@@ -291 +291 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n $is_deleted  = $currency_id ? wp_delete_post( $currency_id ) : false;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5a0fff378d129cfc9d3fc5094566ce163bafe72b2d00f31f2c93c2d50fb1cd1f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-11T00:23:28.775965+00:00",
+  "updated_at": "2026-08-11T01:01:41.179062+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-11T01:01:41.179074+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "delete_currency wp_delete_post gated by the same admin permission_callback. This is the FIXED CVE-2025-67994 path (unauth in <3.3.1, cap-gated in 3.3.4). FP."
+    }
+  ],
+  "manual_review": "delete_currency wp_delete_post gated by the same admin permission_callback. This is the FIXED CVE-2025-67994 path (unauth in <3.3.1, cap-gated in 3.3.4). FP."
+}

@@ -4,9 +4,9 @@
   "version": "3.3.4",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:yay_dokan_custom_reports_statement",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "includes/Engine/Compatibles/Dokan.php",
   "line": 82,
@@ -27,9 +27,26 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler custom_yay_dokan_reports_statement() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['yay-currency-dokan-nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic-http",
+      "method": "unauth HTTP admin-ajax PoC + differential nonce control + chain/escalation trace",
+      "evidence": "YayCurrency 3.3.4 + Dokan Lite 5.0.12 + WooCommerce, 1 currency configured. Anonymous GET / (no cookies) prints yay_dokan_data.nonce=420814db66 with seller_id:0 (public frontend nonce, minted in frontend_enqueue_scripts on wp_enqueue_scripts). Fully-unauth POST /wp-admin/admin-ajax.php action=yay_dokan_custom_reports_statement _nonce=<scraped> seller_id=116 (a DIFFERENT vendor) start/end date -> {success:true} returning victim vendor's private financial statement: total_credit=$1,234.56, total_balance=$1,234.56 (the seeded dokan_vendor_balance earning). Differential control: same request with bogus nonce -> {success:false,'Nonce invalid'}, proving the public nonce is the SOLE gate and there is no capability/ownership check on $_POST['seller_id']. All three nopriv handlers (reports_statement, approved_withdraw_request, cancelled_withdraw_request) confirmed REGISTERED for unauth.",
+      "escalation_attempted": true,
+      "chain": "seller_id is fully attacker-controlled and unbound -> enumerate seller_id=1..N to harvest EVERY vendor's financial statement (reports_statement) plus withdrawal amounts/method/date/note (approved_/cancelled_withdraw_request). Single unauth IDOR -> whole-marketplace financial intelligence disclosure. No further privilege gain (read-only), impact stays Confidentiality.",
+      "cve": "no matching CVE (WPScan lists only <3.3.1 delete_currency and <3.3.2 admin RCE, both fixed in 3.3.4); this Dokan-compat path is undocumented -> probably_new"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic-http",
+    "method": "unauth HTTP admin-ajax PoC + differential nonce control + chain/escalation trace",
+    "evidence": "YayCurrency 3.3.4 + Dokan Lite 5.0.12 + WooCommerce, 1 currency configured. Anonymous GET / (no cookies) prints yay_dokan_data.nonce=420814db66 with seller_id:0 (public frontend nonce, minted in frontend_enqueue_scripts on wp_enqueue_scripts). Fully-unauth POST /wp-admin/admin-ajax.php action=yay_dokan_custom_reports_statement _nonce=<scraped> seller_id=116 (a DIFFERENT vendor) start/end date -> {success:true} returning victim vendor's private financial statement: total_credit=$1,234.56, total_balance=$1,234.56 (the seeded dokan_vendor_balance earning). Differential control: same request with bogus nonce -> {success:false,'Nonce invalid'}, proving the public nonce is the SOLE gate and there is no capability/ownership check on $_POST['seller_id']. All three nopriv handlers (reports_statement, approved_withdraw_request, cancelled_withdraw_request) confirmed REGISTERED for unauth.",
+    "escalation_attempted": true,
+    "chain": "seller_id is fully attacker-controlled and unbound -> enumerate seller_id=1..N to harvest EVERY vendor's financial statement (reports_statement) plus withdrawal amounts/method/date/note (approved_/cancelled_withdraw_request). Single unauth IDOR -> whole-marketplace financial intelligence disclosure. No further privilege gain (read-only), impact stays Confidentiality.",
+    "cve": "no matching CVE (WPScan lists only <3.3.1 delete_currency and <3.3.2 admin RCE, both fixed in 3.3.4); this Dokan-compat path is undocumented -> probably_new"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -38,7 +55,32 @@
   "plugin_sha256": "5a0fff378d129cfc9d3fc5094566ce163bafe72b2d00f31f2c93c2d50fb1cd1f",
   "os": "Windows 11",
   "first_seen": "2026-08-11T00:23:28.890643+00:00",
-  "updated_at": "2026-08-11T00:23:28.890651+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-11T00:52:01.549984+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-11T00:51:08.272832+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "YayCurrency 3.3.4 + Dokan Lite 5.0.12 + WooCommerce, 1 currency configured. Anonymous GET / (no cookies) prints yay_dokan_data.nonce=420814db66 with seller_id:0 (public frontend nonce, minted in frontend_enqueue_scripts on wp_enqueue_scripts). Fully-unauth POST /wp-admin/admin-ajax.php action=yay_dokan_custom_reports_statement _nonce=<scraped> seller_id=116 (a DIFFERENT vendor) start/end date -> {success:true} returning victim vendor's private financial statement: total_credit=$1,234.56, total_balance=$1,234.56 (the seeded dokan_vendor_balance earning). Differential control: same request with bogus nonce -> {success:false,'Nonce invalid'}, proving the public nonce is the SOLE gate and there is no capability/ownership check on $_POST['seller_id']. All three nopriv handlers (reports_statement, approved_withdraw_request, cancelled_withdraw_request) confirmed REGISTERED for unauth."
+    },
+    {
+      "at": "2026-08-11T00:52:01.549987+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Not CVE-2025-67994: that is delete_currency (RestAPI.php wp_delete_post, CWE-862 missing-authz -> arbitrary post deletion) FIXED in 3.3.1 (confirmed: 3.3.4 RestAPI::permission_callback now requires manage_options/manage_woocommerce). This finding is a DIFFERENT code path in includes/Engine/Compatibles/Dokan.php (v3.3.4, latest, post-fix): unauth IDOR reading arbitrary vendor financial data via nopriv yay_dokan_custom_reports_statement/approved_withdraw/cancelled_withdraw, gated only by the public frontend nonce yay-currency-dokan-nonce, seller_id from POST unbound (CWE-639). WPScan lists only <3.3.1 delete + <3.3.2 admin RCE; Dokan-compat path undocumented. Search-only dedup; old-source diff not performed."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-11T00:52:01.549969+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Not CVE-2025-67994: that is delete_currency (RestAPI.php wp_delete_post, CWE-862 missing-authz -> arbitrary post deletion) FIXED in 3.3.1 (confirmed: 3.3.4 RestAPI::permission_callback now requires manage_options/manage_woocommerce). This finding is a DIFFERENT code path in includes/Engine/Compatibles/Dokan.php (v3.3.4, latest, post-fix): unauth IDOR reading arbitrary vendor financial data via nopriv yay_dokan_custom_reports_statement/approved_withdraw/cancelled_withdraw, gated only by the public frontend nonce yay-currency-dokan-nonce, seller_id from POST unbound (CWE-639). WPScan lists only <3.3.1 delete + <3.3.2 admin RCE; Dokan-compat path undocumented. Search-only dedup; old-source diff not performed.",
+    "candidates": []
+  }
 }
