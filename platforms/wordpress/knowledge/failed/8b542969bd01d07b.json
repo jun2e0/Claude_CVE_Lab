@@ -1,0 +1,52 @@
+{
+  "id": "8b542969bd01d07b",
+  "target": "blossomthemes-email-newsletter",
+  "version": "2.2.11",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:subscription_response",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-blossomthemes-email-newsletter-shortcodes.php",
+  "line": 14,
+  "code": "subscription_response -> blossomthemes_email_newsletter_ajax_callback()",
+  "source": "",
+  "sink": "unauth-ajax:subscription_response",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler blossomthemes_email_newsletter_ajax_callback() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['subscription_response'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler blossomthemes_email_newsletter_ajax_callback() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['subscription_response'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3314cb81367aacbc692ef511210bbced86709ddef48fd20194b48b04e913aa1c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:55:59.450904+00:00",
+  "updated_at": "2026-08-12T02:02:14.769285+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:02:14.769297+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "bten_get_mailing_list (wp_ajax only) is nonce-gated (wp_verify_nonce($nonce,$calling_action), nonce minted on the manage_options settings page) and fetches lists using an API key SUPPLIED IN THE REQUEST ($_POST['bten_*_api_key']) -- it never uses a stored key or returns site data, so nothing sensitive is disclosed. subscription_response (nopriv) is the public newsletter-subscribe endpoint (nonce = CSRF token); it stores a sanitized email, no sensitive read. FP."
+    }
+  ],
+  "manual_review": "bten_get_mailing_list (wp_ajax only) is nonce-gated (wp_verify_nonce($nonce,$calling_action), nonce minted on the manage_options settings page) and fetches lists using an API key SUPPLIED IN THE REQUEST ($_POST['bten_*_api_key']) -- it never uses a stored key or returns site data, so nothing sensitive is disclosed. subscription_response (nopriv) is the public newsletter-subscribe endpoint (nonce = CSRF token); it stores a sanitized email, no sensitive read. FP."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `term-management-tools` v2.0.2
 
-- Generated: 2026-08-04 05:26:51Z
+- Generated: 2026-08-12 01:56:53Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dd7a81b181f10bf79d995cc86e3326aa1a78ced9b1e0fa140ac9da1c14214147`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
