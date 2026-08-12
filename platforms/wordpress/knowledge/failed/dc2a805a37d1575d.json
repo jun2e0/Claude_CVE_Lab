@@ -1,0 +1,62 @@
+{
+  "id": "dc2a805a37d1575d",
+  "target": "wpzoom-forms",
+  "version": "2.0.4",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wpzoom-forms.php",
+  "line": 1312,
+  "code": "echo '<option '. selected( $result->form_id, $form_id_filter_selected, true ) .' value=\"' . $result->form_id . '\">' . $result->post_title . '</option>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/wpzoom-forms.php\n+++ b/wpzoom-forms.php\n@@ -1312 +1312 @@\n+\t\t\t\t\t\t\t\t// FIX: esc_html( $result )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t\t\techo '<option '. selected( $result->form_id, $form_id_filter_selected, true ) .' value=\"' . $result->form_id . '\">' . $result->post_title . '</option>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "73d681892961906f31adbde7c89000afea89e5d8cd9e0150c8215ea95f896008",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:46:47.327294+00:00",
+  "updated_at": "2026-08-12T05:08:17.588805+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:08:17.588817+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin form-builder output escaped on render; submission stored via wp_kses."
+    }
+  ],
+  "manual_review": "Admin form-builder output escaped on render; submission stored via wp_kses."
+}

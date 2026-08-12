@@ -1,0 +1,65 @@
+{
+  "id": "9eeaa0e11eaa0cc8",
+  "target": "h5p",
+  "version": "1.17.9",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-h5p-plugin-admin.php",
+  "line": 590,
+  "code": "rename($_FILES['h5p_file']['tmp_name'], $interface->getUploadedH5pPath());",
+  "source": "$_FILES",
+  "sink": "rename",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches rename, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/class-h5p-plugin-admin.php\n+++ b/admin/class-h5p-plugin-admin.php\n@@ -590 +590 @@\n+    // FIX: sanitize_file_name( basename( $_FILES['h5p_file'] ) ) + base-dir containment check\n     rename($_FILES['h5p_file']['tmp_name'], $interface->getUploadedH5pPath());\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches rename"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2c3f60dc39f5f855b395048e6125082a353934010129a6cd93676cbd82e8cc3c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:46:30.458074+00:00",
+  "updated_at": "2026-08-12T05:08:17.388497+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:08:17.388510+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "H5P library file op reached via H5P content-creation capability (author+); filenames are sanitized by H5P core. Not unauth/low-priv arbitrary write."
+    }
+  ],
+  "manual_review": "H5P library file op reached via H5P content-creation capability (author+); filenames are sanitized by H5P core. Not unauth/low-priv arbitrary write."
+}
