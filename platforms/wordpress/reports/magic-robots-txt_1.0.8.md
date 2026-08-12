@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `magic-robots-txt` v1.0.8
 
-- Generated: 2026-07-27 10:01:32Z
+- Generated: 2026-08-12 02:26:14Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `74cc53057f213991efc07e8a274ecb9383b06310b96bca7663caeb11101ba330`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `team-members` v5.4.1
 
-- Generated: 2026-08-11 01:20:18Z
+- Generated: 2026-08-12 02:25:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9881a5a458ff2e2471c6b8d9ec762aebe16739abdc31a1a632051e67140560ca`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
