@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-sequential-order-numbers` v1.11.1
 
-- Generated: 2026-08-02 07:56:22Z
+- Generated: 2026-08-12 02:23:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e010ac440f0b72e97a62414cf2e3f78111212c0e245cf4ae46685797e49f8886`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

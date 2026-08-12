@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `zoho-forms` v4.0.4
 
-- Generated: 2026-08-04 06:29:36Z
+- Generated: 2026-08-12 02:23:52Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `1ee1a872818eb1d70b46ba673d351b51a33f6ff9d53c3bd21f4a0c9f4d059f5e`
+- Plugin SHA256: `23189864c30a52318fa9cf7e4aa6ca804ef994d809429e48db1763328ad0612c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

@@ -1,0 +1,60 @@
+{
+  "id": "87431774b893da29",
+  "target": "asesor-cookies-para-la-ley-en-espana",
+  "version": "1.0.46",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/plugin.php",
+  "line": 75,
+  "code": "update_option( 'cdp_cookies_' . $nombre, $valor );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $valor)]: taint reaches update_option",
+  "diff": "--- a/lib/plugin.php\n+++ b/lib/plugin.php\n@@ -75 +75 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'cdp_cookies_' . $nombre, $valor );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $valor)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "430408c1b544c886e6a55ada369ff526666fd564b35d89895a0e1e83527d7570",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:24:15.999250+00:00",
+  "updated_at": "2026-08-12T02:39:50.234800+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:39:50.234818+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "handle_save_settings() is reached only after current_user_can('manage_options') + check_admin_referer('cdp_cookies_admin_action','cdp_cookies_nonce'); the option values are sanitize_key/allowlisted ('top'|'tools', boolean) and script content is wp_kses_post'd unless the user has unfiltered_html. The AJAX handlers (ajax_delete_cookie/ajax_audit_detected) also check manage_options + check_ajax_referer. Admin-gated. FP."
+    }
+  ],
+  "manual_review": "handle_save_settings() is reached only after current_user_can('manage_options') + check_admin_referer('cdp_cookies_admin_action','cdp_cookies_nonce'); the option values are sanitize_key/allowlisted ('top'|'tools', boolean) and script content is wp_kses_post'd unless the user has unfiltered_html. The AJAX handlers (ajax_delete_cookie/ajax_audit_detected) also check manage_options + check_ajax_referer. Admin-gated. FP."
+}

@@ -1,0 +1,52 @@
+{
+  "id": "74bfdc21391d2d8f",
+  "target": "styler-for-wpforms",
+  "version": "3.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:sfwf_save_styler_settings",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-sfwf-wpforms-styler-fetch.php",
+  "line": 26,
+  "code": "wp_ajax_sfwf_save_styler_settings -> sfwf_save_styler_settings()",
+  "source": "",
+  "sink": "authed-ajax:sfwf_save_styler_settings",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax sfwf_save_styler_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax sfwf_save_styler_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "53590043b3941d0d77a25b7c96d1d364d09848594545c180ed2bad548f37119a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:24:59.406123+00:00",
+  "updated_at": "2026-08-12T02:39:50.203301+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:39:50.203313+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "sfwf_save_styler_settings / sfwf_save_ultimate_settings / sfwf_delete_forms_styles are nonce-only (wp_verify_nonce('sfwf_wpforms_ultimate_nonce'), no current_user_can). The nonce is minted in admin_enqueue_scripts() gated only by $_GET['page']==='sfwf_wpforms_ultimate'. This LOOKS low-priv-reachable, but DYNAMIC TEST in the lab disproved it: a real subscriber (manage_options=no, confirmed) loading /wp-admin/index.php?page=sfwf_wpforms_ultimate OR /wp-admin/profile.php?page=sfwf_wpforms_ultimate gets 'WordPress > Error / not allowed' (HTTP wp_die) because core enforces the registered submenu-page cap (add_submenu_page(...,'manage_options','sfwf_wpforms_ultimate',...)) at the admin.php level, BEFORE admin_enqueue_scripts fires -- so the nonce is never output to them; admin-ajax.php does not enqueue it either; and the token cannot be forged without the server nonce salt. The nonce is therefore effectively a manage_options gate. FP."
+    }
+  ],
+  "manual_review": "sfwf_save_styler_settings / sfwf_save_ultimate_settings / sfwf_delete_forms_styles are nonce-only (wp_verify_nonce('sfwf_wpforms_ultimate_nonce'), no current_user_can). The nonce is minted in admin_enqueue_scripts() gated only by $_GET['page']==='sfwf_wpforms_ultimate'. This LOOKS low-priv-reachable, but DYNAMIC TEST in the lab disproved it: a real subscriber (manage_options=no, confirmed) loading /wp-admin/index.php?page=sfwf_wpforms_ultimate OR /wp-admin/profile.php?page=sfwf_wpforms_ultimate gets 'WordPress > Error / not allowed' (HTTP wp_die) because core enforces the registered submenu-page cap (add_submenu_page(...,'manage_options','sfwf_wpforms_ultimate',...)) at the admin.php level, BEFORE admin_enqueue_scripts fires -- so the nonce is never output to them; admin-ajax.php does not enqueue it either; and the token cannot be forged without the server nonce salt. The nonce is therefore effectively a manage_options gate. FP."
+}
