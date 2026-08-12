@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-shortcodes` v1.0
 
-- Generated: 2026-07-23 13:36:42Z
+- Generated: 2026-08-12 00:39:56Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8fbb03bcef7ddc063ff3d598e89e0840d0023636e96bf414d9c99cee892fd3b3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

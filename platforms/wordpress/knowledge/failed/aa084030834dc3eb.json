@@ -1,0 +1,60 @@
+{
+  "id": "aa084030834dc3eb",
+  "target": "internet-archive-wayback-machine-link-fixer",
+  "version": "1.4.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Dashboard/Setup_Wizard.php",
+  "line": 337,
+  "code": "update_option( Settings::PROCESS_LINKS, $process_links );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/src/Dashboard/Setup_Wizard.php\n+++ b/src/Dashboard/Setup_Wizard.php\n@@ -337 +337 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( Settings::PROCESS_LINKS, $process_links );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "874d7dc369acc8a363c8f0c73e0ba65e3b12d6fe366bf85985800de6eab91112",
+  "os": "Windows 10",
+  "first_seen": "2026-08-12T00:40:28.563127+00:00",
+  "updated_at": "2026-08-12T01:37:14.179314+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:37:14.179314+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin-gated: Setup_Wizard behind admin_menu capability, no user-controlled serialized input, OPTIONS_WRITE behind load-page_hook"
+    }
+  ],
+  "manual_review": "admin-gated: Setup_Wizard behind admin_menu capability, no user-controlled serialized input, OPTIONS_WRITE behind load-page_hook"
+}

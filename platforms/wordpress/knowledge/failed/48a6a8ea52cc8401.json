@@ -1,0 +1,56 @@
+{
+  "id": "48a6a8ea52cc8401",
+  "target": "watu",
+  "version": "3.4.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "controllers/questions.php",
+  "line": 23,
+  "code": "$wpdb->query($wpdb->prepare(\"INSERT INTO \".WATU_QCATS.\" (name) VALUES (%s) \", sanitize_text_field($_POST['new_cat'])));",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/controllers/questions.php\n+++ b/controllers/questions.php\n@@ -23 +23 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\t\t$wpdb->query($wpdb->prepare(\"INSERT INTO \".WATU_QCATS.\" (name) VALUES (%s) \", sanitize_text_field($_POST['new_cat'])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e083c7768174db685d91dc0476e98bfcbb972ab6a12b3de0e2bd46cca883987f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-12T00:42:39.329712+00:00",
+  "updated_at": "2026-08-12T00:42:39.329712+00:00",
+  "attempts": 1,
+  "history": []
+}

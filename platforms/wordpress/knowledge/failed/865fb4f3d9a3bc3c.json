@@ -1,0 +1,64 @@
+{
+  "id": "865fb4f3d9a3bc3c",
+  "target": "watu",
+  "version": "3.4.8",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "controllers/show_exam.php",
+  "line": 151,
+  "code": "if(!WatuTextCaptcha :: verify($_POST['watu_text_captcha_question'], $_POST['watu_text_captcha_answer'])) die('WATU_CAPTCHA:::'.__('Wrong answer to the verification question.', 'watu'));",
+  "source": "$_POST",
+  "sink": "die/exit",
+  "guards": [
+    "auth"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/controllers/show_exam.php\n+++ b/controllers/show_exam.php\n@@ -151 +151 @@\n-\t\tif(!WatuTextCaptcha :: verify($_POST['watu_text_captcha_question'], $_POST['watu_text_captcha_answer'])) die('WATU_CAPTCHA:::'.__('Wrong answer to the verification question.', 'watu'));\t\n+\t\t// FIX: esc_html( $_POST['watu_text_captcha_question'] )   /* or esc_attr / wp_kses_post depending on context */\n+\t\tif(!WatuTextCaptcha :: verify($_POST['watu_text_captcha_question'], $_POST['watu_text_captcha_answer'])) die('WATU_CAPTCHA:::'.__('Wrong answer to the verification question.', 'watu'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e083c7768174db685d91dc0476e98bfcbb972ab6a12b3de0e2bd46cca883987f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-12T00:42:38.567878+00:00",
+  "updated_at": "2026-08-12T01:39:17.381797+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:39:17.381797+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin self-XSS: admin views render admin-stored exam/question/taking data. Frontend uses esc_html for user answers. WP non-issue"
+    }
+  ],
+  "manual_review": "Admin self-XSS: admin views render admin-stored exam/question/taking data. Frontend uses esc_html for user answers. WP non-issue"
+}
