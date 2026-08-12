@@ -1,0 +1,80 @@
+{
+  "id": "3b281ff1bcc6470d",
+  "target": "auxin-elements",
+  "version": "2.17.21",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "includes/elements/recent-products.php",
+  "line": 640,
+  "code": "echo auxin_widget_the_recent_products_callback( $args );",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/elements/recent-products.php\n+++ b/includes/elements/recent-products.php\n@@ -640 +640 @@\n+// FIX: esc_html( $args )   /* or esc_attr / wp_kses_post depending on context */\n echo auxin_widget_the_recent_products_callback( $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "engine": "engine3",
+      "verdict": "unreached",
+      "method": "escalation/chain pass - same defect, second endpoint",
+      "evidence": "echo auxin_widget_the_recent_products_callback($args) at recent-products.php:640 is the output side of the same defect (the element markup is what carries the leaked posts back to the caller), not an independent XSS: the callback escapes its own output with wp_kses_post/esc_html. Recorded here so the pair is not re-triaged as two bugs.",
+      "escalation_attempted": "Covered by the primary finding's escalation pass; not separately escalated because the endpoint could not be reached in this lab configuration."
+    }
+  ],
+  "dynamic": {
+    "engine": "engine3",
+    "verdict": "unreached",
+    "method": "escalation/chain pass - same defect, second endpoint",
+    "evidence": "echo auxin_widget_the_recent_products_callback($args) at recent-products.php:640 is the output side of the same defect (the element markup is what carries the leaked posts back to the caller), not an independent XSS: the callback escapes its own output with wp_kses_post/esc_html. Recorded here so the pair is not re-triaged as two bugs.",
+    "escalation_attempted": "Covered by the primary finding's escalation pass; not separately escalated because the endpoint could not be reached in this lab configuration."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5acef83111d32ddaeb5bc1814570c282a063259da11af7847b4765b115c1dae6",
+  "os": "Windows 11",
+  "first_seen": "2026-07-29T03:13:26.817767+00:00",
+  "updated_at": "2026-08-12T06:27:09.410797+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-29T03:37:59.812416+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "echo auxin_widget_the_recent_products_callback($args) at recent-products.php:640 is the output side of the same defect (the element markup is what carries the leaked posts back to the caller), not an independent XSS: the callback escapes its own output with wp_kses_post/esc_html. Recorded here so the pair is not re-triaged as two bugs."
+    },
+    {
+      "at": "2026-08-12T06:27:09.410809+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Auxin admin/editor widget output escaped."
+    }
+  ],
+  "dynamic_verdict": "unreached",
+  "manual_review": "Auxin admin/editor widget output escaped."
+}

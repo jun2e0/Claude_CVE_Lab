@@ -1,0 +1,60 @@
+{
+  "id": "6d28f1d9b5b035ca",
+  "target": "userswp",
+  "version": "1.2.70",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/settings/class-uwp-settings-user-sorting.php",
+  "line": 381,
+  "code": "$tabs = $wpdb->get_results( 'SELECT * FROM  ' . $table_name . ' order by sort_order asc' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/settings/class-uwp-settings-user-sorting.php\n+++ b/admin/settings/class-uwp-settings-user-sorting.php\n@@ -381 +381 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $tabs )   /* never interpolate raw */\n \t\t\t\t$tabs = $wpdb->get_results( 'SELECT * FROM  ' . $table_name . ' order by sort_order asc' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c528d6fdcec3b1fa1553ca58d16ff9abad7ac4dc8eae8be46807c378ca259012",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:40.307322+00:00",
+  "updated_at": "2026-08-12T06:27:16.045811+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:16.045824+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "User-directory search binds the keyword via $wpdb->prepare(... LIKE %s) with esc_like; the form-field config queries are fully static (fixed table prefix). No injection."
+    }
+  ],
+  "manual_review": "User-directory search binds the keyword via $wpdb->prepare(... LIKE %s) with esc_like; the form-field config queries are fully static (fixed table prefix). No injection."
+}

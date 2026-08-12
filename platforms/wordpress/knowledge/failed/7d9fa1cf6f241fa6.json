@@ -1,0 +1,60 @@
+{
+  "id": "7d9fa1cf6f241fa6",
+  "target": "userswp",
+  "version": "1.2.70",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/helpers/misc.php",
+  "line": 479,
+  "code": "$user_results = $wpdb->get_results( $user_query ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/helpers/misc.php\n+++ b/includes/helpers/misc.php\n@@ -479 +479 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $user_results )   /* never interpolate raw */\n $user_results = $wpdb->get_results( $user_query ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c528d6fdcec3b1fa1553ca58d16ff9abad7ac4dc8eae8be46807c378ca259012",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:40.042955+00:00",
+  "updated_at": "2026-08-12T06:27:16.111067+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:16.111079+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "User-directory search binds the keyword via $wpdb->prepare(... LIKE %s) with esc_like; the form-field config queries are fully static (fixed table prefix). No injection."
+    }
+  ],
+  "manual_review": "User-directory search binds the keyword via $wpdb->prepare(... LIKE %s) with esc_like; the form-field config queries are fully static (fixed table prefix). No injection."
+}

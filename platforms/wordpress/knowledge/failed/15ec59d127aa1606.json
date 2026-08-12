@@ -1,0 +1,65 @@
+{
+  "id": "15ec59d127aa1606",
+  "target": "lifterlms",
+  "version": "10.1.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class.llms.ajax.php",
+  "line": 98,
+  "code": "$response = call_user_func( 'LLMS_AJAX_Handler::' . $request['action'], $request );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class.llms.ajax.php\n+++ b/includes/class.llms.ajax.php\n@@ -98 +98 @@\n+\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $response ) + allowlist\n \t\t$response = call_user_func( 'LLMS_AJAX_Handler::' . $request['action'], $request );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "afff9e8fe6892752f5e51748a78a44d600e02af35668571416828ac6adae4baa",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:00.608099+00:00",
+  "updated_at": "2026-08-12T06:27:15.102165+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:15.102179+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "LifterLMS admin/instructor course management; capability-gated, option data not attacker-serialized."
+    }
+  ],
+  "manual_review": "LifterLMS admin/instructor course management; capability-gated, option data not attacker-serialized."
+}

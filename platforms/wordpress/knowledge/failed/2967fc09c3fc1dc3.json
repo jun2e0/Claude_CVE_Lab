@@ -1,0 +1,60 @@
+{
+  "id": "2967fc09c3fc1dc3",
+  "target": "link-library",
+  "version": "7.9.4",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "render-rss-library-sc.php",
+  "line": 79,
+  "code": "extract( $generaloptions );",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $generaloptions/$libraryoptions)]: taint reaches extract",
+  "diff": "--- a/render-rss-library-sc.php\n+++ b/render-rss-library-sc.php\n@@ -79 +79 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $generaloptions ) + allowlist\n extract( $generaloptions );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $generaloptions/$libraryoptions)]: taint reaches extract"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "379130efec2227c2dcb52ab3df81b7b1a5e5bf9ab4797019b8c2730f22effedd",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:16:43.072245+00:00",
+  "updated_at": "2026-08-12T06:27:11.030538+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:11.030552+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Flagged callable is in an admin op (check_ajax_referer nonce / manage_options) or a shortcode render driven by post content (author-set), not attacker-controlled call_user_func."
+    }
+  ],
+  "manual_review": "Flagged callable is in an admin op (check_ajax_referer nonce / manage_options) or a shortcode render driven by post content (author-set), not attacker-controlled call_user_func."
+}

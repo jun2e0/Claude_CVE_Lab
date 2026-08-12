@@ -1,0 +1,67 @@
+{
+  "id": "0e62dc7c4c179bdc",
+  "target": "custom-field-template",
+  "version": "2.8.1",
+  "vuln_class": "file_delete",
+  "finding": "FILE_DELETE via wp_delete_attachment",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "custom-field-template.php",
+  "line": 3555,
+  "code": "if ( empty($data['mediaRemove']) && $this->can_delete_cft_attachment($value, $id, $title) ) wp_delete_attachment(absint($value));",
+  "source": "",
+  "sink": "wp_delete_attachment",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches wp_delete_attachment, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/custom-field-template.php\n+++ b/custom-field-template.php\n@@ -3555 +3555 @@\n+\t\t\t\t\t\t\t\t// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check\n \t\t\t\t\t\t\t\tif ( empty($data['mediaRemove']) && $this->can_delete_cft_attachment($value, $id, $title) ) wp_delete_attachment(absint($value));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_attachment"
+    }
+  ],
+  "dynamic": {},
+  "patch": "resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a613cb8c7d25c355dbcab6e0d5c2361b4811c0a52d399f28c3b3ff8dcf85544e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:13:29.827118+00:00",
+  "updated_at": "2026-08-12T06:27:08.893633+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:08.893645+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "CFT field-template definition (including optional PHP) is an admin (manage_options) authored feature; not reachable or settable by lower-privilege users."
+    }
+  ],
+  "manual_review": "CFT field-template definition (including optional PHP) is an admin (manage_options) authored feature; not reachable or settable by lower-privilege users."
+}

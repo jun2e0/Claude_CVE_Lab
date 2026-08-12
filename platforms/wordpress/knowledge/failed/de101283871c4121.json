@@ -1,0 +1,60 @@
+{
+  "id": "de101283871c4121",
+  "target": "userswp",
+  "version": "1.2.70",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via wp_insert_user_role",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class-forms.php",
+  "line": 2195,
+  "code": "wp_update_user( $args );",
+  "source": "",
+  "sink": "wp_insert_user_role",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role",
+  "diff": "--- a/includes/class-forms.php\n+++ b/includes/class-forms.php\n@@ -2195 +2195 @@\n+// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n wp_update_user( $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c528d6fdcec3b1fa1553ca58d16ff9abad7ac4dc8eae8be46807c378ca259012",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:40.122425+00:00",
+  "updated_at": "2026-08-12T06:27:16.664760+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:16.664772+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "process_account() wp_update_user builds $args with ID = get_current_user_id() (own account) and a fixed key set (display_name/user_url/user_pass/description); no 'role' key -> no privilege escalation, no cross-user."
+    }
+  ],
+  "manual_review": "process_account() wp_update_user builds $args with ID = get_current_user_id() (own account) and a fixed key set (display_name/user_url/user_pass/description); no 'role' key -> no privilege escalation, no cross-user."
+}

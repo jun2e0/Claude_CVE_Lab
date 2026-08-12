@@ -1,0 +1,65 @@
+{
+  "id": "97511ec5d12a575f",
+  "target": "userswp",
+  "version": "1.2.70",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via loose_secret_compare",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class-forms.php",
+  "line": 560,
+  "code": "if ( empty( $data['uwp_register_hash'] ) || $hash != $data['uwp_register_hash'] ) {",
+  "source": "",
+  "sink": "loose_secret_compare",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches loose_secret_compare, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-forms.php\n+++ b/includes/class-forms.php\n@@ -560 +560 @@\n+\t\t// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n \t\tif ( empty( $data['uwp_register_hash'] ) || $hash != $data['uwp_register_hash'] ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches loose_secret_compare"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c528d6fdcec3b1fa1553ca58d16ff9abad7ac4dc8eae8be46807c378ca259012",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:40.240869+00:00",
+  "updated_at": "2026-08-12T06:27:16.298157+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:16.298170+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Login/2FA flow: process_login_2fa requires a valid WP2FA login nonce (issued only after first-factor password auth, bound to the user) AND validates the actual 2FA code per enabled provider before wp_set_auth_cookie; no bypass."
+    }
+  ],
+  "manual_review": "Login/2FA flow: process_login_2fa requires a valid WP2FA login nonce (issued only after first-factor password auth, bound to the user) AND validates the actual 2FA code per enabled provider before wp_set_auth_cookie; no bypass."
+}

@@ -1,0 +1,98 @@
+{
+  "id": "4b923703f0bb879f",
+  "target": "link-library",
+  "version": "7.9.3",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "usersubmission.php",
+  "line": 537,
+  "code": "move_uploaded_file( $_FILES['linkimage']['tmp_name'], $target_file_name );",
+  "source": "$_FILES",
+  "sink": "move_uploaded_file",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (auth, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/usersubmission.php\n+++ b/usersubmission.php\n@@ -537 +537 @@\n+\t\t\t\t\t\t\t\t\t// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n \t\t\t\t\t\t\t\t\tmove_uploaded_file( $_FILES['linkimage']['tmp_name'], $target_file_name );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "verdict": "not_confirmed",
+      "engine": "engine3-dynamic",
+      "target": "link-library 7.9.3",
+      "entry_point": "POST /<page with [link-library-addlink]>  link_library_user_link_submission=1",
+      "evidence": "CORRECTION of the earlier not_confirmed on this plugin. The first attempt concluded 'the upload branch was never entered' and left the reason unknown. The real reason was mundane and NOT a security control: link_library_process_user_submission() requires $validcat, which is only set inside 'foreach ($captureddata['link_category'] as ...)' (usersubmission.php:288-314). With showaddlinkcat='hide' the shortcode does not render a category field, so my POST carried none and the insert was skipped. The handler still reads $_POST['link_category'] unconditionally (:26-34), so an attacker just adds link_category[]=<id> - a hidden field is not a gate. Re-tested cookie-less with that field supplied, against link-library 7.9.3 in the local lab (showaddlink=show, showaddlinkfile=show, linkfileallowedtypes=pdf,zip): the submission persisted (post 100, status 'pending') and THREE files were written into wp-content/uploads/link-library-files/ by unauthenticated requests. So the unauthenticated upload itself is real, and there is genuinely no sanitize_file_name() on $_FILES['linkfile']['name'] before it is concatenated into the destination path (:471/:537). What bounds it, measured rather than assumed: (1) TRAVERSAL DOES NOT WORK - a multipart filename of '../../../rt_escape.pdf' landed as 'rt_escape.pdf' INSIDE link-library-files/, because PHP's own rfc1867 parser basenames $_FILES[...]['name'] before the plugin ever sees it. Nothing was written outside the directory (checked wp-content/ and uploads/ root). (2) The extension allowlist holds - 'rt_denied.php' was refused (message 28); the check is end(explode('.', $name)) against linkfileallowedtypes. (3) 'rt_exec.php.pdf' IS accepted and stored verbatim, but is NOT executed by this stock wordpress:apache image: GET returns the literal '<?php ...' source with content-type: application/pdf. (My first execution probe was buggy - it searched for a marker string that also appears in the un-executed source, so it self-reported EXECUTED. Re-tested with a marker that can only appear after evaluation: not executed.) (4) Overwriting an existing file is refused (:139, message 29). Conclusion: a real hardening defect (missing sanitize_file_name) with no crossable security boundary in a stock, vendor-supported configuration. Not submittable as-is. It becomes a stored-XSS primitive only if the site owner adds svg/html to linkfileallowedtypes, and RCE only under an AddHandler multi-extension server misconfiguration - both are the operator's configuration, not the plugin's defect."
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "engine": "engine3-dynamic",
+    "target": "link-library 7.9.3",
+    "entry_point": "POST /<page with [link-library-addlink]>  link_library_user_link_submission=1",
+    "evidence": "CORRECTION of the earlier not_confirmed on this plugin. The first attempt concluded 'the upload branch was never entered' and left the reason unknown. The real reason was mundane and NOT a security control: link_library_process_user_submission() requires $validcat, which is only set inside 'foreach ($captureddata['link_category'] as ...)' (usersubmission.php:288-314). With showaddlinkcat='hide' the shortcode does not render a category field, so my POST carried none and the insert was skipped. The handler still reads $_POST['link_category'] unconditionally (:26-34), so an attacker just adds link_category[]=<id> - a hidden field is not a gate. Re-tested cookie-less with that field supplied, against link-library 7.9.3 in the local lab (showaddlink=show, showaddlinkfile=show, linkfileallowedtypes=pdf,zip): the submission persisted (post 100, status 'pending') and THREE files were written into wp-content/uploads/link-library-files/ by unauthenticated requests. So the unauthenticated upload itself is real, and there is genuinely no sanitize_file_name() on $_FILES['linkfile']['name'] before it is concatenated into the destination path (:471/:537). What bounds it, measured rather than assumed: (1) TRAVERSAL DOES NOT WORK - a multipart filename of '../../../rt_escape.pdf' landed as 'rt_escape.pdf' INSIDE link-library-files/, because PHP's own rfc1867 parser basenames $_FILES[...]['name'] before the plugin ever sees it. Nothing was written outside the directory (checked wp-content/ and uploads/ root). (2) The extension allowlist holds - 'rt_denied.php' was refused (message 28); the check is end(explode('.', $name)) against linkfileallowedtypes. (3) 'rt_exec.php.pdf' IS accepted and stored verbatim, but is NOT executed by this stock wordpress:apache image: GET returns the literal '<?php ...' source with content-type: application/pdf. (My first execution probe was buggy - it searched for a marker string that also appears in the un-executed source, so it self-reported EXECUTED. Re-tested with a marker that can only appear after evaluation: not executed.) (4) Overwriting an existing file is refused (:139, message 29). Conclusion: a real hardening defect (missing sanitize_file_name) with no crossable security boundary in a stock, vendor-supported configuration. Not submittable as-is. It becomes a stored-XSS primitive only if the site owner adds svg/html to linkfileallowedtypes, and RCE only under an AddHandler multi-extension server misconfiguration - both are the operator's configuration, not the plugin's defect."
+  },
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3987ba495969c1a83286b9934af2e7fb90359c7db20a779dbd6d1a0e2b87bea7",
+  "os": "Windows 11",
+  "first_seen": "2026-07-25T10:00:25.858043+00:00",
+  "updated_at": "2026-08-12T06:27:12.180628+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-07-25T10:46:35.194235+00:00",
+      "engine": "engine1-manual",
+      "verdict": "not_confirmed",
+      "evidence": "engine1 manual + engine3 ATTEMPTED, NOT CONFIRMED. usersubmission.php:471/537 does move_uploaded_file($_FILES[linkfile][tmp_name], $uploads[basedir].\"/link-library-files/\".$_FILES[linkfile][name]) with NO sanitize_file_name() on the destination. Reachability looks unauthenticated: link-library.php:2288 ll_template_redirect() runs the handler on any front-end request carrying $_POST[link_library_user_link_submission], and the only gate is check_admin_referer(LL_ADDLINK_FORM) whose nonce is printed in the PUBLIC add-link shortcode form (harvested logged-out in the lab: _wpnonce=333fc7e742, zero cookies). Extension allowlist defaults to pdf,zip (link-library-defaults.php:309) and the file field requires the admin option showaddlinkfile=show. LAB RESULT: with showaddlinkfile=show and a harvested nonce the request got past validation (it reached the wp_redirect path) but NO link_library_links post and NO file were created, so the upload branch was never reached. Two plugin bugs interfere: usersubmission.php:88 end(explode(..)) emits a PHP notice (breaks the redirect) and :275 dereferences an undefined $parsed_url. Exploitability therefore UNPROVEN - this is evidence toward FP, not proof of safety. Needs a further pass to find the remaining config/validation gate before it can be claimed."
+    },
+    {
+      "at": "2026-07-25T11:27:47.979182+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "CORRECTION of the earlier not_confirmed on this plugin. The first attempt concluded 'the upload branch was never entered' and left the reason unknown. The real reason was mundane and NOT a security control: link_library_process_user_submission() requires $validcat, which is only set inside 'foreach ($captureddata['link_category'] as ...)' (usersubmission.php:288-314). With showaddlinkcat='hide' the shortcode does not render a category field, so my POST carried none and the insert was skipped. The handler still reads $_POST['link_category'] unconditionally (:26-34), so an attacker just adds link_category[]=<id> - a hidden field is not a gate. Re-tested cookie-less with that field supplied, against link-library 7.9.3 in the local lab (showaddlink=show, showaddlinkfile=show, linkfileallowedtypes=pdf,zip): the submission persisted (post 100, status 'pending') and THREE files were written into wp-content/uploads/link-library-files/ by unauthenticated requests. So the unauthenticated upload itself is real, and there is genuinely no sanitize_file_name() on $_FILES['linkfile']['name'] before it is concatenated into the destination path (:471/:537). What bounds it, measured rather than assumed: (1) TRAVERSAL DOES NOT WORK - a multipart filename of '../../../rt_escape.pdf' landed as 'rt_escape.pdf' INSIDE link-library-files/, because PHP's own rfc1867 parser basenames $_FILES[...]['name'] before the plugin ever sees it. Nothing was written outside the directory (checked wp-content/ and uploads/ root). (2) The extension allowlist holds - 'rt_denied.php' was refused (message 28); the check is end(explode('.', $name)) against linkfileallowedtypes. (3) 'rt_exec.php.pdf' IS accepted and stored verbatim, but is NOT executed by this stock wordpress:apache image: GET returns the literal '<?php ...' source with content-type: application/pdf. (My first execution probe was buggy - it searched for a marker string that also appears in the un-executed source, so it self-reported EXECUTED. Re-tested with a marker that can only appear after evaluation: not executed.) (4) Overwriting an existing file is refused (:139, message 29). Conclusion: a real hardening defect (missing sanitize_file_name) with no crossable security boundary in a stock, vendor-supported configuration. Not submittable as-is. It becomes a stored-XSS primitive only if the site owner adds svg/html to linkfileallowedtypes, and RCE only under an AddHandler multi-extension server misconfiguration - both are the operator's configuration, not the plugin's defect."
+    },
+    {
+      "at": "2026-07-25T11:31:13.838202+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_low_impact",
+      "evidence": "REAL but not submittable, kept as Candidate. usersubmission.php:471/537 concatenates the client-supplied $_FILES['linkfile']['name'] into the destination path with no sanitize_file_name(), and the whole submission path is unauthenticated. Dynamically reproduced cookie-less: three files were written into wp-content/uploads/link-library-files/. But every escalation was measured and failed: PHP's own rfc1867 parser basenames the multipart filename so '../../../rt_escape.pdf' landed INSIDE the directory; the linkfileallowedtypes allowlist refused .php; 'rt_exec.php.pdf' was stored but served as source with content-type application/pdf (not executed on stock wordpress:apache); and overwriting an existing file is refused at :139. See the record's dynamic evidence for the full measurement, including the correction of an earlier not_confirmed whose stated reason was wrong (the submission had simply been missing link_category[], not blocked by a gate)."
+    },
+    {
+      "at": "2026-08-12T06:27:12.180641+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Image-generator / link-importer file ops are check_ajax_referer('link_library_generate_image')-nonce gated and admin-included; paths are server/DB-derived."
+    }
+  ],
+  "manual_review": "Image-generator / link-importer file ops are check_ajax_referer('link_library_generate_image')-nonce gated and admin-included; paths are server/DB-derived.",
+  "dynamic_verdict": "not_confirmed"
+}

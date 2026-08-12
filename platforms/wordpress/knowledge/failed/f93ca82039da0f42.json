@@ -1,0 +1,60 @@
+{
+  "id": "f93ca82039da0f42",
+  "target": "userswp",
+  "version": "1.2.70",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_password",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/class-forms.php",
+  "line": 1815,
+  "code": "wp_set_password( $new_pass, $user_data->ID );",
+  "source": "",
+  "sink": "wp_set_password",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_password",
+  "diff": "--- a/includes/class-forms.php\n+++ b/includes/class-forms.php\n@@ -1815 +1815 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n wp_set_password( $new_pass, $user_data->ID );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_password"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c528d6fdcec3b1fa1553ca58d16ff9abad7ac4dc8eae8be46807c378ca259012",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T06:20:40.094917+00:00",
+  "updated_at": "2026-08-12T06:27:16.725358+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T06:27:16.725369+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Login/2FA flow: process_login_2fa requires a valid WP2FA login nonce (issued only after first-factor password auth, bound to the user) AND validates the actual 2FA code per enabled provider before wp_set_auth_cookie; no bypass."
+    }
+  ],
+  "manual_review": "Login/2FA flow: process_login_2fa requires a valid WP2FA login nonce (issued only after first-factor password auth, bound to the user) AND validates the actual 2FA code per enabled provider before wp_set_auth_cookie; no bypass."
+}
