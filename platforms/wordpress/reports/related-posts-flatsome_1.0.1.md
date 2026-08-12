@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `related-posts-flatsome` v1.0.1
 
-- Generated: 2026-08-02 07:20:39Z
+- Generated: 2026-08-12 00:33:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7966abd3df9f63a2cf6759f7e05aa5863d9f92baf60c34d765832148f47bd755`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

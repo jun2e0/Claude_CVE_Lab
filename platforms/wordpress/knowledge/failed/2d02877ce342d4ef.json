@@ -1,0 +1,61 @@
+{
+  "id": "2d02877ce342d4ef",
+  "target": "daggerhart-openid-connect-generic",
+  "version": "3.11.3",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/openid-connect-generic-client-wrapper.php",
+  "line": 624,
+  "code": "wp_redirect( $redirect_url );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/openid-connect-generic-client-wrapper.php\n+++ b/includes/openid-connect-generic-client-wrapper.php\n@@ -624 +624 @@\n+\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $redirect_url, home_url() ) )\n \t\twp_redirect( $redirect_url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "81c009fe8f8f1504b329656d5a41176b5de09febfca4574393889c46387f8a97",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T00:33:04.918631+00:00",
+  "updated_at": "2026-08-12T00:46:41.416458+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T00:46:41.416473+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_redirect_to() reads $_REQUEST['redirect_to'] via esc_url_raw, but the login-URL builder wraps it with wp_validate_redirect($atts['redirect_to'], home_url()); error paths wp_redirect to a fixed wp_login_url(). No open redirect to an arbitrary external host. FP."
+    }
+  ],
+  "manual_review": "get_redirect_to() reads $_REQUEST['redirect_to'] via esc_url_raw, but the login-URL builder wraps it with wp_validate_redirect($atts['redirect_to'], home_url()); error paths wp_redirect to a fixed wp_login_url(). No open redirect to an arbitrary external host. FP."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `movabletype-importer` v0.6.4
 
-- Generated: 2026-07-29 00:07:32Z
+- Generated: 2026-08-12 00:35:50Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f2145e298d07e720907358f0e322beb4385e738f77dbc08060b24597992dee93`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

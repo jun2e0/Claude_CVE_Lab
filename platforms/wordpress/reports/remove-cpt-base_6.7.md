@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `remove-cpt-base` v6.7
 
-- Generated: 2026-08-02 12:30:38Z
+- Generated: 2026-08-12 00:31:22Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `54132e23a5b69541cd1f7a8712d9015a40d3bf47795a31f40a967783c971181e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

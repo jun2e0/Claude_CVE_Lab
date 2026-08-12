@@ -1,0 +1,60 @@
+{
+  "id": "f4074eead1bb3b2d",
+  "target": "checkout-fees-for-woocommerce",
+  "version": "3.2.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/api/class-api-settings.php",
+  "line": 198,
+  "code": "update_option( self::OPTION_KEY, $settings, false );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/includes/api/class-api-settings.php\n+++ b/includes/api/class-api-settings.php\n@@ -198 +198 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( self::OPTION_KEY, $settings, false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fee40f6b17b4a7bb052f138b1a9aa14fa28d5635010b283a4bfea4673718d97f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T00:33:17.545493+00:00",
+  "updated_at": "2026-08-12T00:46:44.735994+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T00:46:44.736007+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "class-api-settings.php:198 (reset section) writes defaults via the REST API whose permission_callback -> class-api-base.php check_permission()=current_user_can('manage_woocommerce'). plugin-tracking.php:233 writes _allow_tracking='yes'|'no' only after wp_verify_nonce(tracker_nonce). Both admin-gated, fixed values. FP."
+    }
+  ],
+  "manual_review": "class-api-settings.php:198 (reset section) writes defaults via the REST API whose permission_callback -> class-api-base.php check_permission()=current_user_can('manage_woocommerce'). plugin-tracking.php:233 writes _allow_tracking='yes'|'no' only after wp_verify_nonce(tracker_nonce). Both admin-gated, fixed values. FP."
+}
