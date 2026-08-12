@@ -1,0 +1,67 @@
+{
+  "id": "895a970d9a45e168",
+  "target": "schema",
+  "version": "1.7.9.6",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/admin/meta-tax/class-meta-tax.php",
+  "line": 923,
+  "code": "call_user_func( array( $this, 'save_field_' . $type ), $term_id, $field, $old, $new );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/admin/meta-tax/class-meta-tax.php\n+++ b/includes/admin/meta-tax/class-meta-tax.php\n@@ -923 +923 @@\n+          // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n           call_user_func( array( $this, 'save_field_' . $type ), $term_id, $field, $old, $new );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ee772bcef4893d6d1e142eabf8b88a875f572dece3b2bea2e66f829a77bc2f0f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:42:10.187804+00:00",
+  "updated_at": "2026-08-12T02:55:18.080573+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:55:18.080586+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "class-setup-wizard.php call_user_func($this->steps[$this->step]['handler'|'view']) and class-meta-tax.php call_user_func(array($this,'show_field_'.$field['type'])) invoke PLUGIN-DEFINED handlers/methods keyed by internal step/field-type arrays, not request-controlled callables; the wizard is admin-gated. Not RCE. FP."
+    }
+  ],
+  "manual_review": "class-setup-wizard.php call_user_func($this->steps[$this->step]['handler'|'view']) and class-meta-tax.php call_user_func(array($this,'show_field_'.$field['type'])) invoke PLUGIN-DEFINED handlers/methods keyed by internal step/field-type arrays, not request-controlled callables; the wizard is admin-gated. Not RCE. FP."
+}

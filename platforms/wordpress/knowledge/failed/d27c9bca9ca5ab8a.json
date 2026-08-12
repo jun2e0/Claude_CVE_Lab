@@ -1,0 +1,61 @@
+{
+  "id": "d27c9bca9ca5ab8a",
+  "target": "mihdan-index-now",
+  "version": "3.0.17",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "vendor-prefixed/google/auth/src/CredentialsLoader.php",
+  "line": 79,
+  "code": "$jsonKey = \\file_get_contents($path);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/vendor-prefixed/google/auth/src/CredentialsLoader.php\n+++ b/vendor-prefixed/google/auth/src/CredentialsLoader.php\n@@ -79 +79 @@\n+        // FIX: use an allowlist; validate_file($jsonKey) and restrict to a known base dir\n         $jsonKey = \\file_get_contents($path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cee0c74d4b2fbae0a1cccc4c0b3079a3e514b0433852c75fa29d6c4416a7412f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:46:16.765879+00:00",
+  "updated_at": "2026-08-12T02:55:18.669527+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:55:18.669539+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "vendor-prefixed/google/auth/CredentialsLoader.php file_get_contents reads credential paths from env/config internal to the google-auth library; not reachable with request input through this plugin. FP."
+    }
+  ],
+  "manual_review": "vendor-prefixed/google/auth/CredentialsLoader.php file_get_contents reads credential paths from env/config internal to the google-auth library; not reachable with request input through this plugin. FP."
+}

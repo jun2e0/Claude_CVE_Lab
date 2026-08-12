@@ -1,0 +1,60 @@
+{
+  "id": "40c4c5e5f6a77103",
+  "target": "woo-product-slider",
+  "version": "2.8.13",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "src/Admin/views/models/classes/metabox.class.php",
+  "line": 581,
+  "code": "$data[ $field_id ] = call_user_func( $field['sanitize'], $field_value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/src/Admin/views/models/classes/metabox.class.php\n+++ b/src/Admin/views/models/classes/metabox.class.php\n@@ -581 +581 @@\n+\t\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data[ $field_id ] ) + allowlist\n \t\t\t\t\t$data[ $field_id ] = call_user_func( $field['sanitize'], $field_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "51fecf30ff26ab5abfda9752ee593028f907ac787d47dadd00ac8f1547c9271d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:43:11.930539+00:00",
+  "updated_at": "2026-08-12T02:55:17.501555+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:55:17.501568+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "metabox.class.php:581 call_user_func invokes a field-type render callback defined by the plugin's metabox config (admin, edit_products), not a request-controlled callable; the do_shortcode paths pass sanitize_text_field'd slider ids. Not RCE. FP."
+    }
+  ],
+  "manual_review": "metabox.class.php:581 call_user_func invokes a field-type render callback defined by the plugin's metabox config (admin, edit_products), not a request-controlled callable; the do_shortcode paths pass sanitize_text_field'd slider ids. Not RCE. FP."
+}

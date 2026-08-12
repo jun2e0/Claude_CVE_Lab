@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `public-post-preview-configurator` v1.0.3
 
-- Generated: 2026-08-02 08:57:03Z
+- Generated: 2026-08-12 02:47:08Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8db8563f7450582723b3782c0750443714b42e23df702b2434e6da557228a367`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
