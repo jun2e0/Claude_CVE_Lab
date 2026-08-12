@@ -1,0 +1,62 @@
+{
+  "id": "1cce2d87f1a47e83",
+  "target": "uptolike-share",
+  "version": "1.5.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "widget_options.php",
+  "line": 131,
+  "code": "data-src=\"<?php echo $this->uptolike_constructorIframe($projectId, $partnerId, $email, $cryptKey); ?>\"></iframe>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/widget_options.php\n+++ b/widget_options.php\n@@ -131 +131 @@\n+                                // FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n                                 data-src=\"<?php echo $this->uptolike_constructorIframe($projectId, $partnerId, $email, $cryptKey); ?>\"></iframe>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5fac5e22f05b8da10b3cdcbe13b0f1af13755b07d4000960735fcf86cef1bffb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-12T22:33:20.587410+00:00",
+  "updated_at": "2026-08-12T22:44:00.280055+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T22:44:00.280055+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All 12 candidates are admin-only or non-attacker-controlled.  XSS at widget_options.php:131/139 renders inside uptolike_create_admin_page(), the callback of add_options_page(..., 'manage_options', ...) (line 19); the taint is $_SERVER['HTTP_HOST'] / stored option email concatenated into an iframe data-src, but the page is reachable only by an administrator and an attacker cannot inject the Host header into the admin's own request -> not exploitable, CVSS Low.  The 9 OPTIONS_WRITE (uptolike_share_widget.php:44, widget_options.php:453/479/508/518/567/783/836/845) are all inside settings-field render callbacks that write a HARDCODED default ('plg'/'left'/'bottom'/'ru') to the literal option name 'uptolike_options' when a key is missing - no attacker value, admin-page render context.  LFI at widget_options.php:762 is file_get_contents('https://uptolike.com/api/...'.http_build_query(...)) to a FIXED vendor host with no path control - an outbound HTTP call, not local file inclusion.  No unauthenticated AJAX/REST/admin-post entry point exists."
+    }
+  ],
+  "manual_review": "All 12 candidates are admin-only or non-attacker-controlled.  XSS at widget_options.php:131/139 renders inside uptolike_create_admin_page(), the callback of add_options_page(..., 'manage_options', ...) (line 19); the taint is $_SERVER['HTTP_HOST'] / stored option email concatenated into an iframe data-src, but the page is reachable only by an administrator and an attacker cannot inject the Host header into the admin's own request -> not exploitable, CVSS Low.  The 9 OPTIONS_WRITE (uptolike_share_widget.php:44, widget_options.php:453/479/508/518/567/783/836/845) are all inside settings-field render callbacks that write a HARDCODED default ('plg'/'left'/'bottom'/'ru') to the literal option name 'uptolike_options' when a key is missing - no attacker value, admin-page render context.  LFI at widget_options.php:762 is file_get_contents('https://uptolike.com/api/...'.http_build_query(...)) to a FIXED vendor host with no path control - an outbound HTTP call, not local file inclusion.  No unauthenticated AJAX/REST/admin-post entry point exists."
+}
