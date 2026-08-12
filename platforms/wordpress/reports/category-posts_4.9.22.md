@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `category-posts` v4.9.22
 
-- Generated: 2026-08-03 00:05:53Z
+- Generated: 2026-08-12 02:05:06Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c606879790efd87cb6eeacf34db6363bd49d21d3440106d2541c7eaebb575b70`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

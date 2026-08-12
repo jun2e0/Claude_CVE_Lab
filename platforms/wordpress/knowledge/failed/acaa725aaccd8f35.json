@@ -1,0 +1,60 @@
+{
+  "id": "acaa725aaccd8f35",
+  "target": "disable-cart-fragments",
+  "version": "2.4.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "DCF_Notice_Manager.php",
+  "line": 55,
+  "code": "echo '<div class=\"notice dcf-notice notice-' . $type . ' ' . ( $is_dismissible ? 'is-dismissible' : null ) . '\" data-notice-action=\"' . $action . '\" data-notice-id=\"' . $id . '\">' . $text . '</div>';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/DCF_Notice_Manager.php\n+++ b/DCF_Notice_Manager.php\n@@ -55 +55 @@\n+                    // FIX: esc_html( $type )   /* or esc_attr / wp_kses_post depending on context */\n                     echo '<div class=\"notice dcf-notice notice-' . $type . ' ' . ( $is_dismissible ? 'is-dismissible' : null ) . '\" data-notice-action=\"' . $action . '\" data-notice-id=\"' . $id . '\">' . $text . '</div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "555b97ecf51c2fa00b3c0836d80542884116e39607f51cef3759f208fe30bc86",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:07:49.653680+00:00",
+  "updated_at": "2026-08-12T02:15:26.998258+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:15:26.998270+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "DCF_Notice_Manager.php:55 echoes an admin-notice string in admin context (custom-engine-only flag, not corroborated by semgrep/dataflow); the notice content is plugin-controlled. No low-priv/unauth tainted flow. FP."
+    }
+  ],
+  "manual_review": "DCF_Notice_Manager.php:55 echoes an admin-notice string in admin context (custom-engine-only flag, not corroborated by semgrep/dataflow); the notice content is plugin-controlled. No low-priv/unauth tainted flow. FP."
+}

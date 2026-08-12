@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `accordion-blocks` v1.5.0
 
-- Generated: 2026-08-03 02:37:31Z
+- Generated: 2026-08-12 02:07:57Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4f57779817ee9a7b098980285a35ffaf47f000d165e46b913113c3c51c62f1c7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

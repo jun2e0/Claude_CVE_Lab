@@ -1,0 +1,56 @@
+{
+  "id": "8ea8bc67d5179740",
+  "target": "crelly-slider",
+  "version": "1.4.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "wordpress/ajax.php",
+  "line": 315,
+  "code": "$wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'crellyslider_slides WHERE slider_parent = %d AND id > %d', esc_sql($options['slider_parent']), $latestID));",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/wordpress/ajax.php\n+++ b/wordpress/ajax.php\n@@ -315 +315 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n \t\t\t$wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'crellyslider_slides WHERE slider_parent = %d AND id > %d', esc_sql($options['slider_parent']), $latestID));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ce19f5d43be2ab57400163897a3841eecfdceb5bb46af1f6173ba09f3891fbd0",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:05:42.337956+00:00",
+  "updated_at": "2026-08-12T02:05:42.337982+00:00",
+  "attempts": 1,
+  "history": []
+}

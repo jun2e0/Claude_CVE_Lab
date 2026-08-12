@@ -1,0 +1,67 @@
+{
+  "id": "cf86be89b30f3949",
+  "target": "crelly-slider",
+  "version": "1.4.7",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wordpress/ajax.php",
+  "line": 473,
+  "code": "$output = $wpdb->delete($table_name, array('slider_parent' => esc_sql($options['id'])), array('%d'));",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wpdb_delete, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/wordpress/ajax.php\n+++ b/wordpress/ajax.php\n@@ -473 +473 @@\n+\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t$output = $wpdb->delete($table_name, array('slider_parent' => esc_sql($options['id'])), array('%d'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ce19f5d43be2ab57400163897a3841eecfdceb5bb46af1f6173ba09f3891fbd0",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T02:05:42.305370+00:00",
+  "updated_at": "2026-08-12T02:15:27.092362+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T02:15:27.092375+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "crellyslider_deleteSlider_callback (and every crellyslider_* AJAX handler) begins with current_user_can(CS_MIN_CAPABILITY) where CS_MIN_CAPABILITY='manage_options' (crellyslider.php:22) + wp_verify_nonce. The famous unauth arbitrary-upload CVE-2018-16283 is patched: import/delete are all admin-gated now. FP."
+    }
+  ],
+  "manual_review": "crellyslider_deleteSlider_callback (and every crellyslider_* AJAX handler) begins with current_user_can(CS_MIN_CAPABILITY) where CS_MIN_CAPABILITY='manage_options' (crellyslider.php:22) + wp_verify_nonce. The famous unauth arbitrary-upload CVE-2018-16283 is patched: import/delete are all admin-gated now. FP."
+}

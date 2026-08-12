@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `create-block-theme` v2.10.1
 
-- Generated: 2026-08-10 04:00:53Z
+- Generated: 2026-08-12 02:08:08Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5d1e2b555ec904ca102a49033558ef89ef6a6f37b5363b20c503c4d901ea1bbc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
