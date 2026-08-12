@@ -1,0 +1,64 @@
+{
+  "id": "a4949cb5bb56473a",
+  "target": "activecampaign-subscription-forms",
+  "version": "8.1.21",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "activecampaign.php",
+  "line": 643,
+  "code": "<p><?php echo __(\"Embed using\"); ?><code>[activecampaign form=<?php echo $form_id; ?> css=<?php echo (isset($instance[\"css\"]) && !empty($instance[\"css\"][$form_id]))? '1' : '0'; ?>]</code></p>",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/activecampaign.php\n+++ b/activecampaign.php\n@@ -643 +643 @@\n+                // FIX: esc_html( $form_id )   /* or esc_attr / wp_kses_post depending on context */\n                 <p><?php echo __(\"Embed using\"); ?><code>[activecampaign form=<?php echo $form_id; ?> css=<?php echo (isset($instance[\"css\"]) && !empty($instance[\"css\"][$form_id]))? '1' : '0'; ?>]</code></p>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39e85c8311d4811b4b3845dbcf3f0b12cc189eb659890a7977977af4651a0646",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:12:31.602851+00:00",
+  "updated_at": "2026-08-12T01:25:33.137965+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:25:33.137979+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_forms_html_callback echoes $formid/$formname from activecampaign_get_forms_ajax(), which returns get_option('settings_activecampaign')['forms'] -- the admin's cached ActiveCampaign forms, not request input. Output goes into the caller's own AJAX response (not stored for other users); a payload would require controlling the site's connected AC account. Self-XSS at most, no cross-user/unauth reach. FP."
+    }
+  ],
+  "manual_review": "get_forms_html_callback echoes $formid/$formname from activecampaign_get_forms_ajax(), which returns get_option('settings_activecampaign')['forms'] -- the admin's cached ActiveCampaign forms, not request input. Output goes into the caller's own AJAX response (not stored for other users); a payload would require controlling the site's connected AC account. Self-XSS at most, no cross-user/unauth reach. FP."
+}

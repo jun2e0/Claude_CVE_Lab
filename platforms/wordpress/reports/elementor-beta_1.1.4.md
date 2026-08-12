@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `elementor-beta` v1.1.4
 
-- Generated: 2026-08-03 03:55:37Z
+- Generated: 2026-08-12 01:12:51Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0d0d5bb694c98ac04ae5625917361319f9713d43026af6caef3da15744cb2c81`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

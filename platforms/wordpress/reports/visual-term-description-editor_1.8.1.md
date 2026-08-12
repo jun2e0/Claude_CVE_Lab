@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `visual-term-description-editor` v1.8.1
 
-- Generated: 2026-08-02 12:28:33Z
+- Generated: 2026-08-12 01:13:13Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c67890267a6cc5b746437485ff9bc8c9b52caead58a86e833fbd405b3ec89fea`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

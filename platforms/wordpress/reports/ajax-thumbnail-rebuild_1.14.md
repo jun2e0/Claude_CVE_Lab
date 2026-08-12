@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ajax-thumbnail-rebuild` v1.14
 
-- Generated: 2026-08-03 06:46:03Z
+- Generated: 2026-08-12 01:15:39Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7ecd1a8a8ac7ac62396d6dd8c280009a67ee5c8f90507f508c57c14b15f94000`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

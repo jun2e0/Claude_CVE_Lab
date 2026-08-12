@@ -1,0 +1,60 @@
+{
+  "id": "e05791c6e65751e5",
+  "target": "activecampaign-subscription-forms",
+  "version": "8.1.21",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "form_process.php",
+  "line": 23,
+  "code": "echo $form_process;",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/form_process.php\n+++ b/form_process.php\n@@ -23 +23 @@\n+// FIX: esc_html( $form_process )   /* or esc_attr / wp_kses_post depending on context */\n echo $form_process;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39e85c8311d4811b4b3845dbcf3f0b12cc189eb659890a7977977af4651a0646",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:12:31.511205+00:00",
+  "updated_at": "2026-08-12T01:25:33.315430+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:25:33.315443+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "get_forms_html_callback echoes $formid/$formname from activecampaign_get_forms_ajax(), which returns get_option('settings_activecampaign')['forms'] -- the admin's cached ActiveCampaign forms, not request input. Output goes into the caller's own AJAX response (not stored for other users); a payload would require controlling the site's connected AC account. Self-XSS at most, no cross-user/unauth reach. FP."
+    }
+  ],
+  "manual_review": "get_forms_html_callback echoes $formid/$formname from activecampaign_get_forms_ajax(), which returns get_option('settings_activecampaign')['forms'] -- the admin's cached ActiveCampaign forms, not request input. Output goes into the caller's own AJAX response (not stored for other users); a payload would require controlling the site's connected AC account. Self-XSS at most, no cross-user/unauth reach. FP."
+}

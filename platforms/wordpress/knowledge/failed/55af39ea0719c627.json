@@ -1,0 +1,65 @@
+{
+  "id": "55af39ea0719c627",
+  "target": "website-monetization-by-magenet",
+  "version": "1.0.29.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "MagenetLinkAutoinstall.php",
+  "line": 384,
+  "code": "update_option('magenet_links_show_by', $_POST['links_show_by']);",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/MagenetLinkAutoinstall.php\n+++ b/MagenetLinkAutoinstall.php\n@@ -384 +384 @@\n+                // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                 update_option('magenet_links_show_by', $_POST['links_show_by']);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "975a9255d7afc87208cbab36a3b59ece060689e898b503afd9814aafcef4dc11",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:13:22.272904+00:00",
+  "updated_at": "2026-08-12T01:25:32.643722+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:25:32.643734+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The update_option path is the admin settings save, guarded by nonce (per cross-verify). magenet_action_callback only echoes 1|2 (a key-exists status) and writes nothing; magenet_dashboard_action_callback lacks nonce/cap but its only sink is echoing base64-decoded content from the fixed vendor host cp.magenet.com (no attacker-controlled URL or injection point). FP."
+    }
+  ],
+  "manual_review": "The update_option path is the admin settings save, guarded by nonce (per cross-verify). magenet_action_callback only echoes 1|2 (a key-exists status) and writes nothing; magenet_dashboard_action_callback lacks nonce/cap but its only sink is echoing base64-decoded content from the fixed vendor host cp.magenet.com (no attacker-controlled URL or injection point). FP."
+}

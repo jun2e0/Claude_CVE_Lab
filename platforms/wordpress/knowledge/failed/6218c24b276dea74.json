@@ -1,0 +1,53 @@
+{
+  "id": "6218c24b276dea74",
+  "target": "yaysmtp",
+  "version": "2.7.6",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via arbitrary option NAME",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "vendor-prefixed/src/License/RestAPI.php",
+  "line": 73,
+  "code": "\\delete_option($this->adapter->get_plugin_slug() . '_license_info');",
+  "source": "",
+  "sink": "arbitrary option NAME",
+  "guards": [
+    "reach:ANY-LOGGED-IN?",
+    "write:CRITICAL"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler remove_license is [ANY-LOGGED-IN? | CRITICAL] with guard=wp_rest and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler remove_license is [ANY-LOGGED-IN? | CRITICAL] with guard=wp_rest and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "963371d78fc3340ebf03cb452b2331a7e1c6446e8344ebae5f0fa7704d481bb7",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:15:31.259570+00:00",
+  "updated_at": "2026-08-12T01:25:32.786613+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:25:32.786627+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All wp_ajax_yaysmtp_* handlers in Functions.php are add_action'd inside doHooks() which returns early unless current_user_can('manage_options') -> the actions are never registered for a subscriber (loader-registration blind spot). ImportSettingsOtherPlugins registers without that gate but every handler calls Utils::checkNonce() = wp_verify_nonce($_POST['nonce'],'ajax-nonce'); that nonce is minted only via Settings.php enqueue functions themselves gated by current_user_can('manage_options'), so a subscriber cannot obtain a valid session nonce. RestAPI license routes use permission_callback=current_user_can('manage_options') (AddonLicenseAdapter::get_capability returns 'manage_options'). Admin-only. FP."
+    }
+  ],
+  "manual_review": "All wp_ajax_yaysmtp_* handlers in Functions.php are add_action'd inside doHooks() which returns early unless current_user_can('manage_options') -> the actions are never registered for a subscriber (loader-registration blind spot). ImportSettingsOtherPlugins registers without that gate but every handler calls Utils::checkNonce() = wp_verify_nonce($_POST['nonce'],'ajax-nonce'); that nonce is minted only via Settings.php enqueue functions themselves gated by current_user_can('manage_options'), so a subscriber cannot obtain a valid session nonce. RestAPI license routes use permission_callback=current_user_can('manage_options') (AddonLicenseAdapter::get_capability returns 'manage_options'). Admin-only. FP."
+}

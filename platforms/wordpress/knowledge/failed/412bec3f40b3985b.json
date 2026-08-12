@@ -1,0 +1,60 @@
+{
+  "id": "412bec3f40b3985b",
+  "target": "yaysmtp",
+  "version": "2.7.6",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "vendor-prefixed/src/License/EDD_SL_Plugin_Updater.php",
+  "line": 407,
+  "code": "echo '<div style=\"background:#fff;padding:10px;\">' . \\wp_kses_post($sections['changelog']) . '</div>';",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/vendor-prefixed/src/License/EDD_SL_Plugin_Updater.php\n+++ b/vendor-prefixed/src/License/EDD_SL_Plugin_Updater.php\n@@ -407 +407 @@\n+// FIX: esc_html( $sections['changelog'] )   /* or esc_attr / wp_kses_post depending on context */\n echo '<div style=\"background:#fff;padding:10px;\">' . \\wp_kses_post($sections['changelog']) . '</div>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "963371d78fc3340ebf03cb452b2331a7e1c6446e8344ebae5f0fa7704d481bb7",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:15:31.056919+00:00",
+  "updated_at": "2026-08-12T01:25:32.504480+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:25:32.504494+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "vendor-prefixed EDD_SL_Plugin_Updater.php admin plugin-update UI echo; library internal, admin-update context. (Separately noted: Settings.php localizes SECURE_AUTH_KEY into admin-only page JS -- a secret-hygiene hardening issue, but manage_options-gated so no privilege boundary is crossed.) FP."
+    }
+  ],
+  "manual_review": "vendor-prefixed EDD_SL_Plugin_Updater.php admin plugin-update UI echo; library internal, admin-update context. (Separately noted: Settings.php localizes SECURE_AUTH_KEY into admin-only page JS -- a secret-hygiene hardening issue, but manage_options-gated so no privilege boundary is crossed.) FP."
+}
