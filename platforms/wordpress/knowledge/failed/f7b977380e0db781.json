@@ -1,0 +1,56 @@
+{
+  "id": "f7b977380e0db781",
+  "target": "rsvp",
+  "version": "2.7.18",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "wp-rsvp.php",
+  "line": 338,
+  "code": "$qRs = $wpdb->get_results( $wpdb->prepare( 'SELECT id, question, questionTypeID, permissionLevel FROM ' . QUESTIONS_TABLE . ' WHERE id = %d', absint( $_GET['id'] ) ) );",
+  "source": "$_GET",
+  "sink": "wpdb->get_results",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/wp-rsvp.php\n+++ b/wp-rsvp.php\n@@ -338 +338 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $qRs )   /* never interpolate raw */\n \t\t\t$qRs = $wpdb->get_results( $wpdb->prepare( 'SELECT id, question, questionTypeID, permissionLevel FROM ' . QUESTIONS_TABLE . ' WHERE id = %d', absint( $_GET['id'] ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2b474b49497409bcbe3a299902a8a648b8fd60d7b2cd4916cafcb03c77010a7d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T09:03:50.900766+00:00",
+  "updated_at": "2026-08-12T09:03:50.900774+00:00",
+  "attempts": 1,
+  "history": []
+}

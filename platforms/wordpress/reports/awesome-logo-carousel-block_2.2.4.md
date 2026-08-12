@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `awesome-logo-carousel-block` v2.2.4
 
-- Generated: 2026-07-29 07:22:48Z
+- Generated: 2026-08-12 09:07:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3e91bb57cc03a2fe7ed87a7d6695f3ac2695a5354d95089212668cca2f21d615`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
