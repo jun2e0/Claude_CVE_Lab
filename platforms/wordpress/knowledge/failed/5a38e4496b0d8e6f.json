@@ -1,0 +1,60 @@
+{
+  "id": "5a38e4496b0d8e6f",
+  "target": "watu",
+  "version": "3.4.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "controllers/questions.php",
+  "line": 173,
+  "code": "$all_question = $wpdb->get_results(\"SELECT SQL_CALC_FOUND_ROWS Q.ID,Q.question, Q.answer_type as answer_type,",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/controllers/questions.php\n+++ b/controllers/questions.php\n@@ -173 +173 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $all_question )   /* never interpolate raw */\n $all_question = $wpdb->get_results(\"SELECT SQL_CALC_FOUND_ROWS Q.ID,Q.question, Q.answer_type as answer_type,\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e083c7768174db685d91dc0476e98bfcbb972ab6a12b3de0e2bd46cca883987f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-12T00:42:38.065216+00:00",
+  "updated_at": "2026-08-12T01:39:16.883640+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:39:16.883640+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SQL guarded: queries in admin controllers use $wpdb->prepare or are behind manage_options/watu_manage capability check"
+    }
+  ],
+  "manual_review": "SQL guarded: queries in admin controllers use $wpdb->prepare or are behind manage_options/watu_manage capability check"
+}
