@@ -1,0 +1,64 @@
+{
+  "id": "fdbcb00c54571e3f",
+  "target": "conditional-shipping-for-woocommerce",
+  "version": "3.7.0",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/class-woo-conditional-shipping-admin.php",
+  "line": 125,
+  "code": "wp_delete_post( $ruleset_id, false );",
+  "source": "",
+  "sink": "wp_delete_post",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/includes/admin/class-woo-conditional-shipping-admin.php\n+++ b/includes/admin/class-woo-conditional-shipping-admin.php\n@@ -125 +125 @@\n+        // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n         wp_delete_post( $ruleset_id, false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "99168dbe55b1bd76ae6f3f2a72d187e5659a97bf3f44e47272bac3115c4f8448",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:40:23.001775+00:00",
+  "updated_at": "2026-08-12T01:50:54.773601+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:50:54.773615+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The ruleset delete path is guarded by check_ajax_referer('wcs-delete-ruleset') and post-type check ('wcs_ruleset') on the manage_woocommerce settings screen. FP."
+    }
+  ],
+  "manual_review": "The ruleset delete path is guarded by check_ajax_referer('wcs-delete-ruleset') and post-type check ('wcs_ruleset') on the manage_woocommerce settings screen. FP."
+}

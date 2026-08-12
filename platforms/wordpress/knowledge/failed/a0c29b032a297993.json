@@ -1,0 +1,52 @@
+{
+  "id": "a0c29b032a297993",
+  "target": "shiftnav-responsive-mobile-menu",
+  "version": "1.8.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:shiftnav_save_menu_item",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/settings.menu.php",
+  "line": 428,
+  "code": "wp_ajax_shiftnav_save_menu_item -> shiftnav_save_menu_item_callback()",
+  "source": "",
+  "sink": "authed-ajax:shiftnav_save_menu_item",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax shiftnav_save_menu_item_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax shiftnav_save_menu_item_callback() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "83979f1d483ff691dea49ff99428e159f398f0b353902a573f300f4d9233651c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:37:24.297478+00:00",
+  "updated_at": "2026-08-12T01:50:53.993170+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:50:53.993181+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "shiftnav_save_menu_item_callback is nonce-only (check_ajax_referer('shiftnav-menu-item-settings')) with no explicit cap, but the nonce is localized only by the handler hooked to admin_print_styles-nav-menus.php -- i.e. it is minted only when loading nav-menus.php (Appearance > Menus), which core gates with edit_theme_options. A subscriber cannot obtain a valid session nonce, so the write is effectively edit_theme_options-only. FP."
+    }
+  ],
+  "manual_review": "shiftnav_save_menu_item_callback is nonce-only (check_ajax_referer('shiftnav-menu-item-settings')) with no explicit cap, but the nonce is localized only by the handler hooked to admin_print_styles-nav-menus.php -- i.e. it is minted only when loading nav-menus.php (Appearance > Menus), which core gates with edit_theme_options. A subscriber cannot obtain a valid session nonce, so the write is effectively edit_theme_options-only. FP."
+}

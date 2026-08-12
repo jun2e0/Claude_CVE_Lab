@@ -1,0 +1,61 @@
+{
+  "id": "078877f54016ae1e",
+  "target": "hester-core",
+  "version": "1.1.9",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via wp_insert_user_role",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "core/admin/demo-library/importers/class-wordpress-importer.php",
+  "line": 483,
+  "code": "$user_id   = wp_insert_user( $user_data );",
+  "source": "",
+  "sink": "wp_insert_user_role",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_insert_user_role with no sanitizer/guard on the path. Dataflow: PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role",
+  "diff": "--- a/core/admin/demo-library/importers/class-wordpress-importer.php\n+++ b/core/admin/demo-library/importers/class-wordpress-importer.php\n@@ -483 +483 @@\n+\t\t\t\t\t// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n \t\t\t\t\t$user_id   = wp_insert_user( $user_data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b7c6aaa933f847b5f03aa582de9f2b2d79448872ab98f3af8362325ce64bb16",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:38:11.962027+00:00",
+  "updated_at": "2026-08-12T01:50:53.024946+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:50:53.024959+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_insert_user in the bundled WordPress Importer (demo-library) runs only via wp_ajax_hester_core_import_step, gated by current_user_can('manage_options') (class-hester-demo-importer.php:105) with no nopriv registration. Standard theme-demo WXR import, admin-only. FP."
+    }
+  ],
+  "manual_review": "wp_insert_user in the bundled WordPress Importer (demo-library) runs only via wp_ajax_hester_core_import_step, gated by current_user_can('manage_options') (class-hester-demo-importer.php:105) with no nopriv registration. Standard theme-demo WXR import, admin-only. FP."
+}

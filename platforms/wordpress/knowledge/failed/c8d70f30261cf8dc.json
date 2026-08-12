@@ -1,0 +1,60 @@
+{
+  "id": "c8d70f30261cf8dc",
+  "target": "yellow-pencil-visual-theme-customizer",
+  "version": "7.6.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via add_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "yellow-pencil.php",
+  "line": 3701,
+  "code": "add_option($key, $value);",
+  "source": "",
+  "sink": "add_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/yellow-pencil.php\n+++ b/yellow-pencil.php\n@@ -3701 +3701 @@\n+                      // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                       add_option($key, $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60f1ef69978e44c38dae22eb55511a67929636d64d340e227a93ec0810625040",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:40:42.450551+00:00",
+  "updated_at": "2026-08-12T01:50:54.381320+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:50:54.381334+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Post-CVE-2019-10945 hardened build. wyp_options_controller (admin_init) now wraps its whole body in current_user_can('edit_theme_options'); every wp_ajax_wyp_* write handler (wyp_save_live_option / wyp_ajax_save / wyp_preview_data_save / wyp_add_animation / wyp_save_comments_option) checks current_user_can('edit_theme_options') + check_admin_referer('wyp_editor_nonce'). edit_theme_options is admin-only; the nonce is minted only in editor/editor.php which loads behind that same cap (YP_DEMO_MODE needs the vendor-only WT_DEMO_MODE constant, unreachable on real installs). Admin self-service. FP."
+    }
+  ],
+  "manual_review": "Post-CVE-2019-10945 hardened build. wyp_options_controller (admin_init) now wraps its whole body in current_user_can('edit_theme_options'); every wp_ajax_wyp_* write handler (wyp_save_live_option / wyp_ajax_save / wyp_preview_data_save / wyp_add_animation / wyp_save_comments_option) checks current_user_can('edit_theme_options') + check_admin_referer('wyp_editor_nonce'). edit_theme_options is admin-only; the nonce is minted only in editor/editor.php which loads behind that same cap (YP_DEMO_MODE needs the vendor-only WT_DEMO_MODE constant, unreachable on real installs). Admin self-service. FP."
+}

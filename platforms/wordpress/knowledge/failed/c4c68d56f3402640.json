@@ -1,0 +1,61 @@
+{
+  "id": "c4c68d56f3402640",
+  "target": "yellow-pencil-visual-theme-customizer",
+  "version": "7.6.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/settings.php",
+  "line": 89,
+  "code": "<a href=\"<?php echo admin_url('admin.php?page=wyp-welcome-screen&tab=resources'); ?>\" class=\"nav-tab<?php if(isset($_GET['tab'])){ ?> nav-tab-active<?php } ?>\">Resources</a>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/admin/settings.php\n+++ b/admin/settings.php\n@@ -89 +89 @@\n+\t\t\t// FIX: esc_html( $_GET['tab'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t<a href=\"<?php echo admin_url('admin.php?page=wyp-welcome-screen&tab=resources'); ?>\" class=\"nav-tab<?php if(isset($_GET['tab'])){ ?> nav-tab-active<?php } ?>\">Resources</a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "60f1ef69978e44c38dae22eb55511a67929636d64d340e227a93ec0810625040",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T01:40:41.832180+00:00",
+  "updated_at": "2026-08-12T01:50:54.250536+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T01:50:54.250548+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The flagged echoes are the stored CSS/options rendered by wyp_out_mode etc.; those values are written only through the edit_theme_options+nonce handlers above (admin authoring their own site CSS). wyp_unsplash_api's download_url($_POST['wyp_link']) SSRF requires current_user_can('upload_files') AND the admin-minted wyp_editor_nonce, so a non-admin cannot reach it. No low-priv write path. FP."
+    }
+  ],
+  "manual_review": "The flagged echoes are the stored CSS/options rendered by wyp_out_mode etc.; those values are written only through the edit_theme_options+nonce handlers above (admin authoring their own site CSS). wyp_unsplash_api's download_url($_POST['wyp_link']) SSRF requires current_user_can('upload_files') AND the admin-minted wyp_editor_nonce, so a non-admin cannot reach it. No low-priv write path. FP."
+}
