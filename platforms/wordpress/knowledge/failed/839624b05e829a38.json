@@ -1,0 +1,65 @@
+{
+  "id": "839624b05e829a38",
+  "target": "assistant",
+  "version": "1.5.4.2",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_term",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "backend/src/Controllers/TermsController.php",
+  "line": 307,
+  "code": "wp_delete_term( $id, $term->taxonomy );",
+  "source": "",
+  "sink": "wp_delete_term",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_delete_term, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/backend/src/Controllers/TermsController.php\n+++ b/backend/src/Controllers/TermsController.php\n@@ -307 +307 @@\n+\t\t\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t\t\twp_delete_term( $id, $term->taxonomy );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_term"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2d203a6c63429589ac1daf7e2b77d386470f87d766ce88ef74cda5572e19f68a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T08:28:30.077514+00:00",
+  "updated_at": "2026-08-12T08:33:41.860703+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T08:33:41.860719+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FL Assistant REST controllers are gated by current_user_can('edit_others_posts') (editor+); delete/upload/query are that role's intended content-management operations, SQL is prepared."
+    }
+  ],
+  "manual_review": "FL Assistant REST controllers are gated by current_user_can('edit_others_posts') (editor+); delete/upload/query are that role's intended content-management operations, SQL is prepared."
+}

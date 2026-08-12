@@ -1,0 +1,52 @@
+{
+  "id": "24c87df25f384557",
+  "target": "wp-email",
+  "version": "3.0.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_nopriv_email -> process",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "?",
+  "line": 0,
+  "code": "",
+  "source": "wp_ajax_nopriv_email",
+  "sink": "wp_ajax_nopriv_email -> process",
+  "guards": [
+    "guard:NONE"
+  ],
+  "engines": [
+    "sweep"
+  ],
+  "agreement": false,
+  "rationale": "engine8 sweep: entry point wp_ajax_nopriv_email reaches process() with NO authorization guard, and that path touches render_errors() -> post_vars() -> title() -> credential meta. §H-7: an unguarded entry point reaching a credential/hash/backup is the shape Patchstack accepts as BAC - but 'with demonstrated impact' is a MANUAL call, so read it and prove the value actually reaches the response before reporting.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "result": "hit",
+      "detail": "wp_ajax_nopriv_email -> process reaches render_errors() -> post_vars() -> title() -> credential meta, no guard within depth"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/sensitive",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b13ad85f817b3c10e47b1b803e88d4ebbabafcb799e73019f87a0d2727008d9b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T08:27:16.068791+00:00",
+  "updated_at": "2026-08-12T08:33:41.440761+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T08:33:41.440798+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Share-by-email process(): nonce + captcha + rejects non-publicly-viewable posts (is_post_publicly_viewable); read_input() sanitize_text_field flattens CR/LF (validate() documents header injection is unreachable) and wp_mail/PHPMailer rejects address CRLF; max_recipients bounded. The 'credential meta' reach is the post title (misclassified)."
+    }
+  ],
+  "manual_review": "Share-by-email process(): nonce + captcha + rejects non-publicly-viewable posts (is_post_publicly_viewable); read_input() sanitize_text_field flattens CR/LF (validate() documents header injection is unreachable) and wp_mail/PHPMailer rejects address CRLF; max_recipients bounded. The 'credential meta' reach is the post title (misclassified)."
+}

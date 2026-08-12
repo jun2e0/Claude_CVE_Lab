@@ -1,0 +1,53 @@
+{
+  "id": "20c50e7a17248dff",
+  "target": "fluent-affiliate",
+  "version": "1.6.01",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via fixed option / meta write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/Modules/Auth/AuthHandler.php",
+  "line": 32,
+  "code": "set_transient($transientKey, $rateLimit, 300); // per 5 minutes",
+  "source": "",
+  "sink": "fixed option / meta write",
+  "guards": [
+    "reach:NO-GUARD",
+    "write:CRITICAL+SENSITIVE"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler handleUserLogin is [NO-GUARD | CRITICAL+SENSITIVE] with guard=wp_ajax_fluent_affiliate_user_login,wp_ajax_nopriv_fluent_affiliate_user_login and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler handleUserLogin is [NO-GUARD | CRITICAL+SENSITIVE] with guard=wp_ajax_fluent_affiliate_user_login,wp_ajax_nopriv_fluent_affiliate_user_login and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9d8daf727e75ca0c7ea72be0abaf74e7073470d93c6998a53e5fbae1816ec5aa",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T08:27:51.805117+00:00",
+  "updated_at": "2026-08-12T08:33:41.477457+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T08:33:41.477482+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "handleUserLogin calls AuthHelper::makeLogin only after wp_authenticate(log,pwd) verifies the password (with rate limiting and a FluentAuth-active guard); makeLogin's wp_set_auth_cookie is thus password-gated. Registration is standard open affiliate registration."
+    }
+  ],
+  "manual_review": "handleUserLogin calls AuthHelper::makeLogin only after wp_authenticate(log,pwd) verifies the password (with rate limiting and a FluentAuth-active guard); makeLogin's wp_set_auth_cookie is thus password-gated. Registration is standard open affiliate registration."
+}
