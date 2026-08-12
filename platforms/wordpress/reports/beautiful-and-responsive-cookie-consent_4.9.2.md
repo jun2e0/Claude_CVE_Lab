@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `beautiful-and-responsive-cookie-consent` v4.9.2
 
-- Generated: 2026-08-02 07:56:32Z
+- Generated: 2026-08-12 04:26:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `52606ae6a43a84540f72e28c7d147e8c1a389829fa9057a14b4190861edfd02c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

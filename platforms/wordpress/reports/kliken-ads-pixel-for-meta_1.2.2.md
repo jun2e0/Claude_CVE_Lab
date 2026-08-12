@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `kliken-ads-pixel-for-meta` v1.2.2
 
-- Generated: 2026-08-06 04:10:17Z
+- Generated: 2026-08-12 04:29:49Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1e8f96b885519ab9c33504db16578e0f3a9224fb2e1a594d7976c837ddc9fb0f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

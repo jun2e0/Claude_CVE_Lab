@@ -1,0 +1,61 @@
+{
+  "id": "975b3b7f6e16f953",
+  "target": "customer-area",
+  "version": "8.3.6",
+  "vuln_class": "xss",
+  "finding": "XSS via print",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/php/core-addons/admin-area/admin-area-addon.class.php",
+  "line": 324,
+  "code": "do_action( 'cuar/core/admin/print-admin-page?page=' . $page, $this, $_GET['page'] );",
+  "source": "$_GET",
+  "sink": "print",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print",
+  "diff": "--- a/src/php/core-addons/admin-area/admin-area-addon.class.php\n+++ b/src/php/core-addons/admin-area/admin-area-addon.class.php\n@@ -324 +324 @@\n+\t\t\t\t// FIX: esc_html( $page )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\tdo_action( 'cuar/core/admin/print-admin-page?page=' . $page, $this, $_GET['page'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "38a5baf45f583e8ee7c56956199b3ac721820a25d1384d5baba69904a485ff0c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:28:56.164316+00:00",
+  "updated_at": "2026-08-12T04:42:01.586626+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:42:01.586642+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "do_action('cuar/core/admin/print-admin-page?page='.$page, ..., $_GET['page']) is on the plugin's admin area page (capability-gated); the value is a hook-name segment / admin request param, admin-context."
+    }
+  ],
+  "manual_review": "do_action('cuar/core/admin/print-admin-page?page='.$page, ..., $_GET['page']) is on the plugin's admin area page (capability-gated); the value is a hook-name segment / admin request param, admin-context."
+}

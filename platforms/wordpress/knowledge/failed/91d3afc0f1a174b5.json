@@ -1,0 +1,53 @@
+{
+  "id": "91d3afc0f1a174b5",
+  "target": "page-views-count",
+  "version": "2.9.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via direct SQL write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/api/pvc-api.php",
+  "line": 30,
+  "code": "$results = $wpdb->query( $wpdb->prepare( \"UPDATE \". $wpdb->prefix . \"pvc_total SET postcount = postcount+1 WHERE postnum",
+  "source": "",
+  "sink": "direct SQL write",
+  "guards": [
+    "reach:PUBLIC",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler pvc_increase_ajax is [PUBLIC | HIGH] with guard=pvc_stats_counter and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler pvc_increase_ajax is [PUBLIC | HIGH] with guard=pvc_stats_counter and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a26611ed066f8976c1eac8cee29db8432c53e63a9ee108c974db583e4c5fa883",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:29:15.892487+00:00",
+  "updated_at": "2026-08-12T04:42:01.841000+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:42:01.841026+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "pvc_increase_ajax is nopriv but every SQL path is prepared: pvc_increase explode/trim ids then pvc_stats_update uses $wpdb->prepare(...postnum=%s,$post_id); get_stats uses prepared IN(%s) placeholders. The two unprepared $wpdb->query() calls are static CREATE TABLE DDL. No SQLi."
+    }
+  ],
+  "manual_review": "pvc_increase_ajax is nopriv but every SQL path is prepared: pvc_increase explode/trim ids then pvc_stats_update uses $wpdb->prepare(...postnum=%s,$post_id); get_stats uses prepared IN(%s) placeholders. The two unprepared $wpdb->query() calls are static CREATE TABLE DDL. No SQLi."
+}
