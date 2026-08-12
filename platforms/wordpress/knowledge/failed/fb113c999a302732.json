@@ -1,0 +1,61 @@
+{
+  "id": "fb113c999a302732",
+  "target": "geoip-detect",
+  "version": "5.6.4",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "views/plugin_page.php",
+  "line": 126,
+  "code": "<?php printf(__('(With Proxy: %s - Without Proxy: %s)', 'geoip-detect'), $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['REMOTE_ADDR']); ?><br />",
+  "source": "$_SERVER['HTTP_",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches printf with no sanitizer/guard on the path.",
+  "diff": "--- a/views/plugin_page.php\n+++ b/views/plugin_page.php\n@@ -126 +126 @@\n+\t\t\t// FIX: esc_html( $_SERVER['HTTP_X_FORWARDED_FOR'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t<?php printf(__('(With Proxy: %s - Without Proxy: %s)', 'geoip-detect'), $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['REMOTE_ADDR']); ?><br />\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f15c3b90d105f20765ea16a317a5fed96e5bbd885acd7e37ded98c32c9fc1f2d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:12:59.152749+00:00",
+  "updated_at": "2026-08-12T04:24:37.697382+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:24:37.697408+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "views/plugin_page.php admin diagnostics page; reflected via X-Forwarded-For header, which an attacker cannot set on the admin's own request -> non-exploitable / self-XSS."
+    }
+  ],
+  "manual_review": "views/plugin_page.php admin diagnostics page; reflected via X-Forwarded-For header, which an attacker cannot set on the admin's own request -> non-exploitable / self-XSS."
+}

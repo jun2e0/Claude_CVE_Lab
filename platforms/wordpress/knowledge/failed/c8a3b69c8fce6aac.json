@@ -1,0 +1,60 @@
+{
+  "id": "c8a3b69c8fce6aac",
+  "target": "pirate-forms",
+  "version": "2.6.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-pirateforms-util.php",
+  "line": 410,
+  "code": "do_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'replace tags in %s with %s to finally give %s', $content, print_r( $body['magic_tags'], true ), $html ), 'debug', __FILE__, __LINE__ );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $content)]: taint reaches print_r",
+  "diff": "--- a/includes/class-pirateforms-util.php\n+++ b/includes/class-pirateforms-util.php\n@@ -410 +410 @@\n+// FIX: esc_html( $content )   /* or esc_attr / wp_kses_post depending on context */\n do_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'replace tags in %s with %s to finally give %s', $content, print_r( $body['magic_tags'], true ), $html ), 'debug', __FILE__, __LINE__ );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $content)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19d3843a2a2293c2e039621f27141bd379d37cc4c18ee5ed151e433f223efc7c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:11:08.778054+00:00",
+  "updated_at": "2026-08-12T04:24:37.098632+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:24:37.098645+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "stripslashes_deep applies wp_kses_post() to each scalar value; this is a sanitizer, not a sink."
+    }
+  ],
+  "manual_review": "stripslashes_deep applies wp_kses_post() to each scalar value; this is a sanitizer, not a sink."
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cf7-telegram` v1.0.9
 
-- Generated: 2026-07-27 01:44:00Z
+- Generated: 2026-08-12 04:10:06Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `402e421cce02c193b3cb81b67ee882ae523805a956edbd23500b8444a403af48`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

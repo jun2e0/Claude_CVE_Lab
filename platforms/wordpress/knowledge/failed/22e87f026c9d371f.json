@@ -1,0 +1,60 @@
+{
+  "id": "22e87f026c9d371f",
+  "target": "pirate-forms",
+  "version": "2.6.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/class-pirateforms-public.php",
+  "line": 759,
+  "code": "do_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'before sending email to = %s, subject = %s, body = %s, headers = %s, attachments = %s', $site_recipients, $subject, $mail_body, $headers, print_r( $attachments, true ) ), 'debug', __FILE__, __LINE__ );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/public/class-pirateforms-public.php\n+++ b/public/class-pirateforms-public.php\n@@ -759 +759 @@\n+// FIX: esc_html( $site_recipients )   /* or esc_attr / wp_kses_post depending on context */\n do_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'before sending email to = %s, subject = %s, body = %s, headers = %s, attachments = %s', $site_recipients, $subject, $mail_body, $headers, print_r( $attachments, true ) ), 'debug', __FILE__, __LINE__ );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19d3843a2a2293c2e039621f27141bd379d37cc4c18ee5ed151e433f223efc7c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:11:08.795159+00:00",
+  "updated_at": "2026-08-12T04:24:37.030541+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:24:37.030554+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Line is do_action('themeisle_log_event', ..., print_r(...)) debug logging, not an HTML render sink."
+    }
+  ],
+  "manual_review": "Line is do_action('themeisle_log_event', ..., print_r(...)) debug logging, not an HTML render sink."
+}

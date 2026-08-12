@@ -1,0 +1,61 @@
+{
+  "id": "63565d04af6bac59",
+  "target": "pirate-forms",
+  "version": "2.6.1",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/class-pirateforms-public.php",
+  "line": 578,
+  "code": "do_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'POST data, FILE data = %s, %s', print_r( $post_params, true ), print_r( $post_files, true ) ), 'debug', __FILE__, __LINE__ );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches print_r with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/public/class-pirateforms-public.php\n+++ b/public/class-pirateforms-public.php\n@@ -578 +578 @@\n+\t\t// FIX: esc_html( $post_params )   /* or esc_attr / wp_kses_post depending on context */\n \t\tdo_action( 'themeisle_log_event', PIRATEFORMS_NAME, sprintf( 'POST data, FILE data = %s, %s', print_r( $post_params, true ), print_r( $post_files, true ) ), 'debug', __FILE__, __LINE__ );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "19d3843a2a2293c2e039621f27141bd379d37cc4c18ee5ed151e433f223efc7c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T04:11:08.758065+00:00",
+  "updated_at": "2026-08-12T04:24:37.062694+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T04:24:37.062709+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "themeisle_log_event debug logging line (print_r of POST/FILE data to log), not a render sink."
+    }
+  ],
+  "manual_review": "themeisle_log_event debug logging line (print_r of POST/FILE data to log), not a render sink."
+}
