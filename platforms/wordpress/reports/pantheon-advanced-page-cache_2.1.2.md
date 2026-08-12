@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `pantheon-advanced-page-cache` v2.1.2
 
-- Generated: 2026-08-02 07:54:22Z
+- Generated: 2026-08-12 03:00:05Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `bc21b746b3c246f7393d88a1190a1e24268b33f828867b7930fb66cc4fb24f50`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
