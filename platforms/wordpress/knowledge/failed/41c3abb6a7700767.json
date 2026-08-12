@@ -1,0 +1,60 @@
+{
+  "id": "41c3abb6a7700767",
+  "target": "ai-engine",
+  "version": "3.7.0",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/modules/files.php",
+  "line": 740,
+  "code": "$this->wpdb->delete( $this->table_filemeta, [ 'file_id' => $file['id'] ] );",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/classes/modules/files.php\n+++ b/classes/modules/files.php\n@@ -740 +740 @@\n+        // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n         $this->wpdb->delete( $this->table_filemeta, [ 'file_id' => $file['id'] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "647e443f48641a5dec03a95ab8b5430f552097040f955b3c0bbf959e236def5c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T05:18:27.520977+00:00",
+  "updated_at": "2026-08-12T05:57:00.726160+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:57:00.726171+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Files/tasks module op is check_rest_nonce gated + userId-scoped (user can only touch own refId; admin for others); unlink path is the DB-stored path for that refId, not attacker-controlled."
+    }
+  ],
+  "manual_review": "Files/tasks module op is check_rest_nonce gated + userId-scoped (user can only touch own refId; admin for others); unlink path is the DB-stored path for that refId, not attacker-controlled."
+}

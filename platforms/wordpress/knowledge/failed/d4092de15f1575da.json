@@ -1,0 +1,66 @@
+{
+  "id": "d4092de15f1575da",
+  "target": "wp-photo-album-plus",
+  "version": "9.2.05.001",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wppa-import.php",
+  "line": 205,
+  "code": "$rm_albumcount \t= $wpdb->get_var( \"SELECT COUNT(*) FROM $wpdb->wppa_realmedialibrary\" );//wppa_get_albumcount( $files );",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/wppa-import.php\n+++ b/wppa-import.php\n@@ -205 +205 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $rm_albumcount )   /* never interpolate raw */\n \t\t\t\t$rm_albumcount \t= $wpdb->get_var( \"SELECT COUNT(*) FROM $wpdb->wppa_realmedialibrary\" );//wppa_get_albumcount( $files );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4b3813d956ccb484e64b06f4b92e1ad8829725ce34890dcecf46af1f01c9fffe",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:12:06.395922+00:00",
+  "updated_at": "2026-08-12T05:57:06.495082+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:57:06.495096+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Query is either fully static or uses $wpdb->prepare(%d) placeholders for album ids (table name is the $wpdb->wppa_photos property); the unauth wppa_ajax_callback dispatcher enforces per-action auth (login + capability + nonce/crypt)."
+    }
+  ],
+  "manual_review": "Query is either fully static or uses $wpdb->prepare(%d) placeholders for album ids (table name is the $wpdb->wppa_photos property); the unauth wppa_ajax_callback dispatcher enforces per-action auth (login + capability + nonce/crypt)."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "a72f6766759c246b",
+  "target": "bp-better-messages",
+  "version": "2.15.25",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "addons/files.php",
+  "line": 1486,
+  "code": "header( 'Content-Disposition: ' . $disposition . '; filename=\"' . $safe_name . '\"' );",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header",
+  "diff": "--- a/addons/files.php\n+++ b/addons/files.php\n@@ -1486 +1486 @@\n+// FIX: strip CR/LF and sanitize before header( $disposition )\n header( 'Content-Disposition: ' . $disposition . '; filename=\"' . $safe_name . '\"' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [second-order stored->read]: taint reaches header"
+    }
+  ],
+  "dynamic": {},
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9f1e133a298d0dece8e7456a802b25399d80daf9c5cfa72c3b5dc426ec5ee090",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T05:15:55.008964+00:00",
+  "updated_at": "2026-08-12T05:56:58.192470+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:56:58.192483+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Content-Disposition filename comes from the stored (sanitized) attachment name; download path is token-gated."
+    }
+  ],
+  "manual_review": "Content-Disposition filename comes from the stored (sanitized) attachment name; download path is token-gated."
+}

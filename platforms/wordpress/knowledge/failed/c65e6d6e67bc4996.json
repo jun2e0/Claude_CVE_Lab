@@ -1,0 +1,60 @@
+{
+  "id": "c65e6d6e67bc4996",
+  "target": "bp-better-messages",
+  "version": "2.15.25",
+  "vuln_class": "file_delete",
+  "finding": "FILE_DELETE via unlink",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "addons/stickers/rest.php",
+  "line": 474,
+  "code": "@unlink( $old_local );",
+  "source": "",
+  "sink": "unlink",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_DELETE candidate via dataflow [multi-hop]: taint reaches unlink",
+  "diff": "--- a/addons/stickers/rest.php\n+++ b/addons/stickers/rest.php\n@@ -474 +474 @@\n+// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check\n @unlink( $old_local );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_DELETE candidate via dataflow [multi-hop]: taint reaches unlink"
+    }
+  ],
+  "dynamic": {},
+  "patch": "resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9f1e133a298d0dece8e7456a802b25399d80daf9c5cfa72c3b5dc426ec5ee090",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T05:15:55.142254+00:00",
+  "updated_at": "2026-08-12T05:56:58.325023+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:56:58.325034+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Sticker-pack REST routes are registered under better-messages/v1/admin with permission_callback => admin (current_user_can('manage_options')). Admin-gated."
+    }
+  ],
+  "manual_review": "Sticker-pack REST routes are registered under better-messages/v1/admin with permission_callback => admin (current_user_can('manage_options')). Admin-gated."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "01d2d01cf2bd51de",
+  "target": "ai-engine",
+  "version": "3.7.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/rest.php",
+  "line": 1709,
+  "code": "update_option( 'mwai_templates', $templates_option );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/classes/rest.php\n+++ b/classes/rest.php\n@@ -1709 +1709 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'mwai_templates', $templates_option );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "647e443f48641a5dec03a95ab8b5430f552097040f955b3c0bbf959e236def5c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T05:18:27.355896+00:00",
+  "updated_at": "2026-08-12T05:57:00.528767+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T05:57:00.528780+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST options write gated by can_access_settings (manage_options) / can_access_features (editor+)."
+    }
+  ],
+  "manual_review": "REST options write gated by can_access_settings (manage_options) / can_access_features (editor+)."
+}

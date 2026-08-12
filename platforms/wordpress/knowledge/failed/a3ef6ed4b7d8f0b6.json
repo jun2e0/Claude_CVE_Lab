@@ -1,0 +1,52 @@
+{
+  "id": "a3ef6ed4b7d8f0b6",
+  "target": "wc-frontend-manager",
+  "version": "6.8.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "controllers/enquiry/wcfm-controller-enquiry.php",
+  "line": 119,
+  "code": "$wcfm_enquirys_array = $wpdb->get_results( $enquiry_query );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/controllers/enquiry/wcfm-controller-enquiry.php\n+++ b/controllers/enquiry/wcfm-controller-enquiry.php\n@@ -119 +119 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wcfm_enquirys_array )   /* never interpolate raw */\n $wcfm_enquirys_array = $wpdb->get_results( $enquiry_query );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ac72942a8d14861a9a8f38f7b54e9126ce6f2abc202ca5390ecba950f6f76e37",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T05:45:47.890687+00:00",
+  "updated_at": "2026-08-12T05:45:47.890696+00:00",
+  "attempts": 1,
+  "history": []
+}
