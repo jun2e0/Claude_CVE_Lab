@@ -1,0 +1,52 @@
+{
+  "id": "51166c166aeea017",
+  "target": "gift-voucher",
+  "version": "4.7.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpgv_doajax_item_pdf_save_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "include/wpgv_item_pdf.php",
+  "line": 399,
+  "code": "wpgv_doajax_item_pdf_save_func -> wpgv__doajax_item_pdf_save_func()",
+  "source": "",
+  "sink": "unauth-ajax:wpgv_doajax_item_pdf_save_func",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. unauth-ajax handler wpgv__doajax_item_pdf_save_func() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpgv_giftitems_form_verify'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler wpgv__doajax_item_pdf_save_func() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['wpgv_giftitems_form_verify'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ee04cecf2f0017f4304704f5b68c121e01b683f5c3b1b2f70bd08a6f4a4d8c4e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T08:17:06.878256+00:00",
+  "updated_at": "2026-08-12T08:25:29.952644+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T08:25:29.952656+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Flagged line is an add_action(nopriv) registration or a public gift-catalog data/PDF handler: redeem/PDF handlers are nonce + IP-rate-limited, voucher creation is pending until a signature-verified Stripe webhook (or admin-nonce paid_voucher) marks it Paid, and get_item_data returns only public catalog display fields. No unauth sensitive reach."
+    }
+  ],
+  "manual_review": "Flagged line is an add_action(nopriv) registration or a public gift-catalog data/PDF handler: redeem/PDF handlers are nonce + IP-rate-limited, voucher creation is pending until a signature-verified Stripe webhook (or admin-nonce paid_voucher) marks it Paid, and get_item_data returns only public catalog display fields. No unauth sensitive reach."
+}

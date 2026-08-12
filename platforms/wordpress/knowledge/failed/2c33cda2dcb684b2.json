@@ -1,0 +1,61 @@
+{
+  "id": "2c33cda2dcb684b2",
+  "target": "download-theme",
+  "version": "1.1.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via readfile",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "download-theme.php",
+  "line": 128,
+  "code": "readfile($zip_file);",
+  "source": "",
+  "sink": "readfile",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches readfile with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches readfile",
+  "diff": "--- a/download-theme.php\n+++ b/download-theme.php\n@@ -128 +128 @@\n+// FIX: use an allowlist; validate_file($zip_file) and restrict to a known base dir\n readfile($zip_file);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches readfile"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3177e911fdcfcc27dadc08e358f5e8dacd911857c97f548833b855f05e69198c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-12T08:16:33.458287+00:00",
+  "updated_at": "2026-08-12T08:25:29.667407+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-12T08:25:29.667419+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "dtwap_download is gated by wp_verify_nonce('dtwap-themes') + current_user_can('switch_themes') + array_key_exists($_GET['dtwap_download'], wp_get_themes()) — the theme name must match an installed theme, so no path traversal; readfile/unlink act on the generated zip; header filename is basename(). Admin-only."
+    }
+  ],
+  "manual_review": "dtwap_download is gated by wp_verify_nonce('dtwap-themes') + current_user_can('switch_themes') + array_key_exists($_GET['dtwap_download'], wp_get_themes()) — the theme name must match an installed theme, so no path traversal; readfile/unlink act on the generated zip; header filename is basename(). Admin-only."
+}

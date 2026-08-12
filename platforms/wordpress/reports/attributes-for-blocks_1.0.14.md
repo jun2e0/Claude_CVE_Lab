@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `attributes-for-blocks` v1.0.14
 
-- Generated: 2026-08-08 05:52:21Z
+- Generated: 2026-08-12 08:15:25Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `22e033426ad8d975a9d188c432dce196228bf9013129b2c6037d33813daeb616`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
