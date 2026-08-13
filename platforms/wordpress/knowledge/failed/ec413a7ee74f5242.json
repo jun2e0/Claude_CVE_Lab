@@ -1,0 +1,60 @@
+{
+  "id": "ec413a7ee74f5242",
+  "target": "manage-user-columns",
+  "version": "1.0.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via rt-wp-sqli-wpdb",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "ajax-functions.php",
+  "line": 18,
+  "code": "$_meta = $wpdb->get_results(\"SELECT DISTINCT meta_key FROM \".$wpdb->base_prefix.\"usermeta WHERE meta_key LIKE '%\".$q.\"%' ORDER BY CHAR_LENGTH(meta_key) LIMIT 10\", ARRAY_A);",
+  "source": "",
+  "sink": "rt-wp-sqli-wpdb",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/ajax-functions.php\n+++ b/ajax-functions.php\n@@ -18 +18 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $_meta )   /* never interpolate raw */\n $_meta = $wpdb->get_results(\"SELECT DISTINCT meta_key FROM \".$wpdb->base_prefix.\"usermeta WHERE meta_key LIKE '%\".$q.\"%' ORDER BY CHAR_LENGTH(meta_key) LIMIT 10\", ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e058473b9133fbec07a0435468441ce44ddab83dbc9e54273d5b3c9900fcaf9c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T01:03:46.477885+00:00",
+  "updated_at": "2026-08-13T01:13:11.195785+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T01:13:11.195785+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauth AJAX dpk_muc_umeta_search (wp_ajax_nopriv, ajax-functions.php:9) builds \"...usermeta WHERE meta_key LIKE '%\".$q.\"%'...\" where $q = sanitize_text_field($_POST['q']) WITHOUT wp_unslash.  WordPress wp_magic_quotes() has already slashed $_POST and sanitize_text_field does not strip slashes, so a single quote arrives as \\' inside the single-quoted LIKE context (utf8mb4, no charset trick) and cannot break out - the exact 'no wp_unslash => magic quotes intact => safe' discriminator.  DYNAMICALLY CONFIRMED in the Docker lab: control q=meta returned a meta_key row over admin-ajax with NO cookie, while q=' UNION SELECT user_pass FROM wp_users-- - and q=%' UNION SELECT user_login ... # both returned an EMPTY body (0 rows, quote escaped).  Residual: the endpoint discloses usermeta KEY NAMES (not values) to unauthenticated callers - CVSS Low info disclosure; $q is not echoed and results are esc_html'd so no XSS.  Admin actions (save_muc_def/col, delt_col) are all manage_options + wp_verify_nonce."
+    }
+  ],
+  "manual_review": "Unauth AJAX dpk_muc_umeta_search (wp_ajax_nopriv, ajax-functions.php:9) builds \"...usermeta WHERE meta_key LIKE '%\".$q.\"%'...\" where $q = sanitize_text_field($_POST['q']) WITHOUT wp_unslash.  WordPress wp_magic_quotes() has already slashed $_POST and sanitize_text_field does not strip slashes, so a single quote arrives as \\' inside the single-quoted LIKE context (utf8mb4, no charset trick) and cannot break out - the exact 'no wp_unslash => magic quotes intact => safe' discriminator.  DYNAMICALLY CONFIRMED in the Docker lab: control q=meta returned a meta_key row over admin-ajax with NO cookie, while q=' UNION SELECT user_pass FROM wp_users-- - and q=%' UNION SELECT user_login ... # both returned an EMPTY body (0 rows, quote escaped).  Residual: the endpoint discloses usermeta KEY NAMES (not values) to unauthenticated callers - CVSS Low info disclosure; $q is not echoed and results are esc_html'd so no XSS.  Admin actions (save_muc_def/col, delt_col) are all manage_options + wp_verify_nonce."
+}

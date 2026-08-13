@@ -1,0 +1,65 @@
+{
+  "id": "6916a98a07eb76a2",
+  "target": "product-specifications",
+  "version": "0.8.10",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/ImportExport/ImportDataAjaxHandler.php",
+  "line": 32,
+  "code": "$data = json_decode((string) file_get_contents($fileInput['tmp_name']), \\true);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches file_get_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/ImportExport/ImportDataAjaxHandler.php\n+++ b/src/ImportExport/ImportDataAjaxHandler.php\n@@ -32 +32 @@\n+        // FIX: use an allowlist; validate_file($data) and restrict to a known base dir\n         $data = json_decode((string) file_get_contents($fileInput['tmp_name']), \\true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b338328e54c738524197767ca9cae996ca15589a1aedb2e82bd0604d8483271d",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T01:04:56.426602+00:00",
+  "updated_at": "2026-08-13T01:13:10.895317+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T01:13:10.895317+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_dwspecs_import_data (ImportDataAjaxHandler) verifies nonce dwspecs_nonce_import (minted on the Import/Export page, cap edit_pages) and file_get_contents reads $_FILES['file']['tmp_name'] - the PHP upload temp path, not an attacker-chosen path, so the 'LFI' is just reading the uploaded JSON, not path traversal.  importPluginData writes via wp_insert_post / wp_insert_term / $wpdb->prepare (core-sanitized) and only creates specs-table posts and spec-group/spec-attr terms - all within an Editor's (edit_pages) existing capability, no boundary crossed."
+    }
+  ],
+  "manual_review": "wp_ajax_dwspecs_import_data (ImportDataAjaxHandler) verifies nonce dwspecs_nonce_import (minted on the Import/Export page, cap edit_pages) and file_get_contents reads $_FILES['file']['tmp_name'] - the PHP upload temp path, not an attacker-chosen path, so the 'LFI' is just reading the uploaded JSON, not path traversal.  importPluginData writes via wp_insert_post / wp_insert_term / $wpdb->prepare (core-sanitized) and only creates specs-table posts and spec-group/spec-attr terms - all within an Editor's (edit_pages) existing capability, no boundary crossed."
+}
