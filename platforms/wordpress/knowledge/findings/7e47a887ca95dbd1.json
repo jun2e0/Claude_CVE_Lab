@@ -1,0 +1,87 @@
+{
+  "id": "7e47a887ca95dbd1",
+  "target": "moloni",
+  "version": "5.0.07",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via direct SQL write",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Hooks/Ajax.php",
+  "line": 167,
+  "code": "$wpdb->update($wpdb->get_blog_prefix() . 'moloni_api', [",
+  "source": "",
+  "sink": "direct SQL write",
+  "guards": [
+    "reach:NO-GUARD",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler toolsUpdateWcStock is [NO-GUARD | HIGH] with guard=wp_ajax_toolsUpdateWcStock and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler toolsUpdateWcStock is [NO-GUARD | HIGH] with guard=wp_ajax_toolsUpdateWcStock and no capability check"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "unauth-vs-subscriber differential + escalation/chain analysis",
+      "escalation_attempted": true,
+      "evidence": "Lab WP7.0.1/PHP8.3/MySQL8. Seeded wp_moloni_api session row (company_id=1, future expiretime so no token refresh fires). mu-plugin pre_http_request intercepts api.moloni.pt (also /etc/hosts->127.0.0.1) => ZERO third-party contact. POST admin-ajax.php action=toolsUpdateWcStock as UNAUTH => body \"0\" (no nopriv). Same POST as SUBSCRIBER (uid36) => handler executed fully {\"valid\":1,...}; WC product 163 stock changed 10->42 (value from intercepted Moloni products/getOne). isAuthed()=Start::login(true) only checks the site global Moloni token, never current_user_can/nonce. All 6 wp_ajax_ handlers (genInvoice/discardOrder/toolsCreateWcProduct/toolsUpdateWcStock/toolsCreateMoloniProduct/toolsUpdateMoloniStock) share this gate.",
+      "chain": "Escalation attempted: the 6 actions are business-logic sinks reachable by any authenticated user (Subscriber+). No path to admin/RCE/unauth was found (nonces are admin-only; responses return status/product-row HTML, not order PII, so no data exfil to attacker). Realistic max impact stays at store-wide integrity tampering: arbitrary product stock manipulation (demonstrated), catalog injection (create WC/Moloni products), unauthorized fiscal document generation (genInvoice on arbitrary order id), and order voiding (discardOrder). Severity did not escalate beyond authenticated BAC; recorded per protocol I.",
+      "cve": "probably_new (search): Patchstack lists only 1 Moloni vuln (Reflected XSS <=4.7.4, different CWE); no advisory for these AJAX actions. CWE-862."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "unauth-vs-subscriber differential + escalation/chain analysis",
+    "escalation_attempted": true,
+    "evidence": "Lab WP7.0.1/PHP8.3/MySQL8. Seeded wp_moloni_api session row (company_id=1, future expiretime so no token refresh fires). mu-plugin pre_http_request intercepts api.moloni.pt (also /etc/hosts->127.0.0.1) => ZERO third-party contact. POST admin-ajax.php action=toolsUpdateWcStock as UNAUTH => body \"0\" (no nopriv). Same POST as SUBSCRIBER (uid36) => handler executed fully {\"valid\":1,...}; WC product 163 stock changed 10->42 (value from intercepted Moloni products/getOne). isAuthed()=Start::login(true) only checks the site global Moloni token, never current_user_can/nonce. All 6 wp_ajax_ handlers (genInvoice/discardOrder/toolsCreateWcProduct/toolsUpdateWcStock/toolsCreateMoloniProduct/toolsUpdateMoloniStock) share this gate.",
+    "chain": "Escalation attempted: the 6 actions are business-logic sinks reachable by any authenticated user (Subscriber+). No path to admin/RCE/unauth was found (nonces are admin-only; responses return status/product-row HTML, not order PII, so no data exfil to attacker). Realistic max impact stays at store-wide integrity tampering: arbitrary product stock manipulation (demonstrated), catalog injection (create WC/Moloni products), unauthorized fiscal document generation (genInvoice on arbitrary order id), and order voiding (discardOrder). Severity did not escalate beyond authenticated BAC; recorded per protocol I.",
+    "cve": "probably_new (search): Patchstack lists only 1 Moloni vuln (Reflected XSS <=4.7.4, different CWE); no advisory for these AJAX actions. CWE-862."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f6641774472950a08defe31bf439d0e79fac52ca289c6f367c49c7af24c1cc0c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T22:25:39.552201+00:00",
+  "updated_at": "2026-08-13T22:47:23.207983+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-13T22:47:11.769312+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP7.0.1/PHP8.3/MySQL8. Seeded wp_moloni_api session row (company_id=1, future expiretime so no token refresh fires). mu-plugin pre_http_request intercepts api.moloni.pt (also /etc/hosts->127.0.0.1) => ZERO third-party contact. POST admin-ajax.php action=toolsUpdateWcStock as UNAUTH => body \"0\" (no nopriv). Same POST as SUBSCRIBER (uid36) => handler executed fully {\"valid\":1,...}; WC product 163 stock changed 10->42 (value from intercepted Moloni products/getOne). isAuthed()=Start::login(true) only checks the site global Moloni token, never current_user_can/nonce. All 6 wp_ajax_ handlers (genInvoice/discardOrder/toolsCreateWcProduct/toolsUpdateWcStock/toolsCreateMoloniProduct/toolsUpdateMoloniStock) share this gate."
+    },
+    {
+      "at": "2026-08-13T22:47:23.207983+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'moloni' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-13T22:47:23.207983+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'moloni' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "id": "cf609fc87e2da0d4",
+  "target": "wp-quicklatex",
+  "version": "3.8.8",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-quicklatex.php",
+  "line": 73,
+  "code": "if(preg_match('#' . basename(__FILE__) . '#', $_SERVER['PHP_SELF'])) { die('You are not allowed to call this page directly.'); }",
+  "source": "$_SERVER['PHP_SELF",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/wp-quicklatex.php\n+++ b/wp-quicklatex.php\n@@ -73 +73 @@\n+\t// FIX: esc_html( $_SERVER['PHP_SELF'] )   /* or esc_attr / wp_kses_post depending on context */\n \tif(preg_match('#' . basename(__FILE__) . '#', $_SERVER['PHP_SELF'])) { die('You are not allowed to call this page directly.'); }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fe67debcd9dbe55afa048414006cd4703a508c6d5038c7c80d445704d7c7d2ba",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T22:25:08.743235+00:00",
+  "updated_at": "2026-08-13T22:49:02.030348+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T22:49:02.030348+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: die() emits a constant string; $_SERVER['PHP_SELF'] is only the preg_match subject, never echoed."
+    }
+  ],
+  "manual_review": "FP: die() emits a constant string; $_SERVER['PHP_SELF'] is only the preg_match subject, never echoed."
+}

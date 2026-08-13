@@ -1,0 +1,60 @@
+{
+  "id": "0f46ccd5cefcdaa9",
+  "target": "wp-gmail-smtp",
+  "version": "1.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-gmail-smtp.php",
+  "line": 239,
+  "code": "echo \"<a class='nav-tab$class' href='?page=gmailsmtp&tab=$tab'>$name</a>\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/wp-gmail-smtp.php\n+++ b/wp-gmail-smtp.php\n@@ -239 +239 @@\n+\t\t\t// FIX: esc_html( $class )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo \"<a class='nav-tab$class' href='?page=gmailsmtp&tab=$tab'>$name</a>\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50cc8ec6460378769ad25b10c47ff818b3b3acb161f7785c0f7077733ef7b387",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T22:26:42.111382+00:00",
+  "updated_at": "2026-08-13T22:49:01.212856+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T22:49:01.212856+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: echo of static $tabs array (hardcoded keys 'smtp-option'/'test-email' + i18n labels); $current is caller-fixed. No request-tainted data reaches the echo."
+    }
+  ],
+  "manual_review": "FP: echo of static $tabs array (hardcoded keys 'smtp-option'/'test-email' + i18n labels); $current is caller-fixed. No request-tainted data reaches the echo."
+}

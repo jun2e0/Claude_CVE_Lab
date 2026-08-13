@@ -1,0 +1,52 @@
+{
+  "id": "d3c4181761555362",
+  "target": "piotnetforms",
+  "version": "1.0.30",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:piotnetforms_save_draft",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/ajax/save-draft.php",
+  "line": 4,
+  "code": "wp_ajax_piotnetforms_save_draft -> piotnetforms_save_draft()",
+  "source": "",
+  "sink": "authed-ajax:piotnetforms_save_draft",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax piotnetforms_save_draft() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax piotnetforms_save_draft() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6d6526e639d267c5a0c39ee9a89cd0574ff8bb6f02852c42f5cde2edd8a7d91b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T22:24:59.394469+00:00",
+  "updated_at": "2026-08-13T22:49:02.110461+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T22:49:02.110461+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Self-gated FP: piotnetforms_admin/editor_nonce is minted only in wp-admin (admin_footer/admin_enqueue gated by $typenow/$_GET[page]) and wp_verify_nonce is uid-bound, so a logged-out caller can never pass; unauth form handler enforces extension allowlist (no php/phtml)+sanitize_file_name+wp_unique_filename; webhook SSRF URL comes from stored admin form config not request. Not unauth-exploitable."
+    }
+  ],
+  "manual_review": "Self-gated FP: piotnetforms_admin/editor_nonce is minted only in wp-admin (admin_footer/admin_enqueue gated by $typenow/$_GET[page]) and wp_verify_nonce is uid-bound, so a logged-out caller can never pass; unauth form handler enforces extension allowlist (no php/phtml)+sanitize_file_name+wp_unique_filename; webhook SSRF URL comes from stored admin form config not request. Not unauth-exploitable."
+}

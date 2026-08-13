@@ -1,0 +1,60 @@
+{
+  "id": "2ed0a6050372df11",
+  "target": "piotnetforms",
+  "version": "1.0.30",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via rt-wp-ssrf-remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "inc/forms/ajax-form-builder.php",
+  "line": 708,
+  "code": "$response = wp_remote_post( replace_email_piotnetforms($form['settings']['webhooks'], $fields), $args );",
+  "source": "",
+  "sink": "rt-wp-ssrf-remote",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/forms/ajax-form-builder.php\n+++ b/inc/forms/ajax-form-builder.php\n@@ -708 +708 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post( replace_email_piotnetforms($form['settings']['webhooks'], $fields), $args );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6d6526e639d267c5a0c39ee9a89cd0574ff8bb6f02852c42f5cde2edd8a7d91b",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T22:24:59.317601+00:00",
+  "updated_at": "2026-08-13T22:49:01.452563+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T22:49:01.452563+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Self-gated FP: piotnetforms_admin/editor_nonce is minted only in wp-admin (admin_footer/admin_enqueue gated by $typenow/$_GET[page]) and wp_verify_nonce is uid-bound, so a logged-out caller can never pass; unauth form handler enforces extension allowlist (no php/phtml)+sanitize_file_name+wp_unique_filename; webhook SSRF URL comes from stored admin form config not request. Not unauth-exploitable."
+    }
+  ],
+  "manual_review": "Self-gated FP: piotnetforms_admin/editor_nonce is minted only in wp-admin (admin_footer/admin_enqueue gated by $typenow/$_GET[page]) and wp_verify_nonce is uid-bound, so a logged-out caller can never pass; unauth form handler enforces extension allowlist (no php/phtml)+sanitize_file_name+wp_unique_filename; webhook SSRF URL comes from stored admin form config not request. Not unauth-exploitable."
+}

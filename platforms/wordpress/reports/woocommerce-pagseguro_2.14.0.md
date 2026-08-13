@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-pagseguro` v2.14.0
 
-- Generated: 2026-07-23 08:06:32Z
+- Generated: 2026-08-13 22:27:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3a0676a03ea23e2724c538dbd457f44df41e58192d6a635340d12cd5f24e1371`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
