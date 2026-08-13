@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-extend-tabs` v1.32
 
-- Generated: 2026-07-27 06:47:37Z
+- Generated: 2026-08-13 04:38:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `86cf75f2f62b98e55c42ad9cd930c4fad0ab1ff8bfdc4e54e310f70fb89db252`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

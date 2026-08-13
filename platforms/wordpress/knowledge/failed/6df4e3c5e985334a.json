@@ -1,0 +1,52 @@
+{
+  "id": "6df4e3c5e985334a",
+  "target": "la-poste-pro-expeditions-woocommerce",
+  "version": "2.0.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_laposteproexp_get_map_url -> get_map_url_callback",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "LaPoste\\LaPosteProExpeditionsWoocommerce\\shipping-method\\parcel-point\\class-controller.php",
+  "line": 225,
+  "code": "",
+  "source": "wp_ajax_laposteproexp_get_map_url",
+  "sink": "wp_ajax_laposteproexp_get_map_url -> get_map_url_callback",
+  "guards": [
+    "guard:NONE"
+  ],
+  "engines": [
+    "sweep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. engine8 sweep: entry point wp_ajax_laposteproexp_get_map_url reaches get_map_url_callback() with NO authorization guard, and that path touches get_map_url() -> get_map_token_url() -> credential option. §H-7: an unguarded entry point reaching a credential/hash/backup is the shape Patchstack accepts as BAC - but 'with demonstrated impact' is a MANUAL call, so read it and prove the value actually reaches the response before reporting.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "result": "hit",
+      "detail": "wp_ajax_laposteproexp_get_map_url -> get_map_url_callback reaches get_map_url() -> get_map_token_url() -> credential option, no guard within depth"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/sensitive",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cdefe20f6993464d87d4407d5a14675932ec2da032db66ce557f026b56fb70fa",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T04:36:38.313472+00:00",
+  "updated_at": "2026-08-13T04:49:03.449164+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T04:49:03.449164+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The three nopriv parcel-point callbacks (get_points/set_point/get_shipping_method_extra_label) are nonce-checked (public checkout nonce) and sanitize every field with sanitize_text_field(wp_unslash()); set_point stores the chosen pickup point only in the caller's OWN WooCommerce session, openingHours/distance go through json_decode (not unserialize), and get_points delegates the carrier (an id, not a URL) to the La Poste API - no SQL, no arbitrary-host SSRF, and sanitize_text_field strips tags so the stored name/address cannot carry stored XSS into the order."
+    }
+  ],
+  "manual_review": "The three nopriv parcel-point callbacks (get_points/set_point/get_shipping_method_extra_label) are nonce-checked (public checkout nonce) and sanitize every field with sanitize_text_field(wp_unslash()); set_point stores the chosen pickup point only in the caller's OWN WooCommerce session, openingHours/distance go through json_decode (not unserialize), and get_points delegates the carrier (an id, not a URL) to the La Poste API - no SQL, no arbitrary-host SSRF, and sanitize_text_field strips tags so the stored name/address cannot carry stored XSS into the order."
+}
