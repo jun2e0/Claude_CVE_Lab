@@ -1,0 +1,50 @@
+{
+  "id": "efac191d79ebe160",
+  "target": "real-time-validation-for-gravity-forms",
+  "version": "1.7.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:lv_dismiss_error",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/includes/lv-all-ajax.php",
+  "line": 13,
+  "code": "wp_ajax_lv_dismiss_error -> lv_dismiss_error()",
+  "source": "",
+  "sink": "authed-ajax:lv_dismiss_error",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax lv_dismiss_error() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax lv_dismiss_error() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7a707ee280a9a641f749975ce5b1987035067e7934796a97acb8de996be2b940",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T02:01:00.855170+00:00",
+  "updated_at": "2026-08-13T02:22:54.386907+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T02:22:54.386907+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The CONFIRMED reflected XSS is recorded separately (class-lv-dashboard.php:69, id 41029a2583167d9c, DUPLICATE of CVE-2025-48329). The remaining rows are FP/Low: class-lv-dashboard.php:63 is the same $selected reflection as :69 (covered by the confirmed record, not a distinct bug); :71 include_once LV_ROOT.'admin/views/lv-tabs-'.$selected.'.phtml' is a path built from the same $_GET['tab'] but the '.phtml' suffix is appended (no null byte in PHP7+) and the whole page is manage_options-gated, so it is administrator-self LFI (admins already run code via the plugin/theme editor) - below the bar. public/includes/lv-all-ajax.php lv_dismiss_error is wp_ajax_ (authed, no nopriv): extract($_POST) then update_option('lv_error_dismiss_'.$id,'yes') - the 'RCE' flag is a false positive (extract leads only to a constrained update_option with a FIXED prefix and FIXED value 'yes'); the BAC is a logged-in user (no cap/nonce) creating junk autoload options under a fixed prefix - CVSS Low, A-type."
+    }
+  ],
+  "manual_review": "The CONFIRMED reflected XSS is recorded separately (class-lv-dashboard.php:69, id 41029a2583167d9c, DUPLICATE of CVE-2025-48329). The remaining rows are FP/Low: class-lv-dashboard.php:63 is the same $selected reflection as :69 (covered by the confirmed record, not a distinct bug); :71 include_once LV_ROOT.'admin/views/lv-tabs-'.$selected.'.phtml' is a path built from the same $_GET['tab'] but the '.phtml' suffix is appended (no null byte in PHP7+) and the whole page is manage_options-gated, so it is administrator-self LFI (admins already run code via the plugin/theme editor) - below the bar. public/includes/lv-all-ajax.php lv_dismiss_error is wp_ajax_ (authed, no nopriv): extract($_POST) then update_option('lv_error_dismiss_'.$id,'yes') - the 'RCE' flag is a false positive (extract leads only to a constrained update_option with a FIXED prefix and FIXED value 'yes'); the BAC is a logged-in user (no cap/nonce) creating junk autoload options under a fixed prefix - CVSS Low, A-type."
+}

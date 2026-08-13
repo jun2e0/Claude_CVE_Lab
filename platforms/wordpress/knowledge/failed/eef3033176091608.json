@@ -1,0 +1,60 @@
+{
+  "id": "eef3033176091608",
+  "target": "nextgen-gallery-custom-fields",
+  "version": "1.2.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "ngg-custom-fields.php",
+  "line": 235,
+  "code": "if($wpdb->get_row(\"SELECT * FROM \".$wpdb->prefix.\"nggcf_fields WHERE field_name = '\".$wpdb->escape($config[\"field_name\"]).\"' AND ngg_type = '\".$wpdb->escape($config[\"ngg_type\"]).\"'\")) {",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $config)]: taint reaches wpdb->get_row",
+  "diff": "--- a/ngg-custom-fields.php\n+++ b/ngg-custom-fields.php\n@@ -235 +235 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n if($wpdb->get_row(\"SELECT * FROM \".$wpdb->prefix.\"nggcf_fields WHERE field_name = '\".$wpdb->escape($config[\"field_name\"]).\"' AND ngg_type = '\".$wpdb->escape($config[\"ngg_type\"]).\"'\")) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $config)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6672a8b35f612e1371f6116522f5c3e6176493cf4857da8289dffecb79802131",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T02:00:20.878825+00:00",
+  "updated_at": "2026-08-13T02:22:54.357665+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T02:22:54.357665+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All hooks are admin-side: admin_menu (page cap manage_options) and NextGen management actions (ngg_update_gallery, ngg_manage_images_*, ngg_add_new_gallery_form). No wp_ajax_nopriv / REST / shortcode / frontend echo. The ~15 XSS rows are (a) inside a COMMENTED-OUT block (lines 753-812: $_GET['gid'] at :766, SQL at :779 - dead code, never executed), (b) reflections of $_GET['page'] into $filepath which WordPress admin routing locks to the exact registered menu slug (not attacker-controllable), or (c) $_GET['editname'/'editlink'/'edit'] used only in `== $id ? \"block\":\"none\"` comparisons; stored field values are output via esc_attr()/htmlspecialchars(). The real defect is SQLi in nggcf_save_pics (hooked to ngg_update_gallery): the POST array KEYS $pid/$fid and $galleryId are used unescaped in `WHERE fid='$fid' AND pid='$pid'` and INSERT (WP magic quotes slashes VALUES, not KEYS), and nggcf_get_field_list/$_GET['gid'] use $wpdb->escape. BUT the only trigger is NextGen's ngg_update_gallery flow, gated by NextGen's gallery-management capability (administrator by default) + NextGen's nonce -> administrator self-SQL, below the VDP bar. Would become Medium only if NextGen is configured to grant gallery management to a non-admin role."
+    }
+  ],
+  "manual_review": "All hooks are admin-side: admin_menu (page cap manage_options) and NextGen management actions (ngg_update_gallery, ngg_manage_images_*, ngg_add_new_gallery_form). No wp_ajax_nopriv / REST / shortcode / frontend echo. The ~15 XSS rows are (a) inside a COMMENTED-OUT block (lines 753-812: $_GET['gid'] at :766, SQL at :779 - dead code, never executed), (b) reflections of $_GET['page'] into $filepath which WordPress admin routing locks to the exact registered menu slug (not attacker-controllable), or (c) $_GET['editname'/'editlink'/'edit'] used only in `== $id ? \"block\":\"none\"` comparisons; stored field values are output via esc_attr()/htmlspecialchars(). The real defect is SQLi in nggcf_save_pics (hooked to ngg_update_gallery): the POST array KEYS $pid/$fid and $galleryId are used unescaped in `WHERE fid='$fid' AND pid='$pid'` and INSERT (WP magic quotes slashes VALUES, not KEYS), and nggcf_get_field_list/$_GET['gid'] use $wpdb->escape. BUT the only trigger is NextGen's ngg_update_gallery flow, gated by NextGen's gallery-management capability (administrator by default) + NextGen's nonce -> administrator self-SQL, below the VDP bar. Would become Medium only if NextGen is configured to grant gallery management to a non-admin role."
+}

@@ -1,0 +1,82 @@
+{
+  "id": "41029a2583167d9c",
+  "target": "real-time-validation-for-gravity-forms",
+  "version": "1.7.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": 0.95,
+  "severity_hint": "medium",
+  "file": "admin/includes/class-lv-dashboard.php",
+  "line": 69,
+  "code": "<div class=\"lv_dashboard_tab_content\" id=\"<?php echo $selected; ?>\">  // $selected = $_GET['tab'] raw",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "engine1",
+    "engine2",
+    "engine3"
+  ],
+  "agreement": 3,
+  "rationale": "lv_validation_dashboard() sets $selected = (isset($_GET['tab']) ? $_GET['tab'] : 'pro') with NO sanitization (class-lv-dashboard.php:55) and echoes it raw into an HTML id attribute at line 69 (id=\"<?php echo $selected; ?>\") and into an include path at line 71.  The render is registered as a Gravity Forms settings-page handler via RGForms::add_settings_page(handler=>lv_validation_dashboard) (line 38), reached at admin.php?page=gf_settings&subview=real-time-validation&tab=<x> by a manage_options user.  Because 'tab' is a NAMED GET parameter, PHP url-decodes it into $_GET, so special characters reach the output raw (unlike a REQUEST_URI reflection, which browsers keep percent-encoded on delivery).  WordPress magic-quotes slashes the '\"' to '\\\"', but backslash is not an HTML escape, so the '\"' still closes the id attribute and the injected <script> executes.",
+  "diff": "- <div class=\"lv_dashboard_tab_content\" id=\"<?php echo $selected; ?>\">\n+ <div class=\"lv_dashboard_tab_content\" id=\"<?php echo esc_attr( $selected ); ?>\">\n  // and validate $selected against an allowlist of known tab names before using it in the include at line 71",
+  "verification": [
+    {
+      "method": "manual-review",
+      "detail": "class-lv-dashboard.php:55 $selected=$_GET['tab'] unsanitized -> :69 echo into id attr; page gated manage_options (GF settings handler). Named GET param => PHP-decoded => raw."
+    },
+    {
+      "method": "dynamic",
+      "detail": "Docker lab: GF framework stubbed (GFForms/RGForms/rgget) to isolate the plugin's own code; probe submenu invoked LV_dashboard::lv_validation_dashboard() at manage_options. GET ?tab=%22%3E%3Cscript%3Ealert(document.cookie)%3C%2Fscript%3E returned id=\"\\\"><script>alert(document.cookie)</script>\"> in the body (unescaped, < and > NOT HTML-encoded); control tab=pro returned id=\"pro\". Script element executes."
+    },
+    {
+      "method": "chain",
+      "detail": "Chain conclusion: reflected XSS in a manage_options page => attacker (unauthenticated, crafts the URL) phishes an administrator; the JS runs with the admin's session and can create a rogue administrator / install a plugin => full site compromise. Does NOT lower the attacker privilege floor (still needs an admin victim to click). Impact ceiling is admin-context script execution; recorded severity stays at the reflected-XSS base."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "escalation_attempted": true,
+    "attacker_role": "unauthenticated (delivers crafted link)",
+    "victim_role": "administrator (manage_options)",
+    "impact": "arbitrary JS in admin browser -> session/site takeover via social engineering",
+    "not_reached": "no unauthenticated VIEW of the page; requires an admin to click"
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7a707ee280a9a641f749975ce5b1987035067e7934796a97acb8de996be2b940",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T02:01:00.776191+00:00",
+  "updated_at": "2026-08-13T02:20:18.488932+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-13T02:20:10.172489+00:00",
+      "verdict": "confirmed",
+      "confidence": 0.95
+    },
+    {
+      "at": "2026-08-13T02:20:18.488932+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Patchstack/NVD: Real Time Validation for Gravity Forms <= 1.7.0 Reflected XSS (CVE-2025-48329, Daman Jeet). tab param reflected unescaped on the GF settings dashboard. Latest version is 1.7.0 so unpatched but already public; not novel, not submitted."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-13T02:20:18.488932+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "search",
+    "cve": "CVE-2025-48329",
+    "evidence": "Patchstack/NVD: Real Time Validation for Gravity Forms <= 1.7.0 Reflected XSS (CVE-2025-48329, Daman Jeet). tab param reflected unescaped on the GF settings dashboard. Latest version is 1.7.0 so unpatched but already public; not novel, not submitted.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-48329"
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ari-cf7-connector` v1.2.8
 
-- Generated: 2026-08-04 00:53:15Z
+- Generated: 2026-08-13 02:01:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `21363f1a3f2c03883682c6d7b35a17f2b2e52b63e903a8b45be71528948ad7d4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

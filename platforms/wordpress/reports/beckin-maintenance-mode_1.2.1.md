@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `beckin-maintenance-mode` v1.2.1
 
-- Generated: 2026-07-25 02:42:53Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-13 02:02:34Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c9b14791164aff1b753bdde4e9a0caad522577fdf95c4f6a32f1d6698b200536`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

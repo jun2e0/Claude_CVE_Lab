@@ -1,0 +1,60 @@
+{
+  "id": "c4b8628092f9a0c9",
+  "target": "simple-download-counter",
+  "version": "2.3.3",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/functions-core.php",
+  "line": 432,
+  "code": "readfile($file_path);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/functions-core.php\n+++ b/inc/functions-core.php\n@@ -432 +432 @@\n+// FIX: use an allowlist; validate_file($file_path) and restrict to a known base dir\n readfile($file_path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fa18fa9f32deb346fd318ff2e7436b194296a5d854409d5647f8aaa7ab7610b4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T02:01:33.477315+00:00",
+  "updated_at": "2026-08-13T02:22:54.079067+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T02:22:54.079067+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The readfile() rows (functions-core.php:375/432) serve a file whose path is derived from the stored download post's meta, looked up by $id = sanitize_key($_GET['sdc-download-api']) - the id is key-sanitized and the path is administrator-configured, not attacker-controlled, so no LFI/path traversal. Serving a configured local file is the plugin's intended function."
+    }
+  ],
+  "manual_review": "The readfile() rows (functions-core.php:375/432) serve a file whose path is derived from the stored download post's meta, looked up by $id = sanitize_key($_GET['sdc-download-api']) - the id is key-sanitized and the path is administrator-configured, not attacker-controlled, so no LFI/path traversal. Serving a configured local file is the plugin's intended function."
+}
