@@ -1,0 +1,60 @@
+{
+  "id": "29e2339e6c7801dc",
+  "target": "site-reviews",
+  "version": "8.2.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "plugin/Database/ShortcodeOptionManager.php",
+  "line": 49,
+  "code": "? call_user_func([$this, $method], $args)",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $args)]: taint reaches call_user_func",
+  "diff": "--- a/plugin/Database/ShortcodeOptionManager.php\n+++ b/plugin/Database/ShortcodeOptionManager.php\n@@ -49 +49 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $this ) + allowlist\n ? call_user_func([$this, $method], $args)\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $args)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a58442e4e78f54c1b3c2f60414e19b3cc9b0089c9f6c3c784f7380eb64596645",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T05:53:53.656951+00:00",
+  "updated_at": "2026-08-13T06:04:51.022152+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-13T06:04:51.022152+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Mature GeminiLabs plugin with a router + DI architecture. The two RCE flags are bounded reflection dispatch, not arbitrary code: ShortcodeOptionManager::get() builds a method name from $optionName and only call_user_func([$this, $method]) when new ReflectionMethod($this,$method)->isProtected() - limited to this class's own protected option-builders; OptionManager.php:199 is a wp_json_encode() export (no callable). The public AJAX router (wp_ajax_nopriv_..public_action -> routePublicAjaxRequest) runs checkAjaxNonce() before dispatch, and review submission flows through a dedicated Sanitizer + WP core storage (wp_insert_post/meta). The ~10 PHP_OBJECT_INJECTION rows are internal (maybe_)serialize of the plugin's own data in Migrations (one-time, admin), Cache, Tables and optional-integration controllers (LPFW/MyCred require those plugins). ResponseMetabox::save() checks wp_verify_nonce('response') and resolves via the DI container (not attacker-decided)."
+    }
+  ],
+  "manual_review": "Mature GeminiLabs plugin with a router + DI architecture. The two RCE flags are bounded reflection dispatch, not arbitrary code: ShortcodeOptionManager::get() builds a method name from $optionName and only call_user_func([$this, $method]) when new ReflectionMethod($this,$method)->isProtected() - limited to this class's own protected option-builders; OptionManager.php:199 is a wp_json_encode() export (no callable). The public AJAX router (wp_ajax_nopriv_..public_action -> routePublicAjaxRequest) runs checkAjaxNonce() before dispatch, and review submission flows through a dedicated Sanitizer + WP core storage (wp_insert_post/meta). The ~10 PHP_OBJECT_INJECTION rows are internal (maybe_)serialize of the plugin's own data in Migrations (one-time, admin), Cache, Tables and optional-integration controllers (LPFW/MyCred require those plugins). ResponseMetabox::save() checks wp_verify_nonce('response') and resolves via the DI container (not attacker-decided)."
+}

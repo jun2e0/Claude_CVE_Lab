@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `under-construction-page` v5.81
 
-- Generated: 2026-07-23 00:39:17Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-13 05:57:01Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `639f94c3518c6f5765a3e3f748744ec4355060c0324a50fbff316d6be7290c5c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

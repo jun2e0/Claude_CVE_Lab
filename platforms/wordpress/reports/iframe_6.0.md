@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `iframe` v6.0
 
-- Generated: 2026-07-28 12:47:47Z
+- Generated: 2026-08-13 05:52:22Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ed5c16d181b223aab9327cce735b50cc201c8f673eb3de05ef1e0c78c52321e8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

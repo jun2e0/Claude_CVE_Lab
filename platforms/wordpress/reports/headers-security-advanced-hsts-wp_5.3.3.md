@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `headers-security-advanced-hsts-wp` v5.3.3
 
-- Generated: 2026-07-31 11:50:37Z
+- Generated: 2026-08-13 05:54:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d2467a70b56a9a97acdde827870c36b010b405214dd922b887b4739e29161219`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

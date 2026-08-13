@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `easy-fancybox` v2.3.22
 
-- Generated: 2026-07-29 08:09:57Z
+- Generated: 2026-08-13 05:54:59Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dae18726871c85e23cf4344d38152604b63fe6bf1016127eeb541f5fde34708d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
