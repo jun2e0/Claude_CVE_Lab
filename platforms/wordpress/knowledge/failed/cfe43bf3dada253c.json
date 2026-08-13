@@ -1,0 +1,59 @@
+{
+  "id": "cfe43bf3dada253c",
+  "target": "fastly",
+  "version": "1.2.29",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "low",
+  "file": "src/settings-page.php",
+  "line": 2164,
+  "code": "wp_redirect( $_SERVER[\"HTTP_REFERER\"], 302, 'WordPress' );",
+  "source": "$_SERVER[\"HTTP_",
+  "sink": "wp_redirect",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 engines agree input reaches wp_redirect, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/settings-page.php\n+++ b/src/settings-page.php\n@@ -2164 +2164 @@\n+            // FIX: wp_safe_redirect( wp_validate_redirect( $_SERVER[\"HTTP_REFERER\"], home_url() ) )\n             wp_redirect( $_SERVER[\"HTTP_REFERER\"], 302, 'WordPress' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33dcb9338216ac2e2ede8b18ea20192dd36aaa827b43dcf3112e60be880c6b41",
+  "os": "Windows 10",
+  "first_seen": "2026-08-13T06:22:51.419975+00:00",
+  "updated_at": "2026-08-13T06:22:51.419975+00:00",
+  "attempts": 1,
+  "history": []
+}
