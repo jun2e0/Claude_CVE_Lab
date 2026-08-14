@@ -1,0 +1,61 @@
+{
+  "id": "d7dca1368c4404e3",
+  "target": "jquery-archive-list-widget",
+  "version": "6.3.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/backend/class-js-archive-list-rest-endpoints.php",
+  "line": 39,
+  "code": "$include_or_exclude = $request->get_param( 'exclusionType' ) ?? 'include';",
+  "source": "->get_param(",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/classes/backend/class-js-archive-list-rest-endpoints.php\n+++ b/classes/backend/class-js-archive-list-rest-endpoints.php\n@@ -39 +39 @@\n+\t\t// FIX: use an allowlist; validate_file($include_or_exclude) and restrict to a known base dir\n \t\t$include_or_exclude = $request->get_param( 'exclusionType' ) ?? 'include';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d75b37b6f2fa9aa3077b2151b2ae5d3a643aa3fbd05bde5223f657d69c994425",
+  "os": "Windows 10",
+  "first_seen": "2026-08-14T04:44:51.328131+00:00",
+  "updated_at": "2026-08-14T04:50:50.940233+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-14T04:50:50.940233+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: the 'LFI include/require' at build_config():39/42 is the literal string 'include' in `$include_or_exclude=...??'include'` (var name/string value), not a PHP include. Unauth REST get_years/months/posts run only $wpdb->prepare() with %d/%s; ORDER BY field/direction allowlisted (query_val_to_field_name + ASC/DESC). No LFI, no SQLi."
+    }
+  ],
+  "manual_review": "FP: the 'LFI include/require' at build_config():39/42 is the literal string 'include' in `$include_or_exclude=...??'include'` (var name/string value), not a PHP include. Unauth REST get_years/months/posts run only $wpdb->prepare() with %d/%s; ORDER BY field/direction allowlisted (query_val_to_field_name + ASC/DESC). No LFI, no SQLi."
+}
