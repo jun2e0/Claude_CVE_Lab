@@ -1,0 +1,50 @@
+{
+  "id": "67efab0ff661e923",
+  "target": "view-admin-as",
+  "version": "1.8.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:view_admin_as",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-controller.php",
+  "line": 102,
+  "code": "wp_ajax_view_admin_as -> ajax_view_admin_as()",
+  "source": "",
+  "sink": "authed-ajax:view_admin_as",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax ajax_view_admin_as() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax ajax_view_admin_as() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8d2ee42153aa3235e11545aba0bca3c5fe792126455ab3064c821943acd58cb0",
+  "os": "Windows 10",
+  "first_seen": "2026-08-14T04:57:59.476778+00:00",
+  "updated_at": "2026-08-14T05:02:46.705242+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-14T05:02:46.705242+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: whole plugin init is gated by validate_user() = is_super_admin() || (view_admin_as && edit_users) (class-vaa.php:321-334). controller->init() (registers wp_ajax_view_admin_as + the inline ajax handler) runs only inside `if is_enabled()` (class-vaa.php:249-266). Subscriber fails validate_user -> handler never registered. ajax also validates a nonce. POI maybe_unserialize only reachable by already-privileged VAA users. authz 'subscriber+ guards=none' is a plugin-level-gate FP."
+    }
+  ],
+  "manual_review": "FP: whole plugin init is gated by validate_user() = is_super_admin() || (view_admin_as && edit_users) (class-vaa.php:321-334). controller->init() (registers wp_ajax_view_admin_as + the inline ajax handler) runs only inside `if is_enabled()` (class-vaa.php:249-266). Subscriber fails validate_user -> handler never registered. ajax also validates a nonce. POI maybe_unserialize only reachable by already-privileged VAA users. authz 'subscriber+ guards=none' is a plugin-level-gate FP."
+}

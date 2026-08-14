@@ -1,0 +1,60 @@
+{
+  "id": "9a8b29f9116a6048",
+  "target": "wp-megamenu",
+  "version": "1.4.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "classes/class.wp-megamenu-export-import.php",
+  "line": 131,
+  "code": "$handle = fopen($file_name, \"w\");",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/classes/class.wp-megamenu-export-import.php\n+++ b/classes/class.wp-megamenu-export-import.php\n@@ -131 +131 @@\n+// FIX: use an allowlist; validate_file($handle) and restrict to a known base dir\n $handle = fopen($file_name, \"w\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e105b825c638af3f23b6fe7bdd07ef5256005624fc34170a971ebffb5678c718",
+  "os": "Windows 10",
+  "first_seen": "2026-08-14T04:54:57.627460+00:00",
+  "updated_at": "2026-08-14T05:02:47.398632+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-14T05:02:47.398632+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: every authed wp_ajax_ handler begins with current_user_can('administrator') + check_ajax_referer('wpmm_check_security','wpmm_nonce') (class.wp-megamenu-base/themes/widgets). authz=10 tagger missed the 'administrator' guard. nopriv ajaxregister is nonce-gated and wp_insert_user with NO role param -> default subscriber (no privesc, only bypasses the registration toggle). POI/semgrep are admin-gated import/layout paths."
+    }
+  ],
+  "manual_review": "FP: every authed wp_ajax_ handler begins with current_user_can('administrator') + check_ajax_referer('wpmm_check_security','wpmm_nonce') (class.wp-megamenu-base/themes/widgets). authz=10 tagger missed the 'administrator' guard. nopriv ajaxregister is nonce-gated and wp_insert_user with NO role param -> default subscriber (no privesc, only bypasses the registration toggle). POI/semgrep are admin-gated import/layout paths."
+}
