@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `korea-sns` v1.7.0
 
-- Generated: 2026-08-11 04:06:48Z
+- Generated: 2026-08-17 02:58:25Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5f3da44beec946ffb7dcbd7dc0f51d85a83b1d2dcde26847b05a9ef78102a540`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

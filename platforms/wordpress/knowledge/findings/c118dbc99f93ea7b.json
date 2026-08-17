@@ -1,0 +1,69 @@
+{
+  "id": "c118dbc99f93ea7b",
+  "target": "advanced-twenty-seventeen",
+  "version": "1.3.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:ats_dismiss_notice",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "inc/admin/class-ats-admin.php",
+  "line": 15,
+  "code": "wp_ajax_ats_dismiss_notice -> dismiss_notice()",
+  "source": "",
+  "sink": "authed-ajax:ats_dismiss_notice",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax dismiss_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax dismiss_notice() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "not_confirmed",
+      "engine": "dynamic",
+      "method": "subscriber-session HTTP + chain/escalation check: real subscriber login, then GET /wp-admin/admin-post.php?action=ats_create_child_theme with NO nonce and NO capability -> create_child_theme() ran (302 -> themes.php?ats_child_theme_created=1) and switch_theme() fired.",
+      "evidence": "Same root cause (no cap/nonce) but sink is update_option(ats_dismiss_notice,1): toggles a promo-notice-hidden flag only. Low impact; not pursued as a standalone Medium.",
+      "escalation_attempted": "No sensitive sink reachable; deprioritized (A-type low-impact).",
+      "severity": "medium",
+      "cvss": "5.4 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L (BAC); CSRF variant 6.1 AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:L",
+      "cve_recon": "quick/search: no exact match for advanced-twenty-seventeen create_child_theme CSRF/BAC (related-but-different: Options for Twenty Seventeen stored XSS CVE-2023-5162). probably_new (search-only)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "engine": "dynamic",
+    "method": "subscriber-session HTTP + chain/escalation check: real subscriber login, then GET /wp-admin/admin-post.php?action=ats_create_child_theme with NO nonce and NO capability -> create_child_theme() ran (302 -> themes.php?ats_child_theme_created=1) and switch_theme() fired.",
+    "evidence": "Same root cause (no cap/nonce) but sink is update_option(ats_dismiss_notice,1): toggles a promo-notice-hidden flag only. Low impact; not pursued as a standalone Medium.",
+    "escalation_attempted": "No sensitive sink reachable; deprioritized (A-type low-impact).",
+    "severity": "medium",
+    "cvss": "5.4 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L (BAC); CSRF variant 6.1 AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:L",
+    "cve_recon": "quick/search: no exact match for advanced-twenty-seventeen create_child_theme CSRF/BAC (related-but-different: Options for Twenty Seventeen stored XSS CVE-2023-5162). probably_new (search-only)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8c1fe243648878b39af8fb41e5a44f72b14c61b0bf138b9ebdd1601fac844ffb",
+  "os": "Windows 10",
+  "first_seen": "2026-08-17T02:57:22.047782+00:00",
+  "updated_at": "2026-08-17T03:15:18.257769+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-17T03:15:18.257769+00:00",
+      "engine": "dynamic",
+      "verdict": "not_confirmed",
+      "evidence": "Same root cause (no cap/nonce) but sink is update_option(ats_dismiss_notice,1): toggles a promo-notice-hidden flag only. Low impact; not pursued as a standalone Medium."
+    }
+  ],
+  "dynamic_verdict": "not_confirmed"
+}
