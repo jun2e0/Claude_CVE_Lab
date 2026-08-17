@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `bootstrap-for-contact-form-7` v1.4.8
 
-- Generated: 2026-07-23 04:13:06Z
+- Generated: 2026-08-17 06:25:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8d02019f956a3363ff38ac94f3ab3580e7406aec8790374a8c3f575ead386fc5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
