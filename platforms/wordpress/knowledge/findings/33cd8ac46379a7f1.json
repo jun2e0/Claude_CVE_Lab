@@ -1,0 +1,67 @@
+{
+  "id": "33cd8ac46379a7f1",
+  "target": "yith-woocommerce-product-bundles",
+  "version": "2.28.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "plugin-fw/includes/class-yit-metabox.php",
+  "line": 86,
+  "code": "wp_ajax_yith_plugin_fw_save_toggle_element_metabox -> save_toggle_element()",
+  "source": "",
+  "sink": "authed-ajax:yith_plugin_fw_save_toggle_element_metabox",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax save_toggle_element() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "unreached",
+      "engine": "manual",
+      "method": "Manual review. save_toggle_element (wp_ajax_yith_plugin_fw_save_toggle_element_metabox) checks metaboxes-fields-nonce but NOT current_user_can(edit_post,post_ID); elseif branch does delete_post_meta($_REQUEST[post_ID], sanitize_key($_REQUEST[toggle_id])) -> arbitrary post-meta deletion on arbitrary post.",
+      "evidence": "Real missing-authorization (CWE-862). BUT nonce metaboxes-fields-nonce is only rendered on the product edit screen (edit_products => shop_manager+), so attacker must already be shop_manager+; and YITH plugin-fw missing-authz is already covered by prior advisories (CVE-2019-16251 settings, Wordfence YITH Various Versions Missing Authorization). Deprioritized: high-priv attacker + framework already scrutinized. Not submitted.",
+      "severity": "medium",
+      "followup": "if any co-installed YITH plugin renders a metabox on a contributor-accessible screen, the nonce leaks lower -> re-evaluate."
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "manual",
+    "method": "Manual review. save_toggle_element (wp_ajax_yith_plugin_fw_save_toggle_element_metabox) checks metaboxes-fields-nonce but NOT current_user_can(edit_post,post_ID); elseif branch does delete_post_meta($_REQUEST[post_ID], sanitize_key($_REQUEST[toggle_id])) -> arbitrary post-meta deletion on arbitrary post.",
+    "evidence": "Real missing-authorization (CWE-862). BUT nonce metaboxes-fields-nonce is only rendered on the product edit screen (edit_products => shop_manager+), so attacker must already be shop_manager+; and YITH plugin-fw missing-authz is already covered by prior advisories (CVE-2019-16251 settings, Wordfence YITH Various Versions Missing Authorization). Deprioritized: high-priv attacker + framework already scrutinized. Not submitted.",
+    "severity": "medium",
+    "followup": "if any co-installed YITH plugin renders a metabox on a contributor-accessible screen, the nonce leaks lower -> re-evaluate."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "655b5a1257dc2f217f2ffa158e6bca3f5bc048e1aa4fd67ac696f408e755698a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-17T06:57:06.067097+00:00",
+  "updated_at": "2026-08-17T07:05:29.140405+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-17T07:05:29.140405+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "Real missing-authorization (CWE-862). BUT nonce metaboxes-fields-nonce is only rendered on the product edit screen (edit_products => shop_manager+), so attacker must already be shop_manager+; and YITH plugin-fw missing-authz is already covered by prior advisories (CVE-2019-16251 settings, Wordfence YITH Various Versions Missing Authorization). Deprioritized: high-priv attacker + framework already scrutinized. Not submitted."
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}

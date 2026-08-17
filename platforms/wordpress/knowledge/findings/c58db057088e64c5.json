@@ -1,0 +1,75 @@
+{
+  "id": "c58db057088e64c5",
+  "target": "wp-gatsby",
+  "version": "2.3.3",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_current_user",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "src/GraphQL/ParseAuthToken.php",
+  "line": 39,
+  "code": "wp_set_current_user( $user_id );",
+  "source": "",
+  "sink": "wp_set_current_user",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_current_user",
+  "diff": "--- a/src/GraphQL/ParseAuthToken.php\n+++ b/src/GraphQL/ParseAuthToken.php\n@@ -39 +39 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n wp_set_current_user( $user_id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_current_user"
+    },
+    {
+      "verdict": "unreached",
+      "engine": "manual",
+      "method": "Manual code review. ParseAuthToken::set_current_user validates the JWT-embedded user ($decoded_user_id exists) but calls wp_set_current_user($_SERVER[HTTP_WPGATSBYPREVIEWUSER] ?? $decoded_user_id) -> logs in as an ATTACKER-CHOSEN header user, not the JWT user. One valid JWT for any user => impersonate admin (user 1).",
+      "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln.",
+      "severity": "medium",
+      "followup": "exploitable only if preview_jwt_secret leaks or a preview/build webhook token is captured; report upstream as hardening (validate $user_id, not $decoded_user_id)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "manual",
+    "method": "Manual code review. ParseAuthToken::set_current_user validates the JWT-embedded user ($decoded_user_id exists) but calls wp_set_current_user($_SERVER[HTTP_WPGATSBYPREVIEWUSER] ?? $decoded_user_id) -> logs in as an ATTACKER-CHOSEN header user, not the JWT user. One valid JWT for any user => impersonate admin (user 1).",
+    "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln.",
+    "severity": "medium",
+    "followup": "exploitable only if preview_jwt_secret leaks or a preview/build webhook token is captured; report upstream as hardening (validate $user_id, not $decoded_user_id)."
+  },
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "116dc795173a1bd53c8584530e5b92e6fbadde631359102f2f81f5e7ced97be4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-17T06:57:41.646081+00:00",
+  "updated_at": "2026-08-17T07:05:28.620921+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-17T07:05:28.620921+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln."
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}

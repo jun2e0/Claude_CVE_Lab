@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `canvas` v2.5.5
 
-- Generated: 2026-08-06 00:26:45Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-17 06:54:41Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7d64475aa983e2137347cbb97056363c79c272075cefb052ed6125c6e8cad8df`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

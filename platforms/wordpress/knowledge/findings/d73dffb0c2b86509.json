@@ -1,0 +1,67 @@
+{
+  "id": "d73dffb0c2b86509",
+  "target": "wp-gatsby",
+  "version": "2.3.3",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via login as request-chosen user",
+  "status": "Candidate",
+  "verdict": "axis_review",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "src/GraphQL/ParseAuthToken.php",
+  "line": 39,
+  "code": "wp_set_current_user( $user_id );",
+  "source": "SLASHED-REQUEST",
+  "sink": "login as request-chosen user",
+  "guards": [
+    "sev:CRITICAL"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis authbypass: login as request-chosen user (CRITICAL) from SLASHED-REQUEST in set_current_user - nothing verified a secret first (a nonce is CSRF protection, not authentication)",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis authbypass: login as request-chosen user (CRITICAL) from SLASHED-REQUEST in set_current_user - nothing verified a secret first (a nonce is CSRF protection, not authentication)"
+    },
+    {
+      "verdict": "unreached",
+      "engine": "manual",
+      "method": "Manual code review. ParseAuthToken::set_current_user validates the JWT-embedded user ($decoded_user_id exists) but calls wp_set_current_user($_SERVER[HTTP_WPGATSBYPREVIEWUSER] ?? $decoded_user_id) -> logs in as an ATTACKER-CHOSEN header user, not the JWT user. One valid JWT for any user => impersonate admin (user 1).",
+      "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln.",
+      "severity": "medium",
+      "followup": "exploitable only if preview_jwt_secret leaks or a preview/build webhook token is captured; report upstream as hardening (validate $user_id, not $decoded_user_id)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "manual",
+    "method": "Manual code review. ParseAuthToken::set_current_user validates the JWT-embedded user ($decoded_user_id exists) but calls wp_set_current_user($_SERVER[HTTP_WPGATSBYPREVIEWUSER] ?? $decoded_user_id) -> logs in as an ATTACKER-CHOSEN header user, not the JWT user. One valid JWT for any user => impersonate admin (user 1).",
+    "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln.",
+    "severity": "medium",
+    "followup": "exploitable only if preview_jwt_secret leaks or a preview/build webhook token is captured; report upstream as hardening (validate $user_id, not $decoded_user_id)."
+  },
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "axes/authbypass",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "116dc795173a1bd53c8584530e5b92e6fbadde631359102f2f81f5e7ced97be4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-17T06:57:41.665557+00:00",
+  "updated_at": "2026-08-17T07:05:28.621921+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-17T07:05:28.621921+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "Real auth-logic confusion (CWE-287/639). BUT not directly exploitable: preview_jwt_secret is server-side only (admin settings, no REST/GraphQL exposure), JWT::decode enforces [HS256] (no alg=none), and Auth::get_token() output is only sent to external Gatsby build/preview webhooks (never returned to a WP user). So an attacker needs the secret or an intercepted webhook token. Latent flaw, not a self-contained WP vuln."
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}
