@@ -1,0 +1,68 @@
+{
+  "id": "2bb8117a887476d0",
+  "target": "wplms-h5p-plugin",
+  "version": "2.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:set_user_marks_h5p",
+  "status": "Candidate",
+  "verdict": "authz_review",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "classes/wplms.h5p.class.php",
+  "line": 23,
+  "code": "wp_ajax_set_user_marks_h5p -> set_user_marks_h5p()",
+  "source": "",
+  "sink": "authed-ajax:set_user_marks_h5p",
+  "guards": [
+    "logged_in",
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax set_user_marks_h5p() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax set_user_marks_h5p() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "unreached",
+      "engine": "manual",
+      "method": "Manual code review (engine1). Dynamic (engine3) blocked: plugin depends entirely on commercial WPLMS theme (bp_course_* fns) and the 'security' nonce is issued by WPLMS; free lab cannot reproduce.",
+      "evidence": "set_user_marks_h5p/set_single_quiz_marks_h5p: guards = wp_verify_nonce(_POST[security],\"security\") + is_user_logged_in only; NO capability/ownership check. quiz_id/scored_marks/total_marks attacker-controlled, user_id=self. Writes update_post_meta(quiz_id,user_id,marks) + bp_course_update_user_quiz_status(...,1/4) + bp_course_update_user_progress -> student self-awards arbitrary passing grade/progress. Code-level Medium (CWE-862/639), NOT dynamically confirmed.",
+      "severity": "medium",
+      "followup": "reproduce in a WPLMS environment before any submission"
+    }
+  ],
+  "dynamic": {
+    "verdict": "unreached",
+    "engine": "manual",
+    "method": "Manual code review (engine1). Dynamic (engine3) blocked: plugin depends entirely on commercial WPLMS theme (bp_course_* fns) and the 'security' nonce is issued by WPLMS; free lab cannot reproduce.",
+    "evidence": "set_user_marks_h5p/set_single_quiz_marks_h5p: guards = wp_verify_nonce(_POST[security],\"security\") + is_user_logged_in only; NO capability/ownership check. quiz_id/scored_marks/total_marks attacker-controlled, user_id=self. Writes update_post_meta(quiz_id,user_id,marks) + bp_course_update_user_quiz_status(...,1/4) + bp_course_update_user_progress -> student self-awards arbitrary passing grade/progress. Code-level Medium (CWE-862/639), NOT dynamically confirmed.",
+    "severity": "medium",
+    "followup": "reproduce in a WPLMS environment before any submission"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "494aa466835dfcee4c1f06e169bba6010c08b1359027cc047529aeb1fe520126",
+  "os": "Windows 10",
+  "first_seen": "2026-08-17T04:39:21.696742+00:00",
+  "updated_at": "2026-08-17T04:47:32.488843+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-17T04:47:32.488843+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "set_user_marks_h5p/set_single_quiz_marks_h5p: guards = wp_verify_nonce(_POST[security],\"security\") + is_user_logged_in only; NO capability/ownership check. quiz_id/scored_marks/total_marks attacker-controlled, user_id=self. Writes update_post_meta(quiz_id,user_id,marks) + bp_course_update_user_quiz_status(...,1/4) + bp_course_update_user_progress -> student self-awards arbitrary passing grade/progress. Code-level Medium (CWE-862/639), NOT dynamically confirmed."
+    }
+  ],
+  "dynamic_verdict": "unreached"
+}
