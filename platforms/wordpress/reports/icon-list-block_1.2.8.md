@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `icon-list-block` v1.2.8
 
-- Generated: 2026-07-25 06:29:27Z
+- Generated: 2026-08-17 09:52:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `0733f825ac1cd830b8d348c809af2755bca442c1a9bad8c31fb26db36939b9d9`
+- Plugin SHA256: `253454ac2dec33a02de43ad1ff13a0456c794016ae22b7d6708d79e115dd08a6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
