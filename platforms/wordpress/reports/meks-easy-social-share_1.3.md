@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `meks-easy-social-share` v1.3
 
-- Generated: 2026-07-24 01:57:30Z
+- Generated: 2026-08-17 02:55:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `94e3dcdb061794f4bbb355b023d5176affaad156da0b0aabb5b2a23ee6968ef3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
