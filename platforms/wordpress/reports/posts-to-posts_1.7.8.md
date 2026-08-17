@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `posts-to-posts` v1.7.8
 
-- Generated: 2026-08-11 05:09:16Z
+- Generated: 2026-08-17 22:24:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fa28fd9fc78b8cad10d8f66196d2f268c3cc6ec639e0f6a286db2567109adbd7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

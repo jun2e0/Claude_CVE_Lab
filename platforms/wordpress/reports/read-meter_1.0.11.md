@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `read-meter` v1.0.11
 
-- Generated: 2026-08-12 01:55:38Z
+- Generated: 2026-08-17 22:23:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b9d8386521d3333ac733549eab4ff450fa509d322dbf00e1ffad19733953aa73`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
