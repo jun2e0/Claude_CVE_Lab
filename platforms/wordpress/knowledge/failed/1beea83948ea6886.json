@@ -1,0 +1,60 @@
+{
+  "id": "1beea83948ea6886",
+  "target": "ai-marketing-expert",
+  "version": "1.2.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-ai-provider.php",
+  "line": 2851,
+  "code": "$response = wp_remote_post( $base_url . '/chat/completions', array(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $api_key/$base_url/$model)]: taint reaches wp_remote",
+  "diff": "--- a/includes/class-ai-provider.php\n+++ b/includes/class-ai-provider.php\n@@ -2851 +2851 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_post( $base_url . '/chat/completions', array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $api_key/$base_url/$model)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "886dd0900cb9385616d698d2c32762bbb6cb3323ad1e65a8eb18bf13739184d2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:47:03.986429+00:00",
+  "updated_at": "2026-08-18T00:59:27.171841+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T00:59:27.171841+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Reached only via admin_permission (manage_options) REST; $base_url/api_key are admin-set provider settings, options are fixed names. Not low-priv reachable; SSRF host is the configured AI/SMTP provider."
+    }
+  ],
+  "manual_review": "Reached only via admin_permission (manage_options) REST; $base_url/api_key are admin-set provider settings, options are fixed names. Not low-priv reachable; SSRF host is the configured AI/SMTP provider."
+}

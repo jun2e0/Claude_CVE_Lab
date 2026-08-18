@@ -1,0 +1,65 @@
+{
+  "id": "fa8ebec7bce3df0d",
+  "target": "pilotpress",
+  "version": "2.0.39",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via wp_insert_user_role",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "pilotpress.php",
+  "line": 1712,
+  "code": "wp_update_user(array(\"ID\" => $current_user->ID, \"nickname\" => self::validatePostVar($_POST[\"username\"], \"string\"), \"display_name\" => self::validatePostVar($_POST[\"username\"], \"string\")));",
+  "source": "$_POST",
+  "sink": "wp_insert_user_role",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 engines agree input reaches wp_insert_user_role, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/pilotpress.php\n+++ b/pilotpress.php\n@@ -1712 +1712 @@\n+                        // FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n                         wp_update_user(array(\"ID\" => $current_user->ID, \"nickname\" => self::validatePostVar($_POST[\"username\"], \"string\"), \"display_name\" => self::validatePostVar($_POST[\"username\"], \"string\")));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33d466809d26d54d86ec46e7f8fefbbf00a90d301a1058afdd16ee339afd302f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:47:49.778568+00:00",
+  "updated_at": "2026-08-18T00:59:29.559994+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T00:59:29.559994+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All flagged sinks (echo/setcookie/wp_update_user/session levels) are mediated by the remote PilotPress membership API response ($api_result), not attacker request input; authed wp_ajax. setcookie values URL-encoded by PHP. Not lab-verifiable (3rd-party API); no direct-request Medium+."
+    }
+  ],
+  "manual_review": "All flagged sinks (echo/setcookie/wp_update_user/session levels) are mediated by the remote PilotPress membership API response ($api_result), not attacker request input; authed wp_ajax. setcookie values URL-encoded by PHP. Not lab-verifiable (3rd-party API); no direct-request Medium+."
+}

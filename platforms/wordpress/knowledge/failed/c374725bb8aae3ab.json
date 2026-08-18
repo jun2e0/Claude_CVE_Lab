@@ -1,0 +1,60 @@
+{
+  "id": "c374725bb8aae3ab",
+  "target": "bbp-core",
+  "version": "2.4.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/bbpress/includes/topics/functions.php",
+  "line": 3218,
+  "code": "? update_option( '_bbp_super_sticky_topics', $stickies )",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $super/$topic_id)]: taint reaches update_option",
+  "diff": "--- a/lib/bbpress/includes/topics/functions.php\n+++ b/lib/bbpress/includes/topics/functions.php\n@@ -3218 +3218 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n ? update_option( '_bbp_super_sticky_topics', $stickies )\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $super/$topic_id)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c370a40b67ee7e3faac9e2451839b74bc0541dbe59c478b8e6948bd39d743dc",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:46:27.328884+00:00",
+  "updated_at": "2026-08-18T00:59:28.818024+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T00:59:28.818024+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Bundled bbPress core (lib/bbpress/) — not bbp-core's own code. Mature, heavily-audited upstream plugin; flagged sink is bbPress-internal (admin tools / capabilities / templates) and would be an upstream bbPress issue, not introduced by bbp-core. No attacker-controlled path from bbp-core."
+    }
+  ],
+  "manual_review": "Bundled bbPress core (lib/bbpress/) — not bbp-core's own code. Mature, heavily-audited upstream plugin; flagged sink is bbPress-internal (admin tools / capabilities / templates) and would be an upstream bbPress issue, not introduced by bbp-core. No attacker-controlled path from bbp-core."
+}
