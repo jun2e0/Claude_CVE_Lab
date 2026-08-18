@@ -1,0 +1,60 @@
+{
+  "id": "b4b9b9ee5c030ecf",
+  "target": "ziina",
+  "version": "1.2.22",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/Ajax/Payment.php",
+  "line": 74,
+  "code": "wp_redirect( $order->get_checkout_order_received_url() );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/Ajax/Payment.php\n+++ b/includes/Ajax/Payment.php\n@@ -74 +74 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $order, home_url() ) )\n wp_redirect( $order->get_checkout_order_received_url() );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d02d81470f00258813853fa690f4ec5ae7f5382babb20a5305fd2dffe071cdee",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T07:41:29.494970+00:00",
+  "updated_at": "2026-08-18T07:54:03.194476+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T07:54:03.194476+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Frontend/admin echo of plugin/API-provided value; not attacker-controlled reflected XSS."
+    }
+  ],
+  "manual_review": "Frontend/admin echo of plugin/API-provided value; not attacker-controlled reflected XSS."
+}
