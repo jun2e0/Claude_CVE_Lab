@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `continue-shopping-for-woocommerce` v1.6.2
 
-- Generated: 2026-08-04 12:58:24Z
+- Generated: 2026-08-18 00:32:46Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `badecebb49574bc0c8de2b3bb58308cc2bac434a9ac10324e4800d6472afc2bd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
