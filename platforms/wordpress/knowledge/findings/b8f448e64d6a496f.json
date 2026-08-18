@@ -1,0 +1,60 @@
+{
+  "id": "b8f448e64d6a496f",
+  "target": "mango-buttons",
+  "version": "1.2.9",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "admin/ajax/mb-ajax-handler.php",
+  "line": 45,
+  "code": "echo mb_setup::complete_setup($_REQUEST['email'], $_REQUEST['subscribed'], 'json');",
+  "source": "$_REQUEST",
+  "sink": "echo",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 3 engines agree input reaches echo, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/admin/ajax/mb-ajax-handler.php\n+++ b/admin/ajax/mb-ajax-handler.php\n@@ -45 +45 @@\n+\t\t\t\t// FIX: esc_html( $_REQUEST['email'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\techo mb_setup::complete_setup($_REQUEST['email'], $_REQUEST['subscribed'], 'json');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "903b9b2660344ec1601ea6785cc11b1aa0ad02c75ca465ee24362d8fc4d80cd8",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T10:53:49.225300+00:00",
+  "updated_at": "2026-08-18T10:53:49.225319+00:00",
+  "attempts": 1,
+  "history": []
+}
