@@ -1,7 +1,7 @@
 # Vulnerability Scan Report — `uber-login-logo` v1.5.1
 
-- Generated: 2026-08-06 00:30:30Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-08-18 11:18:32Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f5a80a0bc78dddcd45ff0c0a6adefdbcae02cdc352fd71a820e600960b776c31`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

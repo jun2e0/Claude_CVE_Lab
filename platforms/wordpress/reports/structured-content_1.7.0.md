@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `structured-content` v1.7.0
 
-- Generated: 2026-08-04 00:51:26Z
+- Generated: 2026-08-18 11:19:09Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f66f98c89ed7e85cef1ed41d8dc9df19eef8b53cd6f486a3c609e9077089f20a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

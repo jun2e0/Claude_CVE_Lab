@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `twenty20` v2.0.4
 
-- Generated: 2026-08-06 05:40:34Z
+- Generated: 2026-08-18 11:17:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c05b9123d330537c639e9bb410495890ab975b2eb74c4aaefc218c291db2a530`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

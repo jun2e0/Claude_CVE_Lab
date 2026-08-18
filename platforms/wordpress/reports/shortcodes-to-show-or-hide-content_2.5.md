@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `shortcodes-to-show-or-hide-content` v2.5
 
-- Generated: 2026-08-12 02:57:48Z
+- Generated: 2026-08-18 11:17:08Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `83a10188cb81192a36cf0de217c5dc9ce174ea85dd85af3b2471c094b63eeae6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
