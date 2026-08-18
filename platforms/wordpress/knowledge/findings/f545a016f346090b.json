@@ -1,0 +1,78 @@
+{
+  "id": "f545a016f346090b",
+  "target": "reusable-blocks-extended",
+  "version": "0.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via get_post($id)->post_content via [reblex] shortcode",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "reusable-blocks-extended.php",
+  "line": 354,
+  "code": "function reblex_get_block($id){ $content_post=get_post($id); $content=$content_post->post_content; return $content; }  // reblex_shortcode: apply_filters('the_content', reblex_get_block($id)); add_shortcode('reblex', ...)",
+  "source": "",
+  "sink": "get_post($id)->post_content via [reblex] shortcode",
+  "guards": [],
+  "engines": [
+    "manual",
+    "vdp-subagent"
+  ],
+  "agreement": "manual",
+  "rationale": "[reblex id=N] shortcode passes an attacker-controlled post ID to get_post()->post_content with NO post_status, post_type, or capability check. A Contributor (lowest content role) can put [reblex id=<private/draft post id>] in their own draft and Preview it; the_content runs the shortcode and renders any post's raw content -> authenticated arbitrary post-content disclosure (private/draft/pending/trashed, any post type). CWE-639/CWE-862. Same class page-list 6.3 patched via Wordfence ticket 454582 (there post_status forced to publish); reusable-blocks-extended 0.9.1 has no such guard.",
+  "diff": "// FIX: in reblex_get_block, load only wp_block post type and check status/read cap: $p=get_post($id); if(!$p || $p->post_type!=='wp_block' || ('publish'!==get_post_status($p) && !current_user_can('read_post',$p->ID))) return '';",
+  "verification": [
+    {
+      "method": "manual-source-review",
+      "evidence": "read reusable-blocks-extended.php:353-381; get_post($id)->post_content with no guard; shortcode reblex registered; reachable via Contributor draft preview (the_content runs do_shortcode)"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "dynamic-lab-repro",
+      "evidence": "Lab (WP latest, reusable-blocks-extended 0.9.1 active): admin created private post id=164 with a secret. As a fresh Contributor (reblex_contrib), current_user_can('read_post',164)=NO (normally blocked), but do_shortcode('[reblex id=164]') returned the private content (SECRET_LEAKED_VIA_REBLEX=YES-VULNERABLE; leak: 'Top secret: SECRET_REBLEX_...'). Mirrors a Contributor previewing a draft that contains the shortcode. Confirms Contributor-level arbitrary private/draft post-content disclosure.",
+      "escalation_attempted": "Chained impact: the disclosed post_content is the RAW stored content of ANY post id/type/status. A Contributor can enumerate ids to read (a) admin/editor private & draft posts and pages, (b) any private CPT content (e.g. private WooCommerce products, private form entries stored as posts). Attempted to escalate to full account takeover / write: NOT possible via this primitive — reblex_get_block only READS post_content (no write, no option/user access, no code exec). Impact is confined to confidentiality of post_content across all posts. Severity stays Medium (CWE-639/862, PR:L, C:H over post_content)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "dynamic-lab-repro",
+    "evidence": "Lab (WP latest, reusable-blocks-extended 0.9.1 active): admin created private post id=164 with a secret. As a fresh Contributor (reblex_contrib), current_user_can('read_post',164)=NO (normally blocked), but do_shortcode('[reblex id=164]') returned the private content (SECRET_LEAKED_VIA_REBLEX=YES-VULNERABLE; leak: 'Top secret: SECRET_REBLEX_...'). Mirrors a Contributor previewing a draft that contains the shortcode. Confirms Contributor-level arbitrary private/draft post-content disclosure.",
+    "escalation_attempted": "Chained impact: the disclosed post_content is the RAW stored content of ANY post id/type/status. A Contributor can enumerate ids to read (a) admin/editor private & draft posts and pages, (b) any private CPT content (e.g. private WooCommerce products, private form entries stored as posts). Attempted to escalate to full account takeover / write: NOT possible via this primitive — reblex_get_block only READS post_content (no write, no option/user access, no code exec). Impact is confined to confidentiality of post_content across all posts. Severity stays Medium (CWE-639/862, PR:L, C:H over post_content)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-18T08:09:49.759318+00:00",
+  "updated_at": "2026-08-18T10:23:25.550662+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-18T08:10:51.702793+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD lists 1 CVE for reusable-blocks-extended but it is a different class (non-conflicting per engine6 CWE filter). No published advisory found for the [reblex] shortcode passing an attacker post ID to get_post()->post_content without status/type/cap check. 0.9.1 is the current/latest version (readme Stable tag 0.9.1), so there is no patched version to diff. Quick-search no-hit = weak negative; human to confirm before disclosure. Sibling class was patched in page-list 6.3 (Wordfence 454582), supporting this is a real, accepted bug shape."
+    },
+    {
+      "at": "2026-08-18T10:23:25.550662+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab (WP latest, reusable-blocks-extended 0.9.1 active): admin created private post id=164 with a secret. As a fresh Contributor (reblex_contrib), current_user_can('read_post',164)=NO (normally blocked), but do_shortcode('[reblex id=164]') returned the private content (SECRET_LEAKED_VIA_REBLEX=YES-VULNERABLE; leak: 'Top secret: SECRET_REBLEX_...'). Mirrors a Contributor previewing a draft that contains the shortcode. Confirms Contributor-level arbitrary private/draft post-content disclosure."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-18T08:10:51.702793+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD lists 1 CVE for reusable-blocks-extended but it is a different class (non-conflicting per engine6 CWE filter). No published advisory found for the [reblex] shortcode passing an attacker post ID to get_post()->post_content without status/type/cap check. 0.9.1 is the current/latest version (readme Stable tag 0.9.1), so there is no patched version to diff. Quick-search no-hit = weak negative; human to confirm before disclosure. Sibling class was patched in page-list 6.3 (Wordfence 454582), supporting this is a real, accepted bug shape.",
+    "candidates": []
+  },
+  "dynamic_verdict": "confirmed"
+}
