@@ -1,0 +1,60 @@
+{
+  "id": "bbcb85e9688ea58e",
+  "target": "wc-peach-payments-gateway",
+  "version": "4.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/gateways/class-hosted-gateway.php",
+  "line": 496,
+  "code": "PP_Gateway_Logger::error( 'Peach hosted return Checkout V2 verification rejected for order #' . $order_id . ': ' . $checkout_check->get_error_message() . ' Return payload: ' . print_r( $posted_return_payload, true ) );",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches print_r",
+  "diff": "--- a/includes/gateways/class-hosted-gateway.php\n+++ b/includes/gateways/class-hosted-gateway.php\n@@ -496 +496 @@\n+// FIX: esc_html( $order_id )   /* or esc_attr / wp_kses_post depending on context */\n PP_Gateway_Logger::error( 'Peach hosted return Checkout V2 verification rejected for order #' . $order_id . ': ' . $checkout_check->get_error_message() . ' Return payload: ' . print_r( $posted_return_payload, true ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c911f3abee8e00106f321f8592dfb0620aa6f637ab0f6bfa29e083a51716b7cd",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T05:24:33.917280+00:00",
+  "updated_at": "2026-08-18T05:38:36.031268+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T05:38:36.031268+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Payment path verified: the unauthenticated IPN handler (handle_ipn) is dead code (require+init both commented out at class-init.php:74-75); the active hosted return (handle_return_from_peach) verifies order_key via hash_equals + _peach_return_token + Peach payload signature + resourcePath server-to-server; payon/switch webhooks verify HMAC-SHA256. No forgery."
+    }
+  ],
+  "manual_review": "Payment path verified: the unauthenticated IPN handler (handle_ipn) is dead code (require+init both commented out at class-init.php:74-75); the active hosted return (handle_return_from_peach) verifies order_key via hash_equals + _peach_return_token + Peach payload signature + resourcePath server-to-server; payon/switch webhooks verify HMAC-SHA256. No forgery."
+}

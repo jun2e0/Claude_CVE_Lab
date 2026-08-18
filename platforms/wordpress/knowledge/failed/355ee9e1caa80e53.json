@@ -1,0 +1,60 @@
+{
+  "id": "355ee9e1caa80e53",
+  "target": "landing-page-cat",
+  "version": "1.8.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/providers/activecampaign.php",
+  "line": 82,
+  "code": "$response = wp_remote_request( $url, $args);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $api_key/$api_url/$list/$tags)]: taint reaches wp_remote",
+  "diff": "--- a/includes/providers/activecampaign.php\n+++ b/includes/providers/activecampaign.php\n@@ -82 +82 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_request( $url, $args);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $api_key/$api_url/$list/$tags)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5b091e6b890f14ec039d2906ed81c83408da9594faa5675c542f159f308d9214",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T05:26:27.798743+00:00",
+  "updated_at": "2026-08-18T05:38:34.928726+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T05:38:34.928726+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin-only (CPT caps mapped to manage_options) or nonce-gated public optin using stored key server-side."
+    }
+  ],
+  "manual_review": "Admin-only (CPT caps mapped to manage_options) or nonce-gated public optin using stored key server-side."
+}
