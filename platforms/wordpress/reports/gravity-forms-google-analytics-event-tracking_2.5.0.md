@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `gravity-forms-google-analytics-event-tracking` v2.5.0
 
-- Generated: 2026-07-31 16:01:42Z
+- Generated: 2026-08-18 08:00:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c83565da8ac70623f1552477bfc8cf431b211c467b613b5a56180872bc0711d3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

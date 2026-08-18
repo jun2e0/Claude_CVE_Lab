@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `portfolio-post-type` v1.0.1
 
-- Generated: 2026-08-06 07:49:52Z
+- Generated: 2026-08-18 07:59:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3ac0ec16ca46c7d047f452b7f60ef9bb15416dbb5e4e2ee058c00b63fcb70386`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

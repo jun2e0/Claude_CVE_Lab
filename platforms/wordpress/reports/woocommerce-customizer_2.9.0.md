@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `woocommerce-customizer` v2.9.0
 
-- Generated: 2026-08-06 09:05:31Z
+- Generated: 2026-08-18 08:00:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `24281bdcb53b230beb6e93c39dd50a727f49112c7f525ff456dd766ffcff9779`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

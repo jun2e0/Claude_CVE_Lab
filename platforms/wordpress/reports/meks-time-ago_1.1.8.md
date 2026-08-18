@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `meks-time-ago` v1.1.8
 
-- Generated: 2026-07-23 08:06:38Z
+- Generated: 2026-08-18 07:59:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `169eac733a458317ceddc2bb4cdffc42347d1cbb8b964164448d07c9f4fc5f0e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

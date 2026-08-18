@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `catch-infinite-scroll` v2.2
 
-- Generated: 2026-08-12 02:24:03Z
+- Generated: 2026-08-18 08:01:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `61f4598d3723ecfb262830afe857dfa29d3c90f3e90aa8ecf5eb5c726b694410`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
