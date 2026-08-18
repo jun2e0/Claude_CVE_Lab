@@ -1,0 +1,60 @@
+{
+  "id": "f1c2598e00cc359b",
+  "target": "polylang-theme-strings",
+  "version": "4.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "actions.php",
+  "line": 7,
+  "code": "$k = 'search_plugins_strings'; update_option(self::$prefix . $_REQUEST['_action'] . '_' . $k, (isset($d[$k]) && (int)$d[$k] ? 1 : 0));",
+  "source": "$_REQUEST",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/actions.php\n+++ b/actions.php\n@@ -7 +7 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             $k = 'search_plugins_strings'; update_option(self::$prefix . $_REQUEST['_action'] . '_' . $k, (isset($d[$k]) && (int)$d[$k] ? 1 : 0));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3a74fb223d446b412bfddb7c3eaceae6014f2be52c28315bd11f1bd10f1b8c48",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T00:42:53.071004+00:00",
+  "updated_at": "2026-08-18T01:30:36.669979+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T01:30:36.669992+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "actions.php is reachable unauth via the init dispatcher (genuine CWE-862 reach), but the option NAME is pinned to two plugin booleans and the value is forced to 0/1 -> below the VDP bar (no arbitrary option, no core option, no meaningful site impact). Noted, not submittable. FP-for-venue."
+    }
+  ],
+  "manual_review": "actions.php is reachable unauth via the init dispatcher (genuine CWE-862 reach), but the option NAME is pinned to two plugin booleans and the value is forced to 0/1 -> below the VDP bar (no arbitrary option, no core option, no meaningful site impact). Noted, not submittable. FP-for-venue."
+}

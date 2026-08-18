@@ -1,0 +1,61 @@
+{
+  "id": "fbca9823b54a7f9f",
+  "target": "zipmoney-payments-woocommerce",
+  "version": "2.3.32",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/class-wc-zipmoney-payment-gateway.php",
+  "line": 486,
+  "code": "wp_redirect( $this->get_return_url( $result['order'] ) );",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_redirect with no sanitizer/guard on the path. Dataflow: OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/includes/class-wc-zipmoney-payment-gateway.php\n+++ b/includes/class-wc-zipmoney-payment-gateway.php\n@@ -486 +486 @@\n+\t\t\t\t\t// FIX: wp_safe_redirect( wp_validate_redirect( $this, home_url() ) )\n \t\t\t\t\twp_redirect( $this->get_return_url( $result['order'] ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8d2c2ae8e2fbd8c54bc453095bf54c41fbe7c5fe074ddb063264c275dc12d2a8",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T00:28:18.430875+00:00",
+  "updated_at": "2026-08-18T01:30:33.500547+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T01:30:33.500560+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Sibling candidates of the confirmed option-deletion. :542 customerHasToken() SELECT uses $uid = wp_get_current_user()->ID (server-side integer, not attacker input) -> no SQLi. :486 wp_redirect($referrer) where $referrer = sanitize_text_field($_SERVER['HTTP_REFERER']) is a browser-set open redirect (Patchstack + Wordfence both reject open redirect). util:148 XSS is an admin-settings echo. The real defect (unauth arbitrary option deletion, :347) is filed Confirmed."
+    }
+  ],
+  "manual_review": "Sibling candidates of the confirmed option-deletion. :542 customerHasToken() SELECT uses $uid = wp_get_current_user()->ID (server-side integer, not attacker input) -> no SQLi. :486 wp_redirect($referrer) where $referrer = sanitize_text_field($_SERVER['HTTP_REFERER']) is a browser-set open redirect (Patchstack + Wordfence both reject open redirect). util:148 XSS is an admin-settings echo. The real defect (unauth arbitrary option deletion, :347) is filed Confirmed."
+}

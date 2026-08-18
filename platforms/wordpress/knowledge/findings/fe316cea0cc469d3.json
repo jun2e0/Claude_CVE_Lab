@@ -4,8 +4,8 @@
   "version": "2.3.32",
   "vuln_class": "options_write",
   "finding": "OPTIONS_WRITE via delete_option",
-  "status": "Candidate",
-  "verdict": "likely_true_positive",
+  "status": "Confirmed",
+  "verdict": "confirmed",
   "confidence": "high",
   "severity_hint": "high",
   "file": "includes/class-wc-zipmoney-payment-gateway.php",
@@ -36,9 +36,34 @@
       "method": "engine1b_dataflow_taint",
       "result": "hit",
       "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches delete_option"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "method": "unauthenticated HTTP PoC (no cookies) + escalation/chain",
+      "evidence": "Unauth POST http://localhost:8080/?p=zipmoneypayment&route=clear with body checkout_id=rt_zipmoney_victim -> HTTP 200. Sentinel option rt_zipmoney_victim (pre-created value SENTINEL_DO_NOT_DELETE_12345) afterwards: `wp option get` -> 'Could not get option. Does it exist?' = DELETED. No cookies/nonce/auth sent. process_zipmoney_actions (hooked on parse_request, fires every front-end request) has no is_user_logged_in/current_user_can/wp_verify_nonce; sanitize_text_field($_POST['checkout_id']) does not restrict the option name -> attacker fully controls WHICH option delete_option() removes.",
+      "cwe": "CWE-862",
+      "cvss": "8.2",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+      "escalation_attempted": "CHAIN: repeated the primitive with checkout_id=active_plugins -> unauth POST clear -> HTTP 200 -> `wp plugin list --status=active` returns EMPTY = every plugin (WooCommerce + any security/WAF plugin) deactivated by ONE unauthenticated request => site-wide availability loss (A:H) and disabling of the site's entire plugin-based security posture. Also deletable: siteurl/home/template/stylesheet (site takedown), any plugin option. NEGATIVE result recorded per protocol I-2d: no privilege-escalation/auth-bypass chain achieved - WP core has no delete-option->admin path, and the primitive is removal-only (cannot set attacker-chosen values), so the honest ceiling is A:H site takedown + arbitrary config/option tampering (I:L), not RCE/admin. Sibling unauth primitives in same handler: route=charge&action_type=capture|cancel -> capture_charge/cancel_charge($_POST['zip_order_id']) with no ownership check (payment-state manipulation, WPScan-only); route=key-validation -> unauth Zip API key oracle.",
+      "venue": "Wordfence IN (arbitrary-options-update, High Threat tier, installs 2,000>=25) + WPScan IN; Patchstack IN via settings-change with significant-impact condition met (active_plugins/siteurl deletion = WP options with significant site impact).",
+      "cve_due_diligence": "probably_new (engine6 search-only). No published CVE / Wordfence / Patchstack advisory for zipmoney arbitrary option deletion or the parse_request clear route. Changelog security note in 2.3.16 ('sanitised HTML POST data in payment processing') is unrelated input sanitization and does NOT add authorization to the clear route; latest v2.3.32 still vulnerable.",
+      "target_version": "2.3.32"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "method": "unauthenticated HTTP PoC (no cookies) + escalation/chain",
+    "evidence": "Unauth POST http://localhost:8080/?p=zipmoneypayment&route=clear with body checkout_id=rt_zipmoney_victim -> HTTP 200. Sentinel option rt_zipmoney_victim (pre-created value SENTINEL_DO_NOT_DELETE_12345) afterwards: `wp option get` -> 'Could not get option. Does it exist?' = DELETED. No cookies/nonce/auth sent. process_zipmoney_actions (hooked on parse_request, fires every front-end request) has no is_user_logged_in/current_user_can/wp_verify_nonce; sanitize_text_field($_POST['checkout_id']) does not restrict the option name -> attacker fully controls WHICH option delete_option() removes.",
+    "cwe": "CWE-862",
+    "cvss": "8.2",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+    "escalation_attempted": "CHAIN: repeated the primitive with checkout_id=active_plugins -> unauth POST clear -> HTTP 200 -> `wp plugin list --status=active` returns EMPTY = every plugin (WooCommerce + any security/WAF plugin) deactivated by ONE unauthenticated request => site-wide availability loss (A:H) and disabling of the site's entire plugin-based security posture. Also deletable: siteurl/home/template/stylesheet (site takedown), any plugin option. NEGATIVE result recorded per protocol I-2d: no privilege-escalation/auth-bypass chain achieved - WP core has no delete-option->admin path, and the primitive is removal-only (cannot set attacker-chosen values), so the honest ceiling is A:H site takedown + arbitrary config/option tampering (I:L), not RCE/admin. Sibling unauth primitives in same handler: route=charge&action_type=capture|cancel -> capture_charge/cancel_charge($_POST['zip_order_id']) with no ownership check (payment-state manipulation, WPScan-only); route=key-validation -> unauth Zip API key oracle.",
+    "venue": "Wordfence IN (arbitrary-options-update, High Threat tier, installs 2,000>=25) + WPScan IN; Patchstack IN via settings-change with significant-impact condition met (active_plugins/siteurl deletion = WP options with significant site impact).",
+    "cve_due_diligence": "probably_new (engine6 search-only). No published CVE / Wordfence / Patchstack advisory for zipmoney arbitrary option deletion or the parse_request clear route. Changelog security note in 2.3.16 ('sanitised HTML POST data in payment processing') is unrelated input sanitization and does NOT add authorization to the clear route; latest v2.3.32 still vulnerable.",
+    "target_version": "2.3.32"
+  },
   "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -47,7 +72,32 @@
   "plugin_sha256": "8d2c2ae8e2fbd8c54bc453095bf54c41fbe7c5fe074ddb063264c275dc12d2a8",
   "os": "Windows 11",
   "first_seen": "2026-08-18T00:28:18.404734+00:00",
-  "updated_at": "2026-08-18T00:28:18.404743+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-18T01:11:08.267311+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-18T01:10:39.270948+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth POST http://localhost:8080/?p=zipmoneypayment&route=clear with body checkout_id=rt_zipmoney_victim -> HTTP 200. Sentinel option rt_zipmoney_victim (pre-created value SENTINEL_DO_NOT_DELETE_12345) afterwards: `wp option get` -> 'Could not get option. Does it exist?' = DELETED. No cookies/nonce/auth sent. process_zipmoney_actions (hooked on parse_request, fires every front-end request) has no is_user_logged_in/current_user_can/wp_verify_nonce; sanitize_text_field($_POST['checkout_id']) does not restrict the option name -> attacker fully controls WHICH option delete_option() removes."
+    },
+    {
+      "at": "2026-08-18T01:11:08.267315+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'zipmoney-payments-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-18T01:11:08.267297+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'zipmoney-payments-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
 }

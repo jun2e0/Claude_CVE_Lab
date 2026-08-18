@@ -1,0 +1,97 @@
+{
+  "id": "a1ce9f3e2398074c",
+  "target": "farazsms",
+  "version": "2.7.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wc_get_order(intval($_GET['order_id'])) -> echo billing name+email",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium (CVSS 5.3)",
+  "file": "modules/woocommerce/order-review/farazsms-order-review-page.php",
+  "line": 5,
+  "code": "if(isset($_GET['order_id'])){ $order_id=intval($_GET['order_id']); $order=wc_get_order($order_id); ... echo esc_attr($user_full_name); echo esc_attr($user_email); }",
+  "source": "",
+  "sink": "wc_get_order(intval($_GET['order_id'])) -> echo billing name+email",
+  "guards": "none — no is_user_logged_in/current_user_can/wp_verify_nonce/ownership check",
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": "manual+dynamic",
+  "rationale": "Unauthenticated IDOR: the [farazsms_order_review_landing_page] shortcode template reads intval($_GET['order_id']) and calls wc_get_order() with no auth/ownership, then prints the order's billing full name and billing email into hidden inputs. Any unauthenticated visitor can enumerate order_id to harvest every customer's name+email. Preconditions: farazsms WooCommerce integration enabled + woo_poll (order-review) feature enabled + WooCommerce active.",
+  "diff": "Fix: require the order key / logged-in ownership before rendering (e.g. compare $_GET['key'] to $order->get_order_key(), or current_user_can on the order).",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "method": "unauthenticated HTTP PoC (no cookies) + enumeration chain",
+      "evidence": "Unauth GET http://localhost:8080/order-review/?order_id=586 (no cookies) returned the full page containing <input name=\"user_full_name\" value=\"Victim Customer\"> and <input name=\"user_email\" value=\"victim-PII@example.com\">. Control order_id=999999 (nonexistent) did NOT contain the email. Order created with billing Victim Customer / victim-PII@example.com.",
+      "cwe": "CWE-862 / CWE-639 (IDOR)",
+      "cvss": "5.3",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "escalation_attempted": "CHAIN: order_id is a sequential auto-increment integer with no ownership check, so a 1..N walk dumps every WooCommerce customer's billing full name + email (phishing/credential-stuffing target set). NEGATIVE results (protocol I-2d): read-only — the template only outputs name+email (billing phone/address are NOT echoed), and the submit handler forces comments to 'hold' + sanitize_textarea_field so it does not chain to stored XSS or account takeover. Ceiling = full-store PII enumeration (C:L), no write.",
+      "venue": "WPScan IN. Patchstack mVDP-only (IDOR touching orders + PII-only = mVDP scope, not main bounty). Wordfence OUT (installs 1,000 < 50,000 in-scope tier for info-disclosure).",
+      "cve_due_diligence": "probably_new (search pending in round CVE dd).",
+      "preconditions": "farazsms integrations woocommerce=on + woocommerce_options woo_poll=on + WooCommerce active with orders.",
+      "target_version": "2.7.3"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "method": "unauthenticated HTTP PoC (no cookies) + enumeration chain",
+    "evidence": "Unauth GET http://localhost:8080/order-review/?order_id=586 (no cookies) returned the full page containing <input name=\"user_full_name\" value=\"Victim Customer\"> and <input name=\"user_email\" value=\"victim-PII@example.com\">. Control order_id=999999 (nonexistent) did NOT contain the email. Order created with billing Victim Customer / victim-PII@example.com.",
+    "cwe": "CWE-862 / CWE-639 (IDOR)",
+    "cvss": "5.3",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "escalation_attempted": "CHAIN: order_id is a sequential auto-increment integer with no ownership check, so a 1..N walk dumps every WooCommerce customer's billing full name + email (phishing/credential-stuffing target set). NEGATIVE results (protocol I-2d): read-only — the template only outputs name+email (billing phone/address are NOT echoed), and the submit handler forces comments to 'hold' + sanitize_textarea_field so it does not chain to stored XSS or account takeover. Ceiling = full-store PII enumeration (C:L), no write.",
+    "venue": "WPScan IN. Patchstack mVDP-only (IDOR touching orders + PII-only = mVDP scope, not main bounty). Wordfence OUT (installs 1,000 < 50,000 in-scope tier for info-disclosure).",
+    "cve_due_diligence": "probably_new (search pending in round CVE dd).",
+    "preconditions": "farazsms integrations woocommerce=on + woocommerce_options woo_poll=on + WooCommerce active with orders.",
+    "target_version": "2.7.3"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-18T01:24:31.688334+00:00",
+  "updated_at": "2026-08-18T01:25:18.561518+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-18T01:24:32.157633+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth GET http://localhost:8080/order-review/?order_id=586 (no cookies) returned the full page containing <input name=\"user_full_name\" value=\"Victim Customer\"> and <input name=\"user_email\" value=\"victim-PII@example.com\">. Control order_id=999999 (nonexistent) did NOT contain the email. Order created with billing Victim Customer / victim-PII@example.com."
+    },
+    {
+      "at": "2026-08-18T01:25:18.561522+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'farazsms' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-68031. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-18T01:25:18.561504+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'farazsms' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-68031. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-68031",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "id": "ea5d334be7b4367a",
+  "target": "streamweasels-twitch-integration",
+  "version": "1.9.5",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-streamweasels-twitch.php",
+  "line": 59,
+  "code": "$response = wp_remote_get( $this->game_url.$game, [",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/class-streamweasels-twitch.php\n+++ b/includes/class-streamweasels-twitch.php\n@@ -59 +59 @@\n+\t\t\t// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n \t\t\t$response = wp_remote_get( $this->game_url.$game, [\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b58e4b80649bc59bb27d5e5b37df69cfa3307f28691d3530bd8ef440ee870bf7",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T00:27:41.371918+00:00",
+  "updated_at": "2026-08-18T01:30:33.355901+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T01:30:33.355917+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read: unauth surface is host-locked Twitch API fetches (fixed host) + esc_js'd HTTP_HOST echo; no attacker-controlled destination or HTML sink. FP."
+    }
+  ],
+  "manual_review": "engine1 read: unauth surface is host-locked Twitch API fetches (fixed host) + esc_js'd HTTP_HOST echo; no attacker-controlled destination or HTML sink. FP."
+}

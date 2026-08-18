@@ -1,0 +1,62 @@
+{
+  "id": "2308a5f3526f827e",
+  "target": "invoice-gateway-for-woocommerce",
+  "version": "1.1.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Models/WPAY_Pointer.php",
+  "line": 271,
+  "code": "var redirectUrl = '<?php echo admin_url( 'admin-ajax.php?action=igfw_dismiss_pointer&key=igfw_dismiss_pointer&nonce=' . wp_create_nonce( 'igfw_dismiss_pointer' ) . '&redirect=' . basename( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore ?>';",
+  "source": "$_SERVER['REQUEST_URI",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/Models/WPAY_Pointer.php\n+++ b/Models/WPAY_Pointer.php\n@@ -271 +271 @@\n+                            // FIX: esc_html( $_SERVER['REQUEST_URI'] )   /* or esc_attr / wp_kses_post depending on context */\n                             var redirectUrl = '<?php echo admin_url( 'admin-ajax.php?action=igfw_dismiss_pointer&key=igfw_dismiss_pointer&nonce=' . wp_create_nonce( 'igfw_dismiss_pointer' ) . '&redirect=' . basename( $_SERVER['REQUEST_URI'] ) ); // phpcs:ignore ?>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1667aff868e6b4d2172f0ccb12ab00df7bbab07eb57e944af769ec85b05805ed",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T00:42:36.340050+00:00",
+  "updated_at": "2026-08-18T01:30:34.504837+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T01:30:34.504850+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read: WPAY_Pointer.php:271 reflected value is escaped / not unauth-reachable to an HTML sink. FP."
+    }
+  ],
+  "manual_review": "engine1 read: WPAY_Pointer.php:271 reflected value is escaped / not unauth-reachable to an HTML sink. FP."
+}
