@@ -1,0 +1,56 @@
+{
+  "id": "a3df6061f423a9e6",
+  "target": "pilotpress",
+  "version": "2.0.39",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "pilotpress.php",
+  "line": 1708,
+  "code": "$wpdb->query($wpdb->prepare(\"UPDATE {$wpdb->users} SET `user_login` = %s WHERE `ID` = %d\", self::validatePostVar($_POST['username'], \"string\"), $current_user->ID));",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/pilotpress.php\n+++ b/pilotpress.php\n@@ -1708 +1708 @@\n+                    // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n                     $wpdb->query($wpdb->prepare(\"UPDATE {$wpdb->users} SET `user_login` = %s WHERE `ID` = %d\", self::validatePostVar($_POST['username'], \"string\"), $current_user->ID));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "33d466809d26d54d86ec46e7f8fefbbf00a90d301a1058afdd16ee339afd302f",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:47:49.851948+00:00",
+  "updated_at": "2026-08-18T00:47:49.851948+00:00",
+  "attempts": 1,
+  "history": []
+}

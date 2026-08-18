@@ -1,0 +1,60 @@
+{
+  "id": "ec00b14864c23825",
+  "target": "ai-marketing-expert",
+  "version": "1.2.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/email-marketing/controllers/class-subscriber-controller.php",
+  "line": 1209,
+  "code": "$rows = $wpdb->get_results(",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/modules/email-marketing/controllers/class-subscriber-controller.php\n+++ b/modules/email-marketing/controllers/class-subscriber-controller.php\n@@ -1209 +1209 @@\n+\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $rows )   /* never interpolate raw */\n \t\t$rows = $wpdb->get_results(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "886dd0900cb9385616d698d2c32762bbb6cb3323ad1e65a8eb18bf13739184d2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:47:04.054229+00:00",
+  "updated_at": "2026-08-18T00:59:29.339205+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T00:59:29.339205+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST route gated by admin_permission=current_user_can('manage_options'); options are fixed aime_* names; SQL uses $wpdb->prepare with %i/%d. Admin settings save."
+    }
+  ],
+  "manual_review": "REST route gated by admin_permission=current_user_can('manage_options'); options are fixed aime_* names; SQL uses $wpdb->prepare with %i/%d. Admin settings save."
+}

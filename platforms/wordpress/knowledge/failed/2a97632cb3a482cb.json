@@ -1,0 +1,60 @@
+{
+  "id": "2a97632cb3a482cb",
+  "target": "bbp-core",
+  "version": "2.4.4",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via add_role",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/bbpress/includes/users/capabilities.php",
+  "line": 179,
+  "code": "$user->add_role( $new_role );",
+  "source": "",
+  "sink": "add_role",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PRIVILEGE_ESCALATION candidate via dataflow [interprocedural (param $new_role)]: taint reaches add_role",
+  "diff": "--- a/lib/bbpress/includes/users/capabilities.php\n+++ b/lib/bbpress/includes/users/capabilities.php\n@@ -179 +179 @@\n+// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n $user->add_role( $new_role );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [interprocedural (param $new_role)]: taint reaches add_role"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4c370a40b67ee7e3faac9e2451839b74bc0541dbe59c478b8e6948bd39d743dc",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T00:46:27.362120+00:00",
+  "updated_at": "2026-08-18T00:59:27.308951+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T00:59:27.308951+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Bundled bbPress core (lib/bbpress/) — not bbp-core's own code. Mature, heavily-audited upstream plugin; flagged sink is bbPress-internal (admin tools / capabilities / templates) and would be an upstream bbPress issue, not introduced by bbp-core. No attacker-controlled path from bbp-core."
+    }
+  ],
+  "manual_review": "Bundled bbPress core (lib/bbpress/) — not bbp-core's own code. Mature, heavily-audited upstream plugin; flagged sink is bbPress-internal (admin tools / capabilities / templates) and would be an upstream bbPress issue, not introduced by bbp-core. No attacker-controlled path from bbp-core."
+}
