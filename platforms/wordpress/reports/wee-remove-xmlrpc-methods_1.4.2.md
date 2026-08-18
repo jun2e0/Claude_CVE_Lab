@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wee-remove-xmlrpc-methods` v1.4.2
 
-- Generated: 2026-07-28 04:40:55Z
+- Generated: 2026-08-18 02:26:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `462e2f961bfba9a5a3ac269758a78a185d54fa6387ca023c3374aa548e8c7871`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

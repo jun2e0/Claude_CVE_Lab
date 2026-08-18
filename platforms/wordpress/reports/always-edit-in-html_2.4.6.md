@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `always-edit-in-html` v2.4.6
 
-- Generated: 2026-08-17 09:52:34Z
+- Generated: 2026-08-18 02:22:27Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1e99dd6979043de42aec12bbfe68fd26372417b0da37a44227b8f6db209963b5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

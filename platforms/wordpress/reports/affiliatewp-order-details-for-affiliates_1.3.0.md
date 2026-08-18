@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `affiliatewp-order-details-for-affiliates` v1.3.0
 
-- Generated: 2026-08-17 10:29:46Z
+- Generated: 2026-08-18 02:24:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9ebc13bf51fb4d6df7c06da35479bfeb34c25b4a284af98577b64280dd21601a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

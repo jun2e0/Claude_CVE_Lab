@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `panorama` v1.7.4
 
-- Generated: 2026-07-27 02:48:15Z
+- Generated: 2026-08-18 02:30:07Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `9de0a8efba1f6ca4584a784f2e984eb9162c3668d1b13eef3ee047be57cfdd18`
+- Plugin SHA256: `66438590b310da049689a0b73b8fa6ba5d0e79a5fdaf11c9b497efc5c7a21fdd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

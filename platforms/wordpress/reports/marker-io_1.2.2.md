@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `marker-io` v1.2.2
 
-- Generated: 2026-08-04 06:42:44Z
+- Generated: 2026-08-18 02:27:23Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `71bacd19330aee41cdcf7b8bac91b4b0fd2595a7a8af83a6a6507570a126bcb1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
