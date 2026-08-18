@@ -1,0 +1,67 @@
+{
+  "id": "575a75f124f8da37",
+  "target": "hjqs-mentions-legales-fr",
+  "version": "2.0.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via delete_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Controller/AdminController.php",
+  "line": 80,
+  "code": "$has_been_deleted = delete_option( \"hjqs_\" . $_REQUEST['form'] );",
+  "source": "$_REQUEST",
+  "sink": "delete_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches delete_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/src/Controller/AdminController.php\n+++ b/src/Controller/AdminController.php\n@@ -80 +80 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t$has_been_deleted = delete_option( \"hjqs_\" . $_REQUEST['form'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches delete_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "97d6d496d00e21c47356bc1a2cec0bb203476f4f0e3afffb2d644002d53f9a3c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T07:09:56.725937+00:00",
+  "updated_at": "2026-08-18T07:22:12.329712+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T07:22:12.329712+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "field.php echoes admin settings field values on the admin options page (manage_options). Self-XSS."
+    }
+  ],
+  "manual_review": "field.php echoes admin settings field values on the admin options page (manage_options). Self-XSS."
+}
