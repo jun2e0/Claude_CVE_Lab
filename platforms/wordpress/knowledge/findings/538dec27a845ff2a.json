@@ -1,0 +1,80 @@
+{
+  "id": "538dec27a845ff2a",
+  "target": "reactpress",
+  "version": "3.4.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/Controller.php",
+  "line": 201,
+  "code": "$resp = wp_remote_get($permalink, ['timeout' => 1000, 'cookies' => $_COOKIE]);",
+  "source": "$_COOKIE",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/admin/Controller.php\n+++ b/admin/Controller.php\n@@ -201 +201 @@\n+    // FIX: wp_http_validate_url( $resp ) + host allowlist before the request\n     $resp = wp_remote_get($permalink, ['timeout' => 1000, 'cookies' => $_COOKIE]);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5ed83ae845fbedab4b6cd63bbfc81cf651cfc513de3a1834e3385e49ba573ef9",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T07:12:24.501269+00:00",
+  "updated_at": "2026-08-18T07:20:19.214990+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T07:20:19.214990+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "SSRF in Controller::get_index_html_content (wp_remote_get($permalink, cookies=$_COOKIE)) is the scope-change impact reachable via the same unauthenticated repr_handle_admin_ajax_request; part of CVE-2026-66455 subscriber BAC (S:C). Not independently reachable."
+    },
+    {
+      "at": "2026-08-18T07:24:34.640097+00:00",
+      "engine": "manual",
+      "verdict": "duplicate",
+      "evidence": "REAL finding (SSRF via update_index_html, reachable only through the same unauthenticated handler) — the scope-change impact of CVE-2026-66455. Duplicate of that published CVE, not separately submittable."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-18T07:20:19.214990+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2026-66455",
+    "evidence": "SSRF in Controller::get_index_html_content (wp_remote_get($permalink, cookies=$_COOKIE)) is the scope-change impact reachable via the same unauthenticated repr_handle_admin_ajax_request; part of CVE-2026-66455 subscriber BAC (S:C). Not independently reachable.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2026-66455",
+  "manual_review": "REAL finding (SSRF via update_index_html, reachable only through the same unauthenticated handler) — the scope-change impact of CVE-2026-66455. Duplicate of that published CVE, not separately submittable.",
+  "duplicate_of_cve": "CVE-2026-66455"
+}

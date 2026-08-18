@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `page-loader` v1.2
 
-- Generated: 2026-08-18 04:10:05Z
+- Generated: 2026-08-18 07:10:42Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c70c10c32c4c3162f896a54d5db2906d938a9733806ff52d5e9a18efe94e8b4c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
