@@ -1,0 +1,53 @@
+{
+  "id": "d2ccdae99d7f69e6",
+  "target": "hyperpay-gateways",
+  "version": "6.6.0",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via content / user write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/App/SavedCards.php",
+  "line": 74,
+  "code": "$wp_deleted = update_user_meta($customer_id, '_hyperpay_saved_cards', $saved_cards);",
+  "source": "",
+  "sink": "content / user write",
+  "guards": [
+    "reach:PUBLIC",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler ajax_delete_card is [PUBLIC | HIGH] with guard=hyperpay_delete_card and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler ajax_delete_card is [PUBLIC | HIGH] with guard=hyperpay_delete_card and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "963b16472ac4b23ea0c92dd54848873bc024d018c01db1e23d2cb0df734f28a4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-18T05:26:56.675305+00:00",
+  "updated_at": "2026-08-18T05:38:36.147794+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T05:38:36.147794+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajax_delete_card is wp_ajax_ (authed) + nonce + get_current_user_id(); delete_customer_card is scoped to the current user's customer_id, so a user can only delete their own saved card. No IDOR; axis reach:PUBLIC is wrong."
+    }
+  ],
+  "manual_review": "ajax_delete_card is wp_ajax_ (authed) + nonce + get_current_user_id(); delete_customer_card is scoped to the current user's customer_id, so a user can only delete their own saved card. No IDOR; axis reach:PUBLIC is wrong."
+}
