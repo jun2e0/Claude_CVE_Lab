@@ -1,0 +1,66 @@
+{
+  "id": "bbdb6a5d3c02f6c3",
+  "target": "author-avatars",
+  "version": "2.2.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "author-avatars.php",
+  "line": 47,
+  "code": "echo $aaa->author_avatars_shortcode->shortcode_handler( $_POST, null, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped",
+  "source": "$_POST",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 3 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/author-avatars.php\n+++ b/author-avatars.php\n@@ -47 +47 @@\n+\t// FIX: esc_html( $aaa )   /* or esc_attr / wp_kses_post depending on context */\n \techo $aaa->author_avatars_shortcode->shortcode_handler( $_POST, null, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "318ce22300f3c96bb293228feded40abf51a89eda4ae178493b1c11381cd7a02",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T02:20:11.177469+00:00",
+  "updated_at": "2026-08-18T03:27:47.819689+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T03:27:47.819702+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "TRUE POSITIVE (conditional, documented in round report): lib/UserList.class.php:614 outputs a user's bio via wpautop() (no esc), so a low-priv user's <script> bio renders unescaped. But show_biography defaults false and roles defaults to admin+editor; a low-priv (subscriber/author) injection only renders if an admin configures the widget/shortcode to show that role's biography. Conditional stored XSS -> WPScan-tier. Closed as reviewed."
+    }
+  ],
+  "manual_review": "TRUE POSITIVE (conditional, documented in round report): lib/UserList.class.php:614 outputs a user's bio via wpautop() (no esc), so a low-priv user's <script> bio renders unescaped. But show_biography defaults false and roles defaults to admin+editor; a low-priv (subscriber/author) injection only renders if an admin configures the widget/shortcode to show that role's biography. Conditional stored XSS -> WPScan-tier. Closed as reviewed."
+}

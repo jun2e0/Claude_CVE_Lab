@@ -1,0 +1,60 @@
+{
+  "id": "a910c84db3ce7615",
+  "target": "sight",
+  "version": "1.1.8",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "render/sight-load-more.php",
+  "line": 270,
+  "code": "require apply_filters( 'sight_portfolio_item_path', SIGHT_PATH . 'render/handler/portfolio-entry.php', $attributes, $options, $portfolio_entry );",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/render/sight-load-more.php\n+++ b/render/sight-load-more.php\n@@ -270 +270 @@\n+// FIX: use an allowlist; validate_file($attributes) and restrict to a known base dir\n require apply_filters( 'sight_portfolio_item_path', SIGHT_PATH . 'render/handler/portfolio-entry.php', $attributes, $options, $portfolio_entry );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "697f38dea3cc88285025e74a260829e2adba33aa32a38d07056fbc1df4f58cab",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T02:29:44.382194+00:00",
+  "updated_at": "2026-08-18T03:27:50.692081+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T03:27:50.692094+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The unauth non-public post disclosure via /wp-json/sight/v1/portfolio-more-posts (:312) is filed Confirmed (incomplete-fix of CVE-2024-9025). The :270 'lfi' row is require(apply_filters('sight_portfolio_item_path', SIGHT_PATH.'render/handler/portfolio-entry.php', ...)) — a literal plugin template path, not attacker-controlled. FP."
+    }
+  ],
+  "manual_review": "The unauth non-public post disclosure via /wp-json/sight/v1/portfolio-more-posts (:312) is filed Confirmed (incomplete-fix of CVE-2024-9025). The :270 'lfi' row is require(apply_filters('sight_portfolio_item_path', SIGHT_PATH.'render/handler/portfolio-entry.php', ...)) — a literal plugin template path, not attacker-controlled. FP."
+}

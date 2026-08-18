@@ -4,9 +4,9 @@
   "version": "1.1.8",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:sight_portfolio_ajax_load_more",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "render/sight-load-more.php",
   "line": 312,
@@ -27,9 +27,34 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler sight_portfolio_ajax_load_more() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "method": "unauthenticated HTTP PoC (no cookies) + status enumeration + chain",
+      "evidence": "Open REST route POST /wp-json/sight/v1/portfolio-more-posts (permission_callback => return true) merges attacker JSON $_POST['query_data']['query_vars'] straight into new WP_Query() with NO perm=>'readable'. Lab: created draft post 588 + private post 589 (+ 8 trashed). Unauth POST with query_data={\"query_vars\":{\"post_status\":[...],\"post_type\":\"post\"}} returned per-status entry counts: publish=1, draft=1, private=1, trash=8, draft+private+pending+future=2 — i.e. the route returns non-public posts to an unauthenticated caller. Baseline: WP core /wp-json/wp/v2/posts?status=draft (unauth) returns HTTP 400. For portfolio items carrying featured media the template additionally renders the image + title + permalink.",
+      "cwe": "CWE-862 / CWE-639",
+      "cvss": "5.3",
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "escalation_attempted": "CHAIN: attacker controls the FULL WP_Query arg array, so beyond post_status they can set p=<id> to target a specific draft, s=<term> to search, post_type=<any> to hit the portfolio CPT (whose items carry featured media -> image+title+permalink render). NEGATIVE results (protocol I-2d): no SQLi — WP_Query structures the args (orderby is sanitized by core), not raw SQL; no write primitive (read-only WP_Query); the rendered leak is bounded by the portfolio card template (media items disclose image/title/link; plain posts disclose existence/count only). Ceiling = unauth enumeration + disclosure of non-public content (C:L), no write/RCE.",
+      "venue": "Wordfence IN (Content Disclosure (Private Content)) + WPScan IN. Patchstack OUT — its WHAT-WE-REJECT list names 'Sensitive data exposure' and 'enumeration'.",
+      "cve_due_diligence": "probably_new (search pending).",
+      "target_version": "1.1.8"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3-dynamic",
+    "method": "unauthenticated HTTP PoC (no cookies) + status enumeration + chain",
+    "evidence": "Open REST route POST /wp-json/sight/v1/portfolio-more-posts (permission_callback => return true) merges attacker JSON $_POST['query_data']['query_vars'] straight into new WP_Query() with NO perm=>'readable'. Lab: created draft post 588 + private post 589 (+ 8 trashed). Unauth POST with query_data={\"query_vars\":{\"post_status\":[...],\"post_type\":\"post\"}} returned per-status entry counts: publish=1, draft=1, private=1, trash=8, draft+private+pending+future=2 — i.e. the route returns non-public posts to an unauthenticated caller. Baseline: WP core /wp-json/wp/v2/posts?status=draft (unauth) returns HTTP 400. For portfolio items carrying featured media the template additionally renders the image + title + permalink.",
+    "cwe": "CWE-862 / CWE-639",
+    "cvss": "5.3",
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "escalation_attempted": "CHAIN: attacker controls the FULL WP_Query arg array, so beyond post_status they can set p=<id> to target a specific draft, s=<term> to search, post_type=<any> to hit the portfolio CPT (whose items carry featured media -> image+title+permalink render). NEGATIVE results (protocol I-2d): no SQLi — WP_Query structures the args (orderby is sanitized by core), not raw SQL; no write primitive (read-only WP_Query); the rendered leak is bounded by the portfolio card template (media items disclose image/title/link; plain posts disclose existence/count only). Ceiling = unauth enumeration + disclosure of non-public content (C:L), no write/RCE.",
+    "venue": "Wordfence IN (Content Disclosure (Private Content)) + WPScan IN. Patchstack OUT — its WHAT-WE-REJECT list names 'Sensitive data exposure' and 'enumeration'.",
+    "cve_due_diligence": "probably_new (search pending).",
+    "target_version": "1.1.8"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -38,7 +63,33 @@
   "plugin_sha256": "697f38dea3cc88285025e74a260829e2adba33aa32a38d07056fbc1df4f58cab",
   "os": "Windows 11",
   "first_seen": "2026-08-18T02:29:44.403520+00:00",
-  "updated_at": "2026-08-18T02:29:44.403528+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-18T03:25:45.362947+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-18T03:23:12.464101+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Open REST route POST /wp-json/sight/v1/portfolio-more-posts (permission_callback => return true) merges attacker JSON $_POST['query_data']['query_vars'] straight into new WP_Query() with NO perm=>'readable'. Lab: created draft post 588 + private post 589 (+ 8 trashed). Unauth POST with query_data={\"query_vars\":{\"post_status\":[...],\"post_type\":\"post\"}} returned per-status entry counts: publish=1, draft=1, private=1, trash=8, draft+private+pending+future=2 — i.e. the route returns non-public posts to an unauthenticated caller. Baseline: WP core /wp-json/wp/v2/posts?status=draft (unauth) returns HTTP 400. For portfolio items carrying featured media the template additionally renders the image + title + permalink."
+    },
+    {
+      "at": "2026-08-18T03:25:45.362950+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Read sight 1.1.8 source. CVE-2024-9025 (sight <=1.1.2, handler_post_title, Elementor-gated, exposes non-public post titles) is PATCHED in 1.1.8: elementor/helper.php:85 handler_post_title now runs check_ajax_referer('sight_custom_post') + current_user_can('read_post',$post_id). BUT the sibling REST route render/sight-load-more.php:337 /wp-json/sight/v1/portfolio-more-posts (permission_callback=>return true) still merges attacker query_data.query_vars into new WP_Query() with no perm=>readable, so an unauthenticated caller still enumerates/returns draft/private/pending/future/trash posts in 1.1.8 with NO Elementor required. Same CWE-862/impact class, different unpatched endpoint => incomplete fix of the disclosure class."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-18T03:25:45.362931+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2024-9025",
+    "evidence": "Read sight 1.1.8 source. CVE-2024-9025 (sight <=1.1.2, handler_post_title, Elementor-gated, exposes non-public post titles) is PATCHED in 1.1.8: elementor/helper.php:85 handler_post_title now runs check_ajax_referer('sight_custom_post') + current_user_can('read_post',$post_id). BUT the sibling REST route render/sight-load-more.php:337 /wp-json/sight/v1/portfolio-more-posts (permission_callback=>return true) still merges attacker query_data.query_vars into new WP_Query() with no perm=>readable, so an unauthenticated caller still enumerates/returns draft/private/pending/future/trash posts in 1.1.8 with NO Elementor required. Same CWE-862/impact class, different unpatched endpoint => incomplete fix of the disclosure class.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2024-9025"
 }

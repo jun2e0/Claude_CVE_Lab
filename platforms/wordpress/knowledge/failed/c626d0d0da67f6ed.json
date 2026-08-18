@@ -1,0 +1,52 @@
+{
+  "id": "c626d0d0da67f6ed",
+  "target": "recurio",
+  "version": "1.1.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:recurio_get_subscription_variations",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/integrations/class-woocommerce.php",
+  "line": 96,
+  "code": "recurio_get_subscription_variations -> ajax_get_subscription_variations()",
+  "source": "",
+  "sink": "unauth-ajax:recurio_get_subscription_variations",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_get_subscription_variations() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['recurio_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_get_subscription_variations() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['recurio_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4cc07398c3aaaabe35bf201b631c8a7b3879c94c9d86f405b4e3749eb575678d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T02:31:16.486642+00:00",
+  "updated_at": "2026-08-18T03:27:50.766921+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-18T03:27:50.766933+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "16 entry points read: REST /settings PUT is current_user_can('manage_options'); unauth recurio_get_subscription_variations returns only public storefront product data (check_ajax_referer + public catalogue); all customer-portal handlers enforce check_ajax_referer + is_user_logged_in + get_current_user_id()==customer_id ownership; XSS rows are boolean-ternary CSS classes. FP."
+    }
+  ],
+  "manual_review": "16 entry points read: REST /settings PUT is current_user_can('manage_options'); unauth recurio_get_subscription_variations returns only public storefront product data (check_ajax_referer + public catalogue); all customer-portal handlers enforce check_ajax_referer + is_user_logged_in + get_current_user_id()==customer_id ownership; XSS rows are boolean-ternary CSS classes. FP."
+}
