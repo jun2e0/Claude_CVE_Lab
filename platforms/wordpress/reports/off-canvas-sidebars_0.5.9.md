@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `off-canvas-sidebars` v0.5.9
 
-- Generated: 2026-08-04 06:44:43Z
+- Generated: 2026-08-18 10:21:52Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `aa4d2f7fb8a80b6d77b4c95fb7fd792de74db8d7684928ce37fa7abc8cdac436`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

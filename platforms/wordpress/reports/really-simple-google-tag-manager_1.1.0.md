@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `really-simple-google-tag-manager` v1.1.0
 
-- Generated: 2026-07-27 10:21:13Z
+- Generated: 2026-08-18 10:22:34Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `82649e7c360cff113f879cb94cf26c912c194791c634c8c6d1ab3c29e1eca52b`
+- Plugin SHA256: `79783f6bbf380e9607051a43c1d79757368f2987769a881c27ac329b3c3bbd94`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
