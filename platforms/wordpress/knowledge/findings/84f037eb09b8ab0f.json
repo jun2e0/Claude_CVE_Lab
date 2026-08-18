@@ -1,0 +1,61 @@
+{
+ "id": "84f037eb09b8ab0f",
+ "target": "shipment-tracker-for-woocommerce",
+ "version": "1.5.6",
+ "vuln_class": "broken_access_control",
+ "finding": "Unauthenticated WooCommerce order-status manipulation + tracking overwrite via __return_true provider webhooks (shiprocket + 7 siblings)",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "high",
+ "file": "includes/class-bt-sync-shipment-tracking-rest.php",
+ "line": 77,
+ "source": "REST JSON body (order_id, tracking_data)",
+ "sink": "save_tracking() + do_action('bt_shipment_status_changed') -> order status/email",
+ "guards": [
+  "permission_callback => '__return_true' (none)"
+ ],
+ "engines": [
+  "engine1-manual",
+  "engine3-dynamic"
+ ],
+ "rationale": "Provider webhook_receiver REST routes are registered permission_callback=>'__return_true' with NO signature/secret. Anyone controls the JSON body, targets an arbitrary order by id/awb, overwrites shipment tracking, and (with complete-delivered option) transitions the order to completed + fires customer email.",
+ "verification": [
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "Dynamically confirmed: unauth POST /wp-json/bt-sync-shipment-tracking-shiprocket/v1.0.0/webhook_receiver flipped order 598 wc-pending -> wc-completed, persisted attacker AWB=PWN-AWB-EVIL/current_status=Delivered/scan-location=EVIL-CITY, and processed the 'delivered' status-change event (email hook)."
+  },
+  {
+   "method": "escalation",
+   "result": "chain",
+   "detail": "Chain: unpaid/pending order marked completed by anonymous attacker (fulfillment/payment-state integrity) + attacker-controlled shipment PII persisted + customer email relay when notification enabled. 8 unguarded provider endpoints share the defect."
+  }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "evidence": "Dynamically confirmed: unauth POST /wp-json/bt-sync-shipment-tracking-shiprocket/v1.0.0/webhook_receiver flipped order 598 wc-pending -> wc-completed, persisted attacker AWB=PWN-AWB-EVIL/current_status=Delivered/scan-location=EVIL-CITY, and processed the 'delivered' status-change event (email hook).",
+  "escalation_attempted": "Chain: unpaid/pending order marked completed by anonymous attacker (fulfillment/payment-state integrity) + attacker-controlled shipment PII persisted + customer email relay when notification enabled. 8 unguarded provider endpoints share the defect."
+ },
+ "dynamic_verdict": "confirmed",
+ "cvss": "7.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N)",
+ "cwe": "CWE-862",
+ "privilege": "unauthenticated",
+ "venue": "WPScan (installs 2,000 < WF 50k; Patchstack BAC conditional)",
+ "cve_due_diligence": "Existing shipment-tracker-for-woocommerce CVEs are all XSS (CVE-2025-24586 reflected <=1.4.23; stored <=1.5.3.2). No CVE for this unauth missing-authorization REST class. probably_new.",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "first_seen": "2026-08-18T00:00:00Z",
+ "updated_at": "2026-08-18T00:00:00Z",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-08-18T00:00:00Z",
+   "engine": "dynamic",
+   "verdict": "confirmed",
+   "evidence": "Dynamically confirmed: unauth POST /wp-json/bt-sync-shipment-tracking-shiprocket/v1.0.0/webhook_receiver flipped order 598 wc-pending -> wc-completed, persisted attacker AWB=PWN-AWB-EVIL/current_statu"
+  }
+ ],
+ "batch": "3round_60071-60073_band1k-100k_2026-08-18"
+}

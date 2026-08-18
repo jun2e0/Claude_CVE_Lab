@@ -1,0 +1,61 @@
+{
+ "id": "eefdc3998c74dd33",
+ "target": "beautiful-taxonomy-filters",
+ "version": "2.4.6",
+ "vuln_class": "sql_injection",
+ "finding": "Unauthenticated SQL injection via update_filters_callback selects[N][taxonomy] (raw identifier interpolation)",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "high",
+ "file": "public/class-beautiful-taxonomy-filters-public.php",
+ "line": 320,
+ "source": "$_REQUEST['selects'][N]['taxonomy'] (sanitize_text_field only)",
+ "sink": "$wpdb->get_results($sql) with raw {taxonomy} JOIN-alias interpolation",
+ "guards": [
+  "wp_verify_nonce('update_btf_selects_security') -- nonce printed as public data-nonce on archive pages (line 511) => not authorization"
+ ],
+ "engines": [
+  "engine1-manual",
+  "engine3-dynamic"
+ ],
+ "rationale": "wp_ajax_nopriv_update_filters_callback interpolates sanitize_text_field($select['taxonomy']) RAW into a SQL identifier position (LEFT JOIN ... as {taxonomy}_term_relationship, reused in ON and AND). sanitize_text_field does not remove SQL metacharacters. The only gate is a nonce minted via wp_create_nonce and printed as data-nonce on every public filter dropdown, so an anonymous visitor scrapes and replays it.",
+ "verification": [
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "Dynamically confirmed raw interpolation: with an unauth-scraped public nonce, POST selects[0][taxonomy]='category_term_relationship ON 1=1 JOIN (SELECT SLEEP(3))z ON 1=1 -- -' appeared VERBATIM (parens/JOIN/SELECT/SLEEP/comment intact) inside the SQL sent to MySQL, in the JOIN-alias identifier position (captured via query filter). sanitize_text_field stripped nothing."
+  },
+  {
+   "method": "escalation",
+   "result": "chain",
+   "detail": "Injection point is an identifier reused in 3 structurally-different positions, so a clean blind-SLEEP needs a payload valid in all three; error/boolean-based extraction is the reliable vector. Honest ceiling: proven unauth SQLi (CWE-89); full UNION extraction not demonstrated in-lab due to triple substitution."
+  }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "evidence": "Dynamically confirmed raw interpolation: with an unauth-scraped public nonce, POST selects[0][taxonomy]='category_term_relationship ON 1=1 JOIN (SELECT SLEEP(3))z ON 1=1 -- -' appeared VERBATIM (parens/JOIN/SELECT/SLEEP/comment intact) inside the SQL sent to MySQL, in the JOIN-alias identifier position (captured via query filter). sanitize_text_field stripped nothing.",
+  "escalation_attempted": "Injection point is an identifier reused in 3 structurally-different positions, so a clean blind-SLEEP needs a payload valid in all three; error/boolean-based extraction is the reliable vector. Honest ceiling: proven unauth SQLi (CWE-89); full UNION extraction not demonstrated in-lab due to triple substitution."
+ },
+ "dynamic_verdict": "confirmed",
+ "cvss": "9.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:L) claimed-ceiling; see note",
+ "cwe": "CWE-89",
+ "privilege": "unauthenticated",
+ "venue": "WPScan + Patchstack (SQLi unconditional) + Wordfence (SQLi>=500 installs; 2,000 qualifies)",
+ "cve_due_diligence": "No CVE found for beautiful-taxonomy-filters SQLi. probably_new. Matches the recurring 'nonce-gated but public-nonce' inversion class.",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "first_seen": "2026-08-18T00:00:00Z",
+ "updated_at": "2026-08-18T00:00:00Z",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-08-18T00:00:00Z",
+   "engine": "dynamic",
+   "verdict": "confirmed",
+   "evidence": "Dynamically confirmed raw interpolation: with an unauth-scraped public nonce, POST selects[0][taxonomy]='category_term_relationship ON 1=1 JOIN (SELECT SLEEP(3))z ON 1=1 -- -' appeared VERBATIM (paren"
+  }
+ ],
+ "batch": "3round_60071-60073_band1k-100k_2026-08-18"
+}

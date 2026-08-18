@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `duplicate-widget` v1.0.2
 
-- Generated: 2026-08-13 04:37:45Z
+- Generated: 2026-08-18 05:33:13Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fff7b13bd84116d08bf10e9745f7c3a86d94a0455b1246911c66913ea9ca425e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `inline-spoilers` v2.1.0
 
-- Generated: 2026-08-13 01:04:29Z
+- Generated: 2026-08-18 05:32:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `32872d679ffcca6197e5510b2f390a779f0ba0bf6f5033806c45f907c727cbd7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

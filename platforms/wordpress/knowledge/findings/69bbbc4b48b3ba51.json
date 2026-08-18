@@ -1,0 +1,61 @@
+{
+ "id": "69bbbc4b48b3ba51",
+ "target": "decent-comments",
+ "version": "3.0.2",
+ "vuln_class": "broken_access_control",
+ "finding": "Unauthenticated disclosure of non-public (private/draft/trashed) post comments + titles via /wp-json/decent-comments/v1/comments",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "medium",
+ "file": "class-decent-comments-rest.php",
+ "line": 233,
+ "source": "public REST (permission_callback __return_true)",
+ "sink": "WP_Comment_Query status=approve with NO post_status restriction + get_the_title()",
+ "guards": [
+  "none (results limited to approved comments only)"
+ ],
+ "engines": [
+  "engine1-manual",
+  "engine3-dynamic"
+ ],
+ "rationale": "The public REST endpoint builds its comment query with status=approve but omits post_status, returning approved comments and post titles for non-published posts. The plugin's own frontend renderer sets post_status=publish; the REST path drops that guard.",
+ "verification": [
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "Dynamically confirmed on the PATCHED-latest 3.0.2: unauth GET returned private admin post 597's title ('Private: PRIVATE-SECRET-TITLE-XYZ') and its approved comment ('SECRET-COMMENT-ON-PRIVATE-POST'), while WP core wp/v2/comments?post=597 returned HTTP 401."
+  },
+  {
+   "method": "escalation",
+   "result": "chain",
+   "detail": "Impact bounded to unauth disclosure of non-public content (C:L); no write, no credentials. No further escalation."
+  }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "evidence": "Dynamically confirmed on the PATCHED-latest 3.0.2: unauth GET returned private admin post 597's title ('Private: PRIVATE-SECRET-TITLE-XYZ') and its approved comment ('SECRET-COMMENT-ON-PRIVATE-POST'), while WP core wp/v2/comments?post=597 returned HTTP 401.",
+  "escalation_attempted": "Impact bounded to unauth disclosure of non-public content (C:L); no write, no credentials. No further escalation."
+ },
+ "dynamic_verdict": "confirmed",
+ "cvss": "5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N)",
+ "cwe": "CWE-862",
+ "privilege": "unauthenticated",
+ "venue": "WPScan (Wordfence Content Disclosure possible; Patchstack OUT - sensitive data/enumeration)",
+ "cve_due_diligence": "INCOMPLETE-FIX / sibling of CVE-2026-7385 (decent-comments < 3.0.2, unauth REST email enumeration). 3.0.2 patched the raw-email exposure (now gravatar hash) but the non-public-content disclosure remains on 3.0.2. Reference CVE-2026-7385; NOT a clean new 0-day.",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "first_seen": "2026-08-18T00:00:00Z",
+ "updated_at": "2026-08-18T00:00:00Z",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-08-18T00:00:00Z",
+   "engine": "dynamic",
+   "verdict": "confirmed",
+   "evidence": "Dynamically confirmed on the PATCHED-latest 3.0.2: unauth GET returned private admin post 597's title ('Private: PRIVATE-SECRET-TITLE-XYZ') and its approved comment ('SECRET-COMMENT-ON-PRIVATE-POST'),"
+  }
+ ],
+ "batch": "3round_60071-60073_band1k-100k_2026-08-18"
+}

@@ -1,0 +1,57 @@
+{
+  "id": "d7ca63a8b0250502",
+  "target": "block-for-font-awesome",
+  "version": "1.7.9",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "block-for-font-awesome.php",
+  "line": 271,
+  "code": "update_option( 'fa_enqueue_kit_fe', (int) sanitize_text_field( wp_unslash( $_POST['fa_enqueue_kit_fe'] ?? 0 ) ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/block-for-font-awesome.php\n+++ b/block-for-font-awesome.php\n@@ -271 +271 @@\n+                // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                 update_option( 'fa_enqueue_kit_fe', (int) sanitize_text_field( wp_unslash( $_POST['fa_enqueue_kit_fe'] ?? 0 ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "abcb0503949b649aecfcb2b2c0e96ce477ab32db4c991ab35b1840bab437e06e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T05:24:31.470354+00:00",
+  "updated_at": "2026-08-18T05:24:31.470363+00:00",
+  "attempts": 1,
+  "history": []
+}

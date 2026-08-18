@@ -1,0 +1,52 @@
+{
+  "id": "2d43585349d4b991",
+  "target": "masvideos",
+  "version": "1.3.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/masvideos-attribute-functions.php",
+  "line": 63,
+  "code": "$attribute_taxonomies = $wpdb->get_results( \"SELECT * FROM {$wpdb->prefix}masvideos_attribute_taxonomies WHERE {$where} ORDER BY attribute_name ASC;\" );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $post_type)]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/masvideos-attribute-functions.php\n+++ b/includes/masvideos-attribute-functions.php\n@@ -63 +63 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $attribute_taxonomies )   /* never interpolate raw */\n $attribute_taxonomies = $wpdb->get_results( \"SELECT * FROM {$wpdb->prefix}masvideos_attribute_taxonomies WHERE {$where} ORDER BY attribute_name ASC;\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $post_type)]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "47a3cc3ffa4097eb9b41ca46c2b96e5a28b7274e444a639c81eaf8a245fa6e4c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-18T04:09:55.528478+00:00",
+  "updated_at": "2026-08-18T04:09:55.528489+00:00",
+  "attempts": 1,
+  "history": []
+}

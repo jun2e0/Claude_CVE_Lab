@@ -1,0 +1,61 @@
+{
+ "id": "dcf8e8dfee2cc7f5",
+ "target": "shipment-tracker-for-woocommerce",
+ "version": "1.5.6",
+ "vuln_class": "broken_access_control",
+ "finding": "Unauthenticated WooCommerce order creation / line-item injection via apex/v1/create-order (__return_true)",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "medium",
+ "file": "includes/class-bt-sync-shipment-tracking-rest-functions.php",
+ "line": 42,
+ "source": "REST JSON body (order.phone/name/address, amount, item name)",
+ "sink": "wc_create_order()/add_item()/save()",
+ "guards": [
+  "permission_callback => '__return_true' (none)"
+ ],
+ "engines": [
+  "engine1-manual",
+  "engine3-dynamic"
+ ],
+ "rationale": "apex/v1/create-order is permission_callback=>'__return_true' with no secret; creates pending WooCommerce orders with fully attacker-controlled billing/shipping/line-item, or injects a line item into a victim's <30s pending order matched by phone.",
+ "verification": [
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "Dynamically confirmed: unauth POST created WooCommerce order #598 (wc-pending) with attacker data (name=ATTACKER-UNAUTH, item=UNAUTH-INJECTED-ITEM, amount 1337); shop_order count 0->1; response {\"success\":true,\"woocommerce_order_id\":598}."
+  },
+  {
+   "method": "escalation",
+   "result": "chain",
+   "detail": "Chain head: unauth order spam/flooding; combined with the webhook finding an attacker creates AND completes an order end-to-end with no authentication."
+  }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "evidence": "Dynamically confirmed: unauth POST created WooCommerce order #598 (wc-pending) with attacker data (name=ATTACKER-UNAUTH, item=UNAUTH-INJECTED-ITEM, amount 1337); shop_order count 0->1; response {\"success\":true,\"woocommerce_order_id\":598}.",
+  "escalation_attempted": "Chain head: unauth order spam/flooding; combined with the webhook finding an attacker creates AND completes an order end-to-end with no authentication."
+ },
+ "dynamic_verdict": "confirmed",
+ "cvss": "6.5 (AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N)",
+ "cwe": "CWE-862",
+ "privilege": "unauthenticated",
+ "venue": "WPScan (installs 2,000; Patchstack BAC conditional)",
+ "cve_due_diligence": "No CVE for this endpoint; existing plugin CVEs are XSS only. probably_new.",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "first_seen": "2026-08-18T00:00:00Z",
+ "updated_at": "2026-08-18T00:00:00Z",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-08-18T00:00:00Z",
+   "engine": "dynamic",
+   "verdict": "confirmed",
+   "evidence": "Dynamically confirmed: unauth POST created WooCommerce order #598 (wc-pending) with attacker data (name=ATTACKER-UNAUTH, item=UNAUTH-INJECTED-ITEM, amount 1337); shop_order count 0->1; response {\"succ"
+  }
+ ],
+ "batch": "3round_60071-60073_band1k-100k_2026-08-18"
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `the-paste` v2.1.4
 
-- Generated: 2026-08-03 10:39:45Z
+- Generated: 2026-08-18 04:11:26Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `88d2ebdbca7f820481bd9c000a34917a7d8a000e219f88e4ebae5c7a478d0316`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

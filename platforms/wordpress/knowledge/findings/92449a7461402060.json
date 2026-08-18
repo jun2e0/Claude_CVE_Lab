@@ -1,0 +1,61 @@
+{
+ "id": "92449a7461402060",
+ "target": "masvideos",
+ "version": "1.3.4",
+ "vuln_class": "broken_access_control",
+ "finding": "Subscriber+ arbitrary post deletion (force-delete) via delete_video/delete_playlist static-nonce handlers",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "confidence": "high",
+ "severity_hint": "high",
+ "file": "includes/class-masvideos-form-handler.php",
+ "line": 395,
+ "source": "$_GET['post'] (arbitrary post id)",
+ "sink": "wp_delete_post($id, true)",
+ "guards": [
+  "static nonce 'masvideos-delete-video' (NOT id-bound)"
+ ],
+ "engines": [
+  "engine1-manual",
+  "engine3-dynamic"
+ ],
+ "rationale": "delete_video()/delete_playlist() run on wp_loaded and force-delete any $_GET['post'] with only wp_verify_nonce against a STATIC action string; no current_user_can/ownership. edit_video (nonce-mint path) has no cap check either, so any subscriber self-provisions the id-agnostic nonce.",
+ "verification": [
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "Dynamically confirmed: subscriber (attacker id119, delete_others_pages=no) minted the plugin's own wp_create_nonce('masvideos-delete-video') and force-deleted admin-owned page id591 (post_status publish -> 'Could not find the post', permanently gone; HTTP 302)."
+  },
+  {
+   "method": "escalation",
+   "result": "chain",
+   "detail": "Escalation MEASURED: one reused subscriber nonce force-deleted admin posts 594/595/596 in a loop -> primitive walks the entire post-id space = site-wide content wipe (I:H/A:H). Ceiling = mass permanent deletion of any post/page/attachment/product."
+  }
+ ],
+ "dynamic": {
+  "verdict": "confirmed",
+  "evidence": "Dynamically confirmed: subscriber (attacker id119, delete_others_pages=no) minted the plugin's own wp_create_nonce('masvideos-delete-video') and force-deleted admin-owned page id591 (post_status publish -> 'Could not find the post', permanently gone; HTTP 302).",
+  "escalation_attempted": "Escalation MEASURED: one reused subscriber nonce force-deleted admin posts 594/595/596 in a loop -> primitive walks the entire post-id space = site-wide content wipe (I:H/A:H). Ceiling = mass permanent deletion of any post/page/attachment/product."
+ },
+ "dynamic_verdict": "confirmed",
+ "cvss": "8.1 (AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H)",
+ "cwe": "CWE-862/CWE-639",
+ "privilege": "subscriber",
+ "venue": "WPScan (installs 1,000 < WF 50k; Patchstack BAC conditional)",
+ "cve_due_diligence": "Existing masvideos CVE-2025-62752 is Local File Inclusion (different CWE/class). No CVE found for this BAC arbitrary-deletion. probably_new; reference the LFI advisory as related prior art.",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "first_seen": "2026-08-18T00:00:00Z",
+ "updated_at": "2026-08-18T00:00:00Z",
+ "attempts": 1,
+ "history": [
+  {
+   "at": "2026-08-18T00:00:00Z",
+   "engine": "dynamic",
+   "verdict": "confirmed",
+   "evidence": "Dynamically confirmed: subscriber (attacker id119, delete_others_pages=no) minted the plugin's own wp_create_nonce('masvideos-delete-video') and force-deleted admin-owned page id591 (post_status publi"
+  }
+ ],
+ "batch": "3round_60071-60073_band1k-100k_2026-08-18"
+}

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `storefront-product-sharing` v1.0.6
 
-- Generated: 2026-08-08 05:09:42Z
+- Generated: 2026-08-18 05:25:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c22083c465292ec8649dd2bfce6c441ff0efa0f52444f7e0a2dcd2364de1b1ef`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
