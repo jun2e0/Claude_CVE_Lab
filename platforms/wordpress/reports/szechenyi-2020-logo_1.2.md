@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `szechenyi-2020-logo` v1.2
 
-- Generated: 2026-08-14 04:44:20Z
+- Generated: 2026-08-19 01:55:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1a8ea1b21ef01192108e032903ee39a0e5dade448a3f5d372658e29c06418c1f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
