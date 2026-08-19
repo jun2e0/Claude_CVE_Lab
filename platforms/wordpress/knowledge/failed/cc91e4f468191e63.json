@@ -1,0 +1,60 @@
+{
+  "id": "cc91e4f468191e63",
+  "target": "product-catalog-feed",
+  "version": "2.2.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/admin.php",
+  "line": 68,
+  "code": "$result = unserialize($result);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $option_id)]: taint reaches unserialize",
+  "diff": "--- a/inc/admin.php\n+++ b/inc/admin.php\n@@ -68 +68 @@\n+// FIX: json_decode($result) OR unserialize($result, ['allowed_classes' => false])\n $result = unserialize($result);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $option_id)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ab1820ad3f116e8bbd605538cfbcbee5f139c02a567c455a52b75ecde10e83fb",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T01:55:46.048732+00:00",
+  "updated_at": "2026-08-19T03:22:35.642588+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T03:22:35.642597+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not POI: unserialize targets the plugin's OWN wpwoof_feedlist_* DB option / feed data, never request input; write handlers are check_ajax_referer('wpwoof_settings')+_is_canRun gated. (:965 is update_term_meta on admin term edit, not POI.)"
+    }
+  ],
+  "manual_review": "Not POI: unserialize targets the plugin's OWN wpwoof_feedlist_* DB option / feed data, never request input; write handlers are check_ajax_referer('wpwoof_settings')+_is_canRun gated. (:965 is update_term_meta on admin term edit, not POI.)"
+}

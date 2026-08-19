@@ -767,5 +767,26 @@ cp -r templates/poc "poc/wp_<slug>_<ver>_<vulntype>"
 기존 결과물이 로컬에 있다면 보조로 함께 열어 톤을 맞춰도 좋지만, **기준은 이 문서와 `templates/poc/` 다.**
 과거 산출물에 앵커링하지 말 것(그렇게 해서 틀린 형식이 복제된 적이 있다).
 
+### 4-1. ⭐⭐ 완성하면 반드시 린터를 돌린다 — `scripts/check_poc.py` (2026-08-19 신설)
+
+```bash
+python scripts/check_poc.py poc/wp_<slug>_<ver>_<vulntype>   # 한 패키지
+python scripts/check_poc.py --all                            # poc/ 전체
+```
+**문서만으로는 또 흘러간다** — 이 규격 이탈이 R55·2026-08-19 에 반복됐고(매번 명세를 안 열고 기억/이전
+출력으로 씀), 그래서 밴드 질문·체이닝·venue 처럼 **기계로 막았다.** 린터가 §3-3 enum 을 그대로 박아 두고
+검사한다:
+- Patchstack 절에 `Vulnerability title` 폼필드가 있으면 **ERROR**(자동 생성이라 없어야 함, line 166).
+- Patchstack `Pre-requisite` 가 `Unauthenticated·Subscriber·Customer·Custom role` 밖이면 ERROR
+  (`None` 금지; Contributor/Author/Editor/Admin 은 폼 선택 불가 = 그 권한이면 Patchstack OUT — `OUT`/`선택 불가`
+  주석이 붙어 있으면 WARN 으로 완화).
+- Patchstack OWASP class/type, WPScan type, Wordfence auth level 이 enum 밖이면 ERROR
+  (`Missing Authorization` → `Broken Access Control` 힌트 포함).
+- 남은 템플릿 플레이스홀더(`<slug>`·`RT_X_`·`rt_x_seed` 등)가 있으면 ERROR — **poc.py/helper.php 를 골격째
+  방치한 이번 사고를 정확히 잡는다.**
+- VERIFY.md 9개 고정 섹션 누락/순서, submit A/B/C 순서, Wordfence Impact 200자, 섹션 존재도 검사.
+- 회귀 테스트 `scripts/tests/test_check_poc.py`(8케이스). **exit 0 이어야 제출 준비 완료로 본다.**
+
 ## 5. 흐름
-확정(engine3 동적 재현 성공) → `poc/wp_<slug>_<ver>_<type>/` 폴더 + 위 4파일 생성 → KB에 confirmed 기록. 외부 제출·책임공개는 **사람이** 수행(Claude는 제출하지 않음).
+확정(engine3 동적 재현 성공) → `poc/wp_<slug>_<ver>_<type>/` 폴더 + 위 4파일 생성 → **`check_poc.py` 로 규격
+검사(exit 0)** → KB에 confirmed 기록. 외부 제출·책임공개는 **사람이** 수행(Claude는 제출하지 않음).

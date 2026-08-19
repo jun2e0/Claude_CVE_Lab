@@ -69,6 +69,8 @@ Prefix
 Affected version(s)
 <version>
 ```
+<!-- ⚠ Pre-requisite 는 이 4개만 선택 가능하다 (POC_FORMAT §3-3 line 705). "None" 은 없다 → 미인증이면 Unauthenticated.
+     Contributor·Author·Editor·Admin 은 폼에서 aria-disabled(선택 불가) = 그 권한이면 Patchstack OUT. -->
 ```
 Pre-requisite
 <Unauthenticated | Subscriber | Customer | Custom role>
@@ -81,10 +83,9 @@ OWASP 2021: Vulnerability class
 OWASP 2021: Vulnerability type
 <enum 에서 그대로>
 ```
-```
-Vulnerability title
-<Plugin> <= <version> - <타입> via <함수/엔드포인트>
-```
+<!-- ⚠ Patchstack 라이브 폼에는 수동 `Vulnerability title` 입력란이 없다 (POC_FORMAT §3-3 line 166).
+     제목은 컴포넌트+버전+타입으로 자동 생성되므로 폼 필드로 넣지 않는다.
+     참고용 제목(폼에 안 넣음): <Plugin> <= <version> - <타입> via <함수/엔드포인트> -->
 ```
 Vulnerability description
 <1–2문장. 무엇이 열려 있고, 누가, 무엇을 할 수 있는지.>

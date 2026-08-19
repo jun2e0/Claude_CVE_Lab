@@ -1,0 +1,94 @@
+{
+  "id": "fd9c7ad46fb6543f",
+  "target": "wp-lister-for-ebay",
+  "version": "3.8.11",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/page/TemplatesPage.php",
+  "line": 474,
+  "code": "if ( false === file_put_contents($file_functions , $tpl_functions) ) {",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (capability). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/classes/page/TemplatesPage.php\n+++ b/classes/page/TemplatesPage.php\n@@ -474 +474 @@\n+\t\t\t// FIX: sanitize_file_name( basename( $file_functions ) ) + base-dir containment check\n \t\t\tif ( false === file_put_contents($file_functions , $tpl_functions) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic + escalation",
+      "evidence": "Reclassify path_traversal->RCE. Dynamically confirmed in local Docker: a shop_manager (custom cap manage_ebay_listings, granted by WPL_Setup::updatePermissions to administrator/shop_manager/super_admin) — a role WP denies edit_files/edit_plugins/edit_themes/unfiltered_html/manage_options — POSTs action=wple_save_template with wpl_templates_safe_mode=0 (attacker-controlled, default 0) and wpl_e2e_tpl_functions=<PHP>. onWpAdminInit->saveTemplate (only gate: current_user_can('manage_ebay_listings') + check_admin_referer('wplister_save_template'), nonce self-minted on the manage_ebay_listings-gated Templates edit page) writes the raw payload to uploads/wp-lister/templates/<name>/functions.php (wp_unslash, no sanitizer). initTemplate() include_once executes it. Repro produced RCE_PROOF.txt (payload executed). Same saveTemplate primitive also writes header.php/footer.php/gallery_slider.php/thumbnails*.php as PHP under !safe_mode.",
+      "escalation_attempted": "RCE is the impact ceiling: shop_manager->arbitrary PHP execution as the web-server user -> create admin users / read wp-config DB creds / full site+server takeover. This IS the privilege escalation (non-admin role -> code execution). safe_mode (added v3.8.2 as opt-in, default OFF) is attacker-overridable via $_POST['wpl_templates_safe_mode'] so it does not mitigate. No higher class to chain to.",
+      "cvss": "~7.2 (AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H); PR:H reflects the moderately-trusted shop_manager cap"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic + escalation",
+    "evidence": "Reclassify path_traversal->RCE. Dynamically confirmed in local Docker: a shop_manager (custom cap manage_ebay_listings, granted by WPL_Setup::updatePermissions to administrator/shop_manager/super_admin) — a role WP denies edit_files/edit_plugins/edit_themes/unfiltered_html/manage_options — POSTs action=wple_save_template with wpl_templates_safe_mode=0 (attacker-controlled, default 0) and wpl_e2e_tpl_functions=<PHP>. onWpAdminInit->saveTemplate (only gate: current_user_can('manage_ebay_listings') + check_admin_referer('wplister_save_template'), nonce self-minted on the manage_ebay_listings-gated Templates edit page) writes the raw payload to uploads/wp-lister/templates/<name>/functions.php (wp_unslash, no sanitizer). initTemplate() include_once executes it. Repro produced RCE_PROOF.txt (payload executed). Same saveTemplate primitive also writes header.php/footer.php/gallery_slider.php/thumbnails*.php as PHP under !safe_mode.",
+    "escalation_attempted": "RCE is the impact ceiling: shop_manager->arbitrary PHP execution as the web-server user -> create admin users / read wp-config DB creds / full site+server takeover. This IS the privilege escalation (non-admin role -> code execution). safe_mode (added v3.8.2 as opt-in, default OFF) is attacker-overridable via $_POST['wpl_templates_safe_mode'] so it does not mitigate. No higher class to chain to.",
+    "cvss": "~7.2 (AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H); PR:H reflects the moderately-trusted shop_manager cap"
+  },
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7b8fa5fe70177fded951f086421c7a9cfc9b4d5c2fd1c28535be3a7f56811612",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T06:13:29.589091+00:00",
+  "updated_at": "2026-08-19T06:54:07.768439+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T06:52:50.393010+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Reclassify path_traversal->RCE. Dynamically confirmed in local Docker: a shop_manager (custom cap manage_ebay_listings, granted by WPL_Setup::updatePermissions to administrator/shop_manager/super_admin) — a role WP denies edit_files/edit_plugins/edit_themes/unfiltered_html/manage_options — POSTs action=wple_save_template with wpl_templates_safe_mode=0 (attacker-controlled, default 0) and wpl_e2e_tpl_functions=<PHP>. onWpAdminInit->saveTemplate (only gate: current_user_can('manage_ebay_listings') + check_admin_referer('wplister_save_template'), nonce self-minted on the manage_ebay_listings-gated Templates edit page) writes the raw payload to uploads/wp-lister/templates/<name>/functions.php (wp_unslash, no sanitizer). initTemplate() include_once executes it. Repro produced RCE_PROOF.txt (payload executed). Same saveTemplate primitive also writes header.php/footer.php/gallery_slider.php/thumbnails*.php as PHP under !safe_mode."
+    },
+    {
+      "at": "2026-08-19T06:54:07.768442+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 8 CVE(s) for 'wp-lister-for-ebay' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T06:54:07.768428+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 8 CVE(s) for 'wp-lister-for-ebay' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

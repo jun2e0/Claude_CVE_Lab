@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wc-minimum-order-amount` v1.1
 
-- Generated: 2026-08-11 04:11:52Z
+- Generated: 2026-08-19 05:36:05Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5672b4377a126cae240d82fc81f0bdd049b7bd2944ce58425d4b3fd7adb6c4a3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

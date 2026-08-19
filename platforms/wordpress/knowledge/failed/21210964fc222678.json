@@ -1,0 +1,60 @@
+{
+  "id": "21210964fc222678",
+  "target": "affiliatewp-affiliate-product-rates",
+  "version": "1.2.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-admin.php",
+  "line": 237,
+  "code": "<input name=\"product_rates[<?php echo $integration_key; ?>][<?php echo $count; ?>][rate]\" type=\"text\" value=\"\" class=\"test\" />",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/includes/class-admin.php\n+++ b/includes/class-admin.php\n@@ -237 +237 @@\n+// FIX: esc_html( $integration_key )   /* or esc_attr / wp_kses_post depending on context */\n <input name=\"product_rates[<?php echo $integration_key; ?>][<?php echo $count; ?>][rate]\" type=\"text\" value=\"\" class=\"test\" />\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "aef95e2feee34e4531aa35a8c19962dc65c407170d693e33e54fa3eebe05bbbe",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T05:35:30.262799+00:00",
+  "updated_at": "2026-08-19T06:00:33.230606+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T06:00:33.230622+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "XSS FP: same table render as :215 — $integration_key/$count are internal values echoed on the admin-only affiliate edit screen (manage_affiliates). Not request-tainted, admin-gated."
+    }
+  ],
+  "manual_review": "XSS FP: same table render as :215 — $integration_key/$count are internal values echoed on the admin-only affiliate edit screen (manage_affiliates). Not request-tainted, admin-gated."
+}

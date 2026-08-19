@@ -1,0 +1,47 @@
+{
+  "id": "dc0c84bc90cdcc1e",
+  "target": "certificate-verification",
+  "version": "2.0",
+  "vuln_class": "sql_injection",
+  "finding": "SQL_INJECTION via $wpdb->get_results(\"SELECT * FROM segwitz_course_certificates where certificate_code = '$code'\")",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "none (not exploitable; code smell only)",
+  "file": "course-certificate-verification.php",
+  "line": 172,
+  "code": "$code = sanitize_text_field($_POST['certificate_code']); $rows=$wpdb->get_results(\"...='$code'\");",
+  "source": "$_POST['certificate_code'] (public shortcode)",
+  "sink": "$wpdb->get_results(\"SELECT * FROM segwitz_course_certificates where certificate_code = '$code'\")",
+  "guards": [
+    "wp_magic_quotes escapes ' to \\' on $_POST and the plugin never wp_unslash()es before the query"
+  ],
+  "engines": [
+    "engine1-vdp-fanout",
+    "engine3-dynamic"
+  ],
+  "agreement": false,
+  "rationale": "Unparameterized query interpolating $_POST via a public shortcode looks like unauth SQLi, but is NOT exploitable on a standard WP install: wp_magic_quotes adds slashes to $_POST so the single-quote arrives as \\' and, because the plugin uses sanitize_text_field WITHOUT wp_unslash, the escaped quote is passed to the query -> the string literal never terminates -> no breakout. Dynamically refuted.",
+  "diff": "use $wpdb->prepare(\"...=%s\", $code) regardless (defense in depth)",
+  "verification": [],
+  "dynamic": {},
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T02:48:45.197002+00:00",
+  "updated_at": "2026-08-19T03:22:35.724692+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T03:22:35.724702+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Dynamically REFUTED SQLi: wp_magic_quotes escapes the quote and the plugin never wp_unslash()es before the raw-interpolated query, so '-breakout is blocked on standard utf8mb4 WP (unauth POST OR '1'='1 returned no rows). Bad practice (no prepare) but not exploitable."
+    }
+  ],
+  "manual_review": "Dynamically REFUTED SQLi: wp_magic_quotes escapes the quote and the plugin never wp_unslash()es before the raw-interpolated query, so '-breakout is blocked on standard utf8mb4 WP (unauth POST OR '1'='1 returned no rows). Bad practice (no prepare) but not exploitable."
+}

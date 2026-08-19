@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `analytics-tracker` v3.0.1
 
-- Generated: 2026-07-27 06:57:26Z
+- Generated: 2026-08-19 06:15:12Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `959b96b25ef0795f3c346bcf353b7897ebe007698101a5e28aa2fd07ecb71642`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
