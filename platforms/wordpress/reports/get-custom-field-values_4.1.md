@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `get-custom-field-values` v4.1
 
-- Generated: 2026-08-07 09:52:45Z
+- Generated: 2026-08-19 10:07:33Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `bf7f4cff092c7367eadbf4dc783172801ad3857b00fae4ad933a9bfdfb39d02a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

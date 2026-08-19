@@ -1,0 +1,52 @@
+{
+  "id": "5901507ab1d8da7c",
+  "target": "trash-duplicate-and-301-redirect",
+  "version": "1.9.1",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "redirect_admin.php",
+  "line": 247,
+  "code": "$wpdb->delete( $table, array( 'ID' => absint( $delete_sel_id[ $i ] ) ) );",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [interprocedural (param $delete_sel_id)]: taint reaches wpdb_delete",
+  "diff": "--- a/redirect_admin.php\n+++ b/redirect_admin.php\n@@ -247 +247 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n $wpdb->delete( $table, array( 'ID' => absint( $delete_sel_id[ $i ] ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [interprocedural (param $delete_sel_id)]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6aa14916df3ae4d90ac734af3063aee153866575a53bcca347b0291154028ad1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T10:07:45.197033+00:00",
+  "updated_at": "2026-08-19T10:07:45.197045+00:00",
+  "attempts": 1,
+  "history": []
+}
