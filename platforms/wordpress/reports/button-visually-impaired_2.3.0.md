@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `button-visually-impaired` v2.3.0
 
-- Generated: 2026-08-12 02:07:42Z
+- Generated: 2026-08-19 10:16:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c17a6e97b9cc917d89790bfdd73557a406a197180735d4876318575f12cc112a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

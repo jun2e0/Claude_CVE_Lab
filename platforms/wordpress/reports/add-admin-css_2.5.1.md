@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `add-admin-css` v2.5.1
 
-- Generated: 2026-08-12 00:34:57Z
+- Generated: 2026-08-19 10:16:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0146a3289c9876e4dd4e62b983dd4f5a209cfdc99d3e6ed7b941c5eb81a50af3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

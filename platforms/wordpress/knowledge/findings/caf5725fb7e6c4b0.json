@@ -1,0 +1,52 @@
+{
+  "id": "caf5725fb7e6c4b0",
+  "target": "username-changer",
+  "version": "3.2.9",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via grant_super_admin",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/misc-functions.php",
+  "line": 101,
+  "code": "grant_super_admin( $user_id );",
+  "source": "",
+  "sink": "grant_super_admin",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PRIVILEGE_ESCALATION candidate via dataflow [interprocedural (param $new_username/$old_username); second-order stored->read]: taint reaches grant_super_admin",
+  "diff": "--- a/includes/misc-functions.php\n+++ b/includes/misc-functions.php\n@@ -101 +101 @@\n+// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n grant_super_admin( $user_id );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [interprocedural (param $new_username/$old_username); second-order stored->read]: taint reaches grant_super_admin"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d36b8c20a0a0d23c50670c7ce898718dff33d431033e003e66903a4794ad3bd4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-19T10:17:24.539667+00:00",
+  "updated_at": "2026-08-19T10:17:24.539667+00:00",
+  "attempts": 1,
+  "history": []
+}
