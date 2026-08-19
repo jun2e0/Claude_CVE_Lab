@@ -1,0 +1,87 @@
+{
+  "installs": 1000,
+  "cvss": 5.4,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+  "cwe": "CWE-862",
+  "venue": "WPScan",
+  "precondition": "Any authenticated Subscriber on standard WP (Contributor+ on WooCommerce sites where wc_prevent_admin_access blocks Subscribers from wp-admin).",
+  "id": "3736776784482bd6",
+  "target": "trash-duplicate-and-301-redirect",
+  "version": "1.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_trash_post($pid) in tdrd_trash_all() (lines 1012/1034), dispatched unconditionally from tdrd_trash_pages():1353",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "trash-duplicates-admin.php",
+  "line": 1353,
+  "code": "if ( count( $_REQUEST ) ) { tdrd_trash_all(); }  // no current_user_can, no nonce",
+  "source": "$_REQUEST['select_posts_hidden'] (line 970), $_REQUEST['duplicate-items-apply'], 'delete-all-duplicates', 'keep-all-duplicates'; $_POST['action']=='tdrd_bulk_action' is the only gate",
+  "sink": "wp_trash_post($pid) in tdrd_trash_all() (lines 1012/1034), dispatched unconditionally from tdrd_trash_pages():1353",
+  "guards": [
+    "none (cap+nonce at 1343-1347 gate only tdrd_selected; tdrd_trash_all first branch 959 has neither)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "tdrd_trash_pages() is on admin_init (loaded whenever is_admin()). Its only gate is $_POST['action']==='tdrd_bulk_action' (line 1337). The current_user_can('delete_posts')+nonce check at 1343-1347 wraps ONLY tdrd_selected(); line 1353 then calls tdrd_trash_all() unconditionally. tdrd_trash_all()'s first branch (line 959) reads attacker post-id groups from $_REQUEST['select_posts_hidden'] and calls wp_trash_post() with no capability and no nonce. A Subscriber (no delete_posts) can trash any post: pair the victim id with any other post id and choose keep-all-duplicates=0/1 so the victim is the one trashed.",
+  "diff": "--- a/trash-duplicates-admin.php\n+++ b/trash-duplicates-admin.php\n@@ tdrd_trash_pages()\n-    if ( count( $_REQUEST ) ) {\n-        tdrd_trash_all();\n-    }\n+    if ( current_user_can( 'delete_posts' ) && isset($_POST['tdrd_nonce'])\n+         && wp_verify_nonce( sanitize_text_field( wp_unslash($_POST['tdrd_nonce']) ), 'tdrd_bulk_action' )\n+         && count( $_REQUEST ) ) {\n+        tdrd_trash_all();\n+    }\n// and add the same current_user_can('delete_posts') check at the top of tdrd_trash_all()",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "method": "php-driver",
+      "verdict": "confirmed",
+      "evidence": "wp_set_current_user(rt_sub, Subscriber, delete_posts=NO); called real tdrd_trash_pages() with select_posts_hidden[]='616,617', keep-all-duplicates=1, NO nonce -> post 616 moved to trash, 617 kept. Plugin printed 'moved to the trash : 616'."
+    },
+    {
+      "engine": "dynamic",
+      "method": "http-e2e",
+      "verdict": "confirmed",
+      "evidence": "Authenticated Subscriber HTTP POST (real WP auth cookies, no nonce) to /wp-admin/profile.php with action=tdrd_bulk_action&duplicate-items-apply=1&delete-all-duplicates=1&keep-all-duplicates=1&select_posts_hidden[]=619,621 -> post 619 (victim) status became 'trash', 621 kept. NOTE: with WooCommerce active, wc_prevent_admin_access redirects Subscribers from wp-admin (masking reachability); on standard WP Subscriber reaches admin_init, and Contributor+ reach it even on WooCommerce sites."
+    },
+    {
+      "engine": "chain",
+      "method": "escalation",
+      "verdict": "ceiling-identified",
+      "evidence": "Re-read tdrd_trash_all() fully: the 'publish' branch ALSO inserts a 301-redirect row (old_url=victim permalink, new_url=get_permalink($kept) — an INTERNAL permalink, NOT attacker-arbitrary, so no external open-redirect). Chained with F2 the attacker controls both creation (via trashing published posts) and deletion of the redirect table. Iterating over all post ids lets a Subscriber mass-unpublish the whole site's posts/pages (Availability escalates toward High; base scored at A:L). No path to permanent delete, options write, privesc, or RCE from this primitive — ceiling is content availability/integrity (recoverable trash)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Subscriber trashed arbitrary post via PHP-driver AND end-to-end authenticated HTTP (post 619 -> trash) with no capability and no nonce.",
+    "escalation_attempted": "Traced primitive: arbitrary post/page unpublish (trash) + auto-created INTERNAL 301 redirect on published victims; chained with F2 = full control of redirect-row lifecycle; mass iteration = site-wide content takedown. No external redirect (new_url is internal permalink), no privesc/RCE path. Ceiling = content availability/integrity."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6aa14916df3ae4d90ac734af3063aee153866575a53bcca347b0291154028ad1",
+  "os": "linux/amd64",
+  "first_seen": "2026-08-19T10:40:47.956613+00:00",
+  "updated_at": "2026-08-19T10:44:42.204729+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T10:44:42.204732+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "F1 = subscriber arbitrary post TRASH via tdrd_trash_pages->tdrd_trash_all (admin_init, no cap/nonce at the count($_REQUEST) dispatch, trash-duplicates-admin.php:1353). Plugin has PUBLISHED UNPATCHED CVEs for exactly this class: CVE-2024-13468 (<=1.9 unauth arbitrary post deletion, CVSS 7.5) was partially fixed in 1.9.1 (the line-1337 'Guard legacy path' $_POST[action]==tdrd_bulk_action gate), and CVE-2025-62122 (Patchstack, CWE-862, affects 0-1.9.1, CVSS 5.3 PR:N A:L) was assigned for the residual missing-authz that survives that partial fix on 1.9.1 = exactly this finding. Duplicate, not novel. Known-unpatched (reproduces on latest 1.9.1)."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T10:44:42.204711+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-62122",
+    "evidence": "F1 = subscriber arbitrary post TRASH via tdrd_trash_pages->tdrd_trash_all (admin_init, no cap/nonce at the count($_REQUEST) dispatch, trash-duplicates-admin.php:1353). Plugin has PUBLISHED UNPATCHED CVEs for exactly this class: CVE-2024-13468 (<=1.9 unauth arbitrary post deletion, CVSS 7.5) was partially fixed in 1.9.1 (the line-1337 'Guard legacy path' $_POST[action]==tdrd_bulk_action gate), and CVE-2025-62122 (Patchstack, CWE-862, affects 0-1.9.1, CVSS 5.3 PR:N A:L) was assigned for the residual missing-authz that survives that partial fix on 1.9.1 = exactly this finding. Duplicate, not novel. Known-unpatched (reproduces on latest 1.9.1).",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-62122"
+}
