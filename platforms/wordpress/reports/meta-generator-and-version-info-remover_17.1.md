@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `meta-generator-and-version-info-remover` v17.1
 
-- Generated: 2026-07-23 10:40:55Z
+- Generated: 2026-08-19 03:24:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7dd2116211a727bccb0a9899c142f7b0ae29bc09f893274abc7f358327bef70b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
