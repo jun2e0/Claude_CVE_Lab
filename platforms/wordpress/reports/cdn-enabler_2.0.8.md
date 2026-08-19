@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cdn-enabler` v2.0.8
 
-- Generated: 2026-07-23 09:12:59Z
+- Generated: 2026-08-19 10:18:15Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8f0ba1c29343c38f688fdd3ffe50634971d62d3d00daf625bb890c34cff44b99`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

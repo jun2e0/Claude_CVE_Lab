@@ -1,0 +1,52 @@
+{
+  "id": "65c9d05ad7ce80fb",
+  "target": "username-changer",
+  "version": "3.2.9",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_term",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/misc-functions.php",
+  "line": 123,
+  "code": "wp_delete_term( $current_term->term_id, $coauthors_plus->coauthor_taxonomy );",
+  "source": "",
+  "sink": "wp_delete_term",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [interprocedural (param $new_username/$old_username); second-order stored->read]: taint reaches wp_delete_term",
+  "diff": "--- a/includes/misc-functions.php\n+++ b/includes/misc-functions.php\n@@ -123 +123 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n wp_delete_term( $current_term->term_id, $coauthors_plus->coauthor_taxonomy );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [interprocedural (param $new_username/$old_username); second-order stored->read]: taint reaches wp_delete_term"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d36b8c20a0a0d23c50670c7ce898718dff33d431033e003e66903a4794ad3bd4",
+  "os": "Windows 10",
+  "first_seen": "2026-08-19T10:17:24.551525+00:00",
+  "updated_at": "2026-08-19T10:17:24.551525+00:00",
+  "attempts": 1,
+  "history": []
+}

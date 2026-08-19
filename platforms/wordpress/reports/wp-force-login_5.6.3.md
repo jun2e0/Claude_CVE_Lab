@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-force-login` v5.6.3
 
-- Generated: 2026-08-06 05:13:01Z
+- Generated: 2026-08-19 10:18:37Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c02051991d82d3fea14f1c661e58d152a63d730249018f4ddc2296fef0aac8ac`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

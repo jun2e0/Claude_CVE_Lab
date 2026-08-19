@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `dash-notifier` v1.2
 
-- Generated: 2026-08-12 02:47:15Z
+- Generated: 2026-08-19 10:17:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `807915b58e4e827972c3e9f8b737510d7e9c8e7830cb0e824c076e78c4a91e5a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
