@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-job-manager-contact-listing` v1.4.5
 
-- Generated: 2026-08-10 11:02:10Z
+- Generated: 2026-08-19 01:02:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fd9ee84a48f50090f37190ebe752f3fe163c95e09d976bbf80959345710f84d3`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
