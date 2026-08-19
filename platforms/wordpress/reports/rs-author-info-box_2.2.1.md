@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `rs-author-info-box` v2.2.1
 
-- Generated: 2026-07-26 23:52:00Z
+- Generated: 2026-08-19 06:13:41Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `35b194c07eadd3318b291a2ceedffcd55b8297682e585911ee3a38fc16b5339d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
