@@ -1,0 +1,62 @@
+{
+  "id": "a85bb741ac8271c3",
+  "target": "widget-visibility-without-jetpack",
+  "version": "1.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via get_users() -> echo <option> (wp_ajax_ missing nonce+cap)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "widget-visibility/widget-conditions.php",
+  "line": 231,
+  "code": "add_action('wp_ajax_widget_conditions_options', ...); function widget_conditions_options(){ widget_conditions_options_echo($_REQUEST['major'], $_REQUEST['minor']); } // no check_ajax_referer, no current_user_can",
+  "source": "authenticated (subscriber) admin-ajax request",
+  "sink": "get_users() -> echo <option> (wp_ajax_ missing nonce+cap)",
+  "guards": [],
+  "engines": [
+    "engine1-vdp-subagent",
+    "engine8-sweep",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Authenticated (subscriber+) Missing Authorization + missing nonce -> full user enumeration (IDs + display names, incl admin). wp_ajax_ handlers registered under is_admin() with zero guard. Dynamically confirmed; control (unauth) rejected 400.",
+  "diff": "--- a/widget-visibility/widget-conditions.php\n+++ b/widget-visibility/widget-conditions.php\n@@ function widget_conditions_options()\n+    if ( ! current_user_can('edit_theme_options') ) wp_die(-1);\n+    check_ajax_referer('widget-visibility');",
+  "verification": [],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic + escalation(chain)",
+    "evidence": "Subscriber sub1 (id 126, no caps) POST /wp-admin/admin-ajax.php body action=widget_conditions_options&major=author with NO nonce -> HTTP 200 enumerating ALL 4 site users: admin(value=1), sub1(126), testsubscriber(120), victimsub(127, authored NO posts). Control: same POST with no cookie -> HTTP 400 (admin-ajax rejects) confirming the gate is merely authenticated (wp_ajax_, not nopriv) with NO check_ajax_referer/current_user_can. widget_conditions_options() widget-conditions.php:231 and widget_conditions_has_children() :267 dispatch on major/minor; major=author -> get_users() (invalid exclude_admin arg silently ignored) echoes <option value=ID>display_name for every user. Leaks more than core exposes to a subscriber (core /wp/v2/users lists only authors of published posts).",
+    "escalation_attempted": "Chained (§I): leaked user IDs + display names (incl admin id=1, non-authoring subscribers) can seed targeted attacks (admin-account brute force, phishing, IDOR in other plugins). Within THIS plugin the two handlers are read-only enumeration - no path to options-write/credentials/RCE, no privilege gain. No in-plugin escalation; ceiling stays Low (authenticated PII disclosure, CVSS ~4.3 PR:L C:L).",
+    "payload": "POST admin-ajax.php action=widget_conditions_options&major=author (subscriber cookie, no nonce)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "vdp-manual",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Debian (container)",
+  "first_seen": "2026-08-19T12:55:09.233374+00:00",
+  "updated_at": "2026-08-19T12:55:27.990598+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T12:55:27.990601+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'widget-visibility-without-jetpack' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T12:55:27.990585+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'widget-visibility-without-jetpack' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

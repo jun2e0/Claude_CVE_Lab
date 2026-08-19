@@ -1,0 +1,64 @@
+{
+  "id": "3889b10f7495464d",
+  "target": "simple-yearly-archive",
+  "version": "2.2.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/views/admin.php",
+  "line": 32,
+  "code": "@update_option(\"sya_showpostthumbnail\", (bool)!empty($_POST['sya_showpostthumbnail']));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/admin/views/admin.php\n+++ b/admin/views/admin.php\n@@ -32 +32 @@\n+\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t@update_option(\"sya_showpostthumbnail\", (bool)!empty($_POST['sya_showpostthumbnail']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "39974dd2bf1a41439edb8851139e377bb6d5938c4af8e573da8dc3fd87a0a7ed",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T12:06:41.902530+00:00",
+  "updated_at": "2026-08-19T12:57:51.410097+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T12:57:51.410109+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "simple-yearly-archive 2.2.7 (hardened post-fix release; changelog: escape archive output + sanitize admin options + prevent private media disclosure). admin/views/admin.php is the add_options_page('manage_options') settings form gated by check_admin_referer('sya'); all option writes are fixed-name, all xss echoes are admin-set values on the admin-only settings page (self-XSS). Only residual unescaped output sya_prepend/append is admin+nonce by-design HTML wrappers = out of scope. FP for VDP."
+    }
+  ],
+  "manual_review": "simple-yearly-archive 2.2.7 (hardened post-fix release; changelog: escape archive output + sanitize admin options + prevent private media disclosure). admin/views/admin.php is the add_options_page('manage_options') settings form gated by check_admin_referer('sya'); all option writes are fixed-name, all xss echoes are admin-set values on the admin-only settings page (self-XSS). Only residual unescaped output sya_prepend/append is admin+nonce by-design HTML wrappers = out of scope. FP for VDP."
+}
