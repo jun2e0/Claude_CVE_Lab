@@ -1,0 +1,81 @@
+{
+  "installs": 2000,
+  "cvss": 6.1,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-79 (+CWE-352)",
+  "venue": "Patchstack (CSRF->Stored XSS / Editor+ Stored XSS) or WPScan",
+  "precondition": "Spam filter enabled (default on activation); a post/registration form is displayed",
+  "id": "c13c31c94a3c15a6",
+  "target": "wp-spam-question-filter",
+  "version": "1.0.1",
+  "vuln_class": "xss",
+  "finding": "XSS via echo get_option('wp_spam_question_filter_prefix') on public comment/registration form",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-spam-question-filter.php",
+  "line": 126,
+  "code": "<label ...><?php echo wp_spam_question_filter_get_option('prefix'); ... ?></label>",
+  "source": "",
+  "sink": "echo get_option('wp_spam_question_filter_prefix') on public comment/registration form",
+  "guards": [
+    "missing-nonce(settings_fields printed but never verified)",
+    "cap:moderate_comments(Editor+)",
+    "no-sanitization",
+    "no-output-escaping"
+  ],
+  "engines": [
+    "engine1-claude",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Save handler wp_spam_question_filter_admin() writes update_option('wp_spam_question_filter_prefix', $_POST[...]) at line 282 with NO nonce verification anywhere in the file (settings_fields('discussion') mints a nonce at line 308 but check_admin_referer/wp_verify_nonce is never called) and no sanitization. The value is echoed UNESCAPED at line 126 inside the comment/registration form, which renders for unauthenticated visitors (guard at line 115 exempts editor/administrator). => CSRF -> Stored XSS executing for all visitors; Editor+ can also plant it directly. Dynamically confirmed.",
+  "diff": "--- a/wp-spam-question-filter.php\n+++ b/wp-spam-question-filter.php\n@@ save handler @@\n+ if(!isset($_POST['_wpnonce']) || !wp_verify_nonce($_POST['_wpnonce'],'wpsqf_save')) return;\n- update_option('wp_spam_question_filter_prefix', $_POST['wp_spam_question_filter_prefix']);\n+ update_option('wp_spam_question_filter_prefix', sanitize_text_field(wp_unslash($_POST['wp_spam_question_filter_prefix'])));\n@@ line 126 @@\n- echo wp_spam_question_filter_get_option('prefix');\n+ echo esc_html(wp_spam_question_filter_get_option('prefix'));",
+  "verification": [
+    {
+      "method": "dynamic",
+      "result": "confirmed",
+      "detail": "POST to options-general.php?page=wp_spam_question_filter_page with an editor cookie and NO nonce returned HTTP 200 and stored prefix=<script>alert(document.domain)/*XSS-WPSQF*/</script> raw (proves missing CSRF check + no sanitization). Anonymous GET of a commentable post rendered the payload UNESCAPED inside <label for=\"seravo_simple_answer\">."
+    },
+    {
+      "method": "escalation",
+      "result": "no-raise",
+      "detail": "Chaining pass: re-read handler end-to-end (no larger sink). Admin/editor are exempt from the vulnerable field render (guard line 115) - MEASURED by fetching the post as a logged-in admin: field and payload absent -> the stored XSS does NOT fire for a logged-in admin via the front-end, so no direct admin-session hijack. Admin settings input reflection (line 331) needs a double-quote breakout for admin-context XSS (lower value). Stays a site-wide unauthenticated-visitor stored XSS."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "nonce-less editor POST stored raw <script>; anonymous front-end rendered it unescaped in comment form",
+    "escalation_attempted": "Traced write(282)->read(126 front-end unauth; 331 admin input value). Measured admin-exempt: logged-in admin does not receive the field/payload, so no admin-session XSS via front-end. No privilege raise; remains stored XSS ~6.1 (CSRF vector) / ~5.4 (Editor+ direct)."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3c03a21901678cea6820907fe1c6cc7b89809010ea18664fe5ad3267f49d05ff",
+  "os": "Docker Linux",
+  "first_seen": "2026-08-19T14:16:12.135775+00:00",
+  "updated_at": "2026-08-19T14:16:39.593980+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T14:16:39.593984+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wp-spam-question-filter' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T14:16:39.593965+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'wp-spam-question-filter' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

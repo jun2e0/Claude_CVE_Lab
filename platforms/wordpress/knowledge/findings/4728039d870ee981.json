@@ -1,0 +1,80 @@
+{
+  "installs": 1000,
+  "cvss": 5.4,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-79",
+  "venue": "Patchstack (Contributor+ Stored XSS) or WPScan",
+  "precondition": "my_meta_box_enable=1 on the post; post is published and viewed on the front end",
+  "id": "4728039d870ee981",
+  "target": "book-now",
+  "version": "1.5",
+  "vuln_class": "xss",
+  "finding": "XSS via echo <a href='$myurl' target='$target'>$mytext</a> (post meta into single-quoted attributes)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "book-now.php",
+  "line": 294,
+  "code": "echo \"...<a href='$myurl' target='$target'>$mytext</a>...\";",
+  "source": "",
+  "sink": "echo <a href='$myurl' target='$target'>$mytext</a> (post meta into single-quoted attributes)",
+  "guards": [
+    "nonce:my_meta_box_nonce(present, verified)",
+    "cap:edit_post(present)",
+    "wp_kses(a[href] tag-only - does NOT encode quotes)"
+  ],
+  "engines": [
+    "engine1-claude",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "rg_meta_box_save() stores post meta my_meta_box_url/_target/_text via wp_kses($v, array('a'=>array('href'=>array()))) - a TAG-level filter that leaves single quotes intact. book_now() (wp_footer) then echoes them UNESCAPED inside single-quoted <a> attributes at line 294: <a href='$myurl' target='$target'>. A single quote in my_meta_box_url breaks out of the attribute and injects an event handler. Save path is gated by a real nonce + current_user_can('edit_post') => a Contributor injecting into their own post. Dynamically confirmed.",
+  "diff": "--- a/book-now.php\n+++ b/book-now.php\n@@ line 294 @@\n- <a href='$myurl' target='$target'>$mytext</a>\n+ <a href='\" . esc_url($myurl) . \"' target='\" . esc_attr($target) . \"'>\" . esc_html($mytext) . \"</a>",
+  "verification": [
+    {
+      "method": "dynamic",
+      "result": "confirmed",
+      "detail": "Contributor xsscontrib logged in, GET post.php edit screen (nonces present + Book Now meta box rendered), POST action=editpost with my_meta_box_url=x'onmouseover='alert(document.domain) -> stored raw (single quote survived wp_kses). After publish, anonymous front-end rendered <a href='x'onmouseover='alert(document.domain)' target=''>BookNowXSS</a> - attribute breakout confirmed."
+    },
+    {
+      "method": "escalation",
+      "result": "chain-to-admin",
+      "detail": "Chaining pass: book_now() output has NO admin exemption (renders on wp_footer for !is_admin() for every viewer), so the payload also fires for a logged-in admin/editor who views the published post (UI:R hover) -> path toward admin-session compromise. Contributor cannot publish (pending), so an editor/admin publishing the post is the delivery step; the meta persists through publish. No unauth injection path (nonce+edit_post enforced). Same defect also reachable via my_meta_box_target."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "contributor HTTP editpost stored x'onmouseover='...; anonymous front-end rendered attribute breakout",
+    "escalation_attempted": "Output has no admin exemption -> fires for admin viewing the post (UI:R), chainable toward admin-session actions; delivery requires an editor/admin to publish the contributor's pending post. Not raised beyond stored XSS scoring; documented."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9e2111bb16d183798cb5205e360bbfc5bd16420e893f5251b356687411650ebb",
+  "os": "Docker Linux",
+  "first_seen": "2026-08-19T14:16:12.149227+00:00",
+  "updated_at": "2026-08-19T14:17:30.331657+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T14:17:30.331660+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Quick-check conflicts CVE-2023-51330 (PHPJabbers Cinema Booking System) and CVE-2021-37330 (Laravel Booking Core) are DIFFERENT products, not the WordPress book-now plugin; they matched only on generic CWE-79 + the common contributor-stored-XSS CVSS vector. Neither describes this plugin's book_now()/my_meta_box_url attribute-breakout sink. No WordPress book-now CVE covers this defect. probably_new at search depth; a human confirms before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T14:17:30.331640+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Quick-check conflicts CVE-2023-51330 (PHPJabbers Cinema Booking System) and CVE-2021-37330 (Laravel Booking Core) are DIFFERENT products, not the WordPress book-now plugin; they matched only on generic CWE-79 + the common contributor-stored-XSS CVSS vector. Neither describes this plugin's book_now()/my_meta_box_url attribute-breakout sink. No WordPress book-now CVE covers this defect. probably_new at search depth; a human confirms before submission.",
+    "candidates": []
+  }
+}
