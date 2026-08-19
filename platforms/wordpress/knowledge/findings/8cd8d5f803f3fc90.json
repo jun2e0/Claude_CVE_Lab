@@ -1,0 +1,85 @@
+{
+  "installs": 1000,
+  "cvss": 5.3,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+  "cwe": "CWE-862",
+  "precondition": "None for the 5.3 floor (any install). 7.5 ceiling requires the site to store secrets/PII in post_meta (WooCommerce non-HPOS orders, form/ACF/SEO plugins) - demonstrated in lab.",
+  "id": "8cd8d5f803f3fc90",
+  "target": "ultimeter",
+  "version": "3.0.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via REST get_item: get_post((int)$_GET['id']) + get_post_meta loop, permission_callback => return true",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "CVSS 5.3 floor / 7.5 ceiling (unauth info disclosure)",
+  "file": "includes/class-ultimeter-rest-controller.php",
+  "line": 346,
+  "code": "public function get_item_permissions_check( $request ) { return true; }  // + get_item(): get_post($id) no type/status/cap; prepare_item_for_response(): foreach meta -> response",
+  "source": "$_GET['id'] (REST route param, unauthenticated)",
+  "sink": "REST get_item: get_post((int)$_GET['id']) + get_post_meta loop, permission_callback => return true",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated arbitrary post disclosure via the plugin's REST API. Ultimeter registers ultimeter/v1/ultimeters (GET list) and ultimeter/v1/ultimeters/(?P<id>[\\d]+) (GET item) on rest_api_init (class-ultimeter-rest-controller.php:27-67; controller required unconditionally by class-ultimeter.php:34). Both GET permission_callbacks return true (get_items_permissions_check:72-74, get_item_permissions_check:345-346) -> fully UNAUTHENTICATED. get_item() (348-364) does $post=get_post((int)$request['id']) with NO post_type, NO post_status and NO capability check, then prepare_item_for_response() (614-644) emits title (the_title), author=get_the_author_meta('user_login') (real login username), and UNCONDITIONALLY loops get_post_meta($id) into the response including protected _-prefixed keys (no is_protected_meta filter). => unauth attacker enumerates arbitrary post ids and reads: private/draft/pending post TITLES; every author's LOGIN USERNAME; and ALL post_meta of ANY post -> secrets plugins store in protected meta and, on the very common WooCommerce (non-HPOS) install, customer PII on shop_order posts (_billing_email/_billing_phone/_billing_address_1/_customer_user). Differential control proven in lab: core /wp/v2/posts/<id> returns rest_forbidden(401) for the same private post + protected meta, ultimeter endpoint discloses them to the same anon caller. The Enterprise-license gate (is_plan_or_trial('enterprise'), lines 119/130/584/595) only guards create/update (writes); the READ path has no such gate and is live on ALL installs incl. free. CVSS floor 5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N) = always-true unauth read of private titles + usernames + core protected meta; realistic ceiling 7.5 (C:H) when postmeta holds secrets/PII (WooCommerce/forms/ACF/SEO) - DEMONSTRATED in lab (leaked _billing_email + _secret_api_token). CWE-862 (Missing Authorization) + CWE-639 (IDOR) + CWE-200.",
+  "diff": "--- a/includes/class-ultimeter-rest-controller.php\n+++ b/includes/class-ultimeter-rest-controller.php\n@@ get_items_permissions_check / get_item_permissions_check\n-    return true;\n+    // require capability and restrict to the plugin's own CPT\n+    if ( ! current_user_can( 'edit_posts' ) ) return new WP_Error('rest_forbidden','',array('status'=>rest_authorization_required_code()));\n+    return true;\n@@ get_item(): restrict to post_type 'ultimeter' and respect read caps\n-    $post = get_post( $id );\n+    $post = get_post( $id );\n+    if ( ! $post || $post->post_type !== 'ultimeter' ) return rest_ensure_response( array() );\n@@ prepare_item_for_response(): do not dump protected meta\n-    foreach ( $meta as $key => $value ) { $post_data[ $key ] = $value; }\n+    foreach ( $meta as $key => $value ) { if ( is_protected_meta( $key, 'post' ) ) continue; $post_data[ $key ] = $value; }\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic + escalation/chain",
+      "engine": "dynamic",
+      "evidence": "Lab WP 7.0.1 / PHP 8.3.32, ultimeter 3.0.8 active. Unauthenticated (no cookies), from host: (control) core GET /wp-json/wp/v2/posts/604 -> {code:rest_forbidden,status:401}; (attack) GET /wp-json/ultimeter/v1/ultimeters/604 -> {id:604,title:'CONFIDENTIAL private post',author:'admin',_secret_api_token:['sk-LEAKED-abc123'],_internal_note:['private-admin-note']}. 605(draft) -> leaked unpublished title; 606(published) -> _pingme/_encloseme; 607(shop_order) -> _billing_email:victim@example.com,_billing_phone,_billing_address_1,_customer_user. Arbitrary id, any post_type/status, no auth. Enterprise gate only guards writes.",
+      "escalation_attempted": "CHAINING (§I): (1) Re-read route to end: create_item/update_item WRITE endpoints exist but are gated behind upgm_fs()->is_plan_or_trial('enterprise') (lines 119/130/584/595) -> NOT reachable on free install base (negative, documented). (2) Primitive traced to read-points: (a) author=get_the_author_meta('user_login') on ANY post -> site-wide USERNAME ENUMERATION -> brute-force/credential-stuffing assist; (b) unconditional get_post_meta dump -> WooCommerce (non-HPOS) order PII (_billing_email/_billing_phone/_billing_address_1/_customer_user, demonstrated) and any plugin secret in protected meta (_secret_api_token, demonstrated); (c) private/draft post TITLES = confidential unpublished content. (3) Second stage: no unauth WRITE primitive on free base (writes Enterprise-gated) -> chain terminates at unauth site-wide confidential-data + PII + username harvest by id enumeration. Escalation OUTCOME: corrected a mis-stated impact (fan-out agent conflated get_item with the publish-only get_items and rated it 0.12/'public data only'); tracing to the read-points raised the true impact to floor CVSS 5.3 (always) / demonstrated ceiling 7.5 (C:H, PII+secret). No further severity gain available (no write/RCE reachable unauth).",
+      "cvss_floor": "5.3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "cvss_ceiling": "7.5 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (demonstrated: order PII + secret meta)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic + escalation/chain",
+    "engine": "dynamic",
+    "evidence": "Lab WP 7.0.1 / PHP 8.3.32, ultimeter 3.0.8 active. Unauthenticated (no cookies), from host: (control) core GET /wp-json/wp/v2/posts/604 -> {code:rest_forbidden,status:401}; (attack) GET /wp-json/ultimeter/v1/ultimeters/604 -> {id:604,title:'CONFIDENTIAL private post',author:'admin',_secret_api_token:['sk-LEAKED-abc123'],_internal_note:['private-admin-note']}. 605(draft) -> leaked unpublished title; 606(published) -> _pingme/_encloseme; 607(shop_order) -> _billing_email:victim@example.com,_billing_phone,_billing_address_1,_customer_user. Arbitrary id, any post_type/status, no auth. Enterprise gate only guards writes.",
+    "escalation_attempted": "CHAINING (§I): (1) Re-read route to end: create_item/update_item WRITE endpoints exist but are gated behind upgm_fs()->is_plan_or_trial('enterprise') (lines 119/130/584/595) -> NOT reachable on free install base (negative, documented). (2) Primitive traced to read-points: (a) author=get_the_author_meta('user_login') on ANY post -> site-wide USERNAME ENUMERATION -> brute-force/credential-stuffing assist; (b) unconditional get_post_meta dump -> WooCommerce (non-HPOS) order PII (_billing_email/_billing_phone/_billing_address_1/_customer_user, demonstrated) and any plugin secret in protected meta (_secret_api_token, demonstrated); (c) private/draft post TITLES = confidential unpublished content. (3) Second stage: no unauth WRITE primitive on free base (writes Enterprise-gated) -> chain terminates at unauth site-wide confidential-data + PII + username harvest by id enumeration. Escalation OUTCOME: corrected a mis-stated impact (fan-out agent conflated get_item with the publish-only get_items and rated it 0.12/'public data only'); tracing to the read-points raised the true impact to floor CVSS 5.3 (always) / demonstrated ceiling 7.5 (C:H, PII+secret). No further severity gain available (no write/RCE reachable unauth).",
+    "cvss_floor": "5.3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+    "cvss_ceiling": "7.5 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N (demonstrated: order PII + secret meta)"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-vdp-ultimeter-rest-unauth-read",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "tree:2ab6525cb9fdfa5924420c2c4157c695e47f66f038050599a86e37d2520b8bd1",
+  "os": "docker-linux",
+  "first_seen": "2026-08-19T00:41:17.177302+00:00",
+  "updated_at": "2026-08-19T00:45:21.519069+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T00:41:47.080989+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1 / PHP 8.3.32, ultimeter 3.0.8 active. Unauthenticated (no cookies), from host: (control) core GET /wp-json/wp/v2/posts/604 -> {code:rest_forbidden,status:401}; (attack) GET /wp-json/ultimeter/v1/ultimeters/604 -> {id:604,title:'CONFIDENTIAL private post',author:'admin',_secret_api_token:['sk-LEAKED-abc123'],_internal_note:['private-admin-note']}. 605(draft) -> leaked unpublished title; 606(published) -> _pingme/_encloseme; 607(shop_order) -> _billing_email:victim@example.com,_billing_phone,_billing_address_1,_customer_user. Arbitrary id, any post_type/status, no auth. Enterprise gate only guards writes."
+    },
+    {
+      "at": "2026-08-19T00:45:21.519072+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD: 0 ultimeter CVEs. Prior Patchstack advisory exists (Ultimeter < 2.7.6 Sensitive Information Disclosure, CVSS 4.3, fixed 2.7.6, 2022-02-28) but it is a DIFFERENT defect: fetched 2.7.2 (pre-fix) and 2.8.3 (post-fix) sources - the 2.7.6 patch modified admin/class-ultimeter-admin.php, admin/partials/metabox*, public/class-ultimeter-public.php, ultimeter.php (added a wp_ajax_nopriv_update_meters live-refresh feature) and did NOT touch includes/class-ultimeter-rest-controller.php at all. The REST controller (get_items/get_item permission_callback => return true; get_item -> get_post(any id) no type/status/cap; prepare_item_for_response unconditional get_post_meta dump) is BYTE-IDENTICAL from 2.7.2 through 3.0.8 (only line numbers shifted). => my unauth REST arbitrary-post-meta/private-content/PII disclosure is a distinct, still-unpatched issue in the latest 3.0.8, not covered by the <2.7.6 fix."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T00:45:21.519054+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD: 0 ultimeter CVEs. Prior Patchstack advisory exists (Ultimeter < 2.7.6 Sensitive Information Disclosure, CVSS 4.3, fixed 2.7.6, 2022-02-28) but it is a DIFFERENT defect: fetched 2.7.2 (pre-fix) and 2.8.3 (post-fix) sources - the 2.7.6 patch modified admin/class-ultimeter-admin.php, admin/partials/metabox*, public/class-ultimeter-public.php, ultimeter.php (added a wp_ajax_nopriv_update_meters live-refresh feature) and did NOT touch includes/class-ultimeter-rest-controller.php at all. The REST controller (get_items/get_item permission_callback => return true; get_item -> get_post(any id) no type/status/cap; prepare_item_for_response unconditional get_post_meta dump) is BYTE-IDENTICAL from 2.7.2 through 3.0.8 (only line numbers shifted). => my unauth REST arbitrary-post-meta/private-content/PII disclosure is a distinct, still-unpatched issue in the latest 3.0.8, not covered by the <2.7.6 fix.",
+    "candidates": []
+  }
+}
