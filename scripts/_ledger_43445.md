@@ -20,7 +20,7 @@ Backstop signals (non-zero): username-changer surf 20.75 (POI×3, dataflow×2, v
 | 12 | jquery-updater | 4.0.0 | INLINE | NO FINDING | jQuery re-register; settings disabled; Settings API |
 | 13 | posts-in-page | ? | Wave2 | PENDING | shortcode |
 | 14 | wp-force-login | 5.6.3 | INLINE | NO FINDING | template_redirect -> wp_safe_redirect(wp_login_url) (same-host+urlencode); REST auth-gated; no echo |
-| 15 | temporary-login | ? | Wave1 agent | PENDING | temp admin login = account takeover angle |
+| 15 | temporary-login | 1.3.0 | Wave1 agent | NO FINDING | create admin-only (nonce+manage_options), role hardcoded 'administrator' (no privesc param); consume token=256-bit CSPRNG random_bytes(32)+site-token, fail-closed; RCE chain only downstream of holding admin/secret-link (intended) |
 | 16 | minify-html-markup | 2.1.13 | INLINE | NO FINDING | output-buffer minifier; settings manage_options+wp_verify_nonce, filter_var sanitized; HTTP_HOST sanitize_text_field |
 | 17 | classic-editor-addon | 4.4.2 | INLINE | NO FINDING | Gutenberg-disabler; REQUEST_URI esc_url_raw+blocklist->wp_safe_redirect(admin_url); all admin_init/activate_plugins gated |
 | 18 | tutormate | ? | Wave2 | PENDING | 407 LOC, cuf×3, LMS |
