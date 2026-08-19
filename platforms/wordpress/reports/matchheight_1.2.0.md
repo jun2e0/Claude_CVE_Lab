@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `matchheight` v1.2.0
 
-- Generated: 2026-08-10 05:15:03Z
+- Generated: 2026-08-19 00:21:48Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a24fe65a16264f5df8bfe6602485b791ba7eea1798e186ce8c832f1eeda491da`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
