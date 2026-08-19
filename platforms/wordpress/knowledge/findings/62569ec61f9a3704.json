@@ -1,0 +1,52 @@
+{
+  "id": "62569ec61f9a3704",
+  "target": "next-active-directory-integration",
+  "version": "3.2.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "src/shared/WordPress/Multisite/Ui/Table/ProfileAssignment.php",
+  "line": 196,
+  "code": "$total = $wpdb->get_var(str_replace('SELECT *', 'SELECT COUNT( blog_id )', $query));",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var",
+  "diff": "--- a/src/shared/WordPress/Multisite/Ui/Table/ProfileAssignment.php\n+++ b/src/shared/WordPress/Multisite/Ui/Table/ProfileAssignment.php\n@@ -196 +196 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $total )   /* never interpolate raw */\n $total = $wpdb->get_var(str_replace('SELECT *', 'SELECT COUNT( blog_id )', $query));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_var"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "813c73c167f0bfc7d9529778f94d44b59dc0f8451bec0dcc5072f826d8d0e394",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T01:53:04.655608+00:00",
+  "updated_at": "2026-08-19T01:53:04.655617+00:00",
+  "attempts": 1,
+  "history": []
+}
