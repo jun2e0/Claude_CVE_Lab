@@ -1,0 +1,46 @@
+{
+  "id": "d67aba125319e57d",
+  "target": "fish-and-ships",
+  "version": "2.2.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via ajax_wizard_action() -> set_options() -> update_option('fish-and-ships-woocommerce', ...) (site-wide option overwrite)",
+  "status": "Candidate",
+  "verdict": "candidate",
+  "confidence": "medium",
+  "severity_hint": "medium (~CVSS 6.5, subscriber config-wipe)",
+  "file": "includes/wizard.php",
+  "line": 256,
+  "code": "add_action('wp_ajax_wc_fns_wizard', ...); // no check_ajax_referer/current_user_can",
+  "source": "subscriber",
+  "sink": "ajax_wizard_action() -> set_options() -> update_option('fish-and-ships-woocommerce', ...) (site-wide option overwrite)",
+  "guards": [
+    "AJAX handler has NO nonce and NO current_user_can (the cap check is only on a separate admin_init copy)"
+  ],
+  "engines": [
+    "engine1-vdp-fanout"
+  ],
+  "agreement": true,
+  "rationale": "Subscriber-reachable wp_ajax_wc_fns_wizard has no nonce/cap; because the Wizard options array is unloaded in the AJAX path, set_options() rewrites update_option('fish-and-ships-woocommerce', {}) — a low-priv user can WIPE site-wide shipping configuration (integrity/availability). Type-A entry but real destructive impact. NOT dynamically verified.",
+  "diff": "(see rationale)",
+  "verification": [],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T02:48:45.681962+00:00",
+  "updated_at": "2026-08-19T02:48:45.681971+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T03:22:35.694920+00:00",
+      "engine": "manual",
+      "verdict": "reviewed",
+      "evidence": "Kept candidate: fish-and-ships subscriber wizard option-wipe; not dyn-verified."
+    }
+  ],
+  "manual_review": "Kept candidate: fish-and-ships subscriber wizard option-wipe; not dyn-verified."
+}

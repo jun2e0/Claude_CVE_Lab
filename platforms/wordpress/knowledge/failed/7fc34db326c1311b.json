@@ -1,0 +1,60 @@
+{
+  "id": "7fc34db326c1311b",
+  "target": "product-catalog-feed",
+  "version": "2.2.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "view/admin/feed-manage-list.php",
+  "line": 286,
+  "code": "$mylink = $wpdb->get_row(\"SELECT * FROM {$wpdb->prefix}options WHERE option_id = $id\");",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $id)]: taint reaches wpdb->get_row",
+  "diff": "--- a/view/admin/feed-manage-list.php\n+++ b/view/admin/feed-manage-list.php\n@@ -286 +286 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $mylink )   /* never interpolate raw */\n $mylink = $wpdb->get_row(\"SELECT * FROM {$wpdb->prefix}options WHERE option_id = $id\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $id)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ab1820ad3f116e8bbd605538cfbcbee5f139c02a567c455a52b75ecde10e83fb",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T01:55:46.123813+00:00",
+  "updated_at": "2026-08-19T03:22:35.237103+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T03:22:35.237112+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin+nonce-gated hygiene: SQL built from plugin option names / admin feed_name (sanitize_text_field) inside check_ajax_referer('wpwoof_settings')+_is_canRun handlers or internal migration code; not unauth/low-priv."
+    }
+  ],
+  "manual_review": "Admin+nonce-gated hygiene: SQL built from plugin option names / admin feed_name (sanitize_text_field) inside check_ajax_referer('wpwoof_settings')+_is_canRun handlers or internal migration code; not unauth/low-priv."
+}

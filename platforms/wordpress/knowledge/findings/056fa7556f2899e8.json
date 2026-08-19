@@ -1,0 +1,83 @@
+{
+  "id": "056fa7556f2899e8",
+  "target": "visual-editor-custom-buttons",
+  "version": "1.6.0.3",
+  "vuln_class": "cross_site_scripting",
+  "finding": "CROSS_SITE_SCRIPTING via generated TinyMCE .js: ed.selection.setContent('\".$left_tag.\"' ...) + QTags.addButton(...,'\".$left_tag.\"',...) at :1109 — raw post meta into single-quoted JS, no esc_js",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high (~CVSS 8.1, author->admin stored XSS)",
+  "file": "visual-editor-custom-buttons.php",
+  "line": 972,
+  "code": "ed.selection.setContent('\". $left_tag . \"' + ed.selection.getContent() + '\". $right_tag .\"');",
+  "source": "author edits a vecb_editor_buttons CPT post -> $_POST[left_tag] (update_post_meta, unslashed)",
+  "sink": "generated TinyMCE .js: ed.selection.setContent('\".$left_tag.\"' ...) + QTags.addButton(...,'\".$left_tag.\"',...) at :1109 — raw post meta into single-quoted JS, no esc_js",
+  "guards": [
+    "save:none (vecb_save_options on save_post has NO nonce/cap/ownership, only checks post_type==vecb_editor_buttons)",
+    "output:none (no esc_js on $left_tag/$right_tag/$block_content)"
+  ],
+  "engines": [
+    "engine1-vdp-fanout",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Author-level stored XSS -> admin-context execution. vecb_save_options (save_post) stores $_POST[left_tag]/[right_tag]/[block_content] via update_post_meta with NO nonce/capability/ownership check; update_metadata unslashes the value so a raw single-quote survives (unlike the sibling SQLi which stays slashed). The plugin then writes a per-button TinyMCE .js (mce_external_plugins) and emits admin_print_footer_scripts QTags, both concatenating the raw meta into single-quoted JS strings with no esc_js -> breakout. Executes in the admin/editor TinyMCE + every wp-admin footer. CPT vecb_editor_buttons uses default post caps so an Author (publish_posts) can create/edit these posts.",
+  "diff": "--- a/visual-editor-custom-buttons.php\n+++ b/visual-editor-custom-buttons.php\n@@ save + emit\n-  update_post_meta($post->ID,'left_tag',$_POST['left_tag']);   // + no nonce/cap\n+  if(!current_user_can('edit_post',$post->ID) || !check_admin_referer('vecb_save')) return;\n+  update_post_meta($post->ID,'left_tag', wp_kses_post($_POST['left_tag']));\n-  ...setContent('\".$left_tag.\"'...            // raw into JS\n+  ...setContent('\".esc_js($left_tag).\"'...",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 + chain",
+      "evidence": "Lab repro: stored left_tag via real vecb_save_options with WP-slashed $_POST; get_post_meta returned the RAW payload x');document.title='RT_VECB_XSS';// (update_metadata unslashed). Generated js/button-1-1.js line 13 = ed.selection.setContent('');document.title='RT_VECB_XSS';//'); — JS string broken out on disk; file is loaded as a TinyMCE mce_external_plugins in the admin editor.",
+      "escalation_attempted": true,
+      "escalation": "CHAIN: author-controlled JS executes in Administrator/Editor TinyMCE + every wp-admin footer, with the victim's live nonces -> create administrator / install plugin via admin-ajax -> RCE / full takeover (S:C). No higher primitive needed.",
+      "contrast": "Sibling SQLi in certificate-verification was REFUTED by wp_magic_quotes; this XSS survives because update_post_meta unslashes."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 + chain",
+    "evidence": "Lab repro: stored left_tag via real vecb_save_options with WP-slashed $_POST; get_post_meta returned the RAW payload x');document.title='RT_VECB_XSS';// (update_metadata unslashed). Generated js/button-1-1.js line 13 = ed.selection.setContent('');document.title='RT_VECB_XSS';//'); — JS string broken out on disk; file is loaded as a TinyMCE mce_external_plugins in the admin editor.",
+    "escalation_attempted": true,
+    "escalation": "CHAIN: author-controlled JS executes in Administrator/Editor TinyMCE + every wp-admin footer, with the victim's live nonces -> create administrator / install plugin via admin-ajax -> RCE / full takeover (S:C). No higher primitive needed.",
+    "contrast": "Sibling SQLi in certificate-verification was REFUTED by wp_magic_quotes; this XSS survives because update_post_meta unslashes."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T02:48:45.180082+00:00",
+  "updated_at": "2026-08-19T02:49:01.607237+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T02:48:45.194506+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab repro: stored left_tag via real vecb_save_options with WP-slashed $_POST; get_post_meta returned the RAW payload x');document.title='RT_VECB_XSS';// (update_metadata unslashed). Generated js/button-1-1.js line 13 = ed.selection.setContent('');document.title='RT_VECB_XSS';//'); — JS string broken out on disk; file is loaded as a TinyMCE mce_external_plugins in the admin editor."
+    },
+    {
+      "at": "2026-08-19T02:49:01.607240+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Search-only: no CVE/advisory for slug 'visual-editor-custom-buttons' (plugin is abandoned per its wordpress.org/GitHub notes). Related but distinct plugins only (visual-text-editor RCE CVE-2024-1872; buttons-shortcode XSS CVE-2024-0711). No collision on this slug's author->admin stored XSS (raw post meta into TinyMCE JS, no esc_js). probably_new; human confirms before WPScan submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T02:49:01.607219+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Search-only: no CVE/advisory for slug 'visual-editor-custom-buttons' (plugin is abandoned per its wordpress.org/GitHub notes). Related but distinct plugins only (visual-text-editor RCE CVE-2024-1872; buttons-shortcode XSS CVE-2024-0711). No collision on this slug's author->admin stored XSS (raw post meta into TinyMCE JS, no esc_js). probably_new; human confirms before WPScan submission.",
+    "candidates": []
+  }
+}
