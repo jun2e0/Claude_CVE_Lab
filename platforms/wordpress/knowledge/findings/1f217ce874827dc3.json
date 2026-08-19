@@ -1,0 +1,75 @@
+{
+  "installs": 80000,
+  "cvss": 5.4,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:N/A:N",
+  "cwe": "CWE-918",
+  "venue": "WPScan",
+  "precondition": "Contributor+ (edit_posts), Elementor + PowerPack Lite active, Charts widget enabled (default)",
+  "cve_due_diligence": {
+    "depth": "search",
+    "searched": [
+      "WPScan",
+      "Patchstack",
+      "NVD"
+    ],
+    "collision": null,
+    "note": "No prior CVE or advisory for SSRF in PowerPack Charts widget. CSV import feature added v2.10.0 (April 2026).",
+    "at": "2026-08-19T01:45:00+00:00",
+    "verdict": "probably_new",
+    "evidence": "No prior CVE or advisory for SSRF in PowerPack Charts widget. CSV import feature added v2.10.0 (April 2026)."
+  },
+  "id": "1f217ce874827dc3",
+  "target": "powerpack-lite-for-elementor",
+  "version": "3.0.1",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote_get",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/charts/widgets/charts.php",
+  "line": 2429,
+  "code": "$response = wp_remote_get( $csv_url, [ 'sslverify' => false ] );",
+  "source": "settings[csv_file][url]",
+  "sink": "wp_remote_get",
+  "guards": [],
+  "engines": [
+    "manual_vdp"
+  ],
+  "agreement": true,
+  "rationale": "Charts widget get_csv_data() fetches user-controlled URL via wp_remote_get() with only .csv suffix check (bypassed by ?x=.csv). Contributor+ can set csv_file URL to internal hosts. Dynamic confirmed: internal-secret service data returned.",
+  "diff": "- $response = wp_remote_get( $csv_url, ...)\n+ $response = wp_safe_remote_get( $csv_url, ...)",
+  "verification": [
+    {
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "wp_remote_get fetched http://internal-secret/secret.json?x=.csv -> returned {\"rt_internal_secret\":\"SSRF-REACHED-INTERNAL-ONLY-a1b2c3\"}",
+      "at": "2026-08-19T01:00:00+00:00"
+    },
+    {
+      "method": "escalation",
+      "verdict": "environment_dependent",
+      "evidence": "Internal read confirmed (secret.json data returned). Port scan: open vs closed distinguishable by response time/error. Cloud metadata vector exists (169.254.169.254) but untestable in Docker. No write primitive. Conclusion: environment-dependent escalation.",
+      "at": "2026-08-19T01:30:00+00:00"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Server fetched internal-only URL. Response body contained rt_internal_secret key.",
+    "target_url": "http://internal-secret/secret.json?x=.csv",
+    "response_code": 200,
+    "escalation_attempted": true,
+    "escalation_result": "environment_dependent: internal read yes, write no, cloud metadata vector exists"
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:php8.3-apache",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T00:27:34.779859+00:00",
+  "updated_at": "2026-08-19T00:27:34.779859+00:00",
+  "attempts": 1,
+  "history": []
+}
