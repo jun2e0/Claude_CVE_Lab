@@ -1,0 +1,52 @@
+{
+  "id": "bf60ad0e1a0d93a2",
+  "target": "ipanorama-360-virtual-tour-builder-lite",
+  "version": "1.9.1",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/list-table-items.php",
+  "line": 683,
+  "code": "$this->items = $wpdb->get_results($sql, 'ARRAY_A');",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/list-table-items.php\n+++ b/includes/list-table-items.php\n@@ -683 +683 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $this )   /* never interpolate raw */\n $this->items = $wpdb->get_results($sql, 'ARRAY_A');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "28eaa54df1bce035f36a55660584505f1013d3775b67f5c1e505839c17b5445b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T14:51:56.127296+00:00",
+  "updated_at": "2026-08-19T14:51:56.127306+00:00",
+  "attempts": 1,
+  "history": []
+}
