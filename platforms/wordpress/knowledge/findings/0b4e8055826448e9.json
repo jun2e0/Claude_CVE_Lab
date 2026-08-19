@@ -1,0 +1,84 @@
+{
+  "id": "0b4e8055826448e9",
+  "target": "add-fields-to-checkout-page-woocommerce",
+  "version": "1.3.4",
+  "vuln_class": "cross_site_scripting",
+  "finding": "CROSS_SITE_SCRIPTING via wcfe_orderbox_display_callback: <a href=\"'.$value.'\" download> (raw, no esc_url)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high (~CVSS 8.0 AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H, tempered by file-field precondition)",
+  "file": "checkout-form-editor.php",
+  "line": 1236,
+  "code": "$fields_html .= '...<a href=\"' . $value . '\" download>Download File</a>...';  // $value = get_post_meta(order,file_field)",
+  "source": "$_POST[<file field name>] (guest checkout) -> WC get_posted_data -> update_post_meta (raw)",
+  "sink": "wcfe_orderbox_display_callback: <a href=\"'.$value.'\" download> (raw, no esc_url)",
+  "guards": [
+    "output:none(missing esc_url)",
+    "save:none(no nonce/cap on woocommerce_checkout_update_order_meta)",
+    "precondition:custom field type=file with show_in_order (file type is a Pro/premium feature; free v1.3.4 get_field_types() omits it)"
+  ],
+  "engines": [
+    "engine1-vdp-fanout",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated guest checkout POST for a custom 'file' checkout field is stored RAW in order meta (save_data hooked on woocommerce_checkout_update_order_meta, no nonce/cap). WooCommerce get_posted_data sanitizer (wc_clean/sanitize_text_field) strips tags but PRESERVES double-quotes and onXXX text, so an attribute-breakout payload (x\" onmouseover=...) survives. The admin order-edit meta box wcfe_orderbox_display_callback renders that value into <a href=\"$value\"> WITHOUT esc_url (the three other display paths all use esc_url or element-content), so JS executes in admin/shop_manager context. PRECONDITION: requires a custom checkout field of type 'file' with show_in_order — the file field type is a Pro feature; the free v1.3.4 field-type picker (get_field_types) does not offer it, so unauth exploitation is realistic on Pro installs or where such a field was otherwise configured.",
+  "diff": "--- a/checkout-form-editor.php\n+++ b/checkout-form-editor.php\n@@ wcfe_orderbox_display_callback (both file branches ~1230/1236)\n-  $fields_html .= '...<a href=\"' . $value . '\" download>Download File</a>...';\n+  $fields_html .= '...<a href=\"' . esc_url( $value ) . '\" download>Download File</a>...';",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 + chain",
+      "evidence": "Lab repro (WooCommerce active): configured custom file field (show_in_order); WC get_posted_data returned payload x\" onmouseover=\"alert(document.cookie)\" with quotes+onmouseover preserved; real save_data() stored it raw in order meta; wcfe_orderbox_display_callback rendered <a href=\"x\" onmouseover=\"alert(document.cookie)\" data-r=\"\" download> in admin HTML (attribute breakout).",
+      "escalation_attempted": true,
+      "escalation": "CHAIN: stored payload executes in wp-admin order-edit screen (privileged shop_order context). Admin-context JS can read the WP REST/admin nonce and create a new administrator or install a plugin -> RCE / full site takeover. Scope-changed (S:C). Impact already reflected in the CVSS band; no higher primitive beyond admin JS execution was needed. Chain conclusion recorded.",
+      "precondition": "custom checkout field of type=file with show_in_order (Pro feature / crafted option)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 + chain",
+    "evidence": "Lab repro (WooCommerce active): configured custom file field (show_in_order); WC get_posted_data returned payload x\" onmouseover=\"alert(document.cookie)\" with quotes+onmouseover preserved; real save_data() stored it raw in order meta; wcfe_orderbox_display_callback rendered <a href=\"x\" onmouseover=\"alert(document.cookie)\" data-r=\"\" download> in admin HTML (attribute breakout).",
+    "escalation_attempted": true,
+    "escalation": "CHAIN: stored payload executes in wp-admin order-edit screen (privileged shop_order context). Admin-context JS can read the WP REST/admin nonce and create a new administrator or install a plugin -> RCE / full site takeover. Scope-changed (S:C). Impact already reflected in the CVSS band; no higher primitive beyond admin JS execution was needed. Chain conclusion recorded.",
+    "precondition": "custom checkout field of type=file with show_in_order (Pro feature / crafted option)"
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T02:16:56.540600+00:00",
+  "updated_at": "2026-08-19T02:17:18.350546+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T02:16:56.557104+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab repro (WooCommerce active): configured custom file field (show_in_order); WC get_posted_data returned payload x\" onmouseover=\"alert(document.cookie)\" with quotes+onmouseover preserved; real save_data() stored it raw in order meta; wcfe_orderbox_display_callback rendered <a href=\"x\" onmouseover=\"alert(document.cookie)\" data-r=\"\" download> in admin HTML (attribute breakout)."
+    },
+    {
+      "at": "2026-08-19T02:17:18.350549+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Search-only due diligence: no public advisory/CVE for slug 'add-fields-to-checkout-page-woocommerce' stored XSS. Related-but-distinct plugins (Flexible Checkout Fields, WooCommerce Checkout Manager CVE-2025-12500) are different codebases. No collision on this slug+function (wcfe_orderbox_display_callback missing esc_url). probably_new = search found no conflict; human confirms before submit."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T02:17:18.350527+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Search-only due diligence: no public advisory/CVE for slug 'add-fields-to-checkout-page-woocommerce' stored XSS. Related-but-distinct plugins (Flexible Checkout Fields, WooCommerce Checkout Manager CVE-2025-12500) are different codebases. No collision on this slug+function (wcfe_orderbox_display_callback missing esc_url). probably_new = search found no conflict; human confirms before submit.",
+    "candidates": []
+  }
+}

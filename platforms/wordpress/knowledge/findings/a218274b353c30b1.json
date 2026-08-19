@@ -1,0 +1,65 @@
+{
+  "id": "a218274b353c30b1",
+  "target": "next-active-directory-integration",
+  "version": "3.2.3",
+  "vuln_class": "ldap_injection",
+  "finding": "LDAP_INJECTION via findByProxyAddress: $filter = \"(&(objectCategory=user)(proxyAddresses~=smtp:\".$proxyAddress.\"))\" -> ldap_search (no ldap_slashes)",
+  "status": "Candidate",
+  "verdict": "candidate",
+  "confidence": "medium",
+  "severity_hint": "medium (~CVSS 6.5-7.5, blind oracle, two non-default preconditions)",
+  "file": "src/shared/AdLdap/AdLdap.php",
+  "line": 3710,
+  "code": "$filter = \"(&(objectCategory=user)(proxyAddresses~=smtp:\" . $proxyAddress . \"))\";",
+  "source": "$_POST[log] (wp-login.php, pre-auth) -> LoginService::authenticate -> lookupFromProxyAddresses",
+  "sink": "findByProxyAddress: $filter = \"(&(objectCategory=user)(proxyAddresses~=smtp:\".$proxyAddress.\"))\" -> ldap_search (no ldap_slashes)",
+  "guards": [
+    "ldap_slashes: applied at all other filter sites but OMITTED here",
+    "precondition:ALLOW_PROXYADDRESS_LOGIN (non-default) + configured Sync-to-WordPress service account",
+    "entry:pre-auth (authenticate filter on wp-login.php)"
+  ],
+  "engines": [
+    "engine1-vdp-fanout"
+  ],
+  "agreement": true,
+  "rationale": "Pre-authentication blind LDAP filter injection. LoginService::authenticate is hooked on WP's authenticate filter and runs on every wp-login.php POST before auth; raw $_POST[log] flows (only stripcslashes) to lookupFromProxyAddresses -> AdLdap::findByProxyAddress where the value is concatenated RAW into the LDAP search filter (ldap_slashes is used at every OTHER filter site but omitted here), bound with the configured sync service account. Yields a blind boolean oracle over AD attributes. CONDITIONAL: requires non-default ALLOW_PROXYADDRESS_LOGIN + a configured sync account; not dynamically reproducible without an AD backend (not confirmed in lab). DUPLICATE-SUSPECT: same CWE-90 class as CVE-2023-3447 in the sibling plugin 'active-directory-integration' (<=4.1.5), but a different plugin (NADI) and a different function (findByProxyAddress vs username). Escalate to human before any submission.",
+  "diff": "--- a/src/shared/AdLdap/AdLdap.php\n+++ b/src/shared/AdLdap/AdLdap.php\n@@ findByProxyAddress\n-  $filter = \"(&(objectCategory=user)(proxyAddresses~=smtp:\" . $proxyAddress . \"))\";\n+  $filter = \"(&(objectCategory=user)(proxyAddresses~=smtp:\" . $this->ldap_slashes($proxyAddress) . \"))\";",
+  "verification": [],
+  "dynamic": {},
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-19T02:16:56.559657+00:00",
+  "updated_at": "2026-08-19T02:17:18.723003+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T02:17:18.723006+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Duplicate-SUSPECT: same CWE-90 LDAP injection class as CVE-2023-3447 (Wordfence) but that CVE is the SIBLING plugin 'active-directory-integration' <=4.1.5 on the username field; this is 'next-active-directory-integration' (NADI) v3.2.3 and a different function findByProxyAddress (proxyaddress login path, ldap_slashes omitted). No CVE found specific to NADI proxyaddress path. Conditional (ALLOW_PROXYADDRESS_LOGIN non-default + sync acct) and not dynamically reproduced. Escalate to human."
+    },
+    {
+      "at": "2026-08-19T02:20:33.534282+00:00",
+      "engine": "manual",
+      "verdict": "reviewed_conditional",
+      "evidence": "kept as low-priority conditional candidate; see manual_review"
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T02:17:18.722985+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Duplicate-SUSPECT: same CWE-90 LDAP injection class as CVE-2023-3447 (Wordfence) but that CVE is the SIBLING plugin 'active-directory-integration' <=4.1.5 on the username field; this is 'next-active-directory-integration' (NADI) v3.2.3 and a different function findByProxyAddress (proxyaddress login path, ldap_slashes omitted). No CVE found specific to NADI proxyaddress path. Conditional (ALLOW_PROXYADDRESS_LOGIN non-default + sync acct) and not dynamically reproduced. Escalate to human.",
+    "candidates": []
+  },
+  "manual_review": "Human-reviewed CONDITIONAL finding (kept, not FP): real pre-auth LDAP filter injection in findByProxyAddress (ldap_slashes omitted where every other filter site applies it), but gated behind non-default ALLOW_PROXYADDRESS_LOGIN + a configured Sync-to-WordPress service account, and only a blind boolean oracle. Not dynamically reproducible without an AD backend. Duplicate-SUSPECT of CVE-2023-3447 (sibling plugin 'active-directory-integration'). Low priority; escalate to human before any submission."
+}
