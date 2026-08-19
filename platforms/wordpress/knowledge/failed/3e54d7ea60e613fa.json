@@ -1,0 +1,60 @@
+{
+  "id": "3e54d7ea60e613fa",
+  "target": "revisionize",
+  "version": "2.3.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "settings.php",
+  "line": 309,
+  "code": "$data = file_get_contents($filename);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $filename)]: taint reaches file_get_contents",
+  "diff": "--- a/settings.php\n+++ b/settings.php\n@@ -309 +309 @@\n+// FIX: use an allowlist; validate_file($data) and restrict to a known base dir\n $data = file_get_contents($filename);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $filename)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6e36bb1177f8a06baa9cd75021bf057d6af09db7d2771b7ba41e6d8db66501c3",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T06:14:44.550756+00:00",
+  "updated_at": "2026-08-19T06:53:31.856063+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T06:53:31.856077+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: revisionize install_addon file-write (settings.php:313) is gated by current_user_can('install_plugins') + Settings-API nonce and reachable only via on_settings_saved -> no unauth/low-priv path; equivalent to the install_plugins capability the admin already holds (no privilege boundary crossed). admin_action_revisionize_create is nonce + edit_post($id) gated. Subagent REFUTED."
+    }
+  ],
+  "manual_review": "FP: revisionize install_addon file-write (settings.php:313) is gated by current_user_can('install_plugins') + Settings-API nonce and reachable only via on_settings_saved -> no unauth/low-priv path; equivalent to the install_plugins capability the admin already holds (no privilege boundary crossed). admin_action_revisionize_create is nonce + edit_post($id) gated. Subagent REFUTED."
+}
