@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `syntaxhighlighter` v3.7.2
 
-- Generated: 2026-08-03 05:02:18Z
+- Generated: 2026-08-19 11:12:32Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `533cfcb4b1f59e3c1ea7cea3c5560818f9cd5479cb548944424c60e27725071f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
