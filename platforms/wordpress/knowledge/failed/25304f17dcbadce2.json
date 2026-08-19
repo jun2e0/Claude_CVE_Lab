@@ -1,0 +1,60 @@
+{
+  "id": "25304f17dcbadce2",
+  "target": "custom-post-type-maker",
+  "version": "1.2.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class-cptm.php",
+  "line": 882,
+  "code": "$cptm_tax_post_types      = isset( $values['cptm_tax_post_types'] ) ? unserialize( $values['cptm_tax_post_types'][0] ) : array();",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/class-cptm.php\n+++ b/class-cptm.php\n@@ -882 +882 @@\n+\t\t// FIX: json_decode($cptm_tax_post_types) OR unserialize($cptm_tax_post_types, ['allowed_classes' => false])\n \t\t$cptm_tax_post_types      = isset( $values['cptm_tax_post_types'] ) ? unserialize( $values['cptm_tax_post_types'][0] ) : array();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "40bbd3395578c94b05edf9e83d97472f162de75608d442094c8ba5b80159316f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T12:00:44.192314+00:00",
+  "updated_at": "2026-08-19T12:31:09.980292+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T12:31:09.980306+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "POI NOT exploitable (dynamically disproven 2026-08-19). update_post_meta maybe_serialize double-serializes any serialized-object payload (is_serialized detects O: -> s:N:\"O:...\"); all 6 unserialize sinks read via empty-key get_post_meta (line 216/362) or get_post_custom (line 481/866) which return the RAW double-serialized value; unserialize(s:N:\"O:...\") returns a plain STRING, never an object. Lab: marker ABSENT via real code path; foreach-string warning confirms sink received a string. No payload reaches any sink as a top-level serialized object."
+    }
+  ],
+  "manual_review": "POI NOT exploitable (dynamically disproven 2026-08-19). update_post_meta maybe_serialize double-serializes any serialized-object payload (is_serialized detects O: -> s:N:\"O:...\"); all 6 unserialize sinks read via empty-key get_post_meta (line 216/362) or get_post_custom (line 481/866) which return the RAW double-serialized value; unserialize(s:N:\"O:...\") returns a plain STRING, never an object. Lab: marker ABSENT via real code path; foreach-string warning confirms sink received a string. No payload reaches any sink as a top-level serialized object."
+}

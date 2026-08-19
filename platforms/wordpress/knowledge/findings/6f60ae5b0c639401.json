@@ -1,0 +1,81 @@
+{
+  "installs": 1000,
+  "cvss": 5.4,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+  "cwe": "CWE-862",
+  "venue": "WPScan",
+  "precondition": "Any authenticated Subscriber on standard WP (Contributor+ on WooCommerce sites).",
+  "id": "6f60ae5b0c639401",
+  "target": "trash-duplicate-and-301-redirect",
+  "version": "1.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via $wpdb->delete($wpdb->prefix.'tdrd_redirection', array('ID'=>$delete_id))  (line 282)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "redirect_admin.php",
+  "line": 282,
+  "code": "if ( isset( $_GET['delete_nonce'] ) || wp_verify_nonce( ..., 'delete-action'.$delete_id ) ) { $wpdb->delete(...); }",
+  "source": "$_REQUEST['delete-id'] (absint), $_REQUEST['action']=='delete', $_GET['delete_nonce'] (any non-empty value)",
+  "sink": "$wpdb->delete($wpdb->prefix.'tdrd_redirection', array('ID'=>$delete_id))  (line 282)",
+  "guards": [
+    "BROKEN: `||` short-circuits so presence of delete_nonce (any value) skips wp_verify_nonce entirely; no current_user_can anywhere in tdrd_delete_redirection_links (admin_init)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "tdrd_delete_redirection_links() is on admin_init with no capability check. The nonce guard at redirect_admin.php:281 is `if ( isset($_GET['delete_nonce']) || wp_verify_nonce(...) )` — the || makes the mere PRESENCE of delete_nonce satisfy the condition, so wp_verify_nonce is never evaluated. A Subscriber GET /wp-admin/?action=delete&delete-id=N&delete_nonce=x deletes redirection row N; iterating N wipes all admin-configured 301 redirects.",
+  "diff": "--- a/redirect_admin.php\n+++ b/redirect_admin.php\n@@\n-        if ( isset( $_GET['delete_nonce'] ) || wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['delete_nonce'] ) ), 'delete-action' . $delete_id ) ) {\n+        if ( current_user_can( 'manage_options' ) && isset( $_GET['delete_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['delete_nonce'] ) ), 'delete-action' . $delete_id ) ) {\n",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "method": "http-e2e",
+      "verdict": "confirmed",
+      "evidence": "Seeded redirect row id=5; authenticated Subscriber HTTP GET /wp-admin/index.php?action=delete&delete-id=5&delete_nonce=BOGUSNONCE (invalid nonce, no capability) -> row count 4->3, row 5 gone."
+    },
+    {
+      "engine": "chain",
+      "method": "escalation",
+      "verdict": "ceiling-identified",
+      "evidence": "delete-id is absint -> no SQLi. Deleting rows only affects the plugin's tdrd_redirection config (availability of admin-configured 301s / SEO). Combined with F1 the attacker controls the redirect table's full row lifecycle, but new_url is never attacker-arbitrary so no external open redirect. No sensitive object, no privesc/RCE. Ceiling = plugin-config integrity/availability."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Subscriber deleted arbitrary redirect row via HTTP GET with a bogus nonce (|| short-circuit) and no capability.",
+    "escalation_attempted": "delete-id absint (no SQLi); impact bounded to plugin redirect config; chained with F1 for full row-lifecycle control; no external redirect, no privesc/RCE. Ceiling identified."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6aa14916df3ae4d90ac734af3063aee153866575a53bcca347b0291154028ad1",
+  "os": "linux/amd64",
+  "first_seen": "2026-08-19T10:40:47.969661+00:00",
+  "updated_at": "2026-08-19T10:44:42.558146+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T10:44:42.558149+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "F2 = subscriber arbitrary 301-redirect ROW deletion via tdrd_delete_redirection_links (redirect_admin.php:282), || nonce short-circuit + no cap. Same plugin/version/CWE-862 as the plugin's PUBLISHED UNPATCHED missing-authz advisory CVE-2025-62122 (affects 0-1.9.1). This is a SECOND missing-authz sink (redirect table rows vs posts) in the same already-disclosed-unpatched plugin; treated as a duplicate/variant under the same unpatched BAC umbrella, NOT independently novel. Human to compare the exact CVE scope before any submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T10:44:42.558130+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-62122",
+    "evidence": "F2 = subscriber arbitrary 301-redirect ROW deletion via tdrd_delete_redirection_links (redirect_admin.php:282), || nonce short-circuit + no cap. Same plugin/version/CWE-862 as the plugin's PUBLISHED UNPATCHED missing-authz advisory CVE-2025-62122 (affects 0-1.9.1). This is a SECOND missing-authz sink (redirect table rows vs posts) in the same already-disclosed-unpatched plugin; treated as a duplicate/variant under the same unpatched BAC umbrella, NOT independently novel. Human to compare the exact CVE scope before any submission.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-62122"
+}

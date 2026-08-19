@@ -1,0 +1,81 @@
+{
+  "installs": 1000,
+  "cvss": 5.4,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-79",
+  "venue": "WPScan",
+  "precondition": "Contributor+ can author the shortcode; fires when any viewer (incl. admin moderating) renders the post.",
+  "id": "b66874cb9296058f",
+  "target": "easy-textillate",
+  "version": "2.02",
+  "vuln_class": "xss",
+  "finding": "XSS via echo esc_js($textillate_options['loop']) into an UNQUOTED numeric position inside inline <script> (et_print_scripts:481, also :488/:527/:529)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "easy-textillate.php",
+  "line": 481,
+  "code": "loop: <?php echo esc_js($textillate_options['loop']); ?>,",
+  "source": "[textillate]/[textillate-group] shortcode attribute 'loop' (also mindisplaytime/initialdelay/delay) — extract(shortcode_atts(...)) line 354/376",
+  "sink": "echo esc_js($textillate_options['loop']) into an UNQUOTED numeric position inside inline <script> (et_print_scripts:481, also :488/:527/:529)",
+  "guards": [
+    "none (esc_js only; insufficient for an unquoted numeric JS context — does not escape ; ( ) { } spaces)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The [textillate] shortcode echoes its numeric attributes (loop/mindisplaytime/initialdelay/delay) with esc_js() into UNQUOTED positions inside a jQuery('#..').textillate({ loop: <X>, ... }) object literal emitted at wp_footer. esc_js escapes quotes/backslashes but NOT ; ( ) { } or spaces, so a loop value of `1});alert(document.domain);({x:0` closes the call, executes arbitrary JS, and reopens a dummy object, keeping the block parseable. Shortcodes survive KSES (they are plain text) and the <script> is generated at render time, so a Contributor authoring a post triggers stored XSS in every viewer's browser (including an admin who previews/moderates the post).",
+  "diff": "--- a/easy-textillate.php\n+++ b/easy-textillate.php\n@@ et_print_scripts()\n-    loop: <?php echo esc_js($textillate_options['loop']); ?>,\n+    loop: <?php echo (int) $textillate_options['loop']; ?>,\n// cast every numeric option (loop/mindisplaytime/initialdelay/delay) to int (or json_encode the whole options object) instead of esc_js",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "method": "render",
+      "verdict": "confirmed",
+      "evidence": "do_shortcode('[textillate loop=\"1});alert(document.domain);({x:0\"]Hello[/textillate]') + wp_footer -> emitted <script> contained `loop: 1});alert(document.domain);({x:0,` verbatim (breakout present); parses as .textillate({loop:1}); alert(document.domain); ({x:0,...})."
+    },
+    {
+      "engine": "chain",
+      "method": "escalation",
+      "verdict": "ceiling-identified",
+      "evidence": "Stored XSS fires in the viewer's browser (S:C). If an administrator previews/moderates the Contributor's post, the payload runs with admin session -> can create an admin user / install a plugin via authenticated JS = privilege escalation to admin / RCE. Not separately reproduced (requires an admin to view the post); standard contributor-XSS -> admin-takeover chain, noted as the impact ceiling."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Shortcode 'loop' attribute broke out of the inline <script> object literal despite esc_js; alert(document.domain) reached the rendered footer script.",
+    "escalation_attempted": "Contributor stored XSS -> if an admin views the post the script runs in admin context -> create-admin / plugin-install = potential full takeover (not separately reproduced; requires admin view). Ceiling = admin-context script execution."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ef823c5a6bad23ab19c9f7435c9fd2caaeb2030b0bc112b6c9247221cb925da0",
+  "os": "linux/amd64",
+  "first_seen": "2026-08-19T10:40:47.982998+00:00",
+  "updated_at": "2026-08-19T10:44:42.908674+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-19T10:44:42.908677+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "F3 = easy-textillate <=2.02 Contributor+ stored XSS via [textillate] shortcode numeric attrs (loop/etc.) echoed with esc_js into an unquoted numeric position in an inline <script> object literal. EXACT match to CVE-2024-32526 (Easy Textillate <= 2.02 Authenticated Contributor+ Stored XSS via user-supplied shortcode attributes; WPScan bf18bf87 + Patchstack; reported 2023-11-09, published 2024-04-15; UNPATCHED). Same plugin, version, vector, privilege. Duplicate."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T10:44:42.908657+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2024-32526",
+    "evidence": "F3 = easy-textillate <=2.02 Contributor+ stored XSS via [textillate] shortcode numeric attrs (loop/etc.) echoed with esc_js into an unquoted numeric position in an inline <script> object literal. EXACT match to CVE-2024-32526 (Easy Textillate <= 2.02 Authenticated Contributor+ Stored XSS via user-supplied shortcode attributes; WPScan bf18bf87 + Patchstack; reported 2023-11-09, published 2024-04-15; UNPATCHED). Same plugin, version, vector, privilege. Duplicate.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2024-32526"
+}

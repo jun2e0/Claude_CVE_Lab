@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `add-to-cart-button-custom-text` v4.1.0
 
-- Generated: 2026-08-04 01:06:20Z
+- Generated: 2026-08-19 11:13:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e235628fca9f49dd74c12757965f4ae4c5a7c7e757fae9e79c711e877d13ef0f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

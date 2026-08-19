@@ -248,6 +248,13 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   ⇒ **동적 검증 전에 `wp plugin list --status=active` 를 보고, 대상 외 플러그인은 끈다.** 특히
   경로 변경·캐시·WAF 계열(hide-my-wp, seraphinite-accelerator, w3-total-cache, wordfence)이 켜져 있으면
   다른 대상의 결과를 신뢰할 수 없다.
+  - **⛔ WooCommerce 도 같은 함정이다 — subscriber 의 wp-admin 도달성을 가린다 (2026-08-19 실측).**
+    `wc_prevent_admin_access()` 가 `edit_posts` 없는 역할(subscriber/customer)을 **admin_init 전에**
+    wp-admin 에서 홈으로 302 시킨다. 그래서 `admin_init` 훅에 걸린 미인증/저권한 결함
+    (예: trash-duplicate-and-301-redirect 의 subscriber 임의 글 trash)이 **"재현 안 됨"으로 보인다**
+    (또 조용한 302). WooCommerce 를 끄니 subscriber 가 admin_init 에 도달해 익스플로잇이 터졌다.
+    ⇒ **admin_init 계열 저권한 결함을 동적 검증할 땐 WooCommerce 를 끄고**(대상이 WC 를 요구하지 않으면),
+    끝나면 다시 켠다. 표준 WP 는 subscriber 부터, WC 사이트는 contributor+ 부터 admin_init 에 도달한다.
 - **⚠ 브라우저 JS 는 `Host` 헤더를 설정할 수 없다 → Host 기반 취약점의 PoC 헬퍼는 예외 처리한다 (2026-07-30).**
   POC_FORMAT §3-2 는 미인증 건이면 헬퍼가 `fetch(..., {credentials:'omit'})` 로 공격하라고 정하지만,
   `Host` 헤더를 바꿔야 트리거되는 취약점은 브라우저에서 재현이 **불가능하다**(fetch 는 금지 헤더를 무시한다).
