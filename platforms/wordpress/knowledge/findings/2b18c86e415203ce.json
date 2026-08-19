@@ -1,0 +1,81 @@
+{
+  "installs": 1000,
+  "cvss": 6.1,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-601",
+  "precondition": "none (plugin active); attacker crafts /wp-admin/?AUTH_SSO=1&AUTH_USERNAME=&AUTH_TOKEN=&REDIRECT=<evil>",
+  "id": "2b18c86e415203ce",
+  "target": "webo-facto-connector",
+  "version": "1.44",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via WeboFacto_Utils::redirect() -> header('location: '.$redirectUrl) (Utils.php:190)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "CVSS ~6.1 open redirect (unauth)",
+  "file": "WeboFacto/Sso.php",
+  "line": 124,
+  "code": "if(isset($_GET['AUTH_SSO'])){ $redirectUrl=$this->prepareRedirectUrl($_GET['REDIRECT']); $userData=$this->checkSsoAndGetUserData(); if(!empty($userData)){...} $utils->redirect($redirectUrl); }",
+  "source": "$_GET['REDIRECT'] (unauthenticated)",
+  "sink": "WeboFacto_Utils::redirect() -> header('location: '.$redirectUrl) (Utils.php:190)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated open redirect. doSsoAuthentification() is hooked on wp_loaded (Sso.php:38), which fires before auth_redirect(), so it runs for logged-out users on any /wp-admin/ or wp-login URL (guard at :77-86 only requires isAdminPage()||isLoginPage()). In the AUTH_SSO branch (:115) $redirectUrl=prepareRedirectUrl($_GET['REDIRECT']) (:211-217 only urldecode(), NO host/scheme validation, no wp_validate_redirect/wp_safe_redirect); checkSsoAndGetUserData() returns [] for an attacker without AUTH_USERNAME/AUTH_TOKEN, so authenticateAdmin is skipped, and redirect($redirectUrl) (:124) still executes -> Utils::redirect() does raw header('location: '.$url);exit (Utils.php:190). Attacker fully controls the Location target. CWE-601. PHP header() strips CR/LF so no header injection; open redirect only. Distinct from CVE-2024-8853 (unauth privesc via '-wfuser', fixed 1.41 by removing the -wfuser/makeAdmin block); the REDIRECT->redirect path is byte-identical across 1.40/1.41/1.44 and was untouched by that fix -> still unpatched in 1.44.",
+  "diff": "--- a/WeboFacto/Sso.php\n+++ b/WeboFacto/Sso.php\n@@ prepareRedirectUrl / redirect\n-        return urldecode($rawUrl);\n+        $u = urldecode($rawUrl);\n+        // only allow same-host relative/absolute targets\n+        return wp_validate_redirect($u, admin_url());\n@@ and use wp_safe_redirect() instead of raw header('location:')\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic + escalation/chain",
+      "engine": "dynamic",
+      "evidence": "Lab WP7.0.1/PHP8.3.32, webo-facto-connector 1.44 active. Unauthenticated (no cookies): GET /wp-admin/?AUTH_SSO=1&AUTH_USERNAME=&AUTH_TOKEN=&REDIRECT=https%3A%2F%2Fevil.example%2Fpwned -> HTTP 302 Location: https://evil.example/pwned. (Control /wp-admin/ without AUTH_SSO -> 302 to the vendor SSO service, proving the wp_loaded hook runs unauth before auth_redirect.) Note: empty AUTH_USERNAME/AUTH_TOKEN are sent only to suppress the lab's WP_DEBUG-display undefined-key notices which would otherwise cause 'headers already sent' and mask the redirect (rule 0-b); in production (debug off) AUTH_SSO=1&REDIRECT=<evil> alone fires.",
+      "escalation_attempted": "CHAINING (§I): (1) Re-read doSsoAuthentification to the end: the other request-facing branch was the CVE-2024-8853 '-wfuser' privesc, removed in 1.41; nothing bigger remains on the unauth path. (2) Primitive traced: attacker-controlled Location on a trusted wp-admin origin -> phishing + credential/SSO-token relay aid (raw header('location:'), not wp_safe_redirect). (3) Second stage: no privilege gain reachable unauth (checkSsoAndGetUserData requires valid AUTH_USERNAME/AUTH_TOKEN validated by the vendor SOAP service; attacker has none), so the chain terminates at open redirect. No CRLF/header injection (PHP header() strips CR/LF since 5.1.2). OUTCOME: stays CWE-601 open redirect ~6.1; no escalation to privesc/RCE on the unauth path."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic + escalation/chain",
+    "engine": "dynamic",
+    "evidence": "Lab WP7.0.1/PHP8.3.32, webo-facto-connector 1.44 active. Unauthenticated (no cookies): GET /wp-admin/?AUTH_SSO=1&AUTH_USERNAME=&AUTH_TOKEN=&REDIRECT=https%3A%2F%2Fevil.example%2Fpwned -> HTTP 302 Location: https://evil.example/pwned. (Control /wp-admin/ without AUTH_SSO -> 302 to the vendor SSO service, proving the wp_loaded hook runs unauth before auth_redirect.) Note: empty AUTH_USERNAME/AUTH_TOKEN are sent only to suppress the lab's WP_DEBUG-display undefined-key notices which would otherwise cause 'headers already sent' and mask the redirect (rule 0-b); in production (debug off) AUTH_SSO=1&REDIRECT=<evil> alone fires.",
+    "escalation_attempted": "CHAINING (§I): (1) Re-read doSsoAuthentification to the end: the other request-facing branch was the CVE-2024-8853 '-wfuser' privesc, removed in 1.41; nothing bigger remains on the unauth path. (2) Primitive traced: attacker-controlled Location on a trusted wp-admin origin -> phishing + credential/SSO-token relay aid (raw header('location:'), not wp_safe_redirect). (3) Second stage: no privilege gain reachable unauth (checkSsoAndGetUserData requires valid AUTH_USERNAME/AUTH_TOKEN validated by the vendor SOAP service; attacker has none), so the chain terminates at open redirect. No CRLF/header injection (PHP header() strips CR/LF since 5.1.2). OUTCOME: stays CWE-601 open redirect ~6.1; no escalation to privesc/RCE on the unauth path."
+  },
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "manual-vdp-webofacto-open-redirect",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "tree:4e19b4d4d3360795d226148a8cd541a8ab9d40036b9be7ed5b16cf436dc04fc7",
+  "os": "docker-linux",
+  "first_seen": "2026-08-19T01:29:30.844991+00:00",
+  "updated_at": "2026-08-19T01:30:03.265069+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T01:30:02.778129+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP7.0.1/PHP8.3.32, webo-facto-connector 1.44 active. Unauthenticated (no cookies): GET /wp-admin/?AUTH_SSO=1&AUTH_USERNAME=&AUTH_TOKEN=&REDIRECT=https%3A%2F%2Fevil.example%2Fpwned -> HTTP 302 Location: https://evil.example/pwned. (Control /wp-admin/ without AUTH_SSO -> 302 to the vendor SSO service, proving the wp_loaded hook runs unauth before auth_redirect.) Note: empty AUTH_USERNAME/AUTH_TOKEN are sent only to suppress the lab's WP_DEBUG-display undefined-key notices which would otherwise cause 'headers already sent' and mask the redirect (rule 0-b); in production (debug off) AUTH_SSO=1&REDIRECT=<evil> alone fires."
+    },
+    {
+      "at": "2026-08-19T01:30:03.265073+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "NVD/Patchstack/Wordfence/WPScan: webo-facto has ONLY CVE-2024-8853 (unauth privesc <=1.40 via '-wfuser', fixed 1.41). No open-redirect advisory. Fetched 1.40 and 1.41: the 1.41 privesc fix removed only the -wfuser auto-admin block + makeAdmin(); the prepareRedirectUrl()(urldecode-only) + redirect($_GET['REDIRECT']) open-redirect path is byte-identical across 1.40/1.41/1.44 and untouched. => distinct, still-unpatched 0-day in current 1.44."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T01:30:03.265050+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD/Patchstack/Wordfence/WPScan: webo-facto has ONLY CVE-2024-8853 (unauth privesc <=1.40 via '-wfuser', fixed 1.41). No open-redirect advisory. Fetched 1.40 and 1.41: the 1.41 privesc fix removed only the -wfuser auto-admin block + makeAdmin(); the prepareRedirectUrl()(urldecode-only) + redirect($_GET['REDIRECT']) open-redirect path is byte-identical across 1.40/1.41/1.44 and untouched. => distinct, still-unpatched 0-day in current 1.44.",
+    "candidates": []
+  }
+}

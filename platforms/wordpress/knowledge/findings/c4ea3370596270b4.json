@@ -1,0 +1,82 @@
+{
+  "installs": 1000,
+  "cvss": 7.5,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+  "cwe": "CWE-98",
+  "precondition": "Contributor+ can insert the shortcode; RCE requires a local .php to include (demonstrated with a planted canary).",
+  "id": "c4ea3370596270b4",
+  "target": "estatik-mortgage-calculator",
+  "version": "2.0.12",
+  "vuln_class": "lfi",
+  "finding": "LFI via include emc_locate_template('partials/popup-'.$args['popup_type'].'.php') (functions.php:525)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "CVSS 7.5 (CVE-2025-48136) contributor LFI->RCE",
+  "file": "includes/functions.php",
+  "line": 525,
+  "code": "function emc_get_popup_content($args){ include emc_locate_template('partials/popup-'.$args['popup_type'].'.php'); }",
+  "source": "shortcode attribute popup_type (Contributor+)",
+  "sink": "include emc_locate_template('partials/popup-'.$args['popup_type'].'.php') (functions.php:525)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Contributor LFI->RCE via the [mortgage_calculator]/[es_mortgage_calculator] shortcode 'popup_type' attribute. emc_get_calculator_markup() does $args=wp_parse_args($atts, defaults) (functions.php:558) so the shortcode att overrides popup_type with NO sanitization; calculator.php:181 calls emc_get_popup_content($args) -> include('...partials/popup-'.$popup_type.'.php') (:525). emc_locate_template() falls back to EMC_PLUGIN_DIR_PATH.'includes/templates/'.$base, so a traversal payload popup_type='a/../../../../../../uploads/<x>' resolves out of the partials dir and includes an arbitrary local .php which EXECUTES (LFI->RCE; forced .php suffix + prefix). DYNAMICALLY CONFIRMED: planted uploads/emc_lfi_canary.php, rendered a page with [mortgage_calculator popup_type=\"a/../../../../../../uploads/emc_lfi_canary\"] -> canary marker executed in output. DUPLICATE of CVE-2025-48136 (Patchstack, LFI <=2.0.12, contributor, CVSS 7.5, public 2025-05-16) - still unpatched but already disclosed.",
+  "diff": "whitelist popup_type against emc_get_settings_list()['popup_type']['values'] before include(), or basename()+realpath() confinement.",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3-dynamic + escalation/chain",
+      "engine": "dynamic",
+      "evidence": "Lab WP7.0.1/PHP8.3.32, estatik-mortgage-calculator 2.0.12 active. Planted /wp-content/uploads/emc_lfi_canary.php (echo EMC_LFI_MARKER_9d2f_RCE_OK). Published page with [mortgage_calculator popup_type=\"a/../../../../../../uploads/emc_lfi_canary\"]; GET the page -> response contains EMC_LFI_MARKER_9d2f_RCE_OK => the traversed local .php was included AND executed (LFI->code exec).",
+      "escalation_attempted": "CHAINING (§I): LFI already includes+executes arbitrary local .php (=RCE primitive). To weaponize unauthenticated-to-RCE an attacker needs a droppable .php (contributors cannot upload .php; forced .php suffix blocks image polyglots), so realistic RCE is via a chained upload flaw or an accessible .php-suffixed writable path; the include+execute itself is proven. Score stays at the CVE's 7.5 (contributor LFI->RCE). Duplicate of CVE-2025-48136 - not escalated further."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic + escalation/chain",
+    "engine": "dynamic",
+    "evidence": "Lab WP7.0.1/PHP8.3.32, estatik-mortgage-calculator 2.0.12 active. Planted /wp-content/uploads/emc_lfi_canary.php (echo EMC_LFI_MARKER_9d2f_RCE_OK). Published page with [mortgage_calculator popup_type=\"a/../../../../../../uploads/emc_lfi_canary\"]; GET the page -> response contains EMC_LFI_MARKER_9d2f_RCE_OK => the traversed local .php was included AND executed (LFI->code exec).",
+    "escalation_attempted": "CHAINING (§I): LFI already includes+executes arbitrary local .php (=RCE primitive). To weaponize unauthenticated-to-RCE an attacker needs a droppable .php (contributors cannot upload .php; forced .php suffix blocks image polyglots), so realistic RCE is via a chained upload flaw or an accessible .php-suffixed writable path; the include+execute itself is proven. Score stays at the CVE's 7.5 (contributor LFI->RCE). Duplicate of CVE-2025-48136 - not escalated further."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "manual-vdp-estatik-lfi",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "tree:dcf4e479b9d067055b8c9776eb8981d0ca4e00eb53bfdcf048ef75b4fb684d44",
+  "os": "docker-linux",
+  "first_seen": "2026-08-19T01:29:30.860233+00:00",
+  "updated_at": "2026-08-19T01:30:03.622520+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-19T01:30:02.779785+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP7.0.1/PHP8.3.32, estatik-mortgage-calculator 2.0.12 active. Planted /wp-content/uploads/emc_lfi_canary.php (echo EMC_LFI_MARKER_9d2f_RCE_OK). Published page with [mortgage_calculator popup_type=\"a/../../../../../../uploads/emc_lfi_canary\"]; GET the page -> response contains EMC_LFI_MARKER_9d2f_RCE_OK => the traversed local .php was included AND executed (LFI->code exec)."
+    },
+    {
+      "at": "2026-08-19T01:30:03.622524+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Exact match: Patchstack CVE-2025-48136 'Mortgage Calculator Estatik <=2.0.12 Local File Inclusion', Contributor, CVSS 7.5, public 2025-05-16, still unpatched. Same popup_type shortcode-attribute LFI I dynamically confirmed. Report as duplicate; do not submit as new."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-19T01:30:03.622501+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-48136",
+    "evidence": "Exact match: Patchstack CVE-2025-48136 'Mortgage Calculator Estatik <=2.0.12 Local File Inclusion', Contributor, CVSS 7.5, public 2025-05-16, still unpatched. Same popup_type shortcode-attribute LFI I dynamically confirmed. Report as duplicate; do not submit as new.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-48136"
+}
