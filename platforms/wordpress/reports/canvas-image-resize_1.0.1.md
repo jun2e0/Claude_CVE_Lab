@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `canvas-image-resize` v1.0.1
 
-- Generated: 2026-08-10 05:15:43Z
+- Generated: 2026-08-19 14:46:03Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `621ea7970b77a4b4026fb650fc6cfe34e52276a9e1527b216c667d9c0b931bc2`
+- Plugin SHA256: `4285beca84aed11494efb431deba6e0a1e11eea9a05aa9fc89f086e4387a430a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
