@@ -1,0 +1,52 @@
+{
+  "id": "0e41ec2751f57540",
+  "target": "unreal-flipbook-addon-for-visual-composer",
+  "version": "1.16.20",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "inc/ajax-get.php",
+  "line": 53,
+  "code": "'controlProps'=> unserialize(isset($meta[META_PREFIX.'controlProps'][0])? $meta[META_PREFIX.'controlProps'][0]: serialize($def['controlProps'])),",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [interprocedural (param $post)]: taint reaches unserialize",
+  "diff": "--- a/inc/ajax-get.php\n+++ b/inc/ajax-get.php\n@@ -53 +53 @@\n+// FIX: json_decode($meta[META_PREFIX.'controlProps']) OR unserialize($meta[META_PREFIX.'controlProps'], ['allowed_classes' => false])\n 'controlProps'=> unserialize(isset($meta[META_PREFIX.'controlProps'][0])? $meta[META_PREFIX.'controlProps'][0]: serialize($def['controlProps'])),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [interprocedural (param $post)]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e58f6a9ac75792b0eca66cc6c72e94db5948739d0ee24dba4d049fa8303a9e74",
+  "os": "Windows 11",
+  "first_seen": "2026-08-19T05:35:47.804438+00:00",
+  "updated_at": "2026-08-19T05:35:47.804449+00:00",
+  "attempts": 1,
+  "history": []
+}
