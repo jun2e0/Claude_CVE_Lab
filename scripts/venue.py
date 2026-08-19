@@ -37,6 +37,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import sys
 from pathlib import Path
 
@@ -47,6 +48,23 @@ except Exception:
     pass
 
 from rt import wporg  # noqa: E402
+
+# --------------------------------------------------------------------------- freshness
+# Patchstack drops plugins abandoned for years; a finding on a long-stale plugin is out of VDP scope
+# regardless of its type/severity. Two dynamically-confirmed 2026-08-19 findings (wp-spam-question-
+# filter 2020, book-now 2019) were wasted this way, so the gate is machine-checked at packaging too.
+VDP_MAX_AGE_YEARS = 3.0
+
+
+def stale_years(last_updated: str) -> float | None:
+    """Years since wordpress.org last_updated (YYYY-MM-DD...), or None if the date is unparseable."""
+    d = (last_updated or "")[:10]
+    try:
+        when = dt.date.fromisoformat(d)
+    except ValueError:
+        return None
+    return (dt.date.today() - when).days / 365.25
+
 
 # --------------------------------------------------------------------------- privilege
 # Patchstack: "only Unauthenticated, Subscriber, Customer, and similar custom roles remain in scope
@@ -297,6 +315,9 @@ def main() -> int:
     ap.add_argument("--cvss", type=float, default=0.0)
     ap.add_argument("--installs", type=int, default=-1,
                     help="override the fetched install count (offline use)")
+    ap.add_argument("--last-updated", default="",
+                    help="override the fetched last_updated (YYYY-MM-DD) for the freshness gate "
+                         "(offline use)")
     ap.add_argument("--met", default="",
                     help="comma-separated condition keys you have VERIFIED by reading the code")
     ap.add_argument("--zero-day", action="store_true",
@@ -328,13 +349,29 @@ def main() -> int:
         ap.error(f"unknown type {a.vtype!r}; run --list-types")
 
     installs = a.installs
-    if installs < 0:
+    last_updated = a.last_updated
+    if installs < 0 or not last_updated:
         try:
-            installs = wporg.get_plugin_info(a.slug).active_installs
+            info = wporg.get_plugin_info(a.slug)
+            if installs < 0:
+                installs = info.active_installs
+            if not last_updated:
+                last_updated = info.last_updated
         except Exception as e:  # noqa: BLE001
-            print(f"[!] could not fetch install count for {a.slug!r}: {e}")
-            print("    pass --installs N to continue offline")
-            return 2
+            if installs < 0:
+                print(f"[!] could not fetch install count for {a.slug!r}: {e}")
+                print("    pass --installs N to continue offline")
+                return 2
+            print(f"[!] could not fetch last_updated for {a.slug!r}: {e}; freshness gate skipped "
+                  "(pass --last-updated YYYY-MM-DD to check it offline)")
+
+    # Freshness gate (Patchstack VDP scope): a plugin abandoned VDP_MAX_AGE_YEARS+ is out of scope.
+    age = stale_years(last_updated)
+    if age is not None and age >= VDP_MAX_AGE_YEARS:
+        print(f"> ⛔ **OUT OF PATCHSTACK VDP SCOPE — plugin abandoned {age:.1f} years** "
+              f"(last_updated {last_updated[:10]}; threshold {VDP_MAX_AGE_YEARS:g}y). "
+              f"Patchstack does not accept findings on long-stale plugins; route to WPScan/CVE "
+              f"instead and do not open a Patchstack report.\n")
 
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
                  {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day)

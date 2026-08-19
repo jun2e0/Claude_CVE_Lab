@@ -75,16 +75,19 @@ check("no doc presents a default/standing install band", bad)
 
 
 # ---------------------------------------------------------------- 2. --count is 20
-# T3 (recon-only) was abolished 2026-07-30; the read buckets are T1 8 + T2 12 = 20. Anything above
-# 20 is printed as NOT COVERED, i.e. unread. A runnable --count 30 in the docs is a trap: it was
-# read verbatim and proposed to the user once already.
+# T3 (recon-only) was abolished 2026-07-30; the base-mode read buckets are T1 8 + T2 12 = 20.
+# VDP mode (2026-08-19) reads ALL targets by fan-out, so its --count 10 is also fully covered.
+# Both 20 (base) and 10 (VDP) are therefore legitimate documented values; anything else - notably
+# the old --count 30 - leaves targets NOT COVERED and is the trap this check exists to catch (it was
+# read verbatim and proposed to the user once already).
+OK_COUNTS = {"20", "10"}
 bad = []
 for rel in DOCS:
     for i, ln in enumerate(lines_of(rel), 1):
         for m in re.finditer(r"--count\s+(\d+)", ln):
-            if m.group(1) != "20" and not negated(ln):
+            if m.group(1) not in OK_COUNTS and not negated(ln):
                 bad.append("%s:%d  --count %s  |  %s" % (rel, i, m.group(1), ln.strip()[:90]))
-check("--count is always 20 (or explicitly prohibited on the line)", bad)
+check("--count is 20 (base) or 10 (VDP), never the --count 30 trap", bad)
 
 
 # ---------------------------------------------------------------- 3. canonical venue text intact

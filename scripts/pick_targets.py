@@ -218,6 +218,29 @@ def _consider(p: dict, cat: str, seen: dict, skip: set, mn: int, mx: int) -> Non
                       "cat": cat}
 
 
+def freshness_cutoff(max_age_years: float) -> str:
+    """ISO date `max_age_years` ago from today; a pool member updated on/after it is 'fresh'."""
+    days = int(round(max_age_years * 365.25))
+    return (dt.date.today() - dt.timedelta(days=days)).isoformat()
+
+
+def apply_freshness(pool: list[dict], cutoff_iso: str) -> tuple[list[dict], list[dict], list[dict]]:
+    """Split a pool into (fresh, stale, unknown-age) by each record's 'updated' (YYYY-MM-DD).
+
+    Unknown/unparseable dates are NOT kept: the VDP rule needs a plugin PROVABLY updated within the
+    window, and the directory listing always carries last_updated, so a blank is an anomaly to drop
+    loudly rather than pass through (rule 0-b: a silent keep would smuggle a stale plugin back in).
+    """
+    fresh, stale, unknown = [], [], []
+    for r in pool:
+        d = (r.get("updated") or "")[:10]
+        if len(d) == 10 and d[4] == "-" and d[7] == "-":
+            (fresh if d >= cutoff_iso else stale).append(r)
+        else:
+            unknown.append(r)
+    return fresh, stale, unknown
+
+
 def collect_categories(skip: set, mn: int, mx: int) -> dict:
     """High-risk category intake (the default)."""
     seen: dict[str, dict] = {}
@@ -383,7 +406,21 @@ def main() -> int:
                          "whole directory anyway). If the unscanned pool cannot fill --count "
                          "because the band was already swept, it tops up with band members whose "
                          "UPSTREAM code changed since we last looked, and says so.")
+    ap.add_argument("--max-age-years", type=float, default=None, metavar="YEARS",
+                    help="drop band members whose wordpress.org last_updated is older than YEARS "
+                         "(and any whose date is missing/unparseable). VDP eligibility filter: "
+                         "Patchstack does not accept plugins abandoned for 3+ years. Off by default; "
+                         "--vdp turns it on at 3.")
+    ap.add_argument("--vdp", action="store_true",
+                    help="VDP-mode marker: applies the freshness filter (implies --max-age-years 3 "
+                         "unless you pass your own). ALWAYS pass this when the session asked for "
+                         "'vdp모드' - two confirmed findings on 2019/2020 plugins were wasted for "
+                         "being 3+ years stale (2026-08-19), so the filter is machine-enforced here.")
     args = ap.parse_args()
+
+    # --vdp implies the 3-year freshness filter unless the caller set an explicit age.
+    if args.vdp and args.max_age_years is None:
+        args.max_age_years = 3.0
 
     # The band is the user's decision, never mine. Standing instruction 2026-07-30:
     #   "if the session just says 'diagnose', do NOT pick targets yourself - ask for the
@@ -440,6 +477,17 @@ def main() -> int:
 
     pool = list(seen.values())
 
+    # VDP freshness filter (Patchstack drops plugins abandoned 3+ years): keep only band members
+    # PROVABLY updated within the window. Announced loudly - a silent selection change hides coverage
+    # (CLAUDE.md coverage discipline #5). Applied before the top-up count check so a drained-by-age
+    # band tops up correctly, and the top-up is filtered the same way below.
+    cutoff = freshness_cutoff(args.max_age_years) if args.max_age_years is not None else None
+    if cutoff is not None:
+        pool, stale, unknown = apply_freshness(pool, cutoff)
+        print(f"# freshness{' [VDP]' if args.vdp else ''}: --max-age-years {args.max_age_years:g} "
+              f"-> keep last_updated >= {cutoff}; dropped {len(stale)} stale + {len(unknown)} "
+              f"unknown-age from the band pool", file=sys.stderr)
+
     # A band that was already swept is not permanently finished - the code upstream keeps moving.
     # Only --auto does this, and it always reports the switch (silent method changes hide coverage
     # loss: see the coverage discipline note in CLAUDE.md).
@@ -447,6 +495,8 @@ def main() -> int:
         have_slugs = {r["slug"] for r in pool}
         topup = [r for r in updated_since_our_scan(listing, args.min, args.max)
                  if r["slug"] not in have_slugs]
+        if cutoff is not None:
+            topup, _tstale, _tunknown = apply_freshness(topup, cutoff)
         print(f"# auto: only {len(pool)} unscanned plugin(s) left in this band; topping up with "
               f"{len(topup)} whose upstream code changed since we last looked "
               f"(reason is in each row's tag)", file=sys.stderr)
