@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `themx-maximum-upload-file-size` v1.0.4
 
-- Generated: 2026-08-17 02:56:36Z
+- Generated: 2026-08-20 23:55:53Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `91b8fcbd36cc51ad173d8a20350fc320e65d118b8f7b2ef5a8c52751e942bf65`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
