@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fluentform-block` v2.0.4
 
-- Generated: 2026-08-03 01:23:28Z
+- Generated: 2026-08-20 12:47:36Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f2dfd35616776dc6d23a14853efa8e94683f5fc1ddff7406d9dd8d15843badfc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
