@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `userback` v1.0.17
 
-- Generated: 2026-08-04 02:01:43Z
+- Generated: 2026-08-20 01:32:57Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8360da5734daaad1dde556c35bda68cb298a62991ac1bc723784ca4f2ee7a438`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
