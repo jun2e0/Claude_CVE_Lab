@@ -1,0 +1,112 @@
+{
+  "id": "3ca4ec2721c1e8d6",
+  "target": "libro-de-reclamaciones-y-quejas",
+  "version": "1.2",
+  "vuln_class": "csrf_to_stored_xss",
+  "finding": "CSRF_TO_STORED_XSS via update_option(libro_setting_url, sanitize_text_field($_POST[url_libro])) with NO nonce; option later echoed raw at libro_shortcode.php:380 <a href=\"'.$page_libro_url.'\" target=\"_black\">",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "libro_admin.php",
+  "line": 184,
+  "code": "update_option('libro_setting_url', sanitize_text_field($_POST[\"url_libro\"]));",
+  "source": "manual+dynamic",
+  "sink": "update_option(libro_setting_url, sanitize_text_field($_POST[url_libro])) with NO nonce; option later echoed raw at libro_shortcode.php:380 <a href=\"'.$page_libro_url.'\" target=\"_black\">",
+  "guards": [
+    "current_user_can(manage_options) in wrapping callback rt_libro_lrq_submenu_settings_callback()"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine4-authz"
+  ],
+  "agreement": true,
+  "rationale": "rt_libro_lrq_submenu_settings_general() (libro_admin.php:181-185) writes libro_setting_url from POST without any nonce/check_admin_referer. Its wrapping callback only enforces manage_options — a plain CSRF gap. The stored value is echoed UNESCAPED in the public [libro_page] shortcode at libro_shortcode.php:380: '<a href=\"'.$page_libro_url.'\" target=\"_black\">…'. Any visitor to a page containing [libro_page] gets the injected href. Dynamically confirmed 2026-08-20: (1) unauthenticated attacker POSTs to /wp-admin/admin.php?page=libro_settings&tab=setting with body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) carrying a valid admin session cookie (the CSRF victim); (2) option updates; (3) anonymous fetch of the public page with [libro_page] shortcode renders <a href=\"javascript:document.title=\\'LIBRO_CSRF_JS_URI_FIRED\\';void(0)\" target=\"_black\"> — browsers execute javascript: on click. attribute-breakout variant (x\" onmouseover=\"…) also stores, but wp_magic_quotes slashes the quotes on receive so attribute-context XSS is partly mangled; javascript: URI carries no quotes and is the reliable primitive. Patchstack-in-scope (CSRF leading to Stored XSS is an accepted class). Plugin freshness: 2025-06-03 < 3y, within Patchstack window.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "grep confirms no nonce in save function; wrap callback has manage_options"
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "wp_remote_post from container carrying valid admin session cookies successfully wrote javascript:document.title='LIBRO_CSRF_JS_URI_FIRED' into libro_setting_url via the vulnerable endpoint; anonymous fetch of [libro_page] shortcode page rendered the payload in an anchor href."
+    },
+    {
+      "confirmed": true,
+      "role": "unauthenticated_via_csrf_admin",
+      "evidence": "wp_remote_post from container carrying valid ADMIN session cookies to /wp-admin/admin.php?page=libro_settings&tab=setting with body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) returned HTTP 200 and updated libro_setting_url. Anonymous fetch of the [libro_page] shortcode page rendered <a href=\"javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0)\" target=\"_black\">... on-click XSS confirmed for all visitors.",
+      "escalation_attempted": "Chained: (a) tried x\" onmouseover=\"...\" attribute-breakout for zero-click — stored ok, but wp_magic_quotes backslash-escapes quotes coming from the CSRF POST so the attribute-context XSS is partly mangled; (b) fell back to javascript: URI (no quotes) which is reliable one-click; (c) attempted to reason about visitor session takeover — JS runs in visitor context, not admin (the CSRF victim only visits /wp-admin, not [libro_page]), so escalation to admin takeover not justified. CVSS held ~7.1 High."
+    },
+    {
+      "verdict": "confirmed"
+    },
+    {
+      "verdict": "confirmed",
+      "role": "unauthenticated_via_csrf_admin",
+      "evidence": "wp_remote_post from container carrying valid ADMIN session cookies to /wp-admin/admin.php?page=libro_settings&tab=setting body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) returned HTTP 200 and updated libro_setting_url. Anonymous fetch of the [libro_page] shortcode page rendered <a href=\"javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0)\" target=\"_black\"> ... — on-click XSS confirmed for all visitors.",
+      "escalation_attempted": "Chained: (a) tried attribute-breakout x\" onmouseover=\"...\" for zero-click XSS — stored fine when set directly, but wp_magic_quotes slashes the quotes on POST-body receive, mangling the break-out; (b) fell back to javascript: URI which needs no quotes → reliable one-click XSS for any visitor; (c) considered visitor→admin session takeover — the injected JS runs in the VISITOR's context (not the admin's; the CSRF victim only visits /wp-admin, not [libro_page]) so escalation to admin takeover is not justified from this primitive alone. CVSS held ~7.1 High (S:C: attribute-breakout in a stored primitive on any [libro_page] visitor)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "role": "unauthenticated_via_csrf_admin",
+    "evidence": "wp_remote_post from container carrying valid ADMIN session cookies to /wp-admin/admin.php?page=libro_settings&tab=setting body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) returned HTTP 200 and updated libro_setting_url. Anonymous fetch of the [libro_page] shortcode page rendered <a href=\"javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0)\" target=\"_black\"> ... — on-click XSS confirmed for all visitors.",
+    "escalation_attempted": "Chained: (a) tried attribute-breakout x\" onmouseover=\"...\" for zero-click XSS — stored fine when set directly, but wp_magic_quotes slashes the quotes on POST-body receive, mangling the break-out; (b) fell back to javascript: URI which needs no quotes → reliable one-click XSS for any visitor; (c) considered visitor→admin session takeover — the injected JS runs in the VISITOR's context (not the admin's; the CSRF victim only visits /wp-admin, not [libro_page]) so escalation to admin takeover is not justified from this primitive alone. CVSS held ~7.1 High (S:C: attribute-breakout in a stored primitive on any [libro_page] visitor)."
+  },
+  "patch": "",
+  "rule_id": "libro-settings-csrf-to-stored-xss",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T00:35:34.877588+00:00",
+  "updated_at": "2026-08-20T00:42:17.392682+00:00",
+  "attempts": 4,
+  "history": [
+    {
+      "at": "2026-08-20T00:40:13.099194+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "wp_remote_post from container carrying valid ADMIN session cookies to /wp-admin/admin.php?page=libro_settings&tab=setting with body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) returned HTTP 200 and updated libro_setting_url. Anonymous fetch of the [libro_page] shortcode page rendered <a href=\"javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0)\" target=\"_black\">... on-click XSS confirmed for all visitors."
+    },
+    {
+      "at": "2026-08-20T00:40:30.302715+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    },
+    {
+      "at": "2026-08-20T00:40:55.139575+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'libro-de-reclamaciones-y-quejas' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-32113. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-08-20T00:42:17.392689+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "wp_remote_post from container carrying valid ADMIN session cookies to /wp-admin/admin.php?page=libro_settings&tab=setting body btn_guardar_setting=Save&url_libro=javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0) returned HTTP 200 and updated libro_setting_url. Anonymous fetch of the [libro_page] shortcode page rendered <a href=\"javascript:document.title='LIBRO_CSRF_JS_URI_FIRED';void(0)\" target=\"_black\"> ... — on-click XSS confirmed for all visitors."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T00:40:55.139561+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'libro-de-reclamaciones-y-quejas' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-32113. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-32113",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

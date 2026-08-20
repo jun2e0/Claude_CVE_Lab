@@ -1,0 +1,105 @@
+{
+  "id": "d8bca25a848a09f9",
+  "target": "makewebbetter-hubspot-for-woocommerce",
+  "version": "1.6.7",
+  "vuln_class": "missing_authorization_bac_b",
+  "finding": "MISSING_AUTHORIZATION_BAC_B via hubwoo_disconnect_account -> HubWooConnectionMananager::remove_installed_app + Hubwoo::hubwoo_switch_account(true, delete_meta=yes) -> DELETE FROM {wpdb->options} WHERE option_name LIKE '%hubwoo%' at includes/class-hubwoo.php:801 + delete_option x14 + DELETE FROM wc_orders_meta",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-hubwoo-ajax-handler.php",
+  "line": 788,
+  "code": "check_ajax_referer( 'hubwoo_security', 'hubwooSecurity' ); /* no capability check */",
+  "source": "manual+dynamic",
+  "sink": "hubwoo_disconnect_account -> HubWooConnectionMananager::remove_installed_app + Hubwoo::hubwoo_switch_account(true, delete_meta=yes) -> DELETE FROM {wpdb->options} WHERE option_name LIKE '%hubwoo%' at includes/class-hubwoo.php:801 + delete_option x14 + DELETE FROM wc_orders_meta",
+  "guards": [
+    "nonce hubwoo_security (minted GLOBALLY on every wp-admin page via admin_enqueue_scripts localize -> hubwooi18n.hubwooSecurity)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine4-authz"
+  ],
+  "agreement": true,
+  "rationale": "hubwoo_disconnect_account (ajax-handler:788) has ONLY check_ajax_referer('hubwoo_security','hubwooSecurity') and no capability check. That nonce is localized in hubwoo_admin_global_script (admin/class-hubwoo-admin.php:171) which is enqueued unconditionally in admin_enqueue_scripts (no screen check), so it is embedded in the DOM of EVERY wp-admin page for EVERY logged-in user (subscriber upward). Dynamically confirmed 2026-08-20 as an Author (id=130 attacker_author — WooCommerce's wc_prevent_admin_access blocks Subscriber from wp-admin, so Author is the true reachable minimum on a WC-active site; the plugin itself performs NO role/capability check, so on any non-WC or role-relaxed install Subscriber is also viable): (1) GET /wp-admin/profile.php as Author, body 256KB, hubwooSecurity nonce scraped from hubwooi18n; (2) POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account, hubwooSecurity=<nonce>, data[delete_meta]=yes; (3) all 3 seeded hubwoo options (2 markers + a fake oauth token) WIPED — wp option list --search='*hubwoo*' returned 0 rows after. Same defect pattern extends to at least 36 sibling AJAX handlers gated only by that global nonce (per R2 agent review): hubwoo_clear_sync_log (wipes hubwoo_log table), hubwoo_email_the_error_log (mails admin log to vendor + admin_email + mail-flood), hubwoo_manage_sync/manage_vids/historical_* (schedule heavy background syncs → resource DoS + unwanted push to HubSpot). Package as ONE Missing Authorization defect with disconnect_account as the canonical high-impact PoC. Patchstack-eligible (subscriber+ BAC reaching site-config destruction + OAuth-token exposure/wipe); plugin fresh (2026-04-15).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "grep confirms only check_ajax_referer, no current_user_can; enqueue is unconditional in admin_enqueue_scripts hook"
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "Author scraped nonce from /wp-admin/profile.php then POST disconnect_account with delete_meta=yes; 3 seeded hubwoo_* options wiped (wp option list --search=*hubwoo* count 0). WC bounces Subscriber from wp-admin (documented lab trap); code path still Subscriber-reachable on installs where wc_prevent_admin_access is not in play."
+    },
+    {
+      "confirmed": true,
+      "role": "author (WC wc_prevent_admin_access blocks Subscriber from wp-admin; plugin performs no cap check so Subscriber is the intended reachable role on non-WC installs)",
+      "evidence": "As Author id=130: GET /wp-admin/profile.php returned 200/256KB, scraped nonce hubwooSecurity from hubwooi18n localize. POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account & data[delete_meta]=yes with scraped nonce fired the handler. wp option list --search='*hubwoo*' count went from 3 -> 0: seeded markers (hubwoo_lab_test_marker_a/b) and seeded fake OAuth token (hubwoo-oauth-access-token) all WIPED.",
+      "escalation_attempted": "Chained: (a) same-nonce family covers 36+ sibling handlers per agent enumeration — hubwoo_clear_sync_log (wipe log table), hubwoo_email_the_error_log (exfil admin log to vendor + mail-flood), hubwoo_manage_sync/manage_vids/historical_* (schedule background sync jobs = DoS + push customer data via site OAuth token); (b) considered escalating via includes/class-hubwoo-ajax-handler.php:2250 unserialize() to POI/RCE — reachable via same leaky nonce, but gadget chain in WooCommerce+bundled stack not proven; per H-4 honesty rule, POI without a proven gadget is not an RCE claim; (c) admin takeover: disconnect wipes the OAuth token but does NOT exfiltrate it, so no direct credential steal — held at C:N I:H A:H ~8.1 High."
+    },
+    {
+      "verdict": "confirmed"
+    },
+    {
+      "verdict": "confirmed",
+      "role": "author (WC wc_prevent_admin_access blocks Subscriber from wp-admin; the plugin performs no cap check so Subscriber is intended on non-WC installs)",
+      "evidence": "As Author id=130: GET /wp-admin/profile.php returned 200/256KB, scraped hubwooSecurity nonce from hubwooi18n localize. POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account & data[delete_meta]=yes fired the handler. wp option list --search='*hubwoo*' count went from 3→0: seeded markers (hubwoo_lab_test_marker_a/b) and seeded fake OAuth token (hubwoo-oauth-access-token) all WIPED.",
+      "escalation_attempted": "Chained: (a) same-nonce family covers 36+ sibling handlers (per R2 agent enumeration) — hubwoo_clear_sync_log (wipe log table), hubwoo_email_the_error_log (exfil admin log to vendor + mail-flood), hubwoo_manage_sync/manage_vids/historical_* (schedule heavy background sync = DoS + push customer data via the site's OAuth token to HubSpot). All one defect per F-2. (b) escalation to POI/RCE via the class-hubwoo-ajax-handler.php:2250 unserialize() reached by same leaky nonce — plausible with a WooCommerce/bundled gadget chain but NOT proven in this run; per H-4 honesty rule, POI without a proven gadget is not an RCE claim. (c) admin takeover: disconnect wipes the OAuth token but does NOT exfiltrate it (delete-only) — no direct credential steal. Held at ~8.1 (C:N I:H A:H)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "role": "author (WC wc_prevent_admin_access blocks Subscriber from wp-admin; the plugin performs no cap check so Subscriber is intended on non-WC installs)",
+    "evidence": "As Author id=130: GET /wp-admin/profile.php returned 200/256KB, scraped hubwooSecurity nonce from hubwooi18n localize. POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account & data[delete_meta]=yes fired the handler. wp option list --search='*hubwoo*' count went from 3→0: seeded markers (hubwoo_lab_test_marker_a/b) and seeded fake OAuth token (hubwoo-oauth-access-token) all WIPED.",
+    "escalation_attempted": "Chained: (a) same-nonce family covers 36+ sibling handlers (per R2 agent enumeration) — hubwoo_clear_sync_log (wipe log table), hubwoo_email_the_error_log (exfil admin log to vendor + mail-flood), hubwoo_manage_sync/manage_vids/historical_* (schedule heavy background sync = DoS + push customer data via the site's OAuth token to HubSpot). All one defect per F-2. (b) escalation to POI/RCE via the class-hubwoo-ajax-handler.php:2250 unserialize() reached by same leaky nonce — plausible with a WooCommerce/bundled gadget chain but NOT proven in this run; per H-4 honesty rule, POI without a proven gadget is not an RCE claim. (c) admin takeover: disconnect wipes the OAuth token but does NOT exfiltrate it (delete-only) — no direct credential steal. Held at ~8.1 (C:N I:H A:H)."
+  },
+  "patch": "",
+  "rule_id": "hubwoo-nonce-only-bac-family",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T00:35:34.890394+00:00",
+  "updated_at": "2026-08-20T00:42:17.393895+00:00",
+  "attempts": 4,
+  "history": [
+    {
+      "at": "2026-08-20T00:40:13.100360+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "As Author id=130: GET /wp-admin/profile.php returned 200/256KB, scraped nonce hubwooSecurity from hubwooi18n localize. POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account & data[delete_meta]=yes with scraped nonce fired the handler. wp option list --search='*hubwoo*' count went from 3 -> 0: seeded markers (hubwoo_lab_test_marker_a/b) and seeded fake OAuth token (hubwoo-oauth-access-token) all WIPED."
+    },
+    {
+      "at": "2026-08-20T00:40:30.303950+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    },
+    {
+      "at": "2026-08-20T00:41:03.566664+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'makewebbetter-hubspot-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-08-20T00:42:17.393902+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "As Author id=130: GET /wp-admin/profile.php returned 200/256KB, scraped hubwooSecurity nonce from hubwooi18n localize. POST /wp-admin/admin-ajax.php action=hubwoo_disconnect_account & data[delete_meta]=yes fired the handler. wp option list --search='*hubwoo*' count went from 3→0: seeded markers (hubwoo_lab_test_marker_a/b) and seeded fake OAuth token (hubwoo-oauth-access-token) all WIPED."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T00:41:03.566650+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'makewebbetter-hubspot-for-woocommerce' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

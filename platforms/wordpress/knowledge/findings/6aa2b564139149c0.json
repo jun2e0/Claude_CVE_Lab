@@ -1,0 +1,105 @@
+{
+  "id": "6aa2b564139149c0",
+  "target": "header-footer-custom-html",
+  "version": "2.0.3",
+  "vuln_class": "authenticated_stored_xss",
+  "finding": "AUTHENTICATED_STORED_XSS via update_post_meta(enwb_hfch_settings_meta) raw store of $_POST[hfch-custom-js] + raw echo apply_filters(enweby_get_custom_script_header_filter) at public/class-header-footer-custom-html-public.php:414",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-header-footer-custom-html-admin-cpt.php",
+  "line": 568,
+  "code": "$hfch_meta_values ['hfch-custom-js'] = $_POST['hfch-custom-js']; // should be sanitized",
+  "source": "manual+dynamic",
+  "sink": "update_post_meta(enwb_hfch_settings_meta) raw store of $_POST[hfch-custom-js] + raw echo apply_filters(enweby_get_custom_script_header_filter) at public/class-header-footer-custom-html-public.php:414",
+  "guards": [
+    "edit_posts (Contributor+)",
+    "nonce hfch_meta_box_nonce_action (CSRF only, not authz)"
+  ],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Line 568 stores $_POST['hfch-custom-js'] with ZERO sanitization while every sibling field uses sanitize_text_field/wp_kses_post. The CPT (capability_type=post, map_meta_cap=false) accepts save_post from any current_user_can('edit_posts') = Contributor+. On the front-end, the raw CPT meta is echoed into wp_head at public.php:414 via the enweby_get_custom_script_header_single filter (:206/:212). No unfiltered_html check anywhere, so Authors — who lack unfiltered_html — cross a real privilege boundary. Dynamically confirmed 2026-08-20 as an Author (id=130 attacker_author) targeting a published page (id=628): raw <script id=\"rt-xss-marker\">document.title=\"RT_XSS_FIRED\";fetch(...)</script> lands in </head> on the anonymous public page render (curl to http://localhost:8080/hfch-victim-page-2/ returned 200/69524 bytes with the script tag verbatim). CSRF-side is nonce-protected; front-end vector is stored-XSS site-wide for visitors of any page the settings-post is 'apply to'-linked to. Author+ Patchstack-eligible (privilege bypass — Author lacks unfiltered_html).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual+dynamic",
+      "evidence": "grep confirms line 568 raw store with dev comment 'should be sanitized'; siblings sanitize_text_field/wp_kses_post"
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "Author (id=130) wp_insert_post + metabox_save_hfch_meta stored raw payload verbatim; anonymous curl of victim page yielded </head><script id=rt-xss-marker>...RT_XSS_FIRED...</script>. Contributor variant (admin-context textarea breakout at :404) code-path-supported, min-role not pinned in this run."
+    },
+    {
+      "confirmed": true,
+      "role": "author",
+      "evidence": "As Author id=130 (attacker_author): wp_insert_post created enwb_hfch_settings post (id=629), metabox_save_hfch_meta stored $_POST['hfch-custom-js'] verbatim (identical to payload). Anonymous curl of victim page (id=628 slug=hfch-victim-page-2) returned 200/69524 bytes with the raw <script id='rt-xss-marker'>document.title='RT_XSS_FIRED';fetch(...)</script> tag emitted inside </head>. Site-wide stored XSS by Author+ confirmed.",
+      "escalation_attempted": "Chained: pursued Contributor-only reachability — code path exists (edit_posts caps + save at :568) but front-end filter requires post_status=publish while Contributor is auto-downgraded to pending; Contributor variant reduces to admin-context textarea breakout at cpt.php:404 (raw echo when Editor/Admin opens the pending post). Admin cookie exfil chain via the injected JS running in an admin's own head is straightforward but not additionally proven in this run. Impact stays ~6.4 Medium."
+    },
+    {
+      "verdict": "confirmed"
+    },
+    {
+      "verdict": "confirmed",
+      "role": "author",
+      "evidence": "As Author id=130 (attacker_author): wp_insert_post created enwb_hfch_settings post (id=629); metabox_save_hfch_meta stored $_POST['hfch-custom-js'] verbatim (identical to payload). Anonymous curl of victim page (id=628 slug=hfch-victim-page-2) returned 200/69524 bytes with the raw <script id='rt-xss-marker'>document.title='RT_XSS_FIRED';fetch(...)</script> tag emitted inside </head>. Site-wide stored XSS by Author+ confirmed.",
+      "escalation_attempted": "Chained: (a) Contributor-only reachability — code path exists (edit_posts caps + save at :568) but WP downgrades Contributor post_status=publish to pending; the front-end filter requires publish for its meta_query at public.php:111, so Contributor reduces to admin-context textarea breakout at cpt.php:404 when Editor/Admin opens the pending post. Not raised beyond Author. (b) admin cookie exfil via the injected fetch(document.cookie) — feasible (script runs in the admin's own head when they view the target page while logged in) but not additionally proven end-to-end. Impact stays ~6.4 Medium (privileged victim; stored) — no upward chain justified."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "role": "author",
+    "evidence": "As Author id=130 (attacker_author): wp_insert_post created enwb_hfch_settings post (id=629); metabox_save_hfch_meta stored $_POST['hfch-custom-js'] verbatim (identical to payload). Anonymous curl of victim page (id=628 slug=hfch-victim-page-2) returned 200/69524 bytes with the raw <script id='rt-xss-marker'>document.title='RT_XSS_FIRED';fetch(...)</script> tag emitted inside </head>. Site-wide stored XSS by Author+ confirmed.",
+    "escalation_attempted": "Chained: (a) Contributor-only reachability — code path exists (edit_posts caps + save at :568) but WP downgrades Contributor post_status=publish to pending; the front-end filter requires publish for its meta_query at public.php:111, so Contributor reduces to admin-context textarea breakout at cpt.php:404 when Editor/Admin opens the pending post. Not raised beyond Author. (b) admin cookie exfil via the injected fetch(document.cookie) — feasible (script runs in the admin's own head when they view the target page while logged in) but not additionally proven end-to-end. Impact stays ~6.4 Medium (privileged victim; stored) — no upward chain justified."
+  },
+  "patch": "",
+  "rule_id": "hfch-raw-custom-js",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T00:35:34.873033+00:00",
+  "updated_at": "2026-08-20T00:42:17.391271+00:00",
+  "attempts": 4,
+  "history": [
+    {
+      "at": "2026-08-20T00:40:13.097904+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": "As Author id=130 (attacker_author): wp_insert_post created enwb_hfch_settings post (id=629), metabox_save_hfch_meta stored $_POST['hfch-custom-js'] verbatim (identical to payload). Anonymous curl of victim page (id=628 slug=hfch-victim-page-2) returned 200/69524 bytes with the raw <script id='rt-xss-marker'>document.title='RT_XSS_FIRED';fetch(...)</script> tag emitted inside </head>. Site-wide stored XSS by Author+ confirmed."
+    },
+    {
+      "at": "2026-08-20T00:40:30.301358+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": ""
+    },
+    {
+      "at": "2026-08-20T00:40:46.604896+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'header-footer-custom-html' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-08-20T00:42:17.391285+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "As Author id=130 (attacker_author): wp_insert_post created enwb_hfch_settings post (id=629); metabox_save_hfch_meta stored $_POST['hfch-custom-js'] verbatim (identical to payload). Anonymous curl of victim page (id=628 slug=hfch-victim-page-2) returned 200/69524 bytes with the raw <script id='rt-xss-marker'>document.title='RT_XSS_FIRED';fetch(...)</script> tag emitted inside </head>. Site-wide stored XSS by Author+ confirmed."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T00:40:46.604880+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'header-footer-custom-html' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
