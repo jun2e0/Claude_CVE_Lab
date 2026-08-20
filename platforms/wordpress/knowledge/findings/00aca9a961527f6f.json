@@ -1,0 +1,74 @@
+{
+  "id": "00aca9a961527f6f",
+  "target": "razorpay-payment-button",
+  "version": "2.4.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via $this->api->paymentPage->$action($btn_id)   [attacker-controlled $action + $btn_id, merchant API keys]",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "6.5",
+  "file": "includes/rzp-btn-action.php",
+  "line": 32,
+  "code": "function process(){ $btn_id=sanitize_text_field($_POST['btn_id']); $action=sanitize_text_field($_POST['btn_action']); $this->api->paymentPage->$action($btn_id); }",
+  "source": "manual-diagnosis",
+  "sink": "$this->api->paymentPage->$action($btn_id)   [attacker-controlled $action + $btn_id, merchant API keys]",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "admin_post_rzp_btn_action is registered WITHOUT an admin_post_nopriv twin, with NO check_admin_referer/wp_verify_nonce and NO current_user_can anywhere on the path. Any authenticated user (subscriber+) reaches process(); the missing nonce also makes it CSRF-triggerable against a logged-in admin. $action and $btn_id are both attacker-controlled -> dynamic dispatch of an arbitrary PaymentPage SDK method, signed with the merchant's stored Razorpay key_id/key_secret.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "evidence": "engine3 lab: set fake merchant keys (key_id_field/key_secret_field) and pinned api.razorpay.com->127.0.0.1 so the real API was never touched. Subscriber (poc_sub) cookie POST action=rzp_btn_action&btn_action=deactivate&btn_id=pl_TESTBTN123 to admin-post.php -> WP critical error whose debug.log line is 'Uncaught Razorpay\\Api\\Errors\\Error: cURL error 7: Failed to connect to api.razorpay.com ... in rzp-btn-action.php:37' = the handler executed $this->api->paymentPage->deactivate('pl_TESTBTN123') using merchant creds (only my host-pin stopped it). UNAUTH control (no cookie) -> blank wp-die, handler never ran (non-nopriv action). So the sole gate is being logged-in; no capability, no nonce.",
+      "escalation_attempted": "CHAINING (I-1..I-5): (1) subscriber reach + CSRF = missing-authz confirmed. (2) $action is $_POST -> arbitrary PaymentPage SDK method dispatch (not only activate/deactivate: fetch/all/create/edit/delete), bounded by single-string-arg calling convention and what the SDK exposes; all run under the merchant's stored keys. (3) primary impact: toggle/alter the merchant's live payment buttons -> denial or unwanted reactivation of payment collection (I/A). (4) no path to the raw key_secret readout or WP admin/RCE from this handler. Held at ~6.5 (CSRF PR:N/UI:R) rather than inflated to key disclosure.",
+      "method": "escalation"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "engine3 lab: set fake merchant keys (key_id_field/key_secret_field) and pinned api.razorpay.com->127.0.0.1 so the real API was never touched. Subscriber (poc_sub) cookie POST action=rzp_btn_action&btn_action=deactivate&btn_id=pl_TESTBTN123 to admin-post.php -> WP critical error whose debug.log line is 'Uncaught Razorpay\\Api\\Errors\\Error: cURL error 7: Failed to connect to api.razorpay.com ... in rzp-btn-action.php:37' = the handler executed $this->api->paymentPage->deactivate('pl_TESTBTN123') using merchant creds (only my host-pin stopped it). UNAUTH control (no cookie) -> blank wp-die, handler never ran (non-nopriv action). So the sole gate is being logged-in; no capability, no nonce.",
+    "escalation_attempted": "CHAINING (I-1..I-5): (1) subscriber reach + CSRF = missing-authz confirmed. (2) $action is $_POST -> arbitrary PaymentPage SDK method dispatch (not only activate/deactivate: fetch/all/create/edit/delete), bounded by single-string-arg calling convention and what the SDK exposes; all run under the merchant's stored keys. (3) primary impact: toggle/alter the merchant's live payment buttons -> denial or unwanted reactivation of payment collection (I/A). (4) no path to the raw key_secret readout or WP admin/RCE from this handler. Held at ~6.5 (CSRF PR:N/UI:R) rather than inflated to key disclosure.",
+    "method": "escalation"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T08:00:04.608170+00:00",
+  "updated_at": "2026-08-20T08:00:55.613087+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T08:00:04.640893+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "engine3 lab: set fake merchant keys (key_id_field/key_secret_field) and pinned api.razorpay.com->127.0.0.1 so the real API was never touched. Subscriber (poc_sub) cookie POST action=rzp_btn_action&btn_action=deactivate&btn_id=pl_TESTBTN123 to admin-post.php -> WP critical error whose debug.log line is 'Uncaught Razorpay\\Api\\Errors\\Error: cURL error 7: Failed to connect to api.razorpay.com ... in rzp-btn-action.php:37' = the handler executed $this->api->paymentPage->deactivate('pl_TESTBTN123') using merchant creds (only my host-pin stopped it). UNAUTH control (no cookie) -> blank wp-die, handler never ran (non-nopriv action). So the sole gate is being logged-in; no capability, no nonce."
+    },
+    {
+      "at": "2026-08-20T08:00:55.613091+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'razorpay-payment-button' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T08:00:55.613076+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'razorpay-payment-button' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

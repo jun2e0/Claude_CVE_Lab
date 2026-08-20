@@ -1,0 +1,75 @@
+{
+  "id": "01bf9b6f3d3a087c",
+  "target": "wp-meta-data-filter-and-taxonomy-filter",
+  "version": "1.3.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via new PDO(\"mysql:host={$_REQUEST[mdf_stat_host]};dbname=...\", $user, $pass)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "6.1",
+  "file": "ext/mdf_stat/index.php",
+  "line": 136,
+  "code": "public function mdf_stat_check_connection(){ $pdo_options['host']=sanitize_text_field($_REQUEST['mdf_stat_host']); ... new PDO(\"mysql:host={$pdo_options['host']};...\"); }",
+  "source": "manual-diagnosis",
+  "sink": "new PDO(\"mysql:host={$_REQUEST[mdf_stat_host]};dbname=...\", $user, $pass)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "wp_ajax_mdf_stat_check_connection has NO current_user_can and NO nonce, unlike its siblings (get_operative_tables/mdf_get_stat_data/mdf_get_top_terms) which all gate on current_user_can('create_users'). Any authenticated user (subscriber+) invokes it; the missing nonce also makes it CSRF-triggerable. The $_REQUEST host/name/user/pass are only sanitize_text_field'd (does not strip host:port or ';') and are concatenated raw into a PDO MySQL DSN -> server opens an outbound MySQL connection to an attacker-chosen host:port with a boolean/timing oracle.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "evidence": "engine3 lab: minted a subscriber (poc_sub) logged_in cookie and POSTed action=mdf_stat_check_connection to admin-ajax.php. Handler EXECUTED for the subscriber (returned the plugin's own 'Database ... connected' message, not admin-ajax '0'). Oracle proven with pdo_mysql loaded: host=db(internal) valid creds -> 'Database successfully connected!!!'; wrong creds -> 'not connected'; unreachable 192.0.2.1 -> 20s connect timeout. UNAUTH control (no cookie) -> admin-ajax 400 (handler not registered for nopriv). Note precondition: pdo_mysql absent on the stock wordpress:latest image (installed it in-lab to demonstrate the outbound); the missing-authz itself is unconditional.",
+      "escalation_attempted": "CHAINING (I-1..I-5): (1) subscriber reach = missing-authz (BAC-B) confirmed. (2) SSRF primitive: server connects to attacker host:port = internal network reachability/port oracle (fast=reachable vs slow-timeout=unreachable). (3) tried to escalate to data read: BLIND - only a boolean/timing oracle is returned, no query runs on the target so no data exfil; DSN param injection gives host:port control but not LOAD DATA. (4) no readback -> Patchstack 'blind SSRF' caveat applies (H-7b); WPScan/Wordfence-tier as missing-authz + SSRF. Did not escalate beyond the reachability oracle.",
+      "method": "escalation"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "engine3 lab: minted a subscriber (poc_sub) logged_in cookie and POSTed action=mdf_stat_check_connection to admin-ajax.php. Handler EXECUTED for the subscriber (returned the plugin's own 'Database ... connected' message, not admin-ajax '0'). Oracle proven with pdo_mysql loaded: host=db(internal) valid creds -> 'Database successfully connected!!!'; wrong creds -> 'not connected'; unreachable 192.0.2.1 -> 20s connect timeout. UNAUTH control (no cookie) -> admin-ajax 400 (handler not registered for nopriv). Note precondition: pdo_mysql absent on the stock wordpress:latest image (installed it in-lab to demonstrate the outbound); the missing-authz itself is unconditional.",
+    "escalation_attempted": "CHAINING (I-1..I-5): (1) subscriber reach = missing-authz (BAC-B) confirmed. (2) SSRF primitive: server connects to attacker host:port = internal network reachability/port oracle (fast=reachable vs slow-timeout=unreachable). (3) tried to escalate to data read: BLIND - only a boolean/timing oracle is returned, no query runs on the target so no data exfil; DSN param injection gives host:port control but not LOAD DATA. (4) no readback -> Patchstack 'blind SSRF' caveat applies (H-7b); WPScan/Wordfence-tier as missing-authz + SSRF. Did not escalate beyond the reachability oracle.",
+    "method": "escalation"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T08:00:04.542038+00:00",
+  "updated_at": "2026-08-20T08:02:56.109954+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T08:00:04.569990+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "engine3 lab: minted a subscriber (poc_sub) logged_in cookie and POSTed action=mdf_stat_check_connection to admin-ajax.php. Handler EXECUTED for the subscriber (returned the plugin's own 'Database ... connected' message, not admin-ajax '0'). Oracle proven with pdo_mysql loaded: host=db(internal) valid creds -> 'Database successfully connected!!!'; wrong creds -> 'not connected'; unreachable 192.0.2.1 -> 20s connect timeout. UNAUTH control (no cookie) -> admin-ajax 400 (handler not registered for nopriv). Note precondition: pdo_mysql absent on the stock wordpress:latest image (installed it in-lab to demonstrate the outbound); the missing-authz itself is unconditional."
+    },
+    {
+      "at": "2026-08-20T08:02:56.109957+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "wp-meta-data-filter has 7 NVD CVEs incl. 2 CWE-862 missing-authz (CVE-2025-62964 PR:N ~1.3.6; CVE-2025-49907 PR:L/A:L ~1.3.3.9). My finding = subscriber missing-authz on mdf_stat_check_connection (SSRF via PDO DSN), confirmed present in the LATEST 1.3.9. Old versions (1.3.6/1.3.3.9) are 404 on wordpress.org (0 downloadable), so I could not read old source to distinguish handlers. Public CVE descriptions are generic and do not name the handler. Conservative verdict: DUPLICATE-SUSPECT of the plugin's existing CWE-862 CVEs (closest profile CVE-2025-49907 PR:L/A:L); a human MUST compare mdf_stat_check_connection against those CVEs before any submission. Finding is real in 1.3.9 regardless (reported per F-3-R)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T08:02:56.109938+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "search",
+    "cve": "CVE-2025-49907",
+    "evidence": "wp-meta-data-filter has 7 NVD CVEs incl. 2 CWE-862 missing-authz (CVE-2025-62964 PR:N ~1.3.6; CVE-2025-49907 PR:L/A:L ~1.3.3.9). My finding = subscriber missing-authz on mdf_stat_check_connection (SSRF via PDO DSN), confirmed present in the LATEST 1.3.9. Old versions (1.3.6/1.3.3.9) are 404 on wordpress.org (0 downloadable), so I could not read old source to distinguish handlers. Public CVE descriptions are generic and do not name the handler. Conservative verdict: DUPLICATE-SUSPECT of the plugin's existing CWE-862 CVEs (closest profile CVE-2025-49907 PR:L/A:L); a human MUST compare mdf_stat_check_connection against those CVEs before any submission. Finding is real in 1.3.9 regardless (reported per F-3-R).",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-49907"
+}
