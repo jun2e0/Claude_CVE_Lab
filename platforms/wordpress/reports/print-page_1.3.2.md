@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `print-page` v1.3.2
 
-- Generated: 2026-07-26 12:36:11Z
+- Generated: 2026-08-20 01:48:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `8f4454b45c3adc8cca3cfd235036c9492f46cc882f4b7ea5b1261d666a3d1406`
+- Plugin SHA256: `72922845986daa9f01f1dd69f23199e49a31dff7bcefae19f8167a784040f633`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

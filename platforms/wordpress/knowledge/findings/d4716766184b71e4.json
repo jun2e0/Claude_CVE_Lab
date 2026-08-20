@@ -1,0 +1,74 @@
+{
+  "installs": 7000,
+  "id": "d4716766184b71e4",
+  "target": "ilab-media-tools",
+  "version": "4.6.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via update_option('ilab-imgix-presets') / update_option('ilab-imgix-size-presets')",
+  "status": "Candidate",
+  "verdict": "dynamic_confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "classes/Tools/DynamicImages/DynamicImagesTool.php",
+  "line": 787,
+  "code": "update_option('ilab-imgix-presets', $presets); update_option('ilab-imgix-size-presets', $sizePresets);",
+  "source": "POST $_POST[\"settings\"] (raw array), $_POST[\"name\"], $_POST[\"key\"], $_POST[\"size\"], $_POST[\"make_default\"]",
+  "sink": "update_option('ilab-imgix-presets') / update_option('ilab-imgix-size-presets')",
+  "guards": [
+    "nopriv:no",
+    "nonce:no",
+    "cap:no",
+    "is_admin(): always-true on admin-ajax"
+  ],
+  "engines": [
+    "engine1(fanout)",
+    "engine1b",
+    "engine2",
+    "engine3(dynamic)"
+  ],
+  "agreement": true,
+  "rationale": "Subscriber (any logged-in) POST to admin-ajax action=ilab_dynamic_images_new_preset|save_preset|delete_preset persists attacker-controlled prefs to ilab-imgix-presets and can set the site-wide default imgix preset per image size (ilab-imgix-size-presets[<size>]=<attacker-key>). No nonce, no capability check. Only registered when Media Cloud storage+crop+imgix tools are enabled with imgixDomains configured.",
+  "diff": "+ if ( ! current_user_can(\"manage_options\") || ! check_ajax_referer(\"ilab_imgix_presets\", \"_wpnonce\", false) ) wp_send_json_error(\"forbidden\", 403);",
+  "verification": [
+    {
+      "method": "dynamic (in-lab, subscriber cookie, host.docker.internal)",
+      "result": "CONFIRMED via DB row wp_options.ilab-imgix-presets contains marker rt-poc-marker-*; ilab-imgix-size-presets[thumbnail]=<attacker-key>",
+      "escalation": "Attempted stored-XSS chain: preset settings become imgix URL query params (URL-encoded, image context) - no HTML sink, no XSS. Attempted SSRF chain: imgix host fixed by admin (imgixDomains) - attacker cannot pivot. Primary impact remains site-wide image-rendering config integrity/availability."
+    }
+  ],
+  "dynamic": {
+    "status": "confirmed",
+    "target_version": "4.6.4",
+    "role": "subscriber",
+    "prerequisites": "Media Cloud storage enabled with any provider creds set (key+secret+bucket - not validated), imgix tool enabled, mcloud-imgix-domains non-empty"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "6.x lab",
+  "php": "",
+  "docker_image": "rt_wordpress_wp",
+  "plugin_sha256": "",
+  "os": "linux (docker)",
+  "first_seen": "2026-08-20T02:07:25.751923+00:00",
+  "updated_at": "2026-08-20T02:08:17.479194+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-20T02:08:17.479197+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'ilab-media-tools' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T02:08:17.479169+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'ilab-media-tools' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
