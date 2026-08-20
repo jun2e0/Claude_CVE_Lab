@@ -1,0 +1,104 @@
+{
+  "installs": 1000,
+  "id": "42dc35f88ee8b321",
+  "target": "block-user-account",
+  "version": "2.0.1",
+  "vuln_class": "csv_injection",
+  "finding": "CSV_INJECTION via CSV row emits raw $row->ip_address without quoting/leading-char neutralization (implode(',', ...) at export_logs)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/class-logger.php",
+  "line": 280,
+  "code": "$csv .= implode(',', array($row->id, $user->user_login, $admin->user_login, $row->action, '\"'.str_replace('\"','\"\"',$row->reason).'\"', $row->ip_address, $row->timestamp)).\"\\n\";",
+  "source": "$_SERVER['HTTP_CLIENT_IP'] or $_SERVER['HTTP_X_FORWARDED_FOR'] (get_client_ip at includes/class-logger.php:350)",
+  "sink": "CSV row emits raw $row->ip_address without quoting/leading-char neutralization (implode(',', ...) at export_logs)",
+  "guards": [
+    "nopriv:none needed",
+    "nonce:n/a",
+    "cap:admin-required-to-trigger-sink (Export CSV click)"
+  ],
+  "engines": [
+    "engine1(fanout)",
+    "engine3(dynamic)"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated attacker POSTs /wp-login.php with an existing username (WP username enumeration is trivial) and a formula in X-Forwarded-For; BUA_Authentication::log_failed_attempt on wp_login_failed stores get_client_ip() into the varchar(45) ip_address column with only sanitize_text_field (no formula-neutralization, no IP validation). Later, an admin clicking Settings > Tools > Export CSV emits the raw formula in the CSV; opening the CSV in Excel/LibreOffice/Google Sheets triggers formula evaluation.",
+  "diff": "+ $ip = self::get_client_ip();\n+ if (preg_match('/^[=+\\-@]/', $ip)) $ip = \"'\" . $ip;   // CSV formula-injection neutralization\n+ // AND on export, wrap ip_address in quotes and prefix leading =/+/-/@ with single quote",
+  "verification": [
+    {
+      "method": "dynamic (in-lab; curl http://wp/wp-login.php from wp container, unauth, existing username)",
+      "result": "CONFIRMED: rows id=2,3 stored via HTTP unauth with `=HYPERLINK(...)` (backslash-escaped by wp_magic_quotes on $_SERVER); CSV export emits the raw formula-starting cell. wp-cli do_action test (row id=1) stored an un-escaped formula.",
+      "escalation": "Attempted higher-impact chain: (1) wp_magic_quotes escapes \" / ' / \\ in $_SERVER before the plugin reads it, breaking HYPERLINK/IMPORTXML/DDE payloads that need quotes. Only formulas without those chars survive (e.g. =1+1, =A2+A3, =SUM(A1:A9)) - low impact. (2) No other unauth-writable log field exists (action is sanitize_key'd, reason is admin-only). No amplification path found."
+    }
+  ],
+  "dynamic": {
+    "status": "confirmed",
+    "target_version": "2.0.1",
+    "role": "unauthenticated",
+    "prerequisites": "Plugin activated (default state on install); an existing username to trigger get_user_by hit; admin later clicks Export CSV and opens the file in a spreadsheet application; bua_log_activities option is \"yes\" (default).",
+    "gotcha": "ip_address column is varchar(45) - payloads longer than 45 chars are silently rejected by wpdb->insert with \"value may be too long or contains invalid data\"; wp_magic_quotes on $_SERVER escapes quotes.",
+    "escalation_attempted": "Attempted higher-impact chain: (1) wp_magic_quotes escapes \" / ' / \\ in $_SERVER before the plugin reads it, breaking HYPERLINK/IMPORTXML/DDE payloads that need quotes. Only formulas without those chars survive (e.g. =1+1, =A2+A3, =SUM(A1:A9)) - low impact. (2) No other unauth-writable log field exists (action is sanitize_key'd, reason is admin-only). No amplification path found."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "6.x lab",
+  "php": "",
+  "docker_image": "rt_wordpress_wp",
+  "plugin_sha256": "",
+  "os": "linux (docker)",
+  "first_seen": "2026-08-20T02:23:10.746254+00:00",
+  "updated_at": "2026-08-20T02:23:33.198310+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-20T02:23:33.198313+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 87 CVE(s) for 'block-user-account' and none matches this defect's CWE; 33 weaker candidate(s): CVE-2026-76208, CVE-2026-49343, CVE-2026-46555, CVE-2026-55076. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T02:23:33.198299+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 87 CVE(s) for 'block-user-account' and none matches this defect's CWE; 33 weaker candidate(s): CVE-2026-76208, CVE-2026-49343, CVE-2026-46555, CVE-2026-55076. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2026-76208",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2026-49343",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2026-46555",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2026-55076",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2026-48206",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}
