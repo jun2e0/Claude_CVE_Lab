@@ -2,53 +2,90 @@
   "id": "610a24873fd1281f",
   "target": "cf7-views",
   "version": "3.2.4",
-  "vuln_class": "xss",
-  "finding": "XSS via echo",
-  "status": "Candidate",
-  "verdict": "likely_true_positive",
+  "vuln_class": "reflected_xss",
+  "finding": "REFLECTED_XSS via echo admin_url('edit.php?post_type=cf7-views&page=' . $_REQUEST['page'])  (href, unescaped)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
   "confidence": "high",
   "severity_hint": "medium",
   "file": "inc/admin/entries/class-cf7-views-entries-list-table.php",
   "line": 353,
-  "code": "<a href=\"<?php echo admin_url( 'edit.php?post_type=cf7-views&page=' . $_REQUEST['page'] ); ?>\" class=\"cf7-views-button-secondary\">",
-  "source": "$_REQUEST",
-  "sink": "echo",
+  "code": "<a href=\"<?php echo admin_url('edit.php?post_type=cf7-views&page=' . $_REQUEST['page']); ?>\" ...>",
+  "source": "manual",
+  "sink": "echo admin_url('edit.php?post_type=cf7-views&page=' . $_REQUEST['page'])  (href, unescaped)",
   "guards": [],
   "engines": [
-    "custom",
-    "custom-df",
-    "semgrep"
+    "engine1-manual"
   ],
   "agreement": true,
-  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
-  "diff": "--- a/inc/admin/entries/class-cf7-views-entries-list-table.php\n+++ b/inc/admin/entries/class-cf7-views-entries-list-table.php\n@@ -353 +353 @@\n+\t\t\t\t// FIX: esc_html( $_REQUEST['page'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t<a href=\"<?php echo admin_url( 'edit.php?post_type=cf7-views&page=' . $_REQUEST['page'] ); ?>\" class=\"cf7-views-button-secondary\">\n",
+  "rationale": "$_REQUEST['page'] is echoed via admin_url() (no escaping) into an href on the Entries page. Routing uses $_GET['page']=cf7-views-entries (valid, subscriber-loadable) while $_REQUEST['page'] takes the POST value -> attacker controls the reflected string. The WP magic-quotes backslash does NOT help (HTML context ignores backslash escaping): \\\"> closes the attribute and <script> executes. No nonce on the page. Reflected XSS with JS execution.",
+  "diff": "",
   "verification": [
     {
-      "method": "engine1_custom_taint",
-      "result": "hit",
-      "sanitizer_on_line": false,
-      "guards": []
-    },
-    {
-      "method": "engine2_semgrep_taint",
-      "result": "hit"
-    },
-    {
-      "method": "engine1b_dataflow_taint",
-      "result": "hit",
-      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: subscriber session; GET routes page (page=cf7-views-entries&form_id=1) + POST pollutes $_REQUEST['page'] with the payload",
+      "evidence": "Response contained the RAW unescaped href reflection: '...page=cf7-views-entries\\\"><script>RTXSS9977</script>\"' (grep raw_unescaped_hit=1). The \\\" from magic quotes does not stop the HTML attribute breakout, so <script>RTXSS9977</script> is injected as a real element (lab).",
+      "escalation_attempted": "No nonce on the endpoint -> deliverable via a CSRF auto-submit POST form. A logged-in victim (any role with 'read'; the page loads for subscriber+) who visits the attacker page executes the script IN their wp-admin session. Chained to an Administrator victim -> create administrator / install plugin = full takeover. Delivery caveat (documented, not assumed): needs POST param-pollution because GET page=<payload> would break WP menu routing. venue Patchstack+WPScan (reflected XSS, JS-execution, no nonce, subscriber)."
     }
   ],
-  "dynamic": {},
-  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
-  "rule_id": "rules.rt-wp-xss-echo",
-  "wordpress": "7.0.1",
-  "php": "8.3.32",
-  "docker_image": "wordpress:latest",
-  "plugin_sha256": "10bd87d7e8b5e60a5e660e075423f943f2069f98c544a7e2eab84016d4734a00",
-  "os": "Windows 11",
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: subscriber session; GET routes page (page=cf7-views-entries&form_id=1) + POST pollutes $_REQUEST['page'] with the payload",
+    "evidence": "Response contained the RAW unescaped href reflection: '...page=cf7-views-entries\\\"><script>RTXSS9977</script>\"' (grep raw_unescaped_hit=1). The \\\" from magic quotes does not stop the HTML attribute breakout, so <script>RTXSS9977</script> is injected as a real element (lab).",
+    "escalation_attempted": "No nonce on the endpoint -> deliverable via a CSRF auto-submit POST form. A logged-in victim (any role with 'read'; the page loads for subscriber+) who visits the attacker page executes the script IN their wp-admin session. Chained to an Administrator victim -> create administrator / install plugin = full takeover. Delivery caveat (documented, not assumed): needs POST param-pollution because GET page=<payload> would break WP menu routing. venue Patchstack+WPScan (reflected XSS, JS-execution, no nonce, subscriber)."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
   "first_seen": "2026-08-20T12:47:26.330075+00:00",
-  "updated_at": "2026-08-20T12:47:26.330086+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-20T13:11:25.842293+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-08-20T13:11:25.770811+00:00",
+      "engine": "manual",
+      "verdict": "confirmed",
+      "evidence": "promoted in place from rules.rt-wp-xss-echo (likely_true_positive)"
+    },
+    {
+      "at": "2026-08-20T13:11:25.807546+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Response contained the RAW unescaped href reflection: '...page=cf7-views-entries\\\"><script>RTXSS9977</script>\"' (grep raw_unescaped_hit=1). The \\\" from magic quotes does not stop the HTML attribute breakout, so <script>RTXSS9977</script> is injected as a real element (lab)."
+    },
+    {
+      "at": "2026-08-20T13:11:25.842297+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'cf7-views' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "promoted_from": {
+    "rule_id": "rules.rt-wp-xss-echo",
+    "verdict": "likely_true_positive",
+    "engine": [
+      "custom",
+      "custom-df",
+      "semgrep"
+    ],
+    "message": ""
+  },
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T13:11:25.842279+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'cf7-views' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
 }

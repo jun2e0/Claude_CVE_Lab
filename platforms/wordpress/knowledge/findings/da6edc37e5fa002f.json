@@ -1,0 +1,75 @@
+{
+  "id": "da6edc37e5fa002f",
+  "target": "cf7-views",
+  "version": "3.2.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via add_submenu_page(...,'read',...) + display_admin_page() current_user_can('read') -> reads wp_cf7_views_entries",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/admin/entries/class-cf7-views-entries-admin.php",
+  "line": 91,
+  "code": "add_submenu_page('edit.php?post_type=cf7-views',...,'read','cf7-views-entries',[display_admin_page]); handle_single_actions view/export require_cap='read'",
+  "source": "manual",
+  "sink": "add_submenu_page(...,'read',...) + display_admin_page() current_user_can('read') -> reads wp_cf7_views_entries",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Entries admin page is registered with the 'read' capability (held by Subscriber) and display_admin_page()/handle_single_actions() gate view+export on 'read'. A Subscriber reads and CSV-exports ALL Contact Form 7 submissions (names, emails, messages = PII). Delete needs edit_posts+nonce (contributor+).",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: subscriber HTTP login + GET the entries admin page (WooCommerce deactivated so wc_prevent_admin_access does not 302 the subscriber)",
+      "evidence": "subscriber rtsub2 ('read' only) GET edit.php?post_type=cf7-views&page=cf7-views-entries -> HTTP 200 with victim entry in list; &action=view&entry_id=1 -> HTTP 200 disclosing RT-VICTIM-Alice / victim-secret-9955@example.com / RT-PII-MESSAGE-9955 (lab).",
+      "escalation_attempted": "Traced impact: subscriber = read + CSV export of ALL submissions (mass PII). Delete is gated at edit_posts+nonce so NOT subscriber-reachable (contributor+). No privilege gain; bounded at mass PII disclosure/exfil. Reachability note: requires wp-admin access; with WooCommerce active wc_prevent_admin_access 302s subscribers, but cf7-views does not require WC so standard installs expose subscribers directly. venue WPScan (PII/form-submission = Patchstack mVDP-only, not standard bounty)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: subscriber HTTP login + GET the entries admin page (WooCommerce deactivated so wc_prevent_admin_access does not 302 the subscriber)",
+    "evidence": "subscriber rtsub2 ('read' only) GET edit.php?post_type=cf7-views&page=cf7-views-entries -> HTTP 200 with victim entry in list; &action=view&entry_id=1 -> HTTP 200 disclosing RT-VICTIM-Alice / victim-secret-9955@example.com / RT-PII-MESSAGE-9955 (lab).",
+    "escalation_attempted": "Traced impact: subscriber = read + CSV export of ALL submissions (mass PII). Delete is gated at edit_posts+nonce so NOT subscriber-reachable (contributor+). No privilege gain; bounded at mass PII disclosure/exfil. Reachability note: requires wp-admin access; with WooCommerce active wc_prevent_admin_access 302s subscribers, but cf7-views does not require WC so standard installs expose subscribers directly. venue WPScan (PII/form-submission = Patchstack mVDP-only, not standard bounty)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T13:07:00.956516+00:00",
+  "updated_at": "2026-08-20T13:07:09.512465+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T13:07:00.994350+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "subscriber rtsub2 ('read' only) GET edit.php?post_type=cf7-views&page=cf7-views-entries -> HTTP 200 with victim entry in list; &action=view&entry_id=1 -> HTTP 200 disclosing RT-VICTIM-Alice / victim-secret-9955@example.com / RT-PII-MESSAGE-9955 (lab)."
+    },
+    {
+      "at": "2026-08-20T13:07:09.512468+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'cf7-views' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T13:07:09.512453+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'cf7-views' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
