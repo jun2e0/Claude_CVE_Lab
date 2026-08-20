@@ -79,16 +79,14 @@ check("BAC becomes IN only once the condition is asserted with --met",
 check("file upload without path+extension control is CONDITIONAL",
       "x", "file-upload", "unauthenticated", 9.1, 200_000, "CONDITIONAL", "IN")
 
-print("\n--- SSRF: submittable at Patchstack IF concrete impact is proven (user, 2026-08-20) ---")
-check("plain SSRF with no proof is CONDITIONAL (concrete impact must be shown), not a flat reject",
-      "x", "ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT")
-check("blind SSRF likewise: CONDITIONAL until concrete impact is demonstrated",
-      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT")
-check("SSRF WITH concrete impact (--met concrete-impact) is accepted at Patchstack",
-      "x", "ssrf", "unauthenticated", 7.2, 200_000, "IN", "OUT", met=("concrete-impact",))
-check("blind SSRF WITH concrete impact (internal port scan etc.) is accepted too",
-      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "IN", "OUT", met=("concrete-impact",))
-check("SSRF via the zero-day path is CONDITIONAL (guideline 22.4 requirements)",
+print("\n--- SSRF: OUT of the standard program; zero-day or mVDP only (user, 2026-08-20b) ---")
+check("plain SSRF is OUT of the standard Bug Bounty Program (Wordfence excludes SSRF too)",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT")
+check("blind SSRF likewise OUT of the standard program",
+      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT")
+check("concrete impact alone does NOT buy the standard program (superseded 2026-08-20b)",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT", met=("concrete-impact",))
+check("SSRF via the zero-day path is CONDITIONAL (needs full site compromise per guideline 22.4)",
       "x", "ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT", zero_day=True)
 
 print("\n--- mVDP-only and expected-functionality categories route to WPScan ---")

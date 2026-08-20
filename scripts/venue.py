@@ -124,18 +124,20 @@ PS_ACCEPTED = {
     "dos": "사이트 전체를 다운/변조시켜야 하고, 어떤 환경에서든 재현 가능하며, "
            "과도한 입력량이나 정상 기능에 의존하면 안 됨",
 }
-# SSRF is NOT in the accepted-types list, but Patchstack DOES accept it when a CONCRETE security impact
-# is demonstrated (internal service access, cloud metadata leak, internal port scan). Blind SSRF WITHOUT
-# concrete impact stays rejected. (User correction 2026-08-20, straight from Patchstack: "SSRF is not on
-# the accepted-types list but is submittable if you prove concrete impact; blind SSRF must demonstrate
-# concrete impact — internal service access, cloud metadata, internal port scan. 'SSRF is possible' alone
-# is not enough.") So SSRF is CONDITIONAL, not a flat reject — flip to IN with --met concrete-impact.
-PS_CONCRETE_IMPACT = {
-    "ssrf": "concrete impact 실증 필요 — 내부 서비스 접근 / 클라우드 메타데이터 유출 / 내부 포트 스캔 등",
-    "blind-ssrf": "blind SSRF 는 concrete impact 실증 필요 — 내부 서비스 접근 / 클라우드 메타데이터 / 내부 포트 스캔",
-}
+# SSRF is OUT of the STANDARD Bug Bounty Program (Patchstack, per the guidelines the user relayed
+# 2026-08-20b): "SSRF is no longer in scope for the standard Bug Bounty Program unless the report
+# qualifies as a zero-day or targets mVDP-scope software." This SUPERSEDES the earlier "concrete impact
+# is enough" reading — concrete impact (internal access / cloud metadata / internal port scan) now only
+# feeds (a) the zero-day full-site-compromise bar or (b) an mVDP submission; it is not a standalone
+# standard-program path. Zero-day (guideline 22.4) additionally requires FULL SITE COMPROMISE as
+# Unauthenticated/Subscriber/Customer, which credential/oracle SSRF almost never reaches.
+PS_SSRF = {"ssrf", "blind-ssrf"}
 # Patchstack REJECT, by type. Keyed the same way so a type can be accepted-by-name and still fail.
 PS_OUT = {
+    "ssrf": "SSRF 는 표준 Bug Bounty 스코프에서 제외 — zero-day(full site compromise) 또는 "
+            "mVDP 등록 소프트웨어만 예외. concrete impact(내부접근/메타데이터/포트스캔)는 mVDP/zero-day "
+            "판단에 쓰일 뿐 표준 프로그램 통과는 아니다 → WPScan(또는 mVDP 등록 시 mVDP)",
+    "blind-ssrf": "SSRF(blind 포함) 는 표준 Bug Bounty 스코프에서 제외 — zero-day 또는 mVDP 만 예외",
     "open-redirect": "Open redirect / 미검증 리다이렉트는 거부 대상",
     "crlf": "CRLF injection 은 거부 대상",
     "csv-injection": "CSV injection 은 거부 대상",
@@ -155,8 +157,8 @@ PS_OUT = {
     "cache-clear": "데이터 재정렬, 캐시 삭제, 크론잡 수동 실행은 거부 대상",
 }
 
-ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(PS_CONCRETE_IMPACT) | set(WF_OUT)
-                   | WF_HIGH_THREAT | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
+ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
+                   | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
 
 
 def wf_threshold(vtype: str) -> tuple[int, str]:
@@ -193,20 +195,19 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             ps.append(f"(2) 권한 '{priv}' → 통과")
 
     if True:
-        if vtype in PS_CONCRETE_IMPACT:
-            # SSRF is not on the accepted-types list, but a demonstrated concrete impact qualifies it.
-            if "concrete-impact" in met or "conditions" in met:
-                ps.append(f"(3) SSRF 수용됨 — concrete impact 실증 확인: {PS_CONCRETE_IMPACT[vtype]}. "
-                          "accepted-types 목록엔 없지만 실제 보안 영향을 증명하면 수용된다.")
-            elif zero_day:
+        if vtype in PS_SSRF:
+            # SSRF is out of the STANDARD program; the only Patchstack paths are a zero-day (which also
+            # requires FULL SITE COMPROMISE) or mVDP-scope software. Concrete impact feeds those, not the
+            # standard program.
+            if zero_day:
                 ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
-                ps.append("(3) SSRF: zero-day 경로(guideline 22.4) — 최신 안정 버전·기본 설정·"
-                          "동작 익스플로잇·사이트 전체 장악. 넷 다 확인할 것.")
+                ps.append("(3) SSRF 는 표준 프로그램 제외 — zero-day(guideline 22.4)로만 표준 수용: 최신 "
+                          "안정판·기본 설정·동작 익스플로잇 + **full site compromise**(미인증/구독자/고객). "
+                          "SSRF 로 사이트 전체 장악을 실제로 보이는 경우만 해당(드묾) — 제3자 키/포트 오라클은 "
+                          "미달. 아니면 mVDP 등록 여부를 확인.")
             else:
-                ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
-                ps.append(f"(3) SSRF 는 accepted-types 목록엔 없지만 {PS_CONCRETE_IMPACT[vtype]} 를 "
-                          "실증하면 수용된다 — 'SSRF 가능'만으론 부족하고 blind SSRF 도 concrete impact 를 "
-                          "보이면 자격이 생긴다.\n          → 실증한 뒤 --met concrete-impact 로 재실행")
+                ps_verdict = "OUT"
+                ps.append(f"(3/4) {PS_OUT[vtype]}")
         elif vtype in PS_OUT:
             ps_verdict = "OUT"
             ps.append(f"(3/4) {PS_OUT[vtype]}")
@@ -277,7 +278,6 @@ def _cond_key(vtype: str) -> str:
             "rfi": "path-and-extension", "stored-xss": "site-wide",
             "reflected-xss": "js-execution-no-nonce", "privesc": "contributor-or-higher",
             "settings-change": "significant-impact", "csrf": "chains-to-accepted-write",
-            "ssrf": "concrete-impact", "blind-ssrf": "concrete-impact",
             "dos": "whole-site"}.get(vtype, vtype)
 
 
@@ -350,9 +350,9 @@ def main() -> int:
             tags = []
             if t in PS_ACCEPTED:
                 tags.append("PS-accepted" + ("*" if PS_ACCEPTED[t] else ""))
-            if t in PS_CONCRETE_IMPACT:
-                tags.append("PS-concrete*")
-            if t in PS_OUT:
+            if t in PS_SSRF:
+                tags.append("PS-zeroday/mVDP-only")
+            elif t in PS_OUT:
                 tags.append("PS-reject")
             if t in WF_HIGH_THREAT:
                 tags.append("WF>=25")

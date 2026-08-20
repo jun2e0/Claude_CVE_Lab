@@ -441,7 +441,7 @@ Wordfence `Environment`)의 코드블록 **직후**에 `> **한국어**: …` �
      | 17 | 임의 콘텐츠 삭제 | (폼에만) | ✅ |
      | 18 | 정보 노출 | (BAC / Sensitive Data Exposure 로 흡수) | ✅ |
      | — | **DoS** | 조건 3개 충족 시 ✅ | ❌ **All DoS 전면 제외** |
-     | — | **SSRF** | ⚠ concrete impact 실증 시 수용(내부접근/메타데이터/포트스캔; 2026-08-20) | ❌ → concrete impact 있으면 **Patchstack**, 없으면 **WPScan** |
+     | — | **SSRF** | ❌ 표준 제외 — zero-day(full site compromise) 또는 mVDP 만(2026-08-20b) | ❌ → 기본 **WPScan**(장악 zero-day/mVDP 면 Patchstack) |
      | — | **Open Redirect** | ❌ | ❌ → **WPScan 행** |
 
      - **결제·주문 계열은 두 곳 다 안 된다** — Patchstack 은 IDOR 조건에서 `orders` 를 명시 제외하고,
@@ -713,22 +713,23 @@ Wordfence `Environment`)의 코드블록 **직후**에 `> **한국어**: …` �
     아래 한글 요약이 그 원문과 충돌하면 **원문이 우선**이다.
     (2026-08-04: 같은 목록이 이 문서 안에 두 번 있었다. 그때는 글자까지 같았지만, Patchstack 이
      목록을 고치는 순간 한쪽만 갱신될 자리였다. 한 곳으로 합쳤다.)
-    - ⚠ **SSRF 는 accepted-types 목록엔 없지만, "무조건 WPScan 행"이 아니다 — concrete impact 를 실증하면
-      Patchstack 수용이다 (사용자 정정 2026-08-20, 패치스택 직접 확인).** 원문 취지: *"SSRF is not on the
-      accepted-types list, but is submittable if you can prove concrete impact. Blind SSRF must demonstrate
-      concrete impact — e.g. internal service access, cloud metadata leak, internal port scan. 'SSRF is
-      possible' alone is not enough."* ⇒ REJECT 목록의 `blind SSRF` 는 **"concrete impact 없는 blind SSRF"**
-      를 뜻한다. 내부 서비스 접근·클라우드 메타데이터 유출·내부 포트 스캔을 **실제로 보이면** blind 라도 자격이
-      생긴다. `venue.py` 가 이걸 인코딩한다: `ssrf`/`blind-ssrf` 는 이제 `PS-concrete*`(기본 CONDITIONAL,
-      `--met concrete-impact` 로 IN). 회귀 `scripts/tests/test_venue.py`.
-      - ⚠ **여전히 강도가 중요하다(정직성):** clariti 처럼 시크릿(API 키)이 공격자 호스트로 나가는 것은 강한
-        concrete impact 이고, 순수 포트/도달성 오라클은 concrete impact 의 **약한 축**이다(2026-07-27 에 제출된
-        `animation-addons` blind SSRF 는 URL 제어가 호스트 라벨 하나뿐 + 오라클만이라 §4.10 으로 반려됐다).
-        오라클만 있으면 **내부 도달성 실증을 분명히 첨부**하고, 그마저 없으면 WPScan 로 낸다.
+    - ⚠⚠ **SSRF 는 표준 Bug Bounty 프로그램 스코프에서 제외 — zero-day 또는 mVDP 등록 소프트웨어만 예외
+      (사용자 정정 2026-08-20b, 패치스택 가이드라인).** 원문: *"SSRF is no longer in scope for the standard
+      Bug Bounty Program unless the report qualifies as a zero-day or targets mVDP-scope software."*
+      ⇒ **이게 최신·확정 규칙이고, 같은 날 앞서 적었던 "concrete impact 면 표준 수용" 은 폐기한다.** concrete
+      impact(내부접근/메타데이터/포트스캔)는 **표준 프로그램 자동 통과가 아니라** (a) zero-day 의 *full site
+      compromise* 판단, (b) mVDP 제출의 measurable impact 에만 쓰인다.
+      - **zero-day(guideline 22.4) 요건:** 최신 안정판 · 기본 설정 · 동작 익스플로잇 + **full site compromise**
+        (미인증/구독자/고객). ⇒ **SSRF 가 사이트 전체 장악까지 가는 경우만** 표준 수용이고, 이는 드물다.
+        제3자 API 키 유출(clariti)·내부 포트 오라클(wp-meta-data)은 **full site compromise 가 아니라 미달**이다.
+      - **mVDP:** 슬러그가 `patchstack.com/database/vdp` 에 등록돼 있으면 mVDP 로 조율 가능(상금 없음).
+      - ⇒ 실무: SSRF 는 기본 **WPScan 행**, zero-day(장악) 이거나 mVDP 등록일 때만 Patchstack. `venue.py` 가
+        인코딩한다: `ssrf`/`blind-ssrf` = `PS-zeroday/mVDP-only`(기본 OUT, `--zero-day` 면 full-site-compromise
+        요건과 함께 CONDITIONAL). 회귀 `scripts/tests/test_venue.py`.
     - ⚠ 기존 한글 요약이 **DoS 조건 두 개를 빠뜨리고 있었다** → 원문대로: "**어떤 환경에서도 재현 가능**"
       하고 "**과도한 입력량이나 정상 기능에 의존하지 않을 것**".
   - **받는 타입 + 조건(하나라도 충족):** SQLi · 임의 파일 업로드/삭제/다운로드(**경로+확장자 완전제어**) · RCE · PHP Object Injection · 설정변경(**사이트에 유의미한 영향**) · 권한상승(**최소 Contributor 획득**) · LFI/RFI(**경로+확장자 완전제어**) · **BAC(민감객체 접근 — API키/시크릿/비번해시/백업·SQL, 임팩트 입증)** · **IDOR(유의미한 보안영향;** ⚠ **명시적 제외: 단순 PII 단독 · 첨부/티켓/이벤트/주문(order)/예약과의 상호작용 → 바운티 불가, mVDP 만.** 2026-07-26 R50 에서 내가 이 줄을 안 보고 wp-helper-lite 미인증 주문취소/결제확인위조 건의 submit.md 에 'Patchstack 시도 가능'이라 잘못 적었다가 사용자 지적으로 정정 — **venue 를 쓰기 전에 반드시 이 줄을 다시 읽을 것.** 그리고 **막혔다고 다른 타입으로 갈아끼우지 말 것**: BAC 는 *민감객체*(API키/시크릿/비번해시/백업) 요구, Settings Change 는 *WP 옵션/설정* 요구, DoS 는 *사이트 전체 크래시/디페이스* 요구 — 주문 상태 조작은 어디에도 정직하게 안 맞고 리뷰어가 IDOR-on-orders 로 재분류해 리젝한다. → **WPScan 행**) · **CSRF(위 accepted write 액션 중 하나로 이어져야)** · **XSS(사이트 전역 stored 또는 JS실행 reflected만; contributor-level·HTML-only·nonce끼는 reflected 리젝)** · DoS(전체 사이트 크래시/디페이스).
-  - **명시적 리젝(중요):** contributor-level stored XSS / **비민감 객체 BAC** / accepted write 로 안 이어지는 CSRF / **admin-notice dismiss 만 하는 CSRF·access-control** / multi-step CSRF / Contributor 미만 권한상승 / 유의미영향 없는 설정변경 / open redirect(원천 제외) / **concrete impact 없는 blind SSRF**(⚠ 2026-08-20 정정: 내부접근/메타데이터/포트스캔을 실증하면 SSRF 는 수용된다 — 위 SSRF 항목 참조) / race condition(<7.1) / AC:H 필요건.
+  - **명시적 리젝(중요):** contributor-level stored XSS / **비민감 객체 BAC** / accepted write 로 안 이어지는 CSRF / **admin-notice dismiss 만 하는 CSRF·access-control** / multi-step CSRF / Contributor 미만 권한상승 / 유의미영향 없는 설정변경 / open redirect(원천 제외) / **SSRF 전부(표준 프로그램 제외 — zero-day[full site compromise] 또는 mVDP 만 예외, 2026-08-20b)** / race condition(<7.1) / AC:H 필요건.
   - **설치수:** **1,000 미만이면 CVSS 8.5+ 아니면 mVDP만.**
     ⭐ **추가 (2026-08-05 원문): `Fewer than 100 active installations is always out of scope.`**
     100 미만은 CVSS 와 무관하게 **무조건 제외**다 — 8.5+ 예외가 적용되는 것은 100~999 구간뿐이다.
