@@ -1,0 +1,75 @@
+{
+  "id": "8da3a53264e1e7db",
+  "target": "woo-abandoned-cart-recovery",
+  "version": "1.1.14",
+  "vuln_class": "sqli",
+  "finding": "SQLI via $wpdb->get_row(\"...WHERE acr.id={$id} AND...\") unprepared",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/query-db.php",
+  "line": 417,
+  "code": "send_email_abd_manual(): nonce(wacv_nonce)+current_user_can('manage_woocommerce'); $id=sanitize_text_field($_POST['id']); get_abd_cart_by_id($id) -> WHERE acr.id={$id}",
+  "source": "manual",
+  "sink": "$wpdb->get_row(\"...WHERE acr.id={$id} AND...\") unprepared",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Authenticated (manage_woocommerce = Shop Manager/Admin) blind SQLi: id in numeric context, no prepare/intval, sanitize_text_field does not neutralize SQL. Shop Manager crosses a privilege boundary to full-DB read (wp_users.user_pass, wacv_signing_key).",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: shop_manager HTTP login + scraped wacv_nonce; time-based SLEEP probe on id param",
+      "evidence": "POST send_email_abd_manual id=1 -> 0.14s; id='0 OR SLEEP(5)-- -' -> 5.13s; id='0 OR SLEEP(0)-- -' -> 0.11s (control isolates injection); missing nonce -> empty/403. Confirmed blind SQLi (lab, seeded 1 cart row so WHERE is evaluated).",
+      "escalation_attempted": "Primitive = full-DB blind read via UNION/subquery. Escalation path (not fully weaponized, primitive suffices): dump wp_options.wacv_signing_key -> forge HMAC recovery tokens (recovery-token.php) -> cart hijack/order flip; dump wp_users.user_pass -> offline crack -> admin takeover. Confirmed the read primitive; token-forgery is downstream of arbitrary DB read. Privilege floor manage_woocommerce (Shop Manager) -> venue WPScan (too high-priv for PS/WF)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: shop_manager HTTP login + scraped wacv_nonce; time-based SLEEP probe on id param",
+    "evidence": "POST send_email_abd_manual id=1 -> 0.14s; id='0 OR SLEEP(5)-- -' -> 5.13s; id='0 OR SLEEP(0)-- -' -> 0.11s (control isolates injection); missing nonce -> empty/403. Confirmed blind SQLi (lab, seeded 1 cart row so WHERE is evaluated).",
+    "escalation_attempted": "Primitive = full-DB blind read via UNION/subquery. Escalation path (not fully weaponized, primitive suffices): dump wp_options.wacv_signing_key -> forge HMAC recovery tokens (recovery-token.php) -> cart hijack/order flip; dump wp_users.user_pass -> offline crack -> admin takeover. Confirmed the read primitive; token-forgery is downstream of arbitrary DB read. Privilege floor manage_woocommerce (Shop Manager) -> venue WPScan (too high-priv for PS/WF)."
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T12:39:58.991601+00:00",
+  "updated_at": "2026-08-20T12:42:20.962475+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T12:39:59.024348+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "POST send_email_abd_manual id=1 -> 0.14s; id='0 OR SLEEP(5)-- -' -> 5.13s; id='0 OR SLEEP(0)-- -' -> 0.11s (control isolates injection); missing nonce -> empty/403. Confirmed blind SQLi (lab, seeded 1 cart row so WHERE is evaluated)."
+    },
+    {
+      "at": "2026-08-20T12:42:20.962479+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Verified against Patchstack DB (patchstack.com/database/.../woo-abandoned-cart-recovery): v1.1.14 shows 0 present vulns; NO SQLi ever listed and NO missing-authz/BAC listed for 1.1.13/1.1.14. Near CVEs are older & fixed before 1.1.14: CVE-2025-31056 SQLi <=1.1.0, XSS <=1.1.10 (CVE-2026-32526), Broken Authentication <=1.1.12 (fixed 1.1.13). quick_check duplicate_suspect was a FALSE conflict (loose name match pulled SMS-Alert CVE-2026-15670/15671 and GamiPress CVE-2026-15673, different plugins). Both findings REPRODUCE dynamically on latest 1.1.14 -> probably new 0-day; human to confirm the exact injection/handler against any unindexed advisory before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T12:42:20.962458+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Verified against Patchstack DB (patchstack.com/database/.../woo-abandoned-cart-recovery): v1.1.14 shows 0 present vulns; NO SQLi ever listed and NO missing-authz/BAC listed for 1.1.13/1.1.14. Near CVEs are older & fixed before 1.1.14: CVE-2025-31056 SQLi <=1.1.0, XSS <=1.1.10 (CVE-2026-32526), Broken Authentication <=1.1.12 (fixed 1.1.13). quick_check duplicate_suspect was a FALSE conflict (loose name match pulled SMS-Alert CVE-2026-15670/15671 and GamiPress CVE-2026-15673, different plugins). Both findings REPRODUCE dynamically on latest 1.1.14 -> probably new 0-day; human to confirm the exact injection/handler against any unindexed advisory before submission.",
+    "candidates": []
+  }
+}

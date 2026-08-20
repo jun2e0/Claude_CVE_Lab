@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wallsio` v3.0.14
 
-- Generated: 2026-07-27 06:59:17Z
+- Generated: 2026-08-20 12:46:18Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `edc3ff8152355b42b95f9dc175935bf21c2794d10f2cc1a265505481e94e054e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,75 @@
+{
+  "id": "e7ccddbe2bf1de8b",
+  "target": "woo-abandoned-cart-recovery",
+  "version": "1.1.14",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via admin_init debug() -> send_reminder_mail()/send_reminder_order() mass wp_mail with no capability check",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "includes/email/send-email-cron.php",
+  "line": 51,
+  "code": "debug(): if(isset($_REQUEST['_wacv_admin_nonce']) && !wp_verify_nonce(...)) return;  // omit nonce -> check skipped; then $_GET['debug']==='abandoned_cart' -> send_reminder_mail()",
+  "source": "manual",
+  "sink": "admin_init debug() -> send_reminder_mail()/send_reminder_order() mass wp_mail with no capability check",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "CWE-862 missing authorization: debug() on admin_init has no current_user_can; its nonce guard is skipped when _wacv_admin_nonce is omitted. Any role that reaches wp-admin (edit_posts) can force the reminder-email batch out of schedule.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: contributor HTTP login + GET /wp-admin/profile.php?debug=abandoned_cart (no nonce)",
+      "evidence": "contributor rtcon reached /wp-admin/profile.php?debug=abandoned_cart HTTP 200 (admin_init fires -> debug() -> send_reminder_mail()). Subscriber got HTTP 302 (WooCommerce wc_prevent_admin_access redirects roles without edit_posts BEFORE admin_init), so the real floor is Contributor, not Subscriber.",
+      "escalation_attempted": "Impact bounded: attacker controls neither recipients nor template (plugin config + abandoned-cart list) and plugin dedups by number_of_mailing/email_complete -> forced/premature send + mail-resource abuse (deliverability/reputation, minor DoS). No path to the SQLi. Floor corrected subscriber->contributor after measuring the WC 302. venue WPScan."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: contributor HTTP login + GET /wp-admin/profile.php?debug=abandoned_cart (no nonce)",
+    "evidence": "contributor rtcon reached /wp-admin/profile.php?debug=abandoned_cart HTTP 200 (admin_init fires -> debug() -> send_reminder_mail()). Subscriber got HTTP 302 (WooCommerce wc_prevent_admin_access redirects roles without edit_posts BEFORE admin_init), so the real floor is Contributor, not Subscriber.",
+    "escalation_attempted": "Impact bounded: attacker controls neither recipients nor template (plugin config + abandoned-cart list) and plugin dedups by number_of_mailing/email_complete -> forced/premature send + mail-resource abuse (deliverability/reputation, minor DoS). No path to the SQLi. Floor corrected subscriber->contributor after measuring the WC 302. venue WPScan."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T12:40:07.663317+00:00",
+  "updated_at": "2026-08-20T12:42:20.963959+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T12:40:07.698847+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "contributor rtcon reached /wp-admin/profile.php?debug=abandoned_cart HTTP 200 (admin_init fires -> debug() -> send_reminder_mail()). Subscriber got HTTP 302 (WooCommerce wc_prevent_admin_access redirects roles without edit_posts BEFORE admin_init), so the real floor is Contributor, not Subscriber."
+    },
+    {
+      "at": "2026-08-20T12:42:20.963963+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Verified against Patchstack DB (patchstack.com/database/.../woo-abandoned-cart-recovery): v1.1.14 shows 0 present vulns; NO SQLi ever listed and NO missing-authz/BAC listed for 1.1.13/1.1.14. Near CVEs are older & fixed before 1.1.14: CVE-2025-31056 SQLi <=1.1.0, XSS <=1.1.10 (CVE-2026-32526), Broken Authentication <=1.1.12 (fixed 1.1.13). quick_check duplicate_suspect was a FALSE conflict (loose name match pulled SMS-Alert CVE-2026-15670/15671 and GamiPress CVE-2026-15673, different plugins). Both findings REPRODUCE dynamically on latest 1.1.14 -> probably new 0-day; human to confirm the exact injection/handler against any unindexed advisory before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T12:42:20.963949+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Verified against Patchstack DB (patchstack.com/database/.../woo-abandoned-cart-recovery): v1.1.14 shows 0 present vulns; NO SQLi ever listed and NO missing-authz/BAC listed for 1.1.13/1.1.14. Near CVEs are older & fixed before 1.1.14: CVE-2025-31056 SQLi <=1.1.0, XSS <=1.1.10 (CVE-2026-32526), Broken Authentication <=1.1.12 (fixed 1.1.13). quick_check duplicate_suspect was a FALSE conflict (loose name match pulled SMS-Alert CVE-2026-15670/15671 and GamiPress CVE-2026-15673, different plugins). Both findings REPRODUCE dynamically on latest 1.1.14 -> probably new 0-day; human to confirm the exact injection/handler against any unindexed advisory before submission.",
+    "candidates": []
+  }
+}

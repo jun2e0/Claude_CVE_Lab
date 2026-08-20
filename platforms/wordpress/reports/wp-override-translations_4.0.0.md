@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-override-translations` v4.0.0
 
-- Generated: 2026-07-26 13:20:58Z
+- Generated: 2026-08-20 12:20:00Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `65da9b041340bfb562ca14b0850e4ddd418feb76e8b5ae99ccaa86bb21dd7654`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,75 @@
+{
+  "id": "6bf6224250ecfed0",
+  "target": "woowgallery",
+  "version": "1.2.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_woowgallery_dynamic_fetch_query -> Edit_Dynamic_Gallery::get_dynamic_wp_query -> new WP_Query(attacker post_status)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/admin/class-ajax.php",
+  "line": 225,
+  "code": "dynamic_fetch_query(): $json=$_GET['json']; get_dynamic_query((array)json_decode($json)); no current_user_can / no nonce",
+  "source": "manual",
+  "sink": "wp_ajax_woowgallery_dynamic_fetch_query -> Edit_Dynamic_Gallery::get_dynamic_wp_query -> new WP_Query(attacker post_status)",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "wp_ajax_woowgallery_dynamic_fetch_query has NO capability and NO nonce check; attacker-controlled JSON sets post_status (class-edit-dynamic-gallery.php:165) passed to WP_Query (line 205) with no perm=>readable. A subscriber reads titles/author/date/permalink/taxonomies of ALL private/draft/pending posts of any post_type.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: subscriber HTTP login + admin-ajax call with post_status=[private,draft,pending]",
+      "evidence": "subscriber rtsub (no edit caps) POSTed action=woowgallery_dynamic_fetch_query&json={post_status:[private,draft,pending]}; response post_count=2 leaked admin's SECRET-PRIVATE-POST (#638) and SECRET-DRAFT-POST (#639) titles+author+permalink (lab).",
+      "escalation_attempted": "Traced impact: response returns title/author/date/permalink/slug/taxonomies but NOT post_content, so this is metadata disclosure not full content read. Attacker-controlled post_type=any + meta_query allow enumerating all non-public content site-wide. No further privilege gain (read-only). Not unauth (wp_ajax_ requires login) -> subscriber floor. venue WPScan."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: subscriber HTTP login + admin-ajax call with post_status=[private,draft,pending]",
+    "evidence": "subscriber rtsub (no edit caps) POSTed action=woowgallery_dynamic_fetch_query&json={post_status:[private,draft,pending]}; response post_count=2 leaked admin's SECRET-PRIVATE-POST (#638) and SECRET-DRAFT-POST (#639) titles+author+permalink (lab).",
+    "escalation_attempted": "Traced impact: response returns title/author/date/permalink/slug/taxonomies but NOT post_content, so this is metadata disclosure not full content read. Attacker-controlled post_type=any + meta_query allow enumerating all non-public content site-wide. No further privilege gain (read-only). Not unauth (wp_ajax_ requires login) -> subscriber floor. venue WPScan."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T12:39:57.305566+00:00",
+  "updated_at": "2026-08-20T12:39:58.827597+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T12:39:57.341320+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "subscriber rtsub (no edit caps) POSTed action=woowgallery_dynamic_fetch_query&json={post_status:[private,draft,pending]}; response post_count=2 leaked admin's SECRET-PRIVATE-POST (#638) and SECRET-DRAFT-POST (#639) titles+author+permalink (lab)."
+    },
+    {
+      "at": "2026-08-20T12:39:58.827600+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woowgallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T12:39:58.827586+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woowgallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

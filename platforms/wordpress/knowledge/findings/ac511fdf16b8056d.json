@@ -1,0 +1,75 @@
+{
+  "id": "ac511fdf16b8056d",
+  "target": "woowgallery",
+  "version": "1.2.4",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote_get($url) with attacker-controlled destination; body reflected for image/video mime",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/tools/proxy.php",
+  "line": 14,
+  "code": "process_request(): $url=$_GET['url']; if('instagram'!==substr($url,8,9)) die; include proxy.php -> wp_remote_get($url); echo body",
+  "source": "manual",
+  "sink": "wp_remote_get($url) with attacker-controlled destination; body reflected for image/video mime",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated /woow-ig-proxy (template_redirect prio 0, fires every front-end request). Only filter is substr($url,8,9)==='instagram'; bypass https://instagram.com@<internal-host>/ (userinfo) or attacker DNS. wp_remote_get (NOT wp_safe_*) follows redirects, no IP/host allowlist; body reflected when content-type is image/*|video/mp4.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: unauth curl to /woow-ig-proxy with userinfo-bypass URL; pre_http_request interceptor (R52) captured resolved destination + returned fake image body -> never touched any third party",
+      "evidence": "baseline url=https://evil.example.com -> 'IG link?' (blocked); url=https://instagram.com@169.254.169.254/latest/meta-data/... -> plugin issued wp_remote_get to that exact destination (logged) and reflected the (simulated) body 'RT-SSRF-REFLECTED-7788' to the unauthenticated caller.",
+      "escalation_attempted": "Read-SSRF: destination fully controlled (scheme forced https, host via userinfo/@ or DNS). Concrete impact = internal port/service oracle ('Sorry :(' vs image body) + body reflection for image/video content-types. Cannot reach http-only internal targets over forced-https directly, but redirects are followed. Per project rule SSRF is out of Patchstack standard program -> venue WPScan (concrete impact used only for zero-day/mVDP judgement)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: unauth curl to /woow-ig-proxy with userinfo-bypass URL; pre_http_request interceptor (R52) captured resolved destination + returned fake image body -> never touched any third party",
+    "evidence": "baseline url=https://evil.example.com -> 'IG link?' (blocked); url=https://instagram.com@169.254.169.254/latest/meta-data/... -> plugin issued wp_remote_get to that exact destination (logged) and reflected the (simulated) body 'RT-SSRF-REFLECTED-7788' to the unauthenticated caller.",
+    "escalation_attempted": "Read-SSRF: destination fully controlled (scheme forced https, host via userinfo/@ or DNS). Concrete impact = internal port/service oracle ('Sorry :(' vs image body) + body reflection for image/video content-types. Cannot reach http-only internal targets over forced-https directly, but redirects are followed. Per project rule SSRF is out of Patchstack standard program -> venue WPScan (concrete impact used only for zero-day/mVDP judgement)."
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T12:39:58.878343+00:00",
+  "updated_at": "2026-08-20T12:39:58.944801+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T12:39:58.913158+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "baseline url=https://evil.example.com -> 'IG link?' (blocked); url=https://instagram.com@169.254.169.254/latest/meta-data/... -> plugin issued wp_remote_get to that exact destination (logged) and reflected the (simulated) body 'RT-SSRF-REFLECTED-7788' to the unauthenticated caller."
+    },
+    {
+      "at": "2026-08-20T12:39:58.944805+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woowgallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T12:39:58.944791+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woowgallery' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
