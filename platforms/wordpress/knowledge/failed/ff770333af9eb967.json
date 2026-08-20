@@ -1,0 +1,67 @@
+{
+  "id": "ff770333af9eb967",
+  "target": "events-addon-for-elementor",
+  "version": "2.3.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "elementor/naevents-admin-functions.php",
+  "line": 22,
+  "code": "update_option( 'eafe_bw_toggle', $_POST['data'] );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/elementor/naevents-admin-functions.php\n+++ b/elementor/naevents-admin-functions.php\n@@ -22 +22 @@\n+        // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n         update_option( 'eafe_bw_toggle', $_POST['data'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "791f22d42c57a259a36d460bb612a5ff69e134f246a6ebe50d73cc16ba8820b2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-20T23:18:37.244237+00:00",
+  "updated_at": "2026-08-20T23:45:18.349093+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-20T23:45:18.349116+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Deep-read (engine1) type A: the 3 options_write toggles (naevents_bw/uw/pro settings_save) are double-gated by wp_verify_nonce AND an independent current_user_can(manage_options); the nonce is minted ONLY on the manage_options-gated admin sub-page (naevents-admin-sub-page.php), a leaked nonce cannot bypass the separate cap check, and the option NAME is a FIXED key (eafe_bw_toggle etc.) so there is no arbitrary-option write. No unauth/low-priv path. Not exploitable."
+    }
+  ],
+  "manual_review": "Deep-read (engine1) type A: the 3 options_write toggles (naevents_bw/uw/pro settings_save) are double-gated by wp_verify_nonce AND an independent current_user_can(manage_options); the nonce is minted ONLY on the manage_options-gated admin sub-page (naevents-admin-sub-page.php), a leaked nonce cannot bypass the separate cap check, and the option NAME is a FIXED key (eafe_bw_toggle etc.) so there is no arbitrary-option write. No unauth/low-priv path. Not exploitable."
+}

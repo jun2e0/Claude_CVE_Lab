@@ -1,0 +1,92 @@
+{
+  "id": "de23bcc012f88f4e",
+  "target": "etracker",
+  "version": "2.7.7",
+  "vuln_class": "idor_unauth_order_data_disclosure",
+  "finding": "IDOR_UNAUTH_ORDER_DATA_DISCLOSURE via wc_get_order($_GET['order_id']) with no ownership check -> order number/total/currency/product line-items json_encode'd into an inline wc_enqueue_js sendEvent('order', {...}) script echoed to the anonymous visitor (ECommerceAPI.php:222-225)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/Frontend/Hooks/ECommerceAPI.php",
+  "line": 170,
+  "code": "$order_id = $_GET[$param_name] ?? ''; if (is_numeric($order_id)) { $this->handle_order($order_id); }",
+  "source": "manual+dynamic",
+  "sink": "wc_get_order($_GET['order_id']) with no ownership check -> order number/total/currency/product line-items json_encode'd into an inline wc_enqueue_js sendEvent('order', {...}) script echoed to the anonymous visitor (ECommerceAPI.php:222-225)",
+  "guards": [
+    "is_numeric($order_id) only — NO capability, NO nonce, NO order-ownership/current-user check"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The [etracker_send_wc_order] shortcode (registered in define_ecommerce_hooks whenever WooCommerce is active and the request is non-admin — Etracker_Main.php:261-285; NO etracker account config required) calls handle_order_shortcode() which reads $_GET['order_id'] (name overridable via the order_id_parameter_name attr), gates it only with is_numeric(), and passes it to handle_order() -> wc_get_order($order_id) with NO ownership check. handle_order builds {orderNumber, orderPrice(total), currency, basket:{products:[{name,sku/id,price,category,quantity}]}} and embeds it via wc_enqueue_js into an inline sendEvent('order', {...}) footer script. So on any public page that contains the shortcode, an unauthenticated visitor supplying ?order_id=N reads that order's number, total, and product line-items. Dynamically confirmed 2026-08-21: unauth curl of /etracker-order-test/?order_id=654 returned sendEvent('order', {\"orderNumber\":\"654\",\"orderPrice\":\"1998.00\",\"currency\":\"USD\",\"basket\":{\"products\":[{\"product\":{\"name\":\"Secret Product SKU-XYZ\",...}],\"quantity\":2}}); changing to ?order_id=647 returned order 647 -> arbitrary-order IDOR. CONDITIONAL on the site placing the shortcode on a public page (its documented use is custom order-confirmation pages). Venue WPScan (order-data IDOR = Patchstack mVDP-only; PS-reject/WF-reject as order-manipulation). CVSS ~5.3 (AV:N/AC:L/PR:N/UI:N/C:L/I:N/A:N).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "grep: shortcode registered without account-config gate (Etracker_Main.php:261 only checks is_admin()/woocommerce-enabled); handler is_numeric-only; wc_get_order + json into wc_enqueue_js."
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "unauth curl /etracker-order-test/?order_id=654 leaked order 654 (orderNumber 654, orderPrice 1998.00, product 'Secret Product SKU-XYZ' x2) in the page JS; ?order_id=647 leaked a different order -> arbitrary-order read, no ownership check."
+    },
+    {
+      "method": "escalation",
+      "evidence": "Read-only order-data disclosure; no write/state-change and no credential reachable. Config-conditional (needs shortcode placement). No upward chain."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "role": "unauthenticated",
+    "endpoint": "/<page-with-[etracker_send_wc_order]>/?order_id=<id>",
+    "leaked_order_ids": [
+      654,
+      647
+    ],
+    "escalation_attempted": "None available — read-only, config-conditional; no state change, no credential path."
+  },
+  "patch": "",
+  "rule_id": "etracker-shortcode-unauth-order-idor",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T23:43:51.309424+00:00",
+  "updated_at": "2026-08-20T23:44:23.619550+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-20T23:44:23.619553+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 3 CVE(s) for 'etracker' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2025-48920, CVE-2024-34431. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T23:44:23.619539+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 3 CVE(s) for 'etracker' and none matches this defect's CWE; 2 weaker candidate(s): CVE-2025-48920, CVE-2024-34431. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-48920",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2024-34431",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}
