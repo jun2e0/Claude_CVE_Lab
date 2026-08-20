@@ -1,0 +1,76 @@
+{
+  "installs": 1000,
+  "id": "c3140c62bc3e441a",
+  "target": "all-in-one-visual-composer-addons",
+  "version": "1.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via include $include_path (/tabs-templates/{vca_tabs_style}.php)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/ult-shortcodes/ult-tabs.php",
+  "line": 68,
+  "code": "$include_path = '/tabs-templates/'.$vca_tabs_style.'.php'; ... include $include_path;",
+  "source": "manual",
+  "sink": "include $include_path (/tabs-templates/{vca_tabs_style}.php)",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "Contributor+ shortcode attribute vca_tabs_style flows through shortcode_atts()->extract() with NO sanitization into include (line 68). Directory traversal reaches arbitrary local .php -> code exec. Requires WPBakery Page Builder active (disclosed dependency). Confirmed in lab.",
+  "diff": "- $include_path = '/tabs-templates/'.$vca_tabs_style.'.php';\n+ $allowed = array('tab-design-1','tab-design-1-bottom',/*...whitelist...*/);\n+ $style = in_array($vca_tabs_style,$allowed,true) ? $vca_tabs_style : 'tab-design-1';\n+ $include_path = __DIR__.'/tabs-templates/'.$style.'.php';",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: stubbed-WPBakery-base content() invocation + directory-traversal include (faithful stub adds no check; the plugin has none)",
+      "evidence": "content() with vca_tabs_style='../../../../../../../var/www/html/wp-content/uploads/lfi_marker' built include_path=/tabs-templates/<traversal>/uploads/lfi_marker.php and EXECUTED it -> 'PWNED-LFI-EXEC-7788' rendered inside the tabs container HTML (lab, PHP 8.3.32).",
+      "escalation_attempted": "Traced primitive->impact: force-appended '.php' makes it arbitrary LOCAL .php execution (not arbitrary file READ; /etc/passwd blocked; fixed '/tabs-templates/' prefix blocks php://filter). Full RCE is CONTINGENT on a plantable .php: default Contributor role lacks upload_files (no media .php), so unaided RCE was NOT achieved — it needs a chained upload primitive or a known writable .php path (log/session poisoning). Also gated by WPBakery active + edit_posts. Conclusion: confirmed LFI/arbitrary-local-.php-execution; RCE only via chain."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: stubbed-WPBakery-base content() invocation + directory-traversal include (faithful stub adds no check; the plugin has none)",
+    "evidence": "content() with vca_tabs_style='../../../../../../../var/www/html/wp-content/uploads/lfi_marker' built include_path=/tabs-templates/<traversal>/uploads/lfi_marker.php and EXECUTED it -> 'PWNED-LFI-EXEC-7788' rendered inside the tabs container HTML (lab, PHP 8.3.32).",
+    "escalation_attempted": "Traced primitive->impact: force-appended '.php' makes it arbitrary LOCAL .php execution (not arbitrary file READ; /etc/passwd blocked; fixed '/tabs-templates/' prefix blocks php://filter). Full RCE is CONTINGENT on a plantable .php: default Contributor role lacks upload_files (no media .php), so unaided RCE was NOT achieved — it needs a chained upload primitive or a known writable .php path (log/session poisoning). Also gated by WPBakery active + edit_posts. Conclusion: confirmed LFI/arbitrary-local-.php-execution; RCE only via chain."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T12:16:33.973709+00:00",
+  "updated_at": "2026-08-20T12:16:42.930057+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T12:16:34.076933+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "content() with vca_tabs_style='../../../../../../../var/www/html/wp-content/uploads/lfi_marker' built include_path=/tabs-templates/<traversal>/uploads/lfi_marker.php and EXECUTED it -> 'PWNED-LFI-EXEC-7788' rendered inside the tabs container HTML (lab, PHP 8.3.32)."
+    },
+    {
+      "at": "2026-08-20T12:16:42.930061+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'all-in-one-visual-composer-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T12:16:42.930043+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'all-in-one-visual-composer-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
