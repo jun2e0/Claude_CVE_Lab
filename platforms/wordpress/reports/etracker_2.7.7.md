@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `etracker` v2.7.7
 
-- Generated: 2026-08-13 04:38:50Z
+- Generated: 2026-08-20 23:19:04Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f48dfc3f65626f5bf9a6c33865b35a0ff897a89159586e3d28cd25b5375c7b94`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
