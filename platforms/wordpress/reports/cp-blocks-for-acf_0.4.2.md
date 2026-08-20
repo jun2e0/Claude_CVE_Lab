@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `cp-blocks-for-acf` v0.4.2
 
-- Generated: 2026-08-17 04:02:58Z
+- Generated: 2026-08-20 05:43:06Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9253677e98beab297a9976957474b598e9773e0a7704c9fc3676b5de2029d1e5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `text-captcha-contact-form-7` v1.0.0
 
-- Generated: 2026-08-13 06:20:52Z
+- Generated: 2026-08-20 05:40:13Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ebe624c911821ae668aebe55eaa577e98f9a0326c5ca7271095028d8de59251d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
