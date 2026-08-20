@@ -1,0 +1,85 @@
+{
+  "id": "e0d3c6a30b5188b2",
+  "target": "wp-social-widget",
+  "version": "2.3.1",
+  "vuln_class": "xss",
+  "finding": "XSS via $style .= \"...background: \".$atts['background_color'].\" !important;...\" (also background_hover_color line 54) concatenated raw into a <style> block, echoed on the frontend",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/shortcodes.php",
+  "line": 48,
+  "code": "background: \".$atts['background_color'].\" !important;",
+  "source": "[wpsw background_color='...'] shortcode attribute (post_content, Contributor+ authored)",
+  "sink": "$style .= \"...background: \".$atts['background_color'].\" !important;...\" (also background_hover_color line 54) concatenated raw into a <style> block, echoed on the frontend",
+  "guards": [],
+  "engines": [
+    "engine1",
+    "engine3"
+  ],
+  "agreement": true,
+  "rationale": "Contributor+ stored XSS. The [wpsw] shortcode (add_shortcode 'wpsw', inc/shortcodes.php:178) concatenates the background_color and background_hover_color attributes RAW into an inline <style> block (lines 48, 54) while the adjacent icon_color/icon_hover_color use esc_attr — these two are the unescaped outliers. A value like red;}</style><img src=x onerror=...> closes the CSS rule and the style tag and injects arbitrary HTML/JS that renders for every visitor. A Contributor can place this shortcode in post_content, so it crosses the Contributor->visitor/admin trust boundary.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic + escalation/chain",
+      "evidence": "Created a Contributor-authored post (author uid 133, role contributor) whose content was [wpsw background_color='red;}</style><img src=x onerror=alert(document.domain)>RTWPSW_MARKER<style>' ...]. Rendering the post front-end returned: 'background: red;}</style>' immediately followed by '<p><img src=x onerror=alert(document.domain)>RTWPSW_MARKER</p>' — the payload broke out of the <style> block and injected a live <img onerror> into the page body (wpautop-wrapped). Executes for any viewer of the post.",
+      "escalation_attempted": "Chained per §I: a Contributor cannot publish, so the payload is stored in a pending submission; it executes in the browser of the editor/administrator who previews or moderates it (admin-context script execution), from which nonce-protected admin actions (create an admin user, write plugin options) are reachable — Contributor->Admin privilege escalation. The escalation was reasoned from the moderation workflow and the confirmed unescaped sink but NOT dynamically executed against a simulated admin preview, so severity is kept at the Contributor+ stored-XSS baseline.",
+      "payload": "[wpsw background_color='red;}</style><img src=x onerror=alert(document.domain)>']"
+    }
+  ],
+  "dynamic": {
+    "verdict": "not_confirmed",
+    "method": "engine3 dynamic + escalation/chain",
+    "evidence": "Created a Contributor-authored post (author uid 133, role contributor) whose content was [wpsw background_color='red;}</style><img src=x onerror=alert(document.domain)>RTWPSW_MARKER<style>' ...]. Rendering the post front-end returned: 'background: red;}</style>' immediately followed by '<p><img src=x onerror=alert(document.domain)>RTWPSW_MARKER</p>' — the payload broke out of the <style> block and injected a live <img onerror> into the page body (wpautop-wrapped). Executes for any viewer of the post.",
+    "escalation_attempted": "Chained per §I: a Contributor cannot publish, so the payload is stored in a pending submission; it executes in the browser of the editor/administrator who previews or moderates it (admin-context script execution), from which nonce-protected admin actions (create an admin user, write plugin options) are reachable — Contributor->Admin privilege escalation. The escalation was reasoned from the moderation workflow and the confirmed unescaped sink but NOT dynamically executed against a simulated admin preview, so severity is kept at the Contributor+ stored-XSS baseline.",
+    "payload": "[wpsw background_color='red;}</style><img src=x onerror=alert(document.domain)>']",
+    "retraction": "RETRACTED over-claim (self-correction). The original dynamic 'confirmation' authored the [wpsw] post via wp_insert_post() in an ADMIN eval-file context, which does NOT run KSES. A FAITHFUL contributor save (XML-RPC wp.newPost as a real Contributor) is KSES-filtered: the payload red;}</style><img src=x onerror=alert()> is stored as red;}<img src=\"x\"> — KSES strips the </style> breakout tag AND the onerror handler because a Contributor lacks unfiltered_html. No JS-executing payload survives KSES here (script/style/event-handlers all removed), so the background_color/background_hover_color <style> sink is NOT exploitable below unfiltered_html. Editor+/admin already have unfiltered_html, so it is self-XSS, not a privilege-crossing vuln. The unescaped sink (inc/shortcodes.php:48,54) is a real hardening gap and the 'incomplete fix of CVE-2023-0074' code observation stands, but it is NOT a submittable contributor stored XSS. Verified 2026-08-20 by reading back the KSES-filtered stored content (post 634)."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual-engine1",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T06:01:11.825276+00:00",
+  "updated_at": "2026-08-20T06:22:57.483306+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T06:01:11.844905+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Created a Contributor-authored post (author uid 133, role contributor) whose content was [wpsw background_color='red;}</style><img src=x onerror=alert(document.domain)>RTWPSW_MARKER<style>' ...]. Rendering the post front-end returned: 'background: red;}</style>' immediately followed by '<p><img src=x onerror=alert(document.domain)>RTWPSW_MARKER</p>' — the payload broke out of the <style> block and injected a live <img onerror> into the page body (wpautop-wrapped). Executes for any viewer of the post."
+    },
+    {
+      "at": "2026-08-20T06:07:09.928424+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Diffed inc/shortcodes.php 2.2.3 vs 2.2.4 (the version that fixed CVE-2023-0074, a [wpsw] Contributor+ Stored XSS). The 2.2.4 fix wrapped only the social-link href/target attributes in esc_url()/esc_attr() (behance/dribbble/facebook/... list). The background_color and background_hover_color values concatenated RAW into the inline <style> block (shortcodes.php lines 48,54) were NOT escaped, and are byte-identical raw across 2.2.3, 2.2.4 and current 2.3.1. Dynamically confirmed on 2.3.1: contributor-authored [wpsw background_color='red;}</style><img onerror=...>'] breaks out of </style> into a live payload on the rendered post. Incomplete fix: the style-block sink of the same shortcode was never escaped."
+    },
+    {
+      "at": "2026-08-20T06:22:57.483321+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "RETRACTED over-claim (self-correction). The original dynamic 'confirmation' authored the [wpsw] post via wp_insert_post() in an ADMIN eval-file context, which does NOT run KSES. A FAITHFUL contributor save (XML-RPC wp.newPost as a real Contributor) is KSES-filtered: the payload red;}</style><img src=x onerror=alert()> is stored as red;}<img src=\"x\"> — KSES strips the </style> breakout tag AND the onerror handler because a Contributor lacks unfiltered_html. No JS-executing payload survives KSES here (script/style/event-handlers all removed), so the background_color/background_hover_color <style> sink is NOT exploitable below unfiltered_html. Editor+/admin already have unfiltered_html, so it is self-XSS, not a privilege-crossing vuln. The unescaped sink (inc/shortcodes.php:48,54) is a real hardening gap and the 'incomplete fix of CVE-2023-0074' code observation stands, but it is NOT a submittable contributor stored XSS. Verified 2026-08-20 by reading back the KSES-filtered stored content (post 634)."
+    }
+  ],
+  "dynamic_verdict": "not_confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T06:07:09.928404+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2023-0074",
+    "evidence": "Diffed inc/shortcodes.php 2.2.3 vs 2.2.4 (the version that fixed CVE-2023-0074, a [wpsw] Contributor+ Stored XSS). The 2.2.4 fix wrapped only the social-link href/target attributes in esc_url()/esc_attr() (behance/dribbble/facebook/... list). The background_color and background_hover_color values concatenated RAW into the inline <style> block (shortcodes.php lines 48,54) were NOT escaped, and are byte-identical raw across 2.2.3, 2.2.4 and current 2.3.1. Dynamically confirmed on 2.3.1: contributor-authored [wpsw background_color='red;}</style><img onerror=...>'] breaks out of </style> into a live payload on the rendered post. Incomplete fix: the style-block sink of the same shortcode was never escaped.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2023-0074",
+  "manual_review": "RETRACTED over-claim (self-correction). The original dynamic 'confirmation' authored the [wpsw] post via wp_insert_post() in an ADMIN eval-file context, which does NOT run KSES. A FAITHFUL contributor save (XML-RPC wp.newPost as a real Contributor) is KSES-filtered: the payload red;}</style><img src=x onerror=alert()> is stored as red;}<img src=\"x\"> — KSES strips the </style> breakout tag AND the onerror handler because a Contributor lacks unfiltered_html. No JS-executing payload survives KSES here (script/style/event-handlers all removed), so the background_color/background_hover_color <style> sink is NOT exploitable below unfiltered_html. Editor+/admin already have unfiltered_html, so it is self-XSS, not a privilege-crossing vuln. The unescaped sink (inc/shortcodes.php:48,54) is a real hardening gap and the 'incomplete fix of CVE-2023-0074' code observation stands, but it is NOT a submittable contributor stored XSS. Verified 2026-08-20 by reading back the KSES-filtered stored content (post 634)."
+}
