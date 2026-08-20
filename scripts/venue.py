@@ -91,6 +91,7 @@ WF_TIER_NOTE = ("Resourceful researcher 티어 >=10,000, 1337 티어 >=500 — "
 # Wordfence "Vulnerabilities Considered Out of Scope", by type.
 WF_OUT = {
     "ssrf": "SSRF 는 명시적 스코프 제외",
+    "blind-ssrf": "SSRF(blind 포함) 는 명시적 스코프 제외",
     "open-redirect": "Open Redirect 는 명시적 스코프 제외",
     "dos": "모든 DoS 취약점은 명시적 스코프 제외",
     "payment-bypass": "비즈니스 로직 결함(결제 우회) 은 명시적 스코프 제외",
@@ -123,11 +124,18 @@ PS_ACCEPTED = {
     "dos": "사이트 전체를 다운/변조시켜야 하고, 어떤 환경에서든 재현 가능하며, "
            "과도한 입력량이나 정상 기능에 의존하면 안 됨",
 }
+# SSRF is NOT in the accepted-types list, but Patchstack DOES accept it when a CONCRETE security impact
+# is demonstrated (internal service access, cloud metadata leak, internal port scan). Blind SSRF WITHOUT
+# concrete impact stays rejected. (User correction 2026-08-20, straight from Patchstack: "SSRF is not on
+# the accepted-types list but is submittable if you prove concrete impact; blind SSRF must demonstrate
+# concrete impact — internal service access, cloud metadata, internal port scan. 'SSRF is possible' alone
+# is not enough.") So SSRF is CONDITIONAL, not a flat reject — flip to IN with --met concrete-impact.
+PS_CONCRETE_IMPACT = {
+    "ssrf": "concrete impact 실증 필요 — 내부 서비스 접근 / 클라우드 메타데이터 유출 / 내부 포트 스캔 등",
+    "blind-ssrf": "blind SSRF 는 concrete impact 실증 필요 — 내부 서비스 접근 / 클라우드 메타데이터 / 내부 포트 스캔",
+}
 # Patchstack REJECT, by type. Keyed the same way so a type can be accepted-by-name and still fail.
 PS_OUT = {
-    "blind-ssrf": "Race conditions / blind SSRF 는 거부 대상",
-    "ssrf": "SSRF 는 수용 타입 목록에 없음; READ-SSRF 는 zero-day 경로(guideline 22.4)로 "
-            "자격이 될 수 있음 — --zero-day 참고",
     "open-redirect": "Open redirect / 미검증 리다이렉트는 거부 대상",
     "crlf": "CRLF injection 은 거부 대상",
     "csv-injection": "CSV injection 은 거부 대상",
@@ -147,8 +155,8 @@ PS_OUT = {
     "cache-clear": "데이터 재정렬, 캐시 삭제, 크론잡 수동 실행은 거부 대상",
 }
 
-ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
-                   | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
+ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(PS_CONCRETE_IMPACT) | set(WF_OUT)
+                   | WF_HIGH_THREAT | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
 
 
 def wf_threshold(vtype: str) -> tuple[int, str]:
@@ -185,7 +193,21 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             ps.append(f"(2) 권한 '{priv}' → 통과")
 
     if True:
-        if vtype in PS_OUT and not (zero_day and vtype == "ssrf"):
+        if vtype in PS_CONCRETE_IMPACT:
+            # SSRF is not on the accepted-types list, but a demonstrated concrete impact qualifies it.
+            if "concrete-impact" in met or "conditions" in met:
+                ps.append(f"(3) SSRF 수용됨 — concrete impact 실증 확인: {PS_CONCRETE_IMPACT[vtype]}. "
+                          "accepted-types 목록엔 없지만 실제 보안 영향을 증명하면 수용된다.")
+            elif zero_day:
+                ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
+                ps.append("(3) SSRF: zero-day 경로(guideline 22.4) — 최신 안정 버전·기본 설정·"
+                          "동작 익스플로잇·사이트 전체 장악. 넷 다 확인할 것.")
+            else:
+                ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
+                ps.append(f"(3) SSRF 는 accepted-types 목록엔 없지만 {PS_CONCRETE_IMPACT[vtype]} 를 "
+                          "실증하면 수용된다 — 'SSRF 가능'만으론 부족하고 blind SSRF 도 concrete impact 를 "
+                          "보이면 자격이 생긴다.\n          → 실증한 뒤 --met concrete-impact 로 재실행")
+        elif vtype in PS_OUT:
             ps_verdict = "OUT"
             ps.append(f"(3/4) {PS_OUT[vtype]}")
         elif zero_day and vtype not in PS_ACCEPTED:
@@ -255,6 +277,7 @@ def _cond_key(vtype: str) -> str:
             "rfi": "path-and-extension", "stored-xss": "site-wide",
             "reflected-xss": "js-execution-no-nonce", "privesc": "contributor-or-higher",
             "settings-change": "significant-impact", "csrf": "chains-to-accepted-write",
+            "ssrf": "concrete-impact", "blind-ssrf": "concrete-impact",
             "dos": "whole-site"}.get(vtype, vtype)
 
 
@@ -327,6 +350,8 @@ def main() -> int:
             tags = []
             if t in PS_ACCEPTED:
                 tags.append("PS-accepted" + ("*" if PS_ACCEPTED[t] else ""))
+            if t in PS_CONCRETE_IMPACT:
+                tags.append("PS-concrete*")
             if t in PS_OUT:
                 tags.append("PS-reject")
             if t in WF_HIGH_THREAT:

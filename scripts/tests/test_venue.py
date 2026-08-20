@@ -79,12 +79,16 @@ check("BAC becomes IN only once the condition is asserted with --met",
 check("file upload without path+extension control is CONDITIONAL",
       "x", "file-upload", "unauthenticated", 9.1, 200_000, "CONDITIONAL", "IN")
 
-print("\n--- SSRF: rejected by type, but the zero-day path exists (user, 2026-08-05) ---")
-check("blind SSRF is rejected at Patchstack and SSRF is out of scope at Wordfence",
-      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "OUT", "IN")
-check("plain SSRF is not on the accepted list -> OUT at Patchstack",
-      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT")
-check("read-SSRF claimed as a zero-day becomes CONDITIONAL, not IN",
+print("\n--- SSRF: submittable at Patchstack IF concrete impact is proven (user, 2026-08-20) ---")
+check("plain SSRF with no proof is CONDITIONAL (concrete impact must be shown), not a flat reject",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT")
+check("blind SSRF likewise: CONDITIONAL until concrete impact is demonstrated",
+      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT")
+check("SSRF WITH concrete impact (--met concrete-impact) is accepted at Patchstack",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "IN", "OUT", met=("concrete-impact",))
+check("blind SSRF WITH concrete impact (internal port scan etc.) is accepted too",
+      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "IN", "OUT", met=("concrete-impact",))
+check("SSRF via the zero-day path is CONDITIONAL (guideline 22.4 requirements)",
       "x", "ssrf", "unauthenticated", 7.2, 200_000, "CONDITIONAL", "OUT", zero_day=True)
 
 print("\n--- mVDP-only and expected-functionality categories route to WPScan ---")

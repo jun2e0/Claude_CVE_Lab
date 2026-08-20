@@ -604,7 +604,7 @@ engine0 의 echo 히트를 위에서부터 읽지 말고, **미인증 진입점�
 | **CSRF** | 위 accepted write 액션 중 하나로 **이어져야** 한다. 단독 CSRF 는 미달 |
 | **DoS** | **사이트 전체 크래시/디페이스** + **어떤 환경에서도 재현** + **과도한 입력량이나 정상 기능에 의존하지 않을 것**(세 조건 전부) |
 | **SQLi · RCE · PHP Object Injection** | 추가 조건 없음 — **가장 값어치 있는 조준선.** POI 는 gadget chain 유무를 정직하게 판단하되, 조건이 안 붙은 타입이라는 점은 기억할 것 |
-| **SSRF** | 수용 목록에 **없다** + §4.10 이 `Blind SSRF without concrete impact` 를 명시 제외 ⇒ **가져온 응답 본문이 호출자에게 돌아오는가**(read-SSRF)가 유일한 갈림길. 아래 H-7b 참조 |
+| **SSRF** | 수용 목록엔 **없지만** concrete impact 를 실증하면 Patchstack 수용(사용자 정정 2026-08-20). §4.10 이 제외하는 건 **`Blind SSRF without concrete impact`** 이므로, **내부 서비스 접근·클라우드 메타데이터 유출·내부 포트 스캔** 을 실제로 보이면 blind 라도 자격이 생긴다. read-SSRF(본문이 호출자에게 반환)는 그 여러 형태 중 **가장 강한 하나**일 뿐 유일한 갈림길이 아니다. `venue.py --met concrete-impact`. 아래 H-7b 참조 |
 
 **⭐ H-7-w. 위 표는 Patchstack 기준이다 — Wordfence 의 `Common False Positive Reports` 는 별도로 본다
 (2026-08-05, 원문 대조로 재작성한 뒤 추가).** 원문 전체는 [[POC_FORMAT.md]] §3-3 ④. 그때까지 우리 사본에
@@ -647,8 +647,12 @@ dataflow 문제라 안 본다. 정독에서 아래 둘을 먼저 배제하라 �
 | 판정 | concrete impact ⇒ 사실상 BAC 로 읽힘 | §4.10 `Blind SSRF without concrete impact` |
 
 **정독 중에 물을 것 (순서대로):**
-1. **가져온 본문이 호출자에게 돌아오는가?** `echo`/`wp_send_json`/`return` 으로 응답에 실리면 read-SSRF =
-   자격 후보. **안 실리면 blind** — 확정건이어도 Patchstack 은 안 받는다(WPScan 행).
+1. **concrete impact 를 실증할 수 있는가?** (사용자 정정 2026-08-20 — 이전 판은 "본문이 안 돌아오면 blind =
+   Patchstack 불가"였는데 **틀렸다**.) 갈림길은 "본문이 돌아오는가"가 아니라 **"실제 보안 영향을 보이는가"**다:
+   (a) `echo`/`wp_send_json`/`return` 으로 본문이 응답에 실리는 **read-SSRF**(가장 강함), 또는
+   (b) **내부 서비스 접근 / 클라우드 메타데이터 유출 / 내부 포트 스캔**을 실증하는 blind SSRF — 둘 다 자격.
+   **`SSRF 가능`만 보이고 concrete impact 를 못 보이면** 그때 WPScan 행이다(순수 오라클은 약한 축이므로
+   내부 도달성 실증을 반드시 첨부).
 2. **스킴을 제어하는가.** `https://` 가 하드코딩이면 **`169.254.169.254`(AWS IMDS)는 평문 HTTP 전용이라
    실전에서 안 열린다** — "클라우드 메타데이터 도달"을 근거로 쓰면 **과장**이다. 내부 서비스 대부분도 http.
 3. **에러 반사는 임팩트가 아니다.** `cURL error 7: ... port 9955` 는 연결 가부만 알려주는 오라클이라
