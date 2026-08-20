@@ -85,19 +85,19 @@ WF_HIGH_THREAT = {           # >= 25 installs
 }
 WF_COMMON_DANGEROUS = {"stored-xss", "sqli"}          # >= 500 installs
 WF_ALL_REMAINING = 50_000                             # standard researcher
-WF_TIER_NOTE = ("Resourceful researcher tier >=10,000, 1337 tier >=500 - if you hold one of those, "
-                "re-read this line")
+WF_TIER_NOTE = ("Resourceful researcher 티어 >=10,000, 1337 티어 >=500 — "
+                "해당 티어라면 이 줄을 다시 읽을 것")
 
 # Wordfence "Vulnerabilities Considered Out of Scope", by type.
 WF_OUT = {
-    "ssrf": "Server-Side Request Forgery is explicitly out of scope",
-    "open-redirect": "Open Redirect is explicitly out of scope",
-    "dos": "All DoS Vulnerabilities are explicitly out of scope",
-    "payment-bypass": "Business Logic Flaws (payment bypasses) are explicitly out of scope",
-    "price-manipulation": "Business Logic Flaws (pricing manipulation) are explicitly out of scope",
-    "order-manipulation": "Business Logic Flaws (order workflow abuse) are explicitly out of scope",
-    "api-key-read": "API Key Updates/Overwrites/Reads is explicitly out of scope",
-    "private-post-access": "Private/Hidden/Draft/Pending/Password Protected Post Access is out of scope",
+    "ssrf": "SSRF 는 명시적 스코프 제외",
+    "open-redirect": "Open Redirect 는 명시적 스코프 제외",
+    "dos": "모든 DoS 취약점은 명시적 스코프 제외",
+    "payment-bypass": "비즈니스 로직 결함(결제 우회) 은 명시적 스코프 제외",
+    "price-manipulation": "비즈니스 로직 결함(가격 조작) 은 명시적 스코프 제외",
+    "order-manipulation": "비즈니스 로직 결함(주문 흐름 악용) 은 명시적 스코프 제외",
+    "api-key-read": "API Key 읽기/덮어쓰기/갱신은 명시적 스코프 제외",
+    "private-post-access": "비공개/숨김/초안/대기중/비밀번호 보호 포스트 접근은 스코프 제외",
 }
 
 # --------------------------------------------------------------------------- Patchstack
@@ -106,48 +106,45 @@ PS_ACCEPTED = {
     "sqli": None,
     "rce": None,
     "poi": None,
-    "file-upload": "full control over the path AND extension",
-    "file-delete": "full control over the path AND extension",
-    "file-download": "full control over the path AND extension",
-    "lfi": "full control over the path AND extension",
-    "rfi": "full control over the path AND extension",
-    "settings-change": "WordPress options or settings with significant impact on the site",
-    "privesc": "must lead to contributor access or higher",
-    "bac": "must reach a significant/sensitive object - API keys or secrets (with demonstrated "
-           "impact), password hashes, or backup/SQL files",
-    "idor": "must lead to significant security impact; PII alone, or attachments/tickets/events/"
-            "orders/appointments, are mVDP-only",
-    "csrf": "must chain into one of the accepted write actions",
-    "stored-xss": "site-wide stored XSS (not contributor-level, not HTML-only)",
-    "reflected-xss": "reflected XSS with JavaScript execution, and NOT involving a nonce",
-    "dos": "must crash or deface the ENTIRE site, be demonstrable on any environment, and not "
-           "depend on excessive input volume or expected functionality",
+    "file-upload": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "file-delete": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "file-download": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "lfi": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "rfi": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "settings-change": "사이트에 중대한 영향을 미치는 WordPress 옵션/설정이어야 함",
+    "privesc": "contributor 이상의 권한으로 상승해야 함",
+    "bac": "민감 객체(API 키/시크릿(영향 실증 필요), 패스워드 해시, 백업/SQL 파일)에 "
+           "도달해야 함",
+    "idor": "중대한 보안 영향이 있어야 함; PII 단독이거나 첨부파일/티켓/이벤트/"
+            "주문/예약에 한정되면 mVDP 전용",
+    "csrf": "수용 타입 중 하나의 쓰기 동작으로 체이닝되어야 함",
+    "stored-xss": "사이트 전체 범위의 stored XSS (contributor 수준 아님, HTML-only 아님)",
+    "reflected-xss": "JavaScript 실행이 있는 reflected XSS, nonce 가 관여하지 않아야 함",
+    "dos": "사이트 전체를 다운/변조시켜야 하고, 어떤 환경에서든 재현 가능하며, "
+           "과도한 입력량이나 정상 기능에 의존하면 안 됨",
 }
 # Patchstack REJECT, by type. Keyed the same way so a type can be accepted-by-name and still fail.
 PS_OUT = {
-    "blind-ssrf": "'Race conditions and blind SSRF' are rejected",
-    "ssrf": "SSRF is not on the accepted-type list; a READ-SSRF can still qualify via the "
-            "zero-day path (guideline 22.4) - see --zero-day",
-    "open-redirect": "'Open redirects ... unvalidated redirects' are rejected",
-    "crlf": "CRLF injection is rejected",
-    "csv-injection": "CSV injection is rejected",
-    "clickjacking": "clickjacking / cross-frame scripting are rejected",
-    "enumeration": "'enumeration ... and similar low-impact information disclosures' are rejected",
-    "info-disclosure": "'Sensitive data exposure ... and similar low-impact information "
-                       "disclosures' are rejected",
-    "fpd": "full path disclosure is rejected",
-    "content-spoofing": "content spoofing is rejected",
-    "race-condition": "'Race conditions and blind SSRF' are rejected",
-    "content-deletion": "content deletion is not on the accepted-type list (the file-deletion entry "
-                        "is about FILES, not database rows), and the closest fit - Broken access "
-                        "control - requires a sensitive object",
-    # mVDP-only categories
-    "price-manipulation": "'Price tampering or price manipulation' is mVDP-only",
-    "payment-bypass": "'Payment bypass' is mVDP-only",
-    "order-manipulation": "IDOR/BAC limited to orders is mVDP-only",
-    "reorder": "'Re-ordering data, clearing cache, or manually triggering cronjobs' is rejected as "
-               "expected functionality",
-    "cache-clear": "'Re-ordering data, clearing cache, or manually triggering cronjobs' is rejected",
+    "blind-ssrf": "Race conditions / blind SSRF 는 거부 대상",
+    "ssrf": "SSRF 는 수용 타입 목록에 없음; READ-SSRF 는 zero-day 경로(guideline 22.4)로 "
+            "자격이 될 수 있음 — --zero-day 참고",
+    "open-redirect": "Open redirect / 미검증 리다이렉트는 거부 대상",
+    "crlf": "CRLF injection 은 거부 대상",
+    "csv-injection": "CSV injection 은 거부 대상",
+    "clickjacking": "clickjacking / cross-frame scripting 은 거부 대상",
+    "enumeration": "열거(enumeration) 등 저영향 정보 노출은 거부 대상",
+    "info-disclosure": "민감 데이터 노출 등 저영향 정보 노출은 거부 대상",
+    "fpd": "full path disclosure 는 거부 대상",
+    "content-spoofing": "content spoofing 은 거부 대상",
+    "race-condition": "Race conditions / blind SSRF 는 거부 대상",
+    "content-deletion": "콘텐츠 삭제는 수용 타입 목록에 없음 (file-deletion 항목은 DB 행이 아니라 "
+                        "파일을 뜻함); 가장 가까운 BAC 는 민감 객체 조건 필요",
+    # mVDP 전용
+    "price-manipulation": "가격 조작(price tampering/manipulation) 은 mVDP 전용",
+    "payment-bypass": "결제 우회(payment bypass) 는 mVDP 전용",
+    "order-manipulation": "주문에 한정된 IDOR/BAC 는 mVDP 전용",
+    "reorder": "데이터 재정렬, 캐시 삭제, 크론잡 수동 실행은 '정상 기능'으로 거부",
+    "cache-clear": "데이터 재정렬, 캐시 삭제, 크론잡 수동 실행은 거부 대상",
 }
 
 ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
@@ -157,10 +154,10 @@ ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
 def wf_threshold(vtype: str) -> tuple[int, str]:
     """The install floor Wordfence applies to THIS type, and why."""
     if vtype in WF_HIGH_THREAT:
-        return 25, "High Threat tier"
+        return 25, "High Threat 티어"
     if vtype in WF_COMMON_DANGEROUS:
-        return 500, "Common and Dangerous tier"
-    return WF_ALL_REMAINING, "All Remaining In-Scope tier"
+        return 500, "Common and Dangerous 티어"
+    return WF_ALL_REMAINING, "All Remaining In-Scope 티어"
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
@@ -172,21 +169,20 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     # ---------------- Patchstack ----------------
     if installs < 100:
         ps_verdict = "OUT"
-        ps.append(f"(1) installs {installs:,} < 100 -> 'Fewer than 100 active installations is "
-                  f"always out of scope'")
+        ps.append(f"(1) 설치수 {installs:,} < 100 → '100 미만은 항상 스코프 제외'")
     elif installs < 1000 and cvss < 8.5:
         ps_verdict = "OUT"
-        ps.append(f"(1) installs {installs:,} < 1,000 and CVSS {cvss} < 8.5 -> mVDP only")
+        ps.append(f"(1) 설치수 {installs:,} < 1,000 이고 CVSS {cvss} < 8.5 → mVDP 전용")
     else:
-        ps.append(f"(1) installs {installs:,} -> passes")
+        ps.append(f"(1) 설치수 {installs:,} → 통과")
 
     if True:
         if priv not in PS_OK_ROLES:
             ps_verdict = "OUT"
-            ps.append(f"(2) privilege '{priv}' -> only Unauthenticated / Subscriber / Customer / "
-                      f"equivalent custom roles are in scope for the standard program")
+            ps.append(f"(2) 권한 '{priv}' → Unauthenticated / Subscriber / Customer / "
+                      f"동등 커스텀 역할만 표준 프로그램 스코프")
         else:
-            ps.append(f"(2) privilege '{priv}' -> passes")
+            ps.append(f"(2) 권한 '{priv}' → 통과")
 
     if True:
         if vtype in PS_OUT and not (zero_day and vtype == "ssrf"):
@@ -194,46 +190,46 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             ps.append(f"(3/4) {PS_OUT[vtype]}")
         elif zero_day and vtype not in PS_ACCEPTED:
             ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
-            ps.append("(3) zero-day path (guideline 22.4): needs latest stable version, DEFAULT "
-                      "settings, a working exploit, and FULL SITE COMPROMISE. Verify all four.")
+            ps.append("(3) zero-day 경로(guideline 22.4): 최신 안정 버전, 기본 설정, "
+                      "동작하는 익스플로잇, 사이트 전체 장악이 전부 필요. 네 가지 모두 확인할 것.")
         elif vtype in PS_ACCEPTED:
             cond = PS_ACCEPTED[vtype]
             if cond is None:
-                ps.append(f"(3) '{vtype}' is an accepted type with no extra condition")
+                ps.append(f"(3) '{vtype}' 는 추가 조건 없는 수용 타입")
             elif "conditions" in met or vtype in met or _cond_key(vtype) in met:
-                ps.append(f"(3) '{vtype}' accepted; condition asserted met: {cond}")
+                ps.append(f"(3) '{vtype}' 수용됨; 조건 충족 확인: {cond}")
             else:
                 ps_verdict = "CONDITIONAL" if ps_verdict != "OUT" else ps_verdict
-                ps.append(f"(3) '{vtype}' is accepted ONLY IF: {cond}\n"
-                          f"          -> re-run with --met {_cond_key(vtype)} once you have "
-                          f"verified that by reading the code")
+                ps.append(f"(3) '{vtype}' 는 다음 조건을 만족해야만 수용: {cond}\n"
+                          f"          → 코드를 읽어 확인한 뒤 --met {_cond_key(vtype)} 로 "
+                          f"재실행")
         else:
             ps_verdict = "OUT"
-            ps.append(f"(3) '{vtype}' is not on the accepted-type list, and the list is CLOSED "
-                      f"(absence = exclusion). No zero-day claim was made (--zero-day).")
+            ps.append(f"(3) '{vtype}' 는 수용 타입 목록에 없음 — 목록은 닫혀 있다 "
+                      f"(부재 = 제외). zero-day 주장 없음(--zero-day).")
 
     if ps_verdict != "OUT":
-        ps.append("(5) submission requirements: English, latest version, and a REMOTE-ATTACKER "
-                  "HTTP PoC - WP-CLI-only reproduction steps are a listed rejection reason")
+        ps.append("(5) 제출 요건: 영어, 최신 버전, 원격 공격자 HTTP PoC — "
+                  "WP-CLI 전용 재현 절차는 거부 사유로 명시돼 있음")
 
     # ---------------- Wordfence ----------------
     floor, tier = wf_threshold(vtype)
     if installs < floor:
         wf_verdict = "OUT"
-        wf.append(f"(1) installs {installs:,} < {floor:,} required by the {tier}. {WF_TIER_NOTE}.")
+        wf.append(f"(1) 설치수 {installs:,} < {floor:,} ({tier} 기준). {WF_TIER_NOTE}.")
     else:
-        wf.append(f"(1) installs {installs:,} >= {floor:,} ({tier}) -> passes")
+        wf.append(f"(1) 설치수 {installs:,} >= {floor:,} ({tier}) → 통과")
 
     if True:
         if priv in WF_PRH:
             wf_verdict = "OUT"
-            wf.append(f"(2) privilege '{priv}' is PR:H - 'Administrator, Editor, and Shop Manager "
-                      f"roles ... fall into this category'")
+            wf.append(f"(2) 권한 '{priv}' 는 PR:H — Administrator, Editor, Shop Manager 역할이 "
+                      f"이 범주에 해당")
         elif priv in WF_MID:
             wf_verdict = "OUT"
-            wf.append(f"(3) privilege '{priv}' is mid-level authentication -> out of scope")
+            wf.append(f"(3) 권한 '{priv}' 는 중간 권한(mid-level) → 스코프 제외")
         else:
-            wf.append(f"(2/3) privilege '{priv}' -> passes")
+            wf.append(f"(2/3) 권한 '{priv}' → 통과")
 
     if vtype in WF_OUT:
         wf_verdict = "OUT"
@@ -241,13 +237,13 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
 
     if cvss < 4.0:
         wf_verdict = "CONDITIONAL" if wf_verdict != "OUT" else wf_verdict
-        wf.append(f"(5) CVSS {cvss} < 4.0 -> common false positive UNLESS it can be leveraged to "
-                  f"a higher impact. Say which, or expect a reject.")
+        wf.append(f"(5) CVSS {cvss} < 4.0 → 일반 오탐 의심 대상, 더 높은 임팩트로 "
+                  f"전환할 수 있어야 함. 어떻게 전환하는지 명시하지 않으면 거부 예상.")
 
     if wf_verdict != "OUT":
-        wf.append("(5) also confirm it is not in 'Common False Positive Reports' - the nonce rule "
-                  "rejects only when a valid nonce protects the action AND that nonce is not "
-                  "exposed to lower-privileged users")
+        wf.append("(5) 'Common False Positive Reports' 에 해당하지 않는지 확인 — "
+                  "nonce 규칙은 유효한 nonce 가 해당 action 을 보호하고 그 nonce 가 "
+                  "저권한 사용자에게 노출되지 않을 때만 거부")
 
     return {"patchstack": (ps_verdict, ps), "wordfence": (wf_verdict, wf)}
 
@@ -368,10 +364,10 @@ def main() -> int:
     # Freshness gate (Patchstack VDP scope): a plugin abandoned VDP_MAX_AGE_YEARS+ is out of scope.
     age = stale_years(last_updated)
     if age is not None and age >= VDP_MAX_AGE_YEARS:
-        print(f"> ⛔ **OUT OF PATCHSTACK VDP SCOPE — plugin abandoned {age:.1f} years** "
-              f"(last_updated {last_updated[:10]}; threshold {VDP_MAX_AGE_YEARS:g}y). "
-              f"Patchstack does not accept findings on long-stale plugins; route to WPScan/CVE "
-              f"instead and do not open a Patchstack report.\n")
+        print(f"> ⛔ **PATCHSTACK VDP 스코프 제외 — 플러그인 {age:.1f}년 방치** "
+              f"(last_updated {last_updated[:10]}; 기준 {VDP_MAX_AGE_YEARS:g}년). "
+              f"Patchstack 은 오래 방치된 플러그인의 제보를 받지 않음; "
+              f"WPScan/CVE 로 경로를 바꿀 것.\n")
 
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
                  {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day)
