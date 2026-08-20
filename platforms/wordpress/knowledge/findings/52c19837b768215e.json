@@ -1,0 +1,76 @@
+{
+  "id": "52c19837b768215e",
+  "target": "block-slider",
+  "version": "2.2.3",
+  "vuln_class": "idor",
+  "finding": "IDOR via do_blocks(apply_filters(\"the_content\", $post->post_content)) for an attacker-chosen post id",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/Shortcode.php",
+  "line": 141,
+  "code": "can_render_slider(): only get_post($id) non-null; render_slider(): $post=get_post($attrs[id]); return do_blocks(apply_filters(the_content,$post->post_content))",
+  "source": "manual",
+  "sink": "do_blocks(apply_filters(\"the_content\", $post->post_content)) for an attacker-chosen post id",
+  "guards": [],
+  "engines": [
+    "engine1-manual"
+  ],
+  "agreement": true,
+  "rationale": "[blockslider id=N] shortcode renders arbitrary post content with NO status/capability/ownership check. can_render_slider() (Shortcode.php:100-110) only verifies get_post() returns non-null; render_slider() then outputs do_blocks(apply_filters(the_content, post_content)) of ANY post id. On a site without a page builder (the default path; WooCommerce is not one) render() takes the DIRECT render_slider path (the page-builder path uses an auth-gated preview iframe). A Contributor authors [blockslider id=<victim>] and previews it, disclosing the full body of any private/draft/pending or other-user post.",
+  "diff": "",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3",
+      "method": "chain: contributor-authored post with [blockslider id=<admin private post>] rendered on the front end",
+      "evidence": "admin private post #645 body \"RT-BS-SECRET-CONTENT-8811\"; contributor rtcon_bs(#140) post #646 = [blockslider id=645]; GET /bs-contrib-leak/ rendered the private body (PRIVATE_CONTENT_LEAK=True) to any viewer (lab).",
+      "escalation_attempted": "Primitive = arbitrary post FULL-content read (any status/owner), stronger than a meta IDOR. Reads private/draft/pending posts and any post type. No write and no direct privilege gain (read-only). Reachability: Contributor (edit_posts) embeds the shortcode in a draft and previews it (no publish needed); the page-builder iframe path is auth-gated but the default direct path is not. venue WPScan (contributor)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3",
+    "method": "chain: contributor-authored post with [blockslider id=<admin private post>] rendered on the front end",
+    "evidence": "admin private post #645 body \"RT-BS-SECRET-CONTENT-8811\"; contributor rtcon_bs(#140) post #646 = [blockslider id=645]; GET /bs-contrib-leak/ rendered the private body (PRIVATE_CONTENT_LEAK=True) to any viewer (lab).",
+    "escalation_attempted": "Primitive = arbitrary post FULL-content read (any status/owner), stronger than a meta IDOR. Reads private/draft/pending posts and any post type. No write and no direct privilege gain (read-only). Reachability: Contributor (edit_posts) embeds the shortcode in a draft and previews it (no publish needed); the page-builder iframe path is auth-gated but the default direct path is not. venue WPScan (contributor)."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-20T14:37:49.981763+00:00",
+  "updated_at": "2026-08-20T14:38:52.249143+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-20T14:37:50.019687+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "admin private post #645 body \"RT-BS-SECRET-CONTENT-8811\"; contributor rtcon_bs(#140) post #646 = [blockslider id=645]; GET /bs-contrib-leak/ rendered the private body (PRIVATE_CONTENT_LEAK=True) to any viewer (lab)."
+    },
+    {
+      "at": "2026-08-20T14:38:52.249147+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "DUPLICATE of CVE-2026-22522 (Munir Kamal Block Slider, Missing Authorization, affects <= 2.2.3, CVSS 6.5, Contributor, published 2026-01-08, no patched version). Exact match: same plugin+version(2.2.3)+CWE-862+privilege(contributor)+CVSS(6.5)+impact(low-priv reads admin-reserved content -> data leak) = the [blockslider id=N] shortcode IDOR confirmed here. Still unpatched, which is why 2.2.3 reproduces. Publicly disclosed -> NOT new; do not submit as novel. Sources: patchstack/wiz/wp-firewall advisories 2026-01-08."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-20T14:38:52.249127+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "search",
+    "cve": "CVE-2026-22522",
+    "evidence": "DUPLICATE of CVE-2026-22522 (Munir Kamal Block Slider, Missing Authorization, affects <= 2.2.3, CVSS 6.5, Contributor, published 2026-01-08, no patched version). Exact match: same plugin+version(2.2.3)+CWE-862+privilege(contributor)+CVSS(6.5)+impact(low-priv reads admin-reserved content -> data leak) = the [blockslider id=N] shortcode IDOR confirmed here. Still unpatched, which is why 2.2.3 reproduces. Publicly disclosed -> NOT new; do not submit as novel. Sources: patchstack/wiz/wp-firewall advisories 2026-01-08.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2026-22522"
+}

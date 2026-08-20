@@ -1,0 +1,50 @@
+{
+  "id": "81264c8f076d6a26",
+  "target": "monopay",
+  "version": "3.2.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-wc-api:mono_gateway",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-wc-mono-gateway.php",
+  "line": 66,
+  "code": "mono_gateway -> webhook()",
+  "source": "",
+  "sink": "unauth-wc-api:mono_gateway",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-wc-api handler webhook() reads/renders post content or meta (via a helper it calls), writes option/meta/user/post (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-wc-api handler webhook() reads/renders post content or meta (via a helper it calls), writes option/meta/user/post (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "93ec50a7ffe84f3e4bed3626b5bf324fa7bc4cb306e3bcad071d4a3c4dfd80b5",
+  "os": "Windows 11",
+  "first_seen": "2026-08-20T14:14:04.672728+00:00",
+  "updated_at": "2026-08-20T14:39:30.009698+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-20T14:39:30.009732+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "webhook() is gated by verify_webhook_signature($body,$X-Sign): ECDSA openssl_verify(data,sig,Monobank_pubkey,SHA256) and returns $result === 1 (strict) so error(-1) and invalid(0) both -> false; webhook() does if(!verify) return, and get_pubkey() fails closed (empty key -> openssl_verify -1 -> !==1). An attacker cannot forge a valid ECDSA signature without Monobank private key -> cannot reach the order-status writes. The :227 file_get_contents(php://input) is reading the request body (already engine-classified literal_read FP), not LFI. Not exploitable. (engine1 manual, round s4)."
+    }
+  ],
+  "manual_review": "webhook() is gated by verify_webhook_signature($body,$X-Sign): ECDSA openssl_verify(data,sig,Monobank_pubkey,SHA256) and returns $result === 1 (strict) so error(-1) and invalid(0) both -> false; webhook() does if(!verify) return, and get_pubkey() fails closed (empty key -> openssl_verify -1 -> !==1). An attacker cannot forge a valid ECDSA signature without Monobank private key -> cannot reach the order-status writes. The :227 file_get_contents(php://input) is reading the request body (already engine-classified literal_read FP), not LFI. Not exploitable. (engine1 manual, round s4)."
+}
