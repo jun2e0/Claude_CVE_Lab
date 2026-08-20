@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `accessibility-new-window-warnings` v1.3.0
 
-- Generated: 2026-08-17 08:56:55Z
+- Generated: 2026-08-20 11:54:45Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `995e68579d136fa855b601bca199d830ed12581ccf6576bd305458f7fb32fd31`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
