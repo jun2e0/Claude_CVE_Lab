@@ -1,0 +1,52 @@
+{
+  "id": "934f1e62afa3c2b0",
+  "target": "modula-nextgen-migrator",
+  "version": "1.0.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:modula_importer_nextgen_gallery_imported_update",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-modula-nextgen-migrator.php",
+  "line": 41,
+  "code": "wp_ajax_modula_importer_nextgen_gallery_imported_update -> update_imported()",
+  "source": "",
+  "sink": "authed-ajax:modula_importer_nextgen_gallery_imported_update",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "Authenticated ajax update_imported() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "Authenticated ajax update_imported() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9c38e323fb10c3e71ded9090bbeebbf6d83acf8158cffc1d5c0ed3153660fe8b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:43:41.157469+00:00",
+  "updated_at": "2026-08-21T06:14:14.850757+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:14.850774+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP/inconclusive): the two wp_ajax_ handlers are check_ajax_referer('modula-importer')-gated (authed, no nopriv); the nonce is minted by the absent parent modula plugin so low-priv reach is unresolved; clean_entries DELETE interpolates gallery_id but every path passes absint() (not exploitable); attachment/caption/title inputs sanitized; json_decode(base64) reads DB not POST (no POI). Not submittable as-is."
+    }
+  ],
+  "manual_review": "engine1 read (FP/inconclusive): the two wp_ajax_ handlers are check_ajax_referer('modula-importer')-gated (authed, no nopriv); the nonce is minted by the absent parent modula plugin so low-priv reach is unresolved; clean_entries DELETE interpolates gallery_id but every path passes absint() (not exploitable); attachment/caption/title inputs sanitized; json_decode(base64) reads DB not POST (no POI). Not submittable as-is."
+}

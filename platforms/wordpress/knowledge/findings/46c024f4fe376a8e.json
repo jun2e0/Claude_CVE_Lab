@@ -1,0 +1,74 @@
+{
+  "installs": 300,
+  "cvss": 6.5,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+  "cwe": "CWE-639 (Authorization Bypass Through User-Controlled Key)",
+  "venue": "Patchstack (mVDP) + WPScan",
+  "precondition": "target list has allow_unsubscribe=1 AND single opt-out (not double-opt-in) -- the common/default public-unsubscribe config",
+  "id": "46c024f4fe376a8e",
+  "target": "wp-mailster",
+  "version": "1.8.23.0",
+  "vuln_class": "idor",
+  "finding": "IDOR via MstSubscribeUtils::unsubscribeUser($email,$listId) -> DELETE FROM {prefix}mailster_list_members / mailster_group_users",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-mailster.php",
+  "line": 1522,
+  "code": "wp_ajax_nopriv_wpmst_unsubscribe_plugin: guards are check_ajax_referer('wpmst_unsubscribe_plugin_nonce') [minted in the PUBLIC unsubscribe form; anon nonces are shared] + get_transient('wpmst_subscribe_forms_'.$formId) [set when the public form renders]; email/listId from $_REQUEST; only check on target is isRecipient($listId,$email) (list membership) -- NO per-recipient secret/ownership. Same root cause in the link-based confirm_unsubscribe=indeed2 path (wp-mailster.php:2199): email re-read from $_REQUEST unbound to the mail-level hash (checkUnsubscribeKeyOfMail uses the mail's single shared hashkey).",
+  "source": "$_REQUEST subscriber_email (nopriv wpmst_unsubscribe_plugin + confirm_unsubscribe=indeed2)",
+  "sink": "MstSubscribeUtils::unsubscribeUser($email,$listId) -> DELETE FROM {prefix}mailster_list_members / mailster_group_users",
+  "guards": [
+    "present-but-bypassable: public nonce + public transient are both obtainable by any unauth visitor; the only target check (isRecipient) proves list membership, not requester ownership of the email"
+  ],
+  "engines": [
+    "engine1",
+    "engine1-verify"
+  ],
+  "agreement": "finder+adversarial-verifier (source-confirmed; not dynamically reproduced)",
+  "rationale": "An unauthenticated attacker loads the public [mst_unsubscribe] form (mints the anon nonce + sets the transient), then POSTs action=wpmst_unsubscribe_plugin with subscriber_email=<victim> to DELETE any known subscriber from any list. The unsubscribe action is not bound to a per-recipient secret. The link-based indeed2 path is the same defect (hash is per-mail, not per-recipient; email swappable). Enables targeted/mass unsubscribe = denial of newsletter delivery + subscriber-list manipulation. SOURCE-CONFIRMED by finder + adversarial verifier (exact unguarded DELETE path traced); NOT dynamically reproduced (wp-mailster defers table creation to a setup wizard - reproduction needs the full list/subscriber/form setup).",
+  "diff": "+ bind unsubscribe to a per-recipient secret: require sha1(recipient_id . recipient_hashkey) matching the target email, not just list membership",
+  "verification": [
+    {
+      "method": "source-trace+escalation+chain",
+      "result": "confirmed-source",
+      "detail": "Two independent source reviews (finder + adversarial verifier) traced entry(nopriv/indeed2) -> $_REQUEST email -> isRecipient-only check -> unsubscribeUser DELETE, confirming no per-recipient ownership guard. Dynamic reproduction pending (setup-wizard gated)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "source_confirmed",
+    "privilege": "unauthenticated",
+    "steps": "NOT dynamically reproduced -- wp-mailster does not auto-create its tables on activation (setup-wizard gated). Reviewer test plan: create list (allow_unsubscribe=1, single opt-out) + victim subscriber + [mst_unsubscribe] page, scrape nonce+formIdentifier, unauth POST with victim email, verify victim row DELETEd.",
+    "escalation_attempted": "Chained toward mass impact: enumerate/guess subscriber emails to unsubscribe an entire list (denial of newsletter delivery) and drop victims from groups (removeFromGroup). No privilege gain, no data disclosure; the impact is integrity/availability of the subscriber lists. Precondition list allow_unsubscribe=1 + single opt-out is the common/default config for a public unsubscribe form."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "7.0.1 (lab)",
+  "php": "8.3.32 (lab)",
+  "docker_image": "wordpress (rt_wordpress_wp)",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-08-21T06:11:53.884869+00:00",
+  "updated_at": "2026-08-21T06:11:53.903597+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:11:53.903601+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Known wp-mailster advisories: Sensitive Data Exposure <=1.8.17.0 and Reflected/Stored XSS <=1.8.16/17.0 -- none is the unsubscribe IDOR. On latest 1.8.23.0 the unsubscribe path has no per-recipient binding (source-confirmed). probably_new; human confirms."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T06:11:53.903580+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Known wp-mailster advisories: Sensitive Data Exposure <=1.8.17.0 and Reflected/Stored XSS <=1.8.16/17.0 -- none is the unsubscribe IDOR. On latest 1.8.23.0 the unsubscribe path has no per-recipient binding (source-confirmed). probably_new; human confirms.",
+    "candidates": []
+  }
+}

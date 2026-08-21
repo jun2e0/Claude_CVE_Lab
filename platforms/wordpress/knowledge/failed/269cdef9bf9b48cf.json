@@ -1,0 +1,60 @@
+{
+  "id": "269cdef9bf9b48cf",
+  "target": "terms-popup-on-user-login",
+  "version": "2.1.2",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "service/class-terms-popup-userstate-serivce.php",
+  "line": 213,
+  "code": "error_log('TPUL_Terms_Userstate_Service::old_record: ' . print_r($old_user_state_model, true));",
+  "source": "",
+  "sink": "print_r",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $old_user_state_model/$user_state_model)]: taint reaches print_r",
+  "diff": "--- a/service/class-terms-popup-userstate-serivce.php\n+++ b/service/class-terms-popup-userstate-serivce.php\n@@ -213 +213 @@\n+// FIX: esc_html( $old_user_state_model )   /* or esc_attr / wp_kses_post depending on context */\n error_log('TPUL_Terms_Userstate_Service::old_record: ' . print_r($old_user_state_model, true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $old_user_state_model/$user_state_model)]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "341623fb9fe06b15b751fcfe4240cd922e6493151ea7ec91e481cf79727f3adc",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:44:40.641003+00:00",
+  "updated_at": "2026-08-21T06:14:15.050893+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:15.050907+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): print_r->error_log is not an HTML sink ($debug=false); wootagger 'file upload NO-EXT-CHECK' is a Tpul_DB::insert (not an upload); download-history-csv is manage_options + check_admin_referer + is_numeric gated; DB layer uses $wpdb->insert/update + prepare + sanitize_key (no SQLi). The real defect is the separately-confirmed subscriber->admin stored XSS."
+    }
+  ],
+  "manual_review": "engine1 read (FP): print_r->error_log is not an HTML sink ($debug=false); wootagger 'file upload NO-EXT-CHECK' is a Tpul_DB::insert (not an upload); download-history-csv is manage_options + check_admin_referer + is_numeric gated; DB layer uses $wpdb->insert/update + prepare + sanitize_key (no SQLi). The real defect is the separately-confirmed subscriber->admin stored XSS."
+}

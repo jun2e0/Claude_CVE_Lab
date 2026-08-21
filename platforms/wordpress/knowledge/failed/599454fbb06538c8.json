@@ -1,0 +1,60 @@
+{
+  "id": "599454fbb06538c8",
+  "target": "upcasted-s3-offload",
+  "version": "3.1.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-upcasted-offload-admin.php",
+  "line": 108,
+  "code": "if ( update_option( UPCASTED_SELECTED_S3_PROVIDER, $selected_s3_provider ) ) {",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/admin/class-upcasted-offload-admin.php\n+++ b/admin/class-upcasted-offload-admin.php\n@@ -108 +108 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n if ( update_option( UPCASTED_SELECTED_S3_PROVIDER, $selected_s3_provider ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c9a2f281c1e9a144714e227c7e2d07b1d8bd9aceaf7cb711b1c080ee2c9ffcf9",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:44:22.245496+00:00",
+  "updated_at": "2026-08-21T06:14:14.891858+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:14.891873+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): both OPTIONS_WRITE candidates (set_s3_provider:108, save_auto_upload_setting:145) are wp_verify_nonce('wp_rest') + current_user_can('manage_options') gated; all handlers manage_options+nonce; custom_endpoint SSRF is admin-only. Only unguarded entry is dismiss_finished_cron_admin_notice (deletes two admin-notice transients) = type-A BAC, trivial impact, not submittable."
+    }
+  ],
+  "manual_review": "engine1 read (FP): both OPTIONS_WRITE candidates (set_s3_provider:108, save_auto_upload_setting:145) are wp_verify_nonce('wp_rest') + current_user_can('manage_options') gated; all handlers manage_options+nonce; custom_endpoint SSRF is admin-only. Only unguarded entry is dismiss_finished_cron_admin_notice (deletes two admin-notice transients) = type-A BAC, trivial impact, not submittable."
+}

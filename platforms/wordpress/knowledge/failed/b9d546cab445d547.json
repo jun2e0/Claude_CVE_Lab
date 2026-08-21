@@ -1,0 +1,67 @@
+{
+  "id": "b9d546cab445d547",
+  "target": "paid-membership",
+  "version": "3.2.9",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/shortcodes.php",
+  "line": 6088,
+  "code": "if ( ! $in = @fopen( $plupload_file['tmp_name'], 'rb' ) ) {",
+  "source": "",
+  "sink": "fopen",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches fopen, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/shortcodes.php\n+++ b/inc/shortcodes.php\n@@ -6088 +6088 @@\n+\t\t\t// FIX: use an allowlist; validate_file($in) and restrict to a known base dir\n \t\t\tif ( ! $in = @fopen( $plupload_file['tmp_name'], 'rb' ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3e00cc4d458cfb91cc359268cb211fa0e6e8921eb7b1183db0cce8f34349ad91",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:43:32.582182+00:00",
+  "updated_at": "2026-08-21T06:14:14.611988+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:14.612001+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): SQLi (options.php:3233 / shortcodes.php:6853) use in_array orderby/order whitelist + $wpdb->prepare + esc_sql; XSS shortcodes.php:1759 is a COMMENTED-OUT line; file_upload vwpm_plupload/guest are is_user_logged_in+nonce+server-side extension-whitelist gated; LFI/fopen reads $_FILES tmp_name / php://input (not attacker path); SSRF host hardcoded (google recaptcha). The real defect is the separately-confirmed negative-amount donation."
+    }
+  ],
+  "manual_review": "engine1 read (FP): SQLi (options.php:3233 / shortcodes.php:6853) use in_array orderby/order whitelist + $wpdb->prepare + esc_sql; XSS shortcodes.php:1759 is a COMMENTED-OUT line; file_upload vwpm_plupload/guest are is_user_logged_in+nonce+server-side extension-whitelist gated; LFI/fopen reads $_FILES tmp_name / php://input (not attacker path); SSRF host hardcoded (google recaptcha). The real defect is the separately-confirmed negative-amount donation."
+}

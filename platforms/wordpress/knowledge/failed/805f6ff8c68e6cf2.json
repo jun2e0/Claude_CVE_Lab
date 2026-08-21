@@ -1,0 +1,65 @@
+{
+  "id": "805f6ff8c68e6cf2",
+  "target": "wp-mailster",
+  "version": "1.8.23.0",
+  "vuln_class": "xss",
+  "finding": "XSS via print_r",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "wp-mailster.php",
+  "line": 1278,
+  "code": "$log->debug('wpmst_subscribe_plugin POST: '.print_r($_POST, true));",
+  "source": "$_POST",
+  "sink": "print_r",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 engines agree input reaches print_r, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/wp-mailster.php\n+++ b/wp-mailster.php\n@@ -1278 +1278 @@\n+        // FIX: esc_html( $log )   /* or esc_attr / wp_kses_post depending on context */\n         $log->debug('wpmst_subscribe_plugin POST: '.print_r($_POST, true));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches print_r"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8d59fee31d87ca5f8fe1b7938d37c684b4a982cb3f08fc08c37d77cda101ef9e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:46:33.993224+00:00",
+  "updated_at": "2026-08-21T06:14:17.468678+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:17.468692+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): ~18 authed wp_ajax handlers are all wp_verify_nonce('wpmst_list_tools_action') + current_user_can('manage_options') gated; the POI axis signal is a FP (no unserialize sinks); subscribe/unsubscribe/list SQL uses $wpdb->_real_escape + intval (no injection); CSV import is nonce+admin gated; reflected $_REQUEST echoes are esc_attr(sanitize_text_field); checkserial is a premium function_exists no-op. The real defect is the separately-confirmed unauth unsubscribe IDOR (nopriv AJAX + link-based indeed2)."
+    }
+  ],
+  "manual_review": "engine1 read (FP): ~18 authed wp_ajax handlers are all wp_verify_nonce('wpmst_list_tools_action') + current_user_can('manage_options') gated; the POI axis signal is a FP (no unserialize sinks); subscribe/unsubscribe/list SQL uses $wpdb->_real_escape + intval (no injection); CSV import is nonce+admin gated; reflected $_REQUEST echoes are esc_attr(sanitize_text_field); checkserial is a premium function_exists no-op. The real defect is the separately-confirmed unauth unsubscribe IDOR (nopriv AJAX + link-based indeed2)."
+}

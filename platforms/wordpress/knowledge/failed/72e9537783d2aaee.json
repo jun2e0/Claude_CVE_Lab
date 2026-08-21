@@ -1,0 +1,60 @@
+{
+  "id": "72e9537783d2aaee",
+  "target": "wp-mailster",
+  "version": "1.8.23.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "mailster/utils/Captcha.php",
+  "line": 139,
+  "code": "$result = file_get_contents($url, false, $context);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/mailster/utils/Captcha.php\n+++ b/mailster/utils/Captcha.php\n@@ -139 +139 @@\n+// FIX: use an allowlist; validate_file($result) and restrict to a known base dir\n $result = file_get_contents($url, false, $context);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8d59fee31d87ca5f8fe1b7938d37c684b4a982cb3f08fc08c37d77cda101ef9e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:46:33.588582+00:00",
+  "updated_at": "2026-08-21T06:14:16.509250+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:16.509263+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): ~18 authed wp_ajax handlers are all wp_verify_nonce('wpmst_list_tools_action') + current_user_can('manage_options') gated; the POI axis signal is a FP (no unserialize sinks); subscribe/unsubscribe/list SQL uses $wpdb->_real_escape + intval (no injection); CSV import is nonce+admin gated; reflected $_REQUEST echoes are esc_attr(sanitize_text_field); checkserial is a premium function_exists no-op. The real defect is the separately-confirmed unauth unsubscribe IDOR (nopriv AJAX + link-based indeed2)."
+    }
+  ],
+  "manual_review": "engine1 read (FP): ~18 authed wp_ajax handlers are all wp_verify_nonce('wpmst_list_tools_action') + current_user_can('manage_options') gated; the POI axis signal is a FP (no unserialize sinks); subscribe/unsubscribe/list SQL uses $wpdb->_real_escape + intval (no injection); CSV import is nonce+admin gated; reflected $_REQUEST echoes are esc_attr(sanitize_text_field); checkserial is a premium function_exists no-op. The real defect is the separately-confirmed unauth unsubscribe IDOR (nopriv AJAX + link-based indeed2)."
+}

@@ -1,0 +1,75 @@
+{
+  "installs": 10,
+  "cvss": 7.1,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:L",
+  "cwe": "CWE-20 (Improper Input Validation) / CWE-840 (Business Logic Errors)",
+  "venue": "Patchstack (mVDP) + WPScan",
+  "precondition": "donate role includes subscriber (rolesDonate default) and a [videowhisper_donate] page exists to mint the nonce (default)",
+  "id": "2411f1bf4e24920d",
+  "target": "paid-membership",
+  "version": "3.2.9",
+  "vuln_class": "payment_order_manipulation",
+  "finding": "PAYMENT_ORDER_MANIPULATION via transaction('micropayments_donation',$clientID,-$amount) self-credit + transaction('micropayments_donation_receive',$userID,$amount*ratio) victim-debit -> micropayments_transaction() update_user_meta(...,'micropayments_balance', current+amount) with NO floor",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/shortcodes.php",
+  "line": 3122,
+  "code": "$amount=(float)$_POST['amount'];  // NO abs()/positivity check. Guards: !$amount (negative is truthy -> passes), $current_user->ID==clientID, nonce vw_donation_<clientID>_<userID>, role in rolesDonate (subscriber default), balance($clientID)<$amount (0<-100 == false -> passes)",
+  "source": "$_POST['amount'] negative (admin-ajax vwpm_donate, subscriber)",
+  "sink": "transaction('micropayments_donation',$clientID,-$amount) self-credit + transaction('micropayments_donation_receive',$userID,$amount*ratio) victim-debit -> micropayments_transaction() update_user_meta(...,'micropayments_balance', current+amount) with NO floor",
+  "guards": [
+    "insufficient: nonce + role + is_user_logged_in present, but the magnitude guard balance<amount is bypassed by a negative sign; no abs()/min-clamp on amount"
+  ],
+  "engines": [
+    "engine1",
+    "engine1-verify",
+    "engine3"
+  ],
+  "agreement": "finder+adversarial-verifier+dynamic",
+  "rationale": "A logged-in subscriber POSTing action=vwpm_donate with amount=-100 (clientID=self, userID=victim) mints |amount| of micropayments_balance for themselves (money creation) and debits an arbitrary victim's balance by |amount|*ratio. DYNAMICALLY CONFIRMED: subscriber (uid 146) amount=-100 -> own balance 0->100.00, victim (uid 147) 500->400.00. The minted balance is spendable across the whole MicroPayments economy (paid content/subscriptions/downloads).",
+  "diff": "+ $amount = abs((float)$_POST['amount']);  if ($amount <= 0) { echo 'Invalid amount'; exit; }",
+  "verification": [
+    {
+      "method": "dynamic+escalation+chain",
+      "result": "confirmed",
+      "detail": "subscriber cookie + session-bound nonce vw_donation_146_147; POST amount=-100 -> 'Donation completed: -100'; user_meta micropayments_balance: attacker 0->100.00, victim 500->400.00."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "privilege": "subscriber",
+    "steps": "create subscriber(attacker 146)+victim(147), seed balances 0/500 -> gen attacker cookie + nonce (session-token bound) -> POST vwpm_donate amount=-100 -> balances 100/400",
+    "escalation_attempted": "Chained the minted balance to real monetary impact: the self-credited micropayments_balance is spendable across the MicroPayments economy (buy paid content/subscriptions/downloads for free, tip, withdraw) and the flaw simultaneously drains any targeted user's wallet into the negative. Repeatable for unbounded inflation. No further primitive needed; this is direct financial integrity loss at subscriber privilege."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "7.0.1 (lab)",
+  "php": "8.3.32 (lab)",
+  "docker_image": "wordpress (rt_wordpress_wp)",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-08-21T06:11:53.868885+00:00",
+  "updated_at": "2026-08-21T06:11:53.883561+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:11:53.883565+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Known videowhisper/MicroPayments advisories: CSRF <=1.9.6 and Reflected XSS <=3.1.6 -- different vectors. No advisory names a negative-amount donation / wallet-balance manipulation. Confirmed on latest 3.2.9 that vwpm_donate (inc/shortcodes.php:3122) has no abs()/positivity check and the balance<amount guard is sign-bypassable. probably_new; human confirms."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T06:11:53.883548+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Known videowhisper/MicroPayments advisories: CSRF <=1.9.6 and Reflected XSS <=3.1.6 -- different vectors. No advisory names a negative-amount donation / wallet-balance manipulation. Confirmed on latest 3.2.9 that vwpm_donate (inc/shortcodes.php:3122) has no abs()/positivity check and the balance<amount guard is sign-bypassable. probably_new; human confirms.",
+    "candidates": []
+  }
+}

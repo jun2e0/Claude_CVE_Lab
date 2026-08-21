@@ -1,0 +1,60 @@
+{
+  "id": "b59d5c21deac09de",
+  "target": "affieasy",
+  "version": "1.2.2",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "views/admin/edit-table.php",
+  "line": 802,
+  "code": "<?php echo AFES_GenerationUtils::get_affiliate_link_style($affiliateLink); ?>",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/views/admin/edit-table.php\n+++ b/views/admin/edit-table.php\n@@ -802 +802 @@\n+// FIX: esc_html( $affiliateLink )   /* or esc_attr / wp_kses_post depending on context */\n <?php echo AFES_GenerationUtils::get_affiliate_link_style($affiliateLink); ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "38c382bb5e0d9d74aef5ad3a10f8ad0be5fd95d3154e2315dfa768b8b83bb53a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T05:45:49.942357+00:00",
+  "updated_at": "2026-08-21T06:14:15.701564+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T06:14:15.701584+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 read (FP): all 15 semgrep XSS candidates are on is_admin()+current_user_can('manage_options')-gated admin views; the echoed values are integers, or sanitize_text_field($_POST) (tag-stripped), or wp_kses('post') DB values -> admin-context only, not contributor-injectable, not submittable even under mVDP. The two contributor AJAX handlers are check_ajax_referer + current_user_can('edit_posts'/'edit_post') gated; link_redirect uses absint($_GET id) to a STORED esc_url_raw'd URL (not an open redirect)."
+    }
+  ],
+  "manual_review": "engine1 read (FP): all 15 semgrep XSS candidates are on is_admin()+current_user_can('manage_options')-gated admin views; the echoed values are integers, or sanitize_text_field($_POST) (tag-stripped), or wp_kses('post') DB values -> admin-context only, not contributor-injectable, not submittable even under mVDP. The two contributor AJAX handlers are check_ajax_referer + current_user_can('edit_posts'/'edit_post') gated; link_redirect uses absint($_GET id) to a STORED esc_url_raw'd URL (not an open redirect)."
+}
