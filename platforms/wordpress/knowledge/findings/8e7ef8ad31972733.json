@@ -1,0 +1,52 @@
+{
+  "id": "8e7ef8ad31972733",
+  "target": "knowledgebase",
+  "version": "3.1.2",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/admin/settings/class-metabox-api.php",
+  "line": 200,
+  "code": "$post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/admin/settings/class-metabox-api.php\n+++ b/includes/admin/settings/class-metabox-api.php\n@@ -200 +200 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $post_meta[ $id ] ) + allowlist\n $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "039cc96846f115b42400b64f09adcec6fa406231f0205ef951e6d2c657ac8168",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T11:50:01.005791+00:00",
+  "updated_at": "2026-08-21T11:50:01.005802+00:00",
+  "attempts": 1,
+  "history": []
+}
