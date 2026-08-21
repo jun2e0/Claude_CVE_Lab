@@ -702,13 +702,12 @@ Wordfence `Environment`)의 코드블록 **직후**에 `> **한국어**: …` �
 - **⚠ 세 섹션(A=Patchstack, B=WPScan, C=Wordfence) 모두 항상 폼의 모든 필드를 빠짐없이 채운다 (2026-07-24 사용자 지시, 2026-07-29 Wordfence 추가).** venue 판단(WPScan이 맞다/Patchstack 스코프 밖이다)이 **어느 한 섹션을 축약하거나 "reference only"로 비우는 근거가 되어선 안 된다.** 사용자가 제출처를 직접 고르므로, 둘 다 그대로 폼에 옮겨 담을 수 있는 완전한 상태여야 한다. venue 안내는 상단 `VENUE` 노트에만 두고 — 그 판단 때문에 `Vulnerability title`/`How to reproduce`/`Additional information` 같은 **필수 필드를 누락하지 말 것.** (실패 사례: quick-adsense payment bypass submit.md 에서 "Patchstack은 mVDP 참고용"이라 보고 B 섹션의 `How to reproduce`·`Vulnerability title`을 뺐다가 지적받음.) 필수 필드 순서 — WPScan §3-3-5, Patchstack §3-3 하단 참고.
 - 정직성: 심각도·권한요건·전제조건 부풀리지 않기. 미확정은 "not_confirmed". 이미 공개된 CVE면 상단에 "**신규 제출 금지(중복)**" 경고.
 - **제출처 선택 — Patchstack 바운티 스코프 (2026-06-01 개정, 폼 직접 확인 2026-07-24):** Patchstack **유료 바운티**는 매우 좁다. 우리가 뽑는 "인증된 저임팩트 미인가" 류는 대부분 **스코프 밖**이니 헷갈리지 말 것.
-  - **권한(Pre-requisite) — 폼이 직접 하드블록한다 (2026-07-24 DOM 실측, 사용자 지적으로 재확인):** 드롭다운에 항목은 10개가 렌더되지만 **선택 가능한 건 앞 4개뿐**이다.
-    - **선택 가능:** `Unauthenticated · Subscriber · Customer · Custom role` (`aria-disabled` 없음, opacity 1)
-    - **비활성(회색+툴팁 "is outside the Bug Bounty Program scope … cannot be selected"):** `Contributor · Author · Editor · Administrator · Super admin · Shop manager` — 전부 **`aria-disabled="true"`, opacity 0.5**
-    - ⚠ **`[role="option"]` 의 textContent 만 뽑으면 10개로 보인다. 반드시 `aria-disabled` 를 같이 읽을 것.** (내가 이 실수를 해서 "폼은 Contributor 를 막지 않는다"고 잘못 적었다가 정정함.)
-    - **컴포넌트를 mVDP 등록 플러그인으로 바꿔도 활성화되지 않는다**(`aryo-activity-log` 로 검증). 즉 이 공개 폼은 **바운티 전용**이다.
-    - ⚠ **"Custom role" 로 우회하지 말 것** — Patchstack 은 "custom roles whose capabilities exceed those of a Subscriber or Customer" 를 명시 리젝하며, Contributor 는 `edit_posts` 를 가져 Subscriber 를 초과한다.
-  - **⇒ Contributor 이상 건은 이 폼으로 Patchstack 에 제출 자체가 불가능하다 → WPScan 행.** 스코프 문서에는 "The contributor role remains in scope for **mVDP** submissions" 예외가 있지만, 그 경로는 이 공개 폼이 아니다(벤더 자체 VDP 페이지나 로그인 후 app.patchstack.com 으로 추정 — **미확인**). mVDP 등록 여부는 `patchstack.com/database/vdp` 검색으로 확인(1,180개). 실제 판정 예: `wpematico` Contributor SSRF(라운드22) → 폼에서 Contributor 선택 불가 + 디렉터리 미등록 → **WPScan**.
+  - **권한(Pre-requisite) — 표준 바운티 vs mVDP 에서 선택 범위가 다르다 (2026-07-24 DOM 실측 → 2026-08-21 사용자 정정):** 드롭다운에 항목은 10개가 렌더된다.
+    - **표준 바운티에서 선택 가능:** `Unauthenticated · Subscriber · Customer · Custom role` (`aria-disabled` 없음, opacity 1)
+    - **표준 바운티에서 비활성(회색+툴팁 "is outside the Bug Bounty Program scope … cannot be selected"):** `Contributor · Author · Editor · Administrator · Super admin · Shop manager` — 전부 **`aria-disabled="true"`, opacity 0.5**
+    - **⭐ mVDP 제출 시에는 Contributor 등이 선택 가능하다 (사용자 확인 2026-08-21).** 표준 바운티에서만 aria-disabled 이고, mVDP 대상이면 드롭다운에서 그대로 고를 수 있다.
+    - ⚠ **표준 바운티에서 "Custom role" 로 우회하지 말 것** — Patchstack 은 "custom roles whose capabilities exceed those of a Subscriber or Customer" 를 명시 리젝하며, Contributor 는 `edit_posts` 를 가져 Subscriber 를 초과한다.
+  - **⇒ 표준 바운티: Contributor 이상 건은 Patchstack 에 제출 불가 → WPScan 행.** 단, **mVDP 등록 소프트웨어**이면 Contributor 등을 드롭다운에서 직접 골라 **Patchstack mVDP 로 제출**한다. mVDP 등록 여부는 `patchstack.com/database/vdp` 검색으로 확인(1,218개, `mvdp_scope.json`). 실제 판정 예: `wpematico` Contributor SSRF(라운드22) → 디렉터리 미등록 → **WPScan**; `woo-suggestion-engine` Contributor SQLi → mVDP 등록 → **Patchstack mVDP(Contributor 선택)**.
   - **📌 캐노니컬 수용 타입 원문은 §3-3 의 `⭐⭐ 캐노니컬 수용 타입 원문` 블록 하나뿐이다** (위쪽, Wordfence 원문 바로 옆).
     아래 한글 요약이 그 원문과 충돌하면 **원문이 우선**이다.
     (2026-08-04: 같은 목록이 이 문서 안에 두 번 있었다. 그때는 글자까지 같았지만, Patchstack 이
@@ -789,9 +788,10 @@ python scripts/check_poc.py --all                            # poc/ 전체
 출력으로 씀), 그래서 밴드 질문·체이닝·venue 처럼 **기계로 막았다.** 린터가 §3-3 enum 을 그대로 박아 두고
 검사한다:
 - Patchstack 절에 `Vulnerability title` 폼필드가 있으면 **ERROR**(자동 생성이라 없어야 함, line 166).
-- Patchstack `Pre-requisite` 가 `Unauthenticated·Subscriber·Customer·Custom role` 밖이면 ERROR
-  (`None` 금지; Contributor/Author/Editor/Admin 은 폼 선택 불가 = 그 권한이면 Patchstack OUT — `OUT`/`선택 불가`
-  주석이 붙어 있으면 WARN 으로 완화).
+- Patchstack `Pre-requisite` 가 드롭다운 10개 값(`Unauthenticated·Subscriber·Customer·Custom role·
+  Contributor·Author·Editor·Administrator·Super admin·Shop manager`) 밖이면 ERROR
+  (`None` 금지; unauth → `Unauthenticated`). Contributor 이상은 **표준 바운티에서는 aria-disabled** 이지만
+  **mVDP 제출 시 선택 가능**하다(2026-08-21 사용자 확인).
 - Patchstack OWASP class/type, WPScan type, Wordfence auth level 이 enum 밖이면 ERROR
   (`Missing Authorization` → `Broken Access Control` 힌트 포함).
 - 남은 템플릿 플레이스홀더(`<slug>`·`RT_X_`·`rt_x_seed` 등)가 있으면 ERROR — **poc.py/helper.php 를 골격째

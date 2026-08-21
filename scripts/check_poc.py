@@ -28,7 +28,11 @@ import sys
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
 # ── enums, verbatim from POC_FORMAT.md §3-3 (do not paraphrase) ──────────────
-PS_PREREQ = {"Unauthenticated", "Subscriber", "Customer", "Custom role"}
+PS_PREREQ = {"Unauthenticated", "Subscriber", "Customer", "Custom role",
+              "Contributor", "Author", "Editor", "Administrator",
+              "Super admin", "Shop manager"}
+# Contributor–Shop manager are aria-disabled for the standard Bug Bounty program
+# but selectable for mVDP submissions.
 
 PS_CLASS = {
     "A1: Broken Access Control", "A2: Cryptographic Failures", "A3: Injection",
@@ -192,8 +196,7 @@ def check_submit(rep, text):
                                 "(annotated OUT - ok, verify it's really OUT)")
                 else:
                     rep.err(f, f"Patchstack Pre-requisite {first!r} not in "
-                               f"{sorted(PS_PREREQ)} (no 'None'; unauth -> 'Unauthenticated'; "
-                               "Contributor/Author/Editor/Admin are OUT-of-scope for Patchstack)")
+                               f"{sorted(PS_PREREQ)} (no 'None'; unauth -> 'Unauthenticated')")
         vc = fields.get("OWASP 2021: Vulnerability class", "").strip()
         if vc and vc not in PS_CLASS:
             rep.err(f, f"Patchstack OWASP class {vc!r} not in the 10-value enum "
