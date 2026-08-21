@@ -1,0 +1,80 @@
+{
+  "id": "7f25ab3cb9be391c",
+  "target": "skydropx",
+  "version": "1.1.3",
+  "vuln_class": "missing_authorization_unauth_settings_change",
+  "finding": "MISSING_AUTHORIZATION_UNAUTH_SETTINGS_CHANGE via update_option('SKYDROPX_SHOP_ID'/'SKYDROPX_TOKEN') in skydropx_set_configs (:112-113); update_option('SKYDROPX_ENABLE_QUOTATION'/'SKYDROPX_COUNTRY_QUOTATION') in skydropx_toggle_quotation (:64-65); service->deactivate_from_v3() (delete_api_keys + delete_option + clean_webhooks + shipping-zone remove + deactivate_plugins) in deactivate_from_v3 (:161)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-skydropx-legacy-controllers.php",
+  "line": 89,
+  "code": "add_action('woocommerce_api_skydropx-configs', ...'skydropx_set_configs'); // no permission check",
+  "source": "manual+dynamic",
+  "sink": "update_option('SKYDROPX_SHOP_ID'/'SKYDROPX_TOKEN') in skydropx_set_configs (:112-113); update_option('SKYDROPX_ENABLE_QUOTATION'/'SKYDROPX_COUNTRY_QUOTATION') in skydropx_toggle_quotation (:64-65); service->deactivate_from_v3() (delete_api_keys + delete_option + clean_webhooks + shipping-zone remove + deactivate_plugins) in deactivate_from_v3 (:161)",
+  "guards": [
+    "NONE on any of the woocommerce_api_skydropx-* handlers — no nonce, no capability, no auth header, no signature"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The plugin wires four legacy WooCommerce API (wc-api) endpoints unconditionally in includes/class-skydropx.php:289-295 (woocommerce_api_skydropx-configs / -uninstall / -quotation-toggle / -quotation-status). WooCommerce fires do_action('woocommerce_api_<slug>') for ANY unauthenticated request to /?wc-api=<slug>, and NONE of the handlers perform any authorization (no nonce, capability, login, or signature). Impact: (a) /?wc-api=skydropx-configs (POST JSON {shop_id,token}) -> update_option SKYDROPX_SHOP_ID/SKYDROPX_TOKEN = unauthenticated overwrite of the store's Skydropx API token/shop id (shipping-integration hijack); (b) /?wc-api=skydropx-quotation-status -> returns SKYDROPX_SHOP_ID unauthenticated (config disclosure); (c) /?wc-api=skydropx-quotation-toggle -> toggles quotation + forces shipping-zone creation; (d) /?wc-api=skydropx-uninstall (POST) -> service->deactivate_from_v3(): delete_api_keys() (deletes the WooCommerce REST API keys the plugin created), delete_option SKYDROPX_SHOP_ID/ENABLE_QUOTATION, clean webhooks, remove the Skydropx shipping zone, and deactivate_plugins(SKYDROPX_PLUGIN_BASE) -> destructive teardown + plugin disabled. Dynamically confirmed 2026-08-21 (WP 7.0.1, WooCommerce active, skydropx 1.1.3, no cookies): (1) POST /?wc-api=skydropx-configs {shop_id:ATTACKER_SHOP_666,token:ATTACKER_TOKEN_PWNED} -> {success:true}, options flipped from LEGIT_SHOP_123/LEGIT_SECRET_TOKEN_ABC to the attacker values; (2) GET /?wc-api=skydropx-quotation-status returned shop_id LEGIT_SHOP_123; (4) POST /?wc-api=skydropx-uninstall -> {success:true}, plugin active->inactive, SKYDROPX_SHOP_ID deleted. CWE-862 Missing Authorization. CVSS 3.1 8.6 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:L; the destructive uninstall arguably A:H -> up to ~9.1). Venue Patchstack+WPScan (settings-change with significant site impact: config hijack + destructive plugin/shipping teardown, code-verified). Measured limit: the config-read endpoint returns shop_id but NOT the token, so there is no unauthenticated token DISCLOSURE (only overwrite); no RCE/account takeover chain. Not a duplicate: no public advisory for skydropx (only unrelated WP-core wp2shell CVEs).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "grep: 4 woocommerce_api_skydropx-* add_action wired unconditionally (class-skydropx.php:289-295); handlers in class-skydropx-legacy-controllers.php have no nonce/cap/auth; set_configs -> update_option TOKEN/SHOP_ID (:112-113); deactivate_from_v3 -> service delete_api_keys + delete_option + deactivate_plugins (service.php:67-92)."
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "unauth curl (no cookies): configs POST overwrote SKYDROPX_SHOP_ID/TOKEN to attacker values ({success:true}); quotation-status GET disclosed shop_id; uninstall POST deactivated the plugin (active->inactive) and deleted SKYDROPX_SHOP_ID."
+    },
+    {
+      "method": "escalation",
+      "evidence": "Chained the family: config overwrite (I:H, token/shop hijack) + destructive uninstall (A, shipping/checkout teardown + plugin disabled). NEGATIVE (measured): token is write-only (read endpoint returns only shop_id) so no unauth token disclosure; no RCE/account-takeover primitive. A second unauth path exists via the REST permission_callback fail-open (separate record)."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "role": "unauthenticated",
+    "endpoints": [
+      "/?wc-api=skydropx-configs",
+      "/?wc-api=skydropx-quotation-status",
+      "/?wc-api=skydropx-quotation-toggle",
+      "/?wc-api=skydropx-uninstall"
+    ],
+    "escalation_attempted": "config overwrite + destructive uninstall confirmed; token not disclosed (write-only); no RCE/ATO. Second unauth path = REST fail-open (separate record)."
+  },
+  "patch": "",
+  "rule_id": "skydropx-unauth-wcapi-missing-authorization",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-21T00:14:14.663434+00:00",
+  "updated_at": "2026-08-21T00:14:27.455690+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T00:14:27.455693+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'skydropx' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T00:14:27.455679+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'skydropx' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
