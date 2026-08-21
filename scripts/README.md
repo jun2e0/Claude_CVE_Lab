@@ -165,6 +165,23 @@ python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --all --rand
 (설치수 정렬이 아니라 조기종료가 밴드를 잘라먹는다). 열거 순서만 바꾸는 것이고 밴드 내 추출은 그대로 무작위다.
 회귀 테스트: `python scripts/tests/test_band_scan.py`
 
+### `--mvdp` — Patchstack mVDP 목록에서만 뽑기 (`mvdp모드`, 2026-08-21)
+
+```bash
+# 밴드 없이 mVDP 목록 전체에서 10개 (밴드-질문 하드룰의 예외 — 사용자 지시 2026-08-21)
+python scripts/pick_targets.py --count 10 --random --seed <N> --mvdp
+# 밴드를 주면 그 범위로 필터만 한다
+python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed <N> --mvdp
+```
+- 대상 출처를 wordpress.org 디렉터리가 아니라 `platforms/wordpress/mvdp_scope.json`(Patchstack managed-VDP
+  디렉터리 스냅샷, 1,218개)로 바꾼다. 이미 스캔한 slug 는 평소처럼 제외한다.
+- **밴드가 없어도 실행된다**(다른 모드는 밴드가 빠지면 계속 거부). 신선도 필터(`--vdp`)는 이 모드에서
+  무효다(목록에 last_updated 가 없다) — 붙여도 무시하고 그 사실을 출력한다.
+- 목록 갱신: `python scripts/refresh_mvdp_scope.py`(Patchstack 공개 API `vdp.patchstack.com/api/database/vdp`
+  전체 재수집 → `mvdp_scope.json` 재작성). 픽커가 `# mvdp scope: N programs (fetched YYYY-MM-DD)` 를 출력한다.
+- venue 연동: `venue.py` 가 slug 의 mVDP 등록 여부를 자동 인식해 `Patchstack mVDP — IN/OUT` 줄을 낸다
+  (`rt/mvdp.py` 공용 로더). 회귀 테스트: `python scripts/tests/test_mvdp.py`
+
 ## 라운드 마감·협업 보조 도구
 
 ```bash

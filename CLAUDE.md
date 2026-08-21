@@ -89,9 +89,10 @@ python scripts/pick_targets.py --count 10 --min <사용자값> --max <사용자�
 
 플래그별 동작·실측 수치의 상세는 [scripts/README.md](scripts/README.md) 의 `pick_targets.py` 절.
 
-**⭐⭐ 진단 모드는 두 가지다 — 요청 문구로 고른다 (사용자 지시 2026-08-18).**
+**⭐⭐ 진단 모드는 세 가지다 (기본 / VDP / mVDP) — 요청 문구로 고른다 (2026-08-18, mVDP 는 2026-08-21 추가).**
 > "그냥 '1천~1만 진단해줘' 면 기존 방식으로, '1천~1만 **vdp모드**로 진단해줘' 면 토큰·시간을 더 쓰는
->  정밀 진단으로 나눠 줘."
+>  정밀 진단으로 나눠 줘." (2026-08-18)
+> "**mvdp모드로 진단해줘** 하면 저기 mVDP 목록 안에서 10개 뽑아서 진단하게끔." (2026-08-21)
 
 **두 모드의 차이는 engine1(수동 정독) 깊이 + 대상 개수 두 가지다 (개수 분리는 2026-08-19 사용자 지시).**
 스캔(`bulk_scan` = engine0/1b/2/4/7/8, 백스톱 포함) · **밴드 질문 규칙** · 동적확정(engine3) · 체이닝 게이트 ·
@@ -122,15 +123,49 @@ CVE 실사 · 리포트 · 랩 정리는 **두 모드가 완전히 동일**하�
   (커버리지 규율 5번). `venue.py` 도 같은 3년 게이트를 갖고 있어 패키징 때 stale 이면 `OUT OF PATCHSTACK VDP
   SCOPE` 를 찍는다. **기본 모드에는 붙이지 않는다**(WPScan/연구는 오래된 것도 가치가 있다). 회귀 테스트
   `scripts/tests/test_freshness.py`.
-- ⛔ **밴드 질문 규칙은 두 모드 다 그대로다.** 범위가 없으면 어느 모드든 **먼저 묻는다**.
+- ⛔ **밴드 질문 규칙은 기본·VDP 두 모드에 그대로다.** 범위가 없으면 **먼저 묻는다**. (**mVDP 모드만 예외** —
+  아래 mVDP 절 참조: 큐레이션된 1.2k 목록에서 뽑으므로 밴드 없이 진행한다.)
 - ⚠ **"방식이 좋아서"인지 "표본·대상 운"인지는 아직 교란돼 있다** — 확실히 하려면 통제 비교(같은 대상을
   기본 vs VDP 로 각각) 를 돌려 델타를 수치로 뽑는다.
+
+**⭐⭐ mVDP 모드 — 대상을 Patchstack mVDP 목록에서 뽑는다 (사용자 지시 2026-08-21).**
+> "mvdp모드로 진단해줘 하면 저기 mVDP 목록 안에서 10개 뽑아서 진단하게끔."
+
+**mVDP 모드는 VDP 모드와 파이프라인이 완전히 동일**하다(대상 10개 서브에이전트 팬아웃 정독 · 동적확정 ·
+체이닝 · 게이트 · CVE 실사 · PoC · 랩 정리). **다른 것은 딱 둘:**
+1. **대상 출처** — wordpress.org 밴드 스캔이 아니라 **Patchstack managed-VDP 디렉터리**(`platforms/wordpress/mvdp_scope.json`,
+   1,218개 프로그램)에서 뽑는다. `pick_targets.py --mvdp` 가 그 목록만 본다.
+2. **venue** — 대상이 **이미 mVDP 등록 소프트웨어**이므로 `venue.py` 가 slug 를 자동 인식해
+   **표준 프로그램이 거부하는 것(contributor 수준 XSS · 주문/첨부 IDOR · SSRF · 결제/가격/주문 조작)을
+   `Patchstack mVDP — IN` 으로 연다**(측정가능한 보안 임팩트 조건). 즉 `mvdp모드` 대상에서 나온 그 클래스들은
+   WPScan 이 아니라 **Patchstack(mVDP)** 으로도 제출 가능하다.
+
+```bash
+# mVDP 모드 선정 (밴드 없이 목록 전체에서 10개)
+python scripts/pick_targets.py --count 10 --random --seed <N> --mvdp
+# 밴드를 주면 그 범위로 필터만 한다 (예: "mvdp모드 1천~1만")
+python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed <N> --mvdp
+```
+- ⛔ **밴드를 묻지 않는다 (사용자 지시 2026-08-21).** mVDP 목록은 고정·큐레이션된 1.2k 집합이라, 임의 대상
+  선정을 막으려는 밴드-질문 하드룰의 취지가 약하다. 밴드를 주면 필터로만 쓴다. (**기본·VDP 모드는 여전히
+  밴드를 묻는다** — `pick_targets` 가 `--mvdp` 없이 밴드가 빠지면 계속 에러로 거부한다. 회귀 테스트
+  `scripts/tests/test_mvdp.py` 가 이 구분을 지킨다.)
+- **`--vdp`(3년 신선도)는 mVDP 모드에 안 붙인다** — mVDP 목록엔 last_updated 가 없고 큐레이션-활성 집합이라
+  신선도 필터가 무의미하다(픽커가 붙여도 무시하고 그 사실을 출력한다).
+- **목록은 스냅샷이라 낡는다.** 갱신: `python scripts/refresh_mvdp_scope.py` (Patchstack 공개 API 재수집 →
+  `mvdp_scope.json` 재작성; `# fetched N unique programs` 로 개수·날짜 출력). 픽커·venue 가 그 파일의
+  `fetched` 날짜를 함께 출력하니 **오래됐으면 먼저 갱신**한다(규칙 0-b).
+- **`"mvdp모드"` 문구도 멀티에이전트 오케스트레이션 옵트인이다**(VDP 와 동일하게 10개 팬아웃).
+- ⚠ **자격은 여전히 venue 판단이다.** mVDP 등록이라도 `venue.py` 가 `Patchstack mVDP — OUT`(측정가능한
+  임팩트 없는 저영향 타입: open-redirect·clickjacking·enumeration 등)을 낼 수 있다 — 그 줄을 그대로 따른다.
 
 **⭐ PoC 를 만들면 `venue.py` 로 제출처 헤더를 생성해 `submit.md` 맨 위에 붙인다 (2026-08-05).**
 ```bash
 python scripts/venue.py --slug <slug> --type <타입> --privilege <역할> --cvss <점수>
 ```
 **설치수가 자동 조회되어 헤더에 찍히고**, Patchstack/Wordfence 게이트를 순서대로 적용한 판정이 나온다.
+**slug 가 mVDP 등록이면 자동으로 `Patchstack mVDP — IN` 줄이 추가된다**(`mvdp_scope.json` 조회 —
+표준 프로그램이 거부한 contributor XSS·IDOR·SSRF 등이 mVDP 로 열린다; 위 mVDP 모드 절 참조).
 규칙은 [POC_FORMAT.md](POC_FORMAT.md) §3-3 에 다 있었는데도 2026-08-04/05 에 venue 를 **두 번 틀렸다**
 (둘 다 게이트 순서를 안 밟았다) — 그래서 계산으로 바꿨다. **`CONDITIONAL` 은 "된다"가 아니다**:
 민감객체 도달·경로+확장자 완전제어 같은 조건은 코드로 확인한 뒤 `--met` 로 다시 돌린다.

@@ -416,6 +416,16 @@ def main() -> int:
                          "unless you pass your own). ALWAYS pass this when the session asked for "
                          "'vdp모드' - two confirmed findings on 2019/2020 plugins were wasted for "
                          "being 3+ years stale (2026-08-19), so the filter is machine-enforced here.")
+    ap.add_argument("--mvdp", action="store_true",
+                    help="mVDP-mode: draw targets ONLY from the Patchstack managed-VDP directory "
+                         "(platforms/<platform>/mvdp_scope.json) instead of the wordpress.org "
+                         "directory. Pass this when the session asked for 'mvdp모드'. In this mode "
+                         "the install band is OPTIONAL (user directive 2026-08-21: pick from the "
+                         "whole mVDP list; a band, if given, just filters it). No freshness filter "
+                         "(the mVDP list has no last_updated and is a curated-active set). The point "
+                         "of mVDP targets is that in-scope software accepts contributor-level XSS / "
+                         "IDOR / SSRF etc. as mVDP submissions - venue.py detects membership. "
+                         "Refresh the list with: python scripts/refresh_mvdp_scope.py")
     args = ap.parse_args()
 
     # --vdp implies the 3-year freshness filter unless the caller set an explicit age.
@@ -425,7 +435,16 @@ def main() -> int:
     # The band is the user's decision, never mine. Standing instruction 2026-07-30:
     #   "if the session just says 'diagnose', do NOT pick targets yourself - ask for the
     #    install range first."
-    if args.min is None or args.max is None:
+    # EXCEPTION (2026-08-21 user directive): --mvdp draws from the fixed, curated mVDP list, so the
+    # band is OPTIONAL there - "mvdp모드로 진단해줘" alone picks from the whole list; a band, if
+    # given, just filters it. The band-question hard rule exists to stop me picking arbitrary
+    # targets out of the 68k-plugin directory, which does not apply to a 1.2k curated set.
+    if args.mvdp:
+        if args.min is None:
+            args.min = 0
+        if args.max is None:
+            args.max = 10 ** 12
+    elif args.min is None or args.max is None:
         ap.error(
             "install band missing. The band is the USER's call - do not guess it and do not "
             "start a round without it.\n"
@@ -435,7 +454,7 @@ def main() -> int:
     if args.min > args.max:
         ap.error(f"--min {args.min} is above --max {args.max}")
 
-    if args.auto:
+    if args.auto and not args.mvdp:
         args.all = True
         # A band floor of >=1000 sits shallow in an install-ordered listing (measured: 1,000
         # installs is ~page 24 at per_page=250), so the cheap intake applies. Below 1,000 the band
@@ -463,7 +482,30 @@ def main() -> int:
     skip = set() if args.include_scanned else already_have()
 
     listing: list[dict] = []
-    if args.all:
+    if args.mvdp:
+        # Targets come from the Patchstack managed-VDP directory only (no wordpress.org fetch, no
+        # freshness filter - the list has no last_updated and is curated-active).
+        from rt import mvdp as mvdp_mod
+        scope = mvdp_mod.load()
+        seen = {}
+        for p in mvdp_mod.programs():
+            slug = p.get("slug", "")
+            installs = int(p.get("active_installation", 0) or 0)
+            if not slug or slug in skip or slug in seen:
+                continue
+            if args.min <= installs <= args.max:
+                seen[slug] = {"slug": slug, "installs": installs,
+                              "name": (p.get("name", "") or "")[:40],
+                              "updated": "", "cat": "mvdp"}
+        if not scope.get("programs"):
+            ap.error("mVDP scope file is empty/missing - run: python scripts/refresh_mvdp_scope.py")
+        intake = f"patchstack-mvdp(fetched {scope.get('fetched', '?')})"
+        if args.max_age_years is not None:
+            print("# note: --vdp/--max-age-years has no effect in --mvdp mode (the mVDP list carries "
+                  "no last_updated; it is a curated-active set)", file=sys.stderr)
+        print(f"# mvdp scope: {scope.get('count', 0)} programs (fetched {scope.get('fetched', '?')}; "
+              f"refresh: python scripts/refresh_mvdp_scope.py)", file=sys.stderr)
+    elif args.all:
         listing, src = fetch_directory(args.browse, args.pages, args.cache_ttl, args.refresh,
                                        per_page, stop_below)
         seen = {}
@@ -481,7 +523,10 @@ def main() -> int:
     # PROVABLY updated within the window. Announced loudly - a silent selection change hides coverage
     # (CLAUDE.md coverage discipline #5). Applied before the top-up count check so a drained-by-age
     # band tops up correctly, and the top-up is filtered the same way below.
-    cutoff = freshness_cutoff(args.max_age_years) if args.max_age_years is not None else None
+    # Never freshness-filter in --mvdp mode: those records carry no last_updated, so every one would
+    # fall into 'unknown-age' and be dropped, emptying the pool.
+    cutoff = (freshness_cutoff(args.max_age_years)
+              if (args.max_age_years is not None and not args.mvdp) else None)
     if cutoff is not None:
         pool, stale, unknown = apply_freshness(pool, cutoff)
         print(f"# freshness{' [VDP]' if args.vdp else ''}: --max-age-years {args.max_age_years:g} "
@@ -511,7 +556,9 @@ def main() -> int:
         picked = sorted(pool, key=lambda x: x["installs"])[:args.count]
         order = "lowest-installs-first"
 
-    print(f"# {len(picked)}/{len(pool)} targets (installs {args.min}-{args.max}, "
+    band_label = ("installs any" if (args.mvdp and args.min == 0 and args.max == 10 ** 12)
+                  else f"installs {args.min}-{args.max}")
+    print(f"# {len(picked)}/{len(pool)} targets ({band_label}, "
           f"intake={intake}, order={order})", file=sys.stderr)
     for r in picked:
         print(f"# {r['installs']:>7}  {r['updated']}  {r['cat']:<22} {r['name']}", file=sys.stderr)

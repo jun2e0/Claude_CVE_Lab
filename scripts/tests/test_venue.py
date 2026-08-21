@@ -29,15 +29,18 @@ import venue  # noqa: E402
 fails = 0
 
 
-def check(name, slug, vtype, priv, cvss, installs, want_ps, want_wf, met=(), zero_day=False):
+def check(name, slug, vtype, priv, cvss, installs, want_ps, want_wf, met=(), zero_day=False,
+          mvdp_in=False, want_mvdp=None):
     global fails
-    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day)
+    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day, mvdp_in)
     ps = res["patchstack"][0]
     wf = res["wordfence"][0]
-    ok = (ps == want_ps and wf == want_wf)
+    mv = res["patchstack_mvdp"][0]
+    ok = (ps == want_ps and wf == want_wf and (want_mvdp is None or mv == want_mvdp))
     print("%s  %s" % ("PASS" if ok else "FAIL", name))
     if not ok:
-        print(f"        want Patchstack={want_ps} Wordfence={want_wf}; got {ps} / {wf}")
+        print(f"        want Patchstack={want_ps} Wordfence={want_wf} mVDP={want_mvdp}; "
+              f"got {ps} / {wf} / {mv}")
         for r in res["patchstack"][1]:
             print(f"        PS: {r.splitlines()[0]}")
         for r in res["wordfence"][1]:
@@ -101,6 +104,16 @@ print("\n--- Wordfence CVSS floor ---")
 check("CVSS 3.9 is a Wordfence common false positive unless leveraged higher",
       "x", "sqli", "unauthenticated", 3.9, 200_000, "IN", "CONDITIONAL")
 
-total = 19
+print("\n--- Patchstack mVDP scope (2026-08-21): registered software opens an mVDP route ---")
+check("in-scope + contributor stored-XSS: standard OUT but mVDP IN",
+      "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT", mvdp_in=True, want_mvdp="IN")
+check("in-scope + SSRF: standard OUT but mVDP IN (mVDP-only type)",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT", mvdp_in=True, want_mvdp="IN")
+check("in-scope + open-redirect: no measurable impact -> mVDP OUT too",
+      "x", "open-redirect", "unauthenticated", 4.3, 200_000, "OUT", "OUT", mvdp_in=True, want_mvdp="OUT")
+check("NOT in scope + contributor stored-XSS: no mVDP route at all (N/A)",
+      "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT", mvdp_in=False, want_mvdp="N/A")
+
+total = 23
 print("\n%d/%d cases pass" % (total - fails, total))
 sys.exit(1 if fails else 0)

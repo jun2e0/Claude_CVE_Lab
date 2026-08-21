@@ -47,7 +47,18 @@ try:
 except Exception:
     pass
 
-from rt import wporg  # noqa: E402
+from rt import wporg, mvdp  # noqa: E402
+
+# --------------------------------------------------------------------------- Patchstack mVDP
+# When the target slug is a registered Patchstack managed-VDP program (mvdp.in_scope), several reports
+# the STANDARD program rejects become submittable as mVDP reports: the contributor role is in scope
+# for mVDP, and the "mVDP-only" types (SSRF, order/attachment IDOR, price/payment/order manipulation)
+# are accepted with measurable security impact. These low-impact / explicitly-rejected types stay out
+# even under mVDP (no measurable security impact):
+MVDP_INELIGIBLE = {
+    "open-redirect", "crlf", "csv-injection", "clickjacking", "enumeration", "info-disclosure",
+    "fpd", "content-spoofing", "race-condition", "reorder", "cache-clear",
+}
 
 # --------------------------------------------------------------------------- freshness
 # Patchstack drops plugins abandoned for years; a finding on a long-stale plugin is out of VDP scope
@@ -171,7 +182,7 @@ def wf_threshold(vtype: str) -> tuple[int, str]:
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
-           met: set[str], zero_day: bool) -> dict:
+           met: set[str], zero_day: bool, mvdp_in: bool = False) -> dict:
     ps: list[str] = []
     wf: list[str] = []
     ps_verdict = wf_verdict = "IN"
@@ -235,6 +246,27 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         ps.append("(5) 제출 요건: 영어, 최신 버전, 원격 공격자 HTTP PoC — "
                   "WP-CLI 전용 재현 절차는 거부 사유로 명시돼 있음")
 
+    # ---------------- Patchstack mVDP ----------------
+    # A separate route: registered mVDP software accepts contributor-role reports and the mVDP-only
+    # types (SSRF / order-IDOR / payment-order-price manipulation) with measurable security impact.
+    mvdp_verdict, mv = "N/A", []
+    if mvdp_in:
+        if vtype in MVDP_INELIGIBLE:
+            mvdp_verdict = "OUT"
+            mv.append(f"`{slug}` 는 mVDP 등록 프로그램이지만 '{vtype}' 는 측정가능한 보안 임팩트가 "
+                      f"없어 mVDP 도 제외")
+        else:
+            mvdp_verdict = "IN"
+            mv.append(f"`{slug}` 는 Patchstack mVDP 등록 프로그램 → mVDP 제출 가능 "
+                      f"(스냅샷 {mvdp.load().get('fetched', '?')})")
+            if ps_verdict == "OUT":
+                mv.append("표준 프로그램이 거부한 사유(contributor+ 권한 / mVDP-전용 타입 등)는 "
+                          "mVDP 에서 수용된다 — mVDP 는 contributor 역할과 SSRF·주문 IDOR·결제/가격/"
+                          "주문 조작을 '측정가능한 보안 임팩트' 조건으로 받는다 (XP 미지급일 수 있음)")
+            else:
+                mv.append("표준 프로그램으로도 통과하지만 이 대상은 mVDP 등록이라 mVDP 로도 제출 가능")
+            mv.append("제출 요건은 표준과 동일: 최신 버전 · 원격 HTTP PoC · 영어 · 측정가능한 임팩트")
+
     # ---------------- Wordfence ----------------
     floor, tier = wf_threshold(vtype)
     if installs < floor:
@@ -268,7 +300,8 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
                   "nonce 규칙은 유효한 nonce 가 해당 action 을 보호하고 그 nonce 가 "
                   "저권한 사용자에게 노출되지 않을 때만 거부")
 
-    return {"patchstack": (ps_verdict, ps), "wordfence": (wf_verdict, wf)}
+    return {"patchstack": (ps_verdict, ps), "patchstack_mvdp": (mvdp_verdict, mv),
+            "wordfence": (wf_verdict, wf)}
 
 
 def _cond_key(vtype: str) -> str:
@@ -283,10 +316,13 @@ def _cond_key(vtype: str) -> str:
 
 def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: dict) -> str:
     ps_v, ps_r = res["patchstack"]
+    mvdp_v, mvdp_r = res.get("patchstack_mvdp", ("N/A", []))
     wf_v, wf_r = res["wordfence"]
     ins = []
     if ps_v == "IN":
         ins.append("Patchstack")
+    elif mvdp_v == "IN":
+        ins.append("Patchstack (mVDP)")
     if wf_v == "IN":
         ins.append("Wordfence")
     ins.append("WPScan")           # WPScan has no accepted-type list and no install floor
@@ -305,9 +341,13 @@ def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: di
         for cont in parts[1:]:
             L.append(f">     {cont.strip()}")
 
-    L.append(f"> - **Patchstack — {ps_v}.**")
+    L.append(f"> - **Patchstack (표준) — {ps_v}.**")
     for r in ps_r:
         bullet(r)
+    if mvdp_v != "N/A":
+        L.append(f"> - **Patchstack mVDP — {mvdp_v}.**")
+        for r in mvdp_r:
+            bullet(r)
     L.append(f"> - **Wordfence — {wf_v}.**")
     for r in wf_r:
         bullet(r)
@@ -394,8 +434,9 @@ def main() -> int:
               f"Patchstack 은 오래 방치된 플러그인의 제보를 받지 않음; "
               f"WPScan/CVE 로 경로를 바꿀 것.\n")
 
+    mvdp_in = mvdp.in_scope(a.slug)
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
-                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day)
+                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in)
     print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res))
     return 0
 
