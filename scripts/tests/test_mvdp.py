@@ -77,6 +77,16 @@ else:
     ok("--mvdp with NO band exits 0 (band is optional here)", rc == 0)
     ok("--mvdp returned some targets", len(slugs) >= 1)
     ok("--mvdp targets are all in the mVDP scope", all(s in scope_slugs for s in slugs))
+    # no-band default floor = installs>=1 (skips 0-install off-repo/premium entries we 404 on)
+    def installs(s):
+        try:
+            return int((mvdp.entry(s) or {}).get("active_installation", 0) or 0)
+        except Exception:
+            return 0
+    ok("--mvdp no-band default floor skips 0-install off-repo entries", all(installs(s) >= 1 for s in slugs))
+    # --min 0 opts the 0-install entries back in (exit 0, still in scope)
+    rc0, slugs0 = run(["--count", "5", "--min", "0", "--random", "--seed", "42", "--mvdp"])
+    ok("--mvdp --min 0 opts 0-install entries back in (exit 0)", rc0 == 0 and all(s in scope_slugs for s in slugs0))
 
     rc2, slugs2 = run(["--count", "3", "--min", "1000", "--max", "10000", "--random",
                        "--seed", "7", "--mvdp"])
@@ -87,5 +97,5 @@ else:
     rc3, _ = run(["--count", "3", "--random", "--seed", "1"])
     ok("non-mvdp round with NO band still errors (band-question rule intact)", rc3 != 0)
 
-print("\n%d checks, %d failed" % (11 + (0 if not scope_slugs else 6), fails))
+print("\n%d checks, %d failed" % (11 + (0 if not scope_slugs else 8), fails))
 sys.exit(1 if fails else 0)

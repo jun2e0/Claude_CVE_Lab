@@ -141,11 +141,16 @@ CVE 실사 · 리포트 · 랩 정리는 **두 모드가 완전히 동일**하�
    WPScan 이 아니라 **Patchstack(mVDP)** 으로도 제출 가능하다.
 
 ```bash
-# mVDP 모드 선정 (밴드 없이 목록 전체에서 10개)
+# mVDP 모드 선정 (밴드 없이 → 기본 하한 installs>=1: 다운로드 가능한 것만)
 python scripts/pick_targets.py --count 10 --random --seed <N> --mvdp
 # 밴드를 주면 그 범위로 필터만 한다 (예: "mvdp모드 1천~1만")
 python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed <N> --mvdp
 ```
+- ⚠ **밴드 없이 돌리면 기본 하한이 `installs>=1` 이다 (2026-08-21 추가).** mVDP 목록엔 **프리미엄/off-repo**
+  소프트웨어(Elementor Pro·ConvertPlus·JetEngine 등)가 **설치수 0**으로 섞여 있는데, 다운로드 기반 파이프라인이
+  그것들엔 404 를 낸다(실측 2026-08-21: 10개 중 4개가 0-설치 off-repo 라 스캔 불가). `installs>=1` 은 "wordpress.org
+  무료 저장소에 있어 받을 수 있다"의 신뢰 가능한 프록시다. 픽커가 `# mvdp: no band given -> default floor
+  installs>=1 ...` 를 출력한다. **0-설치까지 포함하려면 `--min 0` 을 명시**한다(대개 404 나므로 권장하지 않음).
 - ⛔ **밴드를 묻지 않는다 (사용자 지시 2026-08-21).** mVDP 목록은 고정·큐레이션된 1.2k 집합이라, 임의 대상
   선정을 막으려는 밴드-질문 하드룰의 취지가 약하다. 밴드를 주면 필터로만 쓴다. (**기본·VDP 모드는 여전히
   밴드를 묻는다** — `pick_targets` 가 `--mvdp` 없이 밴드가 빠지면 계속 에러로 거부한다. 회귀 테스트

@@ -440,8 +440,14 @@ def main() -> int:
     # given, just filters it. The band-question hard rule exists to stop me picking arbitrary
     # targets out of the 68k-plugin directory, which does not apply to a 1.2k curated set.
     if args.mvdp:
+        # No band given -> default the FLOOR to 1, not 0. The mVDP directory lists premium / off-repo
+        # software (Elementor Pro, ConvertPlus, JetEngine, ...) at 0 active installs, and our
+        # download-based pipeline 404s on those (measured 2026-08-21: 4/10 picks were 0-install off-repo).
+        # installs>=1 is a reliable proxy for "on the wordpress.org free repo, so downloadable". Pass
+        # --min 0 explicitly to include the off-repo entries anyway.
+        args.mvdp_default_floor = (args.min is None)
         if args.min is None:
-            args.min = 0
+            args.min = 1
         if args.max is None:
             args.max = 10 ** 12
     elif args.min is None or args.max is None:
@@ -503,6 +509,9 @@ def main() -> int:
         if args.max_age_years is not None:
             print("# note: --vdp/--max-age-years has no effect in --mvdp mode (the mVDP list carries "
                   "no last_updated; it is a curated-active set)", file=sys.stderr)
+        if getattr(args, "mvdp_default_floor", False):
+            print("# mvdp: no band given -> default floor installs>=1 (skips 0-install off-repo/premium "
+                  "entries our download pipeline 404s on; pass --min 0 to include them)", file=sys.stderr)
         print(f"# mvdp scope: {scope.get('count', 0)} programs (fetched {scope.get('fetched', '?')}; "
               f"refresh: python scripts/refresh_mvdp_scope.py)", file=sys.stderr)
     elif args.all:
@@ -556,7 +565,8 @@ def main() -> int:
         picked = sorted(pool, key=lambda x: x["installs"])[:args.count]
         order = "lowest-installs-first"
 
-    band_label = ("installs any" if (args.mvdp and args.min == 0 and args.max == 10 ** 12)
+    band_label = ("installs >=1 (all downloadable)"
+                  if (getattr(args, "mvdp_default_floor", False) and args.max == 10 ** 12)
                   else f"installs {args.min}-{args.max}")
     print(f"# {len(picked)}/{len(pool)} targets ({band_label}, "
           f"intake={intake}, order={order})", file=sys.stderr)

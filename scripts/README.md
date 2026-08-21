@@ -168,15 +168,17 @@ python scripts/pick_targets.py --count 20 --min 50000 --max 2000000 --all --rand
 ### `--mvdp` — Patchstack mVDP 목록에서만 뽑기 (`mvdp모드`, 2026-08-21)
 
 ```bash
-# 밴드 없이 mVDP 목록 전체에서 10개 (밴드-질문 하드룰의 예외 — 사용자 지시 2026-08-21)
+# 밴드 없이 → 기본 하한 installs>=1 (다운로드 가능한 것만; 밴드-질문 하드룰의 예외, 2026-08-21)
 python scripts/pick_targets.py --count 10 --random --seed <N> --mvdp
 # 밴드를 주면 그 범위로 필터만 한다
 python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed <N> --mvdp
 ```
 - 대상 출처를 wordpress.org 디렉터리가 아니라 `platforms/wordpress/mvdp_scope.json`(Patchstack managed-VDP
   디렉터리 스냅샷, 1,218개)로 바꾼다. 이미 스캔한 slug 는 평소처럼 제외한다.
-- **밴드가 없어도 실행된다**(다른 모드는 밴드가 빠지면 계속 거부). 신선도 필터(`--vdp`)는 이 모드에서
-  무효다(목록에 last_updated 가 없다) — 붙여도 무시하고 그 사실을 출력한다.
+- **밴드가 없어도 실행된다**(다른 모드는 밴드가 빠지면 계속 거부). 밴드 없을 때 **기본 하한은 `installs>=1`**:
+  mVDP 목록엔 프리미엄/off-repo(설치수 0) 소프트웨어가 섞여 있고 다운로드 파이프라인이 그것들엔 404 를 내므로
+  (실측 2026-08-21: 10개 중 4개), installs>=1 로 다운로드 가능한 것만 뽑는다. `--min 0` 으로 포함 가능(대개 404).
+  신선도 필터(`--vdp`)는 이 모드에서 무효다(목록에 last_updated 가 없다) — 붙여도 무시하고 그 사실을 출력한다.
 - 목록 갱신: `python scripts/refresh_mvdp_scope.py`(Patchstack 공개 API `vdp.patchstack.com/api/database/vdp`
   전체 재수집 → `mvdp_scope.json` 재작성). 픽커가 `# mvdp scope: N programs (fetched YYYY-MM-DD)` 를 출력한다.
 - venue 연동: `venue.py` 가 slug 의 mVDP 등록 여부를 자동 인식해 `Patchstack mVDP — IN/OUT` 줄을 낸다
