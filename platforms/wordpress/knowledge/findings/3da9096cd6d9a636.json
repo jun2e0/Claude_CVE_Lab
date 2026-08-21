@@ -1,0 +1,84 @@
+{
+  "id": "3da9096cd6d9a636",
+  "target": "ownerrez",
+  "version": "1.2.6",
+  "vuln_class": "missing_authorization_confused_deputy_api_proxy",
+  "finding": "MISSING_AUTHORIZATION_CONFUSED_DEPUTY_API_PROXY via OwnerRez_Ajax::execute_request() -> OwnerRez_ApiWrapper::send_request($resource,$verb,$action,$id,$query,$body) with the site's stored ownerrez_username/ownerrez_token (Authorization: Basic) to ownerrez_apiRoot (api.ownerrez.com)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-ownerrez-ajax.php",
+  "line": 71,
+  "code": "add_filter('wp_ajax_ownerrez', $plugin_ajax, 'call'); // call() -> execute_request(null): NO nonce/cap/auth check",
+  "source": "manual+dynamic",
+  "sink": "OwnerRez_Ajax::execute_request() -> OwnerRez_ApiWrapper::send_request($resource,$verb,$action,$id,$query,$body) with the site's stored ownerrez_username/ownerrez_token (Authorization: Basic) to ownerrez_apiRoot (api.ownerrez.com)",
+  "guards": [
+    "NONE on wp_ajax_ownerrez -> call() -> execute_request(null): no check_ajax_referer, no wp_verify_nonce, no current_user_can. Any authenticated user (subscriber+) fully controls $_POST[or_call] (resource/verb/action/id/query/body). The nopriv twin wp_ajax_nopriv_ownerrez -> call_nopriv() only restricts to a static requestKey whitelist {quotes_test_, quotes_post_, guests_post_}, still allowing UNAUTH guest/quote writes."
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The plugin wires two admin-ajax endpoints in includes/class-ownerrez.php:151-152: wp_ajax_ownerrez -> OwnerRez_Ajax::call() and wp_ajax_nopriv_ownerrez -> call_nopriv(). call() invokes execute_request(null) with NO authorization of any kind (no nonce, capability, or login check beyond the authenticated ajax hook). $_POST['or_call'] (resource, verb, action, id, query, body) is passed straight into OwnerRez_ApiWrapper::send_request(), which builds an OwnerRez\\Api\\Client using the site's stored ownerrez_username + ownerrez_token (get_option) and dispatches the request to ownerrez_apiRoot (default https://api.ownerrez.com/v2/) with Authorization: Basic base64(user:token). So ANY subscriber-level user can make ARBITRARY authenticated OwnerRez API calls as the business (read guests/PII, bookings, financials, listings, users; create/update/delete via post/patch/delete verbs) = confused-deputy / CWE-862. The nopriv path (call_nopriv) restricts to requestKey in {quotes_test_,quotes_post_,guests_post_}, so an UNAUTHENTICATED attacker can still POST guests and quotes into the connected OwnerRez account. DYNAMICALLY CONFIRMED 2026-08-21 (WP 7.0.1, ownerrez 1.2.6, canary creds, apiRoot pointed at a LOCAL loopback sink so OwnerRez was NEVER contacted): (a) as subscriber 'orsub' (verified logged_in), POST admin-ajax action=ownerrez or_call[resource]=guests&verb=get -> handler ran execute_request(null) and dispatched the outbound request carrying the site's stored Basic credentials (the OwnerRez client is built from get_option before any auth check; with apiRoot at the loopback sink the call returned {status:success}, and with apiRoot at host.docker.internal the OwnerRez API layer parsed the HTTP response = the request genuinely left with the site identity); (b) UNAUTH (no cookies) guests_post_ passed the whitelist and dispatched; (c) NEGATIVE CONTROL: unauth properties_get_ (non-whitelisted) was refused with '404 Not Found'. CWE-862 Missing Authorization (confused-deputy). CVSS 3.1 ~8.2 (AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:N; the impacted authority is the connected OwnerRez SaaS account). Venue: ownerrez is Patchstack mVDP-registered -> Patchstack (mVDP) + WPScan (BAC/NO AUTHORISATION). Measured limit: impact requires a configured OwnerRez token (present on any real install that uses the plugin); no WP-side RCE/site-takeover chain (it proxies a third-party SaaS). Not a duplicate (no public ownerrez advisory).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "class-ownerrez.php:151-152 wires wp_ajax_ownerrez/_nopriv; ajax.php:71 call() -> execute_request(null) no auth; :59 call_nopriv() whitelist {quotes_test_,quotes_post_,guests_post_}; apiwrapper get_client() loads ownerrez_username/token from options; Service.php:89/123 attaches Authorization: Basic."
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "subscriber POST action=ownerrez (guests/get) dispatched the outbound with site creds (loopback sink returned status:success; host.docker.internal path had the OwnerRez Response parser consume a real HTTP response); unauth guests_post_ dispatched; unauth properties_get_ refused (whitelist). Third party never contacted (apiRoot pointed at local loopback + canary creds)."
+    },
+    {
+      "method": "escalation",
+      "evidence": "Chain (§I): subscriber -> arbitrary authenticated OwnerRez API call as the business -> read guest PII / bookings / financials / listings and create/update/delete records; unauth -> create guests/quotes. Confused-deputy data exposure + manipulation on the connected SaaS account. NEGATIVE: no WP-side credential DISCLOSURE (token is used, not echoed) and no RCE/site-takeover (third-party API proxy). A separate admin reflected-XSS-via-CSRF on the settings render exists (admin-scope, lower)."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "role": "subscriber (call) + unauthenticated (call_nopriv whitelist)",
+    "endpoints": [
+      "POST /wp-admin/admin-ajax.php?action=ownerrez"
+    ],
+    "escalation_attempted": "confused-deputy to the connected OwnerRez account confirmed (dispatch with site creds); no WP-side RCE/ATO/token-disclosure chain."
+  },
+  "patch": "",
+  "rule_id": "ownerrez-unauth-subscriber-confused-deputy-api-proxy",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-21T02:42:26.367747+00:00",
+  "updated_at": "2026-08-21T02:42:49.354798+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T02:42:49.354802+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'ownerrez' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-31814. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T02:42:49.354788+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 2 CVE(s) for 'ownerrez' and none matches this defect's CWE; 1 weaker candidate(s): CVE-2025-31814. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2025-31814",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

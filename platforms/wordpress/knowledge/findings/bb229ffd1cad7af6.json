@@ -1,0 +1,77 @@
+{
+  "id": "bb229ffd1cad7af6",
+  "target": "woo-suggestion-engine",
+  "version": "2.0.11",
+  "vuln_class": "sqli_contributor_shortcode_limit",
+  "finding": "SQLI_CONTRIBUTOR_SHORTCODE_LIMIT via $wpdb->get_results(\"SELECT product_id, SUM(num_hits) as total FROM {history} GROUP BY product_id ORDER BY `total` DESC LIMIT {$limit}\") with $limit = the [viwse_suggestion] shortcode 'limit' attribute, no intval/prepare",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/frontend/suggestion.php",
+  "line": 128,
+  "code": "'limit' => 20  // shortcode_atts default, extract()ed to $limit, then interpolated raw into LIMIT {$limit}",
+  "source": "manual+dynamic",
+  "sink": "$wpdb->get_results(\"SELECT product_id, SUM(num_hits) as total FROM {history} GROUP BY product_id ORDER BY `total` DESC LIMIT {$limit}\") with $limit = the [viwse_suggestion] shortcode 'limit' attribute, no intval/prepare",
+  "guards": [
+    "NONE on the value: the limit attribute is extract()ed from shortcode_atts (suggestion.php:71) with no intval/absint/whitelist and interpolated directly into the raw LIMIT clause (suggestion.php:128). A shortcode is an unauthenticated code path once rendered; the reachability barrier is placing the shortcode into content: a Contributor via own-draft preview (WP executes shortcodes in preview), Author+ via publish."
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "The [viwse_suggestion] shortcode (includes/frontend/suggestion.php:64) extract()s its 'limit' attribute (default 20, no sanitization) and, for suggestion='top_searched', interpolates it verbatim into a raw $wpdb query: \"... ORDER BY `total` DESC LIMIT {$limit}\" (:128, $wpdb->get_results, NotPrepared). A Contributor who inserts [viwse_suggestion suggestion='top_searched' limit='<payload>'] into a post reaches the injection (shortcodes execute on front-end render and in author preview). DYNAMICALLY CONFIRMED 2026-08-21 (WP 7.0.1, WooCommerce active, contributor uid 142, current_user_can(edit_posts)=yes): do_shortcode with limit='9999 XyZzY_INJECT_MARKER' produced $wpdb->last_error \"You have an error in your SQL syntax ... near 'XyZzY_INJECT_MARKER'\" while limit='20' produced no error -> the attribute reaches SQL verbatim (CWE-89). MEASURED BOUND (honest): the lab runs MySQL 8.0.46, where a LIMIT-clause injection is constrained to error-based / DoS (PROCEDURE ANALYSE was removed in 8.0, stacked queries are blocked by mysqli, and no UNION/subquery is valid after LIMIT); in-band extraction is further destroyed by array_map('intval',...) on the result (:130). On MySQL <= 5.7 the same point is error-based extractable via PROCEDURE ANALYSE. CVSS 3.1 ~6.5 (AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:L on MySQL 8; higher on 5.7). Pre-cleared siblings: the UNAUTH search paths (class-tables.php:228/254/265 MATCH...AGAINST) tokenize every term with preg_split('/[^\\p{L}\\p{N}]+/u') so quotes cannot survive, and the unauth REST save-history path is is_numeric-gated -> not injectable. Venue: mVDP-registered -> Patchstack (mVDP) + WPScan (standard Patchstack OUT: 10 installs < 100 and contributor privilege). Not a duplicate.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual",
+      "evidence": "suggestion.php:71 limit default no-sanitize; :128 LIMIT {$limit} raw get_results; :130 intval on result (blind). Unauth MATCH...AGAINST paths pre-cleared by the alphanumeric tokenizer (class-tables.php:656)."
+    },
+    {
+      "method": "dynamic-verification",
+      "evidence": "contributor do_shortcode limit='9999 XyZzY_INJECT_MARKER' -> SQL syntax error exposing the marker in the query; limit='20' -> no error. Injection confirmed."
+    },
+    {
+      "method": "escalation",
+      "evidence": "Chain (§I): bounded on MySQL 8 - LIMIT injection yields error-based/DoS only (no UNION/time/stacked; result intval'd), so no data-extraction escalation on this server version; on MySQL <=5.7, error-based extraction via PROCEDURE ANALYSE. Documented as a NEGATIVE (no extraction on 8.0)."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "role": "contributor (edit_posts)",
+    "endpoints": [
+      "[viwse_suggestion suggestion=top_searched limit=<payload>] shortcode (post render / author preview)"
+    ],
+    "escalation_attempted": "LIMIT-clause injection bounded to error/DoS on MySQL 8.0.46; no extraction path on this version."
+  },
+  "patch": "",
+  "rule_id": "woo-suggestion-engine-contributor-sqli-shortcode-limit",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-21T02:42:26.372930+00:00",
+  "updated_at": "2026-08-21T02:43:05.613651+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T02:43:05.613655+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woo-suggestion-engine' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T02:43:05.613634+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'woo-suggestion-engine' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
