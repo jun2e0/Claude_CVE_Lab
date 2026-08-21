@@ -18,7 +18,9 @@ engine7 축(§H): rce 1/1  (random-content:292 — verified FP, hardcoded closur
 
 ## Confirmed (2) — both skydropx, dynamically verified (WP 7.0.1 / WooCommerce active)
 
-**skydropx 1.1.3 — Unauthenticated missing authorization on shipping-config / uninstall endpoints** (HIGH, **Patchstack + WPScan**)
+**skydropx 1.1.3 — Unauthenticated missing authorization on shipping-config / uninstall endpoints** (HIGH, **WPScan**; Patchstack mVDP-only)
+
+> Venue correction (2026-08-21, post-review): initially tagged Patchstack+WPScan via `--met significant-impact`; on strict reading that was too generous. Patchstack `settings-change` "significant impact" = SECURITY-relevant config (disable protections / enable further exploitation / privesc / data exposure). skydropx changes plugin-internal shipping config (SKYDROPX_TOKEN is write-only, never read in-plugin → no verified further-exploitation/data-exposure); destructive uninstall ≈ Patchstack's rejected "delete/modify a theme/plugin" and doesn't crash the whole site (DoS bar). `bac` sensitive-object READ also unmet (overwrite/delete, not read). ⇒ **WPScan** primary; Patchstack only if in mVDP scope. The vulnerability itself is unchanged/confirmed.
 
 Two distinct root causes reaching the same sensitive sinks:
 1. `includes/class-skydropx-legacy-controllers.php:89` (+ :36, :161) — four `woocommerce_api_skydropx-*` wc-api endpoints wired unconditionally (class-skydropx.php:289-295) with **no auth on any handler**.
