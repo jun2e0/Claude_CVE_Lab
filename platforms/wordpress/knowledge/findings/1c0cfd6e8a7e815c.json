@@ -1,0 +1,75 @@
+{
+  "installs": 100,
+  "cvss": 6.5,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:L",
+  "cwe": "CWE-943 (Improper Neutralization in a Data Query Logic)",
+  "venue": "WPScan (+ Patchstack mVDP if data-exposure demonstrated)",
+  "precondition": "Query path loads ONLY when solr-power's Pantheon runtime env is present (getenv PANTHEON_INDEX_HOST and PANTHEON_INDEX_PORT set) AND Solr is connected (ping!==false) — the plugin's intended deployment. Off such installs the plugin self-deactivates and the code path does not run.",
+  "id": "1c0cfd6e8a7e815c",
+  "target": "solr-power",
+  "version": "2.6.0",
+  "vuln_class": "solr_injection",
+  "finding": "SOLR_INJECTION via parse_facets(): $return[] = $facet_name . ':(' . implode(' OR ',$fq) . ')'  -> SolrPower_Api::master_query() createFilterQuery('searchfq')->setQuery($fq)  [attacker-controlled array KEY concatenated raw]",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-solrpower-wp-query.php",
+  "line": 540,
+  "code": "$facets = filter_input(INPUT_GET,'facet',FILTER_SANITIZE_FULL_SPECIAL_CHARS,FILTER_REQUIRE_ARRAY);  // sanitizes VALUES only, NOT array keys\nforeach($facets as $facet_name=>$facet_arr){ ... $return[] = $facet_name.':('.implode(' OR ',$fq).')'; }  // $facet_name (attacker key) raw/unescaped; only values htmlspecialchars-quoted",
+  "source": "$_GET facet[] array KEY (front-end search + wp_ajax_nopriv_solr_search)",
+  "sink": "parse_facets(): $return[] = $facet_name . ':(' . implode(' OR ',$fq) . ')'  -> SolrPower_Api::master_query() createFilterQuery('searchfq')->setQuery($fq)  [attacker-controlled array KEY concatenated raw]",
+  "guards": [
+    "none: no check_ajax_referer/nonce/current_user_can/is_user_logged_in on the front-end search or nopriv AJAX path; only facet VALUES escaped, KEY raw"
+  ],
+  "engines": [
+    "engine1",
+    "engine1-verify",
+    "engine3"
+  ],
+  "agreement": "finder+adversarial-verifier+dynamic",
+  "rationale": "Unauthenticated attacker controls the Solr filter query via the facet[] array KEY (PHP's FILTER_REQUIRE_ARRAY sanitizes values not keys; the key is concatenated raw into the Solr fq). Dynamically confirmed the constructed fq echoes the raw key: foo) -> 'foo):(\"y\")' (parse error proof), '*:* OR x' -> '*:* OR x:(\"y\")' (match-all widen), '{!lucene}post_status:draft' -> localparams injected raw. Enables Solr query manipulation -> potential disclosure of indexed non-public documents and query DoS. Injection primitive proven; end-to-end data-exfil not demonstrated (no Solr backend stood up).",
+  "diff": "- $return[] = $facet_name . ':(' . implode(' OR ',$fq) . ')';\n+ $safe_field = preg_replace('/[^A-Za-z0-9_]/','',$facet_name);  // or whitelist against indexed field names; Solr-escape\n+ $return[] = $safe_field . ':(' . implode(' OR ',$fq) . ')';",
+  "verification": [
+    {
+      "method": "dynamic+escalation+chain",
+      "result": "confirmed",
+      "detail": "Unauth HTTP GET drove parse_facets() (real filter_input path) with crafted facet[] keys; captured CONSTRUCTED_FQ. Baseline facet[post_type][0]=post -> post_type:(\"post\"). Injections foo) / *:* OR x / {!lucene}post_status:draft all landed in the fq verbatim (only values quoted). PANTHEON_INDEX_HOST/PORT set (plugin's Pantheon env) so classes load."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "privilege": "unauthenticated",
+    "steps": "putenv PANTHEON_INDEX_HOST/PORT (plugin's normal Pantheon runtime) -> unauth GET /?rt_solr_probe=1&facet[<inject>][0]=y -> CONSTRUCTED_FQ shows raw key",
+    "escalation_attempted": "Chained toward concrete data exposure: the fq-injection primitive can inject field selectors, wildcards (*:*), boolean/negation, and Solr localparams {!...}; on a connected Solr with indexed private/draft docs this can surface non-public content (post_status is indexed) or cause query DoS. Full exfil NOT demonstrated end-to-end in the lab (no Solr backend stood up) — the injection primitive is proven, the confidentiality impact is code-plausible but un-demonstrated. Venue: WPScan for the injection; mVDP info-disclosure requires the data-exposure demo."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "6.8.x (lab)",
+  "php": "8.x (lab)",
+  "docker_image": "wordpress (rt_wordpress_wp)",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-08-21T05:01:45.889826+00:00",
+  "updated_at": "2026-08-21T05:23:05.727938+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:01:45.911566+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Searched NVD/Patchstack/Wordfence/WPScan for solr-power / 'Solr Power' facet injection: no matching CVE. solr-power 2.6.0 is latest (2024-12-09). Patchstack runs an mVDP program for it but lists no facet/query-injection entry. Read latest source; the raw-key concat has no guard. No-hit is a weak negative — human confirms before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T05:01:45.911551+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Searched NVD/Patchstack/Wordfence/WPScan for solr-power / 'Solr Power' facet injection: no matching CVE. solr-power 2.6.0 is latest (2024-12-09). Patchstack runs an mVDP program for it but lists no facet/query-injection entry. Read latest source; the raw-key concat has no guard. No-hit is a weak negative — human confirms before submission.",
+    "candidates": []
+  }
+}

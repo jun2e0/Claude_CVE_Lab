@@ -1,0 +1,75 @@
+{
+  "installs": 400,
+  "cvss": 7.3,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L",
+  "cwe": "CWE-862",
+  "venue": "Patchstack (mVDP) + WPScan",
+  "precondition": "EXPLOITABLE ONLY on sites where the dashboard module is loaded, i.e. apply_filters('wl_feature__enable__food-kg') OR 'wl_feature__enable__gardening-kg' is true. Both default FALSE and are set from the WordLift API response per the owner's food-kg/gardening-kg subscription network — the attacker cannot set them. Affected population = food-kg/gardening-kg WordLift sites. Forced via mu-plugin in the lab to substitute for that account gate; grants no attacker privilege.",
+  "id": "3414adfa5754ed09",
+  "target": "wordlift",
+  "version": "3.54.15",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via register_rest_route('wl-dashboard/v1','/synchronizations', permission_callback=>'__return_true') for POST create_sync / GET list_syncs / DELETE delete_syncs",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "modules/dashboard/includes/Synchronization/Rest_Controller.php",
+  "line": 33,
+  "code": "POST/GET/DELETE /wl-dashboard/v1/synchronizations all use permission_callback => '__return_true'; create_sync()->Synchronization_Service::create() enqueues as_enqueue_async_action('wl_dashboard__synchronization'); delete_syncs()->delete_option('_wl_dashboard__synchronization')",
+  "source": "unauthenticated REST (wl-dashboard/v1/synchronizations)",
+  "sink": "register_rest_route('wl-dashboard/v1','/synchronizations', permission_callback=>'__return_true') for POST create_sync / GET list_syncs / DELETE delete_syncs",
+  "guards": [
+    "none: permission_callback __return_true on all three verbs; no nonce, no capability, no ownership"
+  ],
+  "engines": [
+    "engine1",
+    "engine1-verify",
+    "engine3"
+  ],
+  "agreement": "finder+adversarial-verifier+dynamic",
+  "rationale": "Unauthenticated attacker can trigger a full site-content synchronization job (resource/quota abuse on the owner's WordLift key), wipe the sync-state option, and read sync progress. DELETE wipes the option that the concurrency guard reads, so DELETE+POST loops defeat the 409 brake => repeatable job spam. Dynamically confirmed all three verbs unauthenticated.",
+  "diff": "- 'permission_callback' => '__return_true'\n+ 'permission_callback' => function(){ return current_user_can('manage_options'); }",
+  "verification": [
+    {
+      "method": "dynamic+escalation+chain",
+      "result": "confirmed",
+      "detail": "Unauth GET -> 200 {items:[]} (progress disclosure); unauth POST -> 200 {total:122,is_running:true}, option written + 1 pending action-scheduler 'wl_dashboard__synchronization'; unauth DELETE -> 200, option deleted; POST again -> fresh 200 (concurrency guard bypassed). All with credentials omitted."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "privilege": "unauthenticated",
+    "steps": "force food-kg flag (mu-plugin, substitutes for the WordLift account gate) -> curl unauth GET/POST/DELETE -> option + action-scheduler state inspected",
+    "escalation_attempted": "Chained toward data compromise / RCE: NOT reached — the routes only enqueue a sync job, wipe/read the sync-state option, and disclose progress; no injection, no arbitrary option-value control, no auth material exposed. Impact remains unauth resource abuse + integrity (sync-state wipe) + minor info disclosure. Repeatable spam via the DELETE->POST concurrency-guard bypass is the strongest available escalation."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "6.8.x (lab)",
+  "php": "8.x (lab)",
+  "docker_image": "wordpress (rt_wordpress_wp)",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-08-21T05:01:45.865867+00:00",
+  "updated_at": "2026-08-21T05:22:12.183187+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:01:45.888453+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Searched NVD/Patchstack/Wordfence/WPScan: the 3 known wordlift advisories (XSS <=3.54.5, BAC/CVE-2025-53582 <=3.54.4, settings-update/CVE-2025-30624 <=3.54.0) name AJAX actions, none name a REST route. The wl-dashboard synchronizations controller carries __return_true x3 UNCHANGED across 3.54.4/3.54.5/3.54.15 (never patched). No advisory matches; no-hit is a weak negative — human confirms before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T05:01:45.888429+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Searched NVD/Patchstack/Wordfence/WPScan: the 3 known wordlift advisories (XSS <=3.54.5, BAC/CVE-2025-53582 <=3.54.4, settings-update/CVE-2025-30624 <=3.54.0) name AJAX actions, none name a REST route. The wl-dashboard synchronizations controller carries __return_true x3 UNCHANGED across 3.54.4/3.54.5/3.54.15 (never patched). No advisory matches; no-hit is a weak negative — human confirms before submission.",
+    "candidates": []
+  }
+}

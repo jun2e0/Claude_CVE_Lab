@@ -1,0 +1,60 @@
+{
+  "id": "bf5e4597637f650f",
+  "target": "where-did-they-go-from-here",
+  "version": "3.3.0",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via maybe_unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-top-tracked.php",
+  "line": 65,
+  "code": "$followed_ids = maybe_unserialize( $followed_ids );",
+  "source": "",
+  "sink": "maybe_unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize",
+  "diff": "--- a/includes/class-top-tracked.php\n+++ b/includes/class-top-tracked.php\n@@ -65 +65 @@\n+// FIX: json_decode($followed_ids) OR unserialize($followed_ids, ['allowed_classes' => false])\n $followed_ids = maybe_unserialize( $followed_ids );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches maybe_unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6eabefca5b636e7813924a82183f7ff467461865af56d07157ef547e7c502035",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T04:23:33.653123+00:00",
+  "updated_at": "2026-08-21T05:05:14.539930+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:05:14.539944+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "deserialize/POI FP (engine1 read): the meta key holds only an int array (absint on write); get_post_meta returns the already-unserialized array and maybe_unserialize no-ops on a non-string. No path to store a serialized-object string."
+    }
+  ],
+  "manual_review": "deserialize/POI FP (engine1 read): the meta key holds only an int array (absint on write); get_post_meta returns the already-unserialized array and maybe_unserialize no-ops on a non-string. No path to store a serialized-object string."
+}

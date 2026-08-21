@@ -1,0 +1,60 @@
+{
+  "id": "63b2213a12569746",
+  "target": "wordlift",
+  "version": "3.54.15",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/super-resolution/includes/Super_Resolution_Controller.php",
+  "line": 93,
+  "code": "$image_data = file_get_contents( $image_path );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/modules/super-resolution/includes/Super_Resolution_Controller.php\n+++ b/modules/super-resolution/includes/Super_Resolution_Controller.php\n@@ -93 +93 @@\n+// FIX: use an allowlist; validate_file($image_data) and restrict to a known base dir\n $image_data = file_get_contents( $image_path );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9ddc4257ea0bc9ade1809148c0f1945f3d78f1631487ac52a31ec162625a57cb",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T04:23:19.143882+00:00",
+  "updated_at": "2026-08-21T05:05:14.343203+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:05:14.343216+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file-delete FP (engine1 read): edit_post($attachment_id)-gated; target is get_attached_file($id), not attacker path."
+    }
+  ],
+  "manual_review": "file-delete FP (engine1 read): edit_post($attachment_id)-gated; target is get_attached_file($id), not attacker path."
+}

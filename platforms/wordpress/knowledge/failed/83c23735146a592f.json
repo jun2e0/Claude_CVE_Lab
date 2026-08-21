@@ -1,0 +1,60 @@
+{
+  "id": "83c23735146a592f",
+  "target": "wordlift",
+  "version": "3.54.15",
+  "vuln_class": "file_delete",
+  "finding": "FILE_DELETE via wp_delete_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/super-resolution/includes/Super_Resolution_Controller.php",
+  "line": 213,
+  "code": "wp_delete_file( $resized_image_path );",
+  "source": "",
+  "sink": "wp_delete_file",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_file",
+  "diff": "--- a/modules/super-resolution/includes/Super_Resolution_Controller.php\n+++ b/modules/super-resolution/includes/Super_Resolution_Controller.php\n@@ -213 +213 @@\n+// FIX: resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check\n wp_delete_file( $resized_image_path );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_file"
+    }
+  ],
+  "dynamic": {},
+  "patch": "resolve with realpath() and require the result to stay inside a known base dir; allowlist the extension; gate with a capability check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9ddc4257ea0bc9ade1809148c0f1945f3d78f1631487ac52a31ec162625a57cb",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T04:23:19.161353+00:00",
+  "updated_at": "2026-08-21T05:05:14.390148+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:05:14.390169+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file-delete/dataflow FP (engine1 read): edit_post($attachment_id)-gated; path from get_attached_file($id)."
+    }
+  ],
+  "manual_review": "file-delete/dataflow FP (engine1 read): edit_post($attachment_id)-gated; path from get_attached_file($id)."
+}

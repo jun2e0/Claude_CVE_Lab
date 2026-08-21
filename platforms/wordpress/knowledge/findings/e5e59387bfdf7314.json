@@ -1,0 +1,76 @@
+{
+  "installs": 400,
+  "cvss": 5.4,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:L",
+  "cwe": "CWE-862",
+  "venue": "Patchstack (mVDP) + WPScan",
+  "precondition": "none (default install; any subscriber account)",
+  "id": "e5e59387bfdf7314",
+  "target": "wordlift",
+  "version": "3.54.15",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_wl_validate_key -> validate_key() catch -> Wordlift_Configuration_Service::set_key('') -> update_option('wl_general_settings')",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-wordlift-key-validation-service.php",
+  "line": 149,
+  "code": "public function validate_key(){ ob_clean(); if(!isset($_POST['key'])){...} try{ $this->key_validation_request(sanitize_text_field(wp_unslash((string)$_POST['key']))); ...}catch(\\Exception $e){ Wordlift_Configuration_Service::get_instance()->set_key(''); ... } }  // NO check_ajax_referer / NO current_user_can; registered wp_ajax_ only (class-wordlift.php:1570)",
+  "source": "$_POST['key'] (admin-ajax, subscriber)",
+  "sink": "wp_ajax_wl_validate_key -> validate_key() catch -> Wordlift_Configuration_Service::set_key('') -> update_option('wl_general_settings')",
+  "guards": [
+    "none: no nonce (2x phpcs:ignore NonceVerification.Missing), no current_user_can, wp_ajax_ only (any subscriber)"
+  ],
+  "engines": [
+    "engine1",
+    "engine1-verify",
+    "engine3"
+  ],
+  "agreement": "finder+adversarial-verifier+dynamic",
+  "rationale": "Any authenticated subscriber can POST action=wl_validate_key with any invalid key; the remote key check throws (non-2xx / network error / wrong plan / wrong site) and the catch unconditionally runs set_key(''), clearing wl_general_settings[key]. Dynamically confirmed: subscriber (uid 145, manage_options=0, no nonce) wiped seeded key SEED-KEY-ADMIN-123 -> ''. Reproducible; no-cookie control returns 0/400 (floor = authenticated subscriber). Persistent config tampering / DoS of all plugin functionality until an admin re-enters the key.",
+  "diff": "+ if ( ! current_user_can('manage_options') ) wp_send_json_error('Insufficient permissions.',403);\n+ check_ajax_referer('wl_validate_key');  // same guard 3.54.5 added to ~9 sibling handlers but omitted here",
+  "verification": [
+    {
+      "method": "dynamic+escalation+chain",
+      "result": "confirmed",
+      "detail": "Subscriber cookie POST /wp-admin/admin-ajax.php action=wl_validate_key&key=BOGUS -> 200 {success:true,data:{valid:false}}; wp option get wl_general_settings shows key='' (was SEED-KEY-ADMIN-123). api.wordlift.io pinned to 127.0.0.1 (deterministic throw, zero third-party contact)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "privilege": "subscriber",
+    "steps": "seed key -> subscriber logged_in cookie -> admin-ajax POST -> option cleared -> reproduced 2x -> negative control (no cookie) = 0/400",
+    "escalation_attempted": "Chained toward arbitrary option-value control: NOT possible — the written value is a hardcoded empty string, attacker controls only the trigger, and set() only ever writes wl_general_settings. No privilege escalation to admin and no RCE. Impact stays config-wipe / persistent DoS at subscriber privilege; can be combined with the unauth dashboard-sync routes (separate defect) on food-kg sites."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "6.8.x (lab)",
+  "php": "8.x (lab)",
+  "docker_image": "wordpress (rt_wordpress_wp)",
+  "plugin_sha256": "",
+  "os": "linux/docker",
+  "first_seen": "2026-08-21T05:01:45.839854+00:00",
+  "updated_at": "2026-08-21T05:01:45.864462+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:01:45.864466+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Diffed wordlift 3.54.4 vs 3.54.5 (the CVE-2025-53582 patch): 3.54.5 added `if(!current_user_can('manage_options')) wp_send_json_error('Insufficient permissions.',403)` to ~9 sibling AJAX handlers (video-key-validation, ttl-cache-cleaner, templates, debug, mapping, file-cache, related-posts, dashboard-latest-news, core-entity-api). class-wordlift-key-validation-service.php (wl_validate_key) is BYTE-IDENTICAL md5 b3726c8... across 3.54.4/3.54.5 — the patch OVERLOOKED it. Still unguarded in latest 3.54.15 (dynamically exploited). => incomplete fix of CVE-2025-53582: same class/fix pattern, overlooked sibling handler."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-21T05:01:45.864449+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2025-53582",
+    "evidence": "Diffed wordlift 3.54.4 vs 3.54.5 (the CVE-2025-53582 patch): 3.54.5 added `if(!current_user_can('manage_options')) wp_send_json_error('Insufficient permissions.',403)` to ~9 sibling AJAX handlers (video-key-validation, ttl-cache-cleaner, templates, debug, mapping, file-cache, related-posts, dashboard-latest-news, core-entity-api). class-wordlift-key-validation-service.php (wl_validate_key) is BYTE-IDENTICAL md5 b3726c8... across 3.54.4/3.54.5 — the patch OVERLOOKED it. Still unguarded in latest 3.54.15 (dynamically exploited). => incomplete fix of CVE-2025-53582: same class/fix pattern, overlooked sibling handler.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2025-53582"
+}

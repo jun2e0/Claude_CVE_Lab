@@ -1,0 +1,65 @@
+{
+  "id": "ea3a6e3a91159b13",
+  "target": "solr-power",
+  "version": "2.6.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-solrpower-options.php",
+  "line": 106,
+  "code": "update_site_option( $option, $value );",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_site_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/class-solrpower-options.php\n+++ b/includes/class-solrpower-options.php\n@@ -106 +106 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_site_option( $option, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d4302dceb63ee6ba30cf1d03202a1616765822125297903c85a198f7ec80b0ae",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T04:20:28.206525+00:00",
+  "updated_at": "2026-08-21T05:05:14.624938+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:05:14.624952+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "options-write FP (engine1 read): action_wpmuadminedit update_site_option is gated by check_admin_referer and writes only allowlisted core-registered option names (allowed_options filter) — not arbitrary option write."
+    }
+  ],
+  "manual_review": "options-write FP (engine1 read): action_wpmuadminedit update_site_option is gated by check_admin_referer and writes only allowlisted core-registered option names (allowed_options filter) — not arbitrary option write."
+}

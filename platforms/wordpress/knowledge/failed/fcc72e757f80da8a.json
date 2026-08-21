@@ -1,0 +1,60 @@
+{
+  "id": "fcc72e757f80da8a",
+  "target": "where-did-they-go-from-here",
+  "version": "3.3.0",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/admin/settings/class-metabox-api.php",
+  "line": 198,
+  "code": "$post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/admin/settings/class-metabox-api.php\n+++ b/includes/admin/settings/class-metabox-api.php\n@@ -198 +198 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $post_meta[ $id ] ) + allowlist\n $post_meta[ $id ]  = call_user_func( $sanitize_callback, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6eabefca5b636e7813924a82183f7ff467461865af56d07157ef547e7c502035",
+  "os": "Windows 11",
+  "first_seen": "2026-08-21T04:23:33.640339+00:00",
+  "updated_at": "2026-08-21T05:05:14.497967+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-21T05:05:14.497980+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "RCE FP (engine1 read): call_user_func target is method_exists-resolved 'sanitize_{$type}_field' where $type is developer-defined (registered_settings), not user input; only the callback ARG is user-controlled; gated by wp_verify_nonce + current_user_can('edit_post')."
+    }
+  ],
+  "manual_review": "RCE FP (engine1 read): call_user_func target is method_exists-resolved 'sanitize_{$type}_field' where $type is developer-defined (registered_settings), not user input; only the callback ARG is user-controlled; gated by wp_verify_nonce + current_user_can('edit_post')."
+}
