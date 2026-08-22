@@ -1,28 +1,17 @@
-# Vulnerability Scan Report — `disable-floc` v1.3
+# Manual Source Review (engine1) — disable-floc 1.3 ("Disable Topics API")
 
-- Generated: 2026-08-22 09:18:07Z
-- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `bac03b4d6568ae1dfdec2483d57d8cf86fbeb8d0f518f477bfa5a0692aff8851`
-- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+Full single-file read (`disable-floc.php`, 88 lines).
 
-## Summary
+## Attack surface
+| Hook | Callback | Privilege | Input | Sink |
+|---|---|---|---|---|
+| wp_headers (filter) | Plugin::add_http_header | n/a (server response build) | $headers array only | modifies Permissions-Policy header |
+| wpsc_known_headers (filter) | Plugin::add_wpsc_known_header | n/a | $headers array only | appends header name |
 
-| Verdict | Count |
-|---|---|
+No hooks with side effects on request data. No wp_ajax_*, admin_post_, shortcode, REST route, settings page, or option write.
 
----
+## Findings
+- **None.** Both callbacks operate purely on the WP-supplied `$headers` array. No `$_GET/$_POST/$_REQUEST/$_SERVER` input consumed; header key/value are hardcoded constants (`HEADER_KEY`/`HEADER_VAL`). No SQL, echo, update_option, include, file op, unserialize, or wp_remote. `explode`/`array_map('trim')`/`stripos`/`strcasecmp` are non-injectable string ops on internal data.
 
-```
-======================================
-Round Summary
-
-Target:          disable-floc
-Version:         1.3
-Finding:         none
-Status:          clean
-Candidates:      0  FalsePositives(x-verified): 0
-Root Cause:      -
-Knowledge:       findings/ + failed/ shards updated
-Next Step:       no candidates; move on
-======================================
-```
+## Verdict
+CLEAN — full read, no reachable sink; the plugin only appends a static `Permissions-Policy: browsing-topics=()` header via filters, consuming no user input. No LIKELY-REAL finding; nothing worth dynamic confirmation.
