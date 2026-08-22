@@ -1,0 +1,56 @@
+{
+  "id": "57fe75a6579c4bdf",
+  "target": "sell-downloads",
+  "version": "1.2.2",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "sd-core/sd-functions.php",
+  "line": 348,
+  "code": "$data = $wpdb->get_row( $wpdb->prepare( 'SELECT CASE WHEN checking_date IS NULL THEN TIMESTAMPDIFF(MINUTE, NOW(), date) ELSE TIMESTAMPDIFF(MINUTE, NOW(), checking_date) END AS days, downloads, id FROM '.$wpdb->prefix.SDDB_PURCHASE.' WHERE purchase_id=%s ORDER BY checking_date DESC, date DESC', array( sanitize_key($_REQUEST[ 'purchase_id' ]) ) ) );",
+  "source": "$_REQUEST",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/sd-core/sd-functions.php\n+++ b/sd-core/sd-functions.php\n@@ -348 +348 @@\n+\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $data )   /* never interpolate raw */\n \t\t\t$data = $wpdb->get_row( $wpdb->prepare( 'SELECT CASE WHEN checking_date IS NULL THEN TIMESTAMPDIFF(MINUTE, NOW(), date) ELSE TIMESTAMPDIFF(MINUTE, NOW(), checking_date) END AS days, downloads, id FROM '.$wpdb->prefix.SDDB_PURCHASE.' WHERE purchase_id=%s ORDER BY checking_date DESC, date DESC', array( sanitize_key($_REQUEST[ 'purchase_id' ]) ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "faf5c59bdb30b6bae06643ef75c4dce7dd039db56953a1791a3060c9330b636c",
+  "os": "Windows 10",
+  "first_seen": "2026-08-22T09:16:56.945067+00:00",
+  "updated_at": "2026-08-22T09:16:56.945067+00:00",
+  "attempts": 1,
+  "history": []
+}
