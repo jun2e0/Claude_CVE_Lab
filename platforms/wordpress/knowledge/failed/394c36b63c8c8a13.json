@@ -1,0 +1,52 @@
+{
+  "id": "394c36b63c8c8a13",
+  "target": "woocommerce-fortnox-integration",
+  "version": "4.7.2",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "inc/fortnox/api/class-wf-request.php",
+  "line": 41,
+  "code": "$response = wp_remote_get( self::FORTNOX_API_URL . $path, array( 'headers' => self::get_headers(), 'timeout' => 10 ) );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SSRF candidate via dataflow [interprocedural (param $path)]: taint reaches wp_remote",
+  "diff": "--- a/inc/fortnox/api/class-wf-request.php\n+++ b/inc/fortnox/api/class-wf-request.php\n@@ -41 +41 @@\n+// FIX: wp_http_validate_url( $response ) + host allowlist before the request\n $response = wp_remote_get( self::FORTNOX_API_URL . $path, array( 'headers' => self::get_headers(), 'timeout' => 10 ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $path)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e17352710888cab9a7ec87ec51e0fb1fe66af35a38be09d5fac0907fd0ed9338",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T10:15:27.148981+00:00",
+  "updated_at": "2026-08-23T10:15:27.148981+00:00",
+  "attempts": 1,
+  "history": []
+}

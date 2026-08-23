@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `webpos-point-of-sale-for-woocommerce` v1.2.0
 
-- Generated: 2026-08-21 11:51:22Z
+- Generated: 2026-08-23 10:18:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `4bde956cc18ad0407211895d5a25edaba5996304629d3036a41d25860358fd5d`
+- Plugin SHA256: `b3643535ad7b0e2e13915de3ac123424d9a97657c9ac54ea56b96595bc3ac7c1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
