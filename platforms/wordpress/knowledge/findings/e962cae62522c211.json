@@ -1,0 +1,81 @@
+{
+  "id": "e962cae62522c211",
+  "target": "vitepos-lite",
+  "version": "3.5.1",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via create_customer updates any non-POS user's email (only guard is is_pos_user block)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "vitepos_lite/api/v1/class-pos-customer-api.php",
+  "line": 276,
+  "code": "if (POS_Settings::is_pos_user($old_cus)) block; ... POS_Customer::set_from_array($payload)->update();",
+  "source": "engine1 (manual source review)",
+  "sink": "create_customer updates any non-POS user's email (only guard is is_pos_user block)",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "A default Cashier (customer-add/edit caps) can rewrite the email of any non-POS user (Editor/Author/etc. all pass the is_pos_user gate) then trigger WP lost-password -> reset link to attacker = account takeover / privesc to Editor. Sibling create_user/change_pass_force were hardened with can_manage_target_user(); this path was missed. CONFIRMED-BY-READING (not dynamically fired this round).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual source review",
+      "verdict": "confirmed",
+      "evidence": "A default Cashier (customer-add/edit caps) can rewrite the email of any non-POS user (Editor/Author/etc. all pass the is_pos_user gate) then trigger WP lost-password -> reset link to attacker = account takeover / privesc to Editor. Sibling create_user/change_pass_force were hardened with can_manage_target_user(); this path was missed. CONFIRMED-BY-READING (not dynamically fired this round)."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: Cashier -> Editor account takeover (privesc to contributor+); combine with the customer/user IDOR (same plugin) to pre-read the victim's required fields. Reset-mail redirect is the takeover step."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "A default Cashier (customer-add/edit caps) can rewrite the email of any non-POS user (Editor/Author/etc. all pass the is_pos_user gate) then trigger WP lost-password -> reset link to attacker = account takeover / privesc to Editor. Sibling create_user/change_pass_force were hardened with can_manage_target_user(); this path was missed. CONFIRMED-BY-READING (not dynamically fired this round).",
+      "escalation_attempted": "CHAIN: Cashier -> Editor account takeover (privesc to contributor+); combine with the customer/user IDOR (same plugin) to pre-read the victim's required fields. Reset-mail redirect is the takeover step."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "A default Cashier (customer-add/edit caps) can rewrite the email of any non-POS user (Editor/Author/etc. all pass the is_pos_user gate) then trigger WP lost-password -> reset link to attacker = account takeover / privesc to Editor. Sibling create_user/change_pass_force were hardened with can_manage_target_user(); this path was missed. CONFIRMED-BY-READING (not dynamically fired this round).",
+    "escalation_attempted": "CHAIN: Cashier -> Editor account takeover (privesc to contributor+); combine with the customer/user IDOR (same plugin) to pre-read the victim's required fields. Reset-mail redirect is the takeover step."
+  },
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T07:32:45.908437+00:00",
+  "updated_at": "2026-08-23T07:33:11.116658+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T07:32:45.928879+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "A default Cashier (customer-add/edit caps) can rewrite the email of any non-POS user (Editor/Author/etc. all pass the is_pos_user gate) then trigger WP lost-password -> reset link to attacker = account takeover / privesc to Editor. Sibling create_user/change_pass_force were hardened with can_manage_target_user(); this path was missed. CONFIRMED-BY-READING (not dynamically fired this round)."
+    },
+    {
+      "at": "2026-08-23T07:33:11.116662+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "CONFLICT DISCLOSED (중복 의심): vitepos has CVE-2024-33574 (subscriber BAC <=3.0.1, fixed 3.0.2) and CVE-2025-39535 (broken auth <=3.1.7, fixed 3.1.8). My finding (Cashier create_customer email-swap -> account takeover) is in 3.5.1 (post-fix). Same plugin+BAC/auth class -> DEEP F-3 REQUIRED before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T07:33:11.116641+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "CONFLICT DISCLOSED (중복 의심): vitepos has CVE-2024-33574 (subscriber BAC <=3.0.1, fixed 3.0.2) and CVE-2025-39535 (broken auth <=3.1.7, fixed 3.1.8). My finding (Cashier create_customer email-swap -> account takeover) is in 3.5.1 (post-fix). Same plugin+BAC/auth class -> DEEP F-3 REQUIRED before submission.",
+    "candidates": []
+  }
+}

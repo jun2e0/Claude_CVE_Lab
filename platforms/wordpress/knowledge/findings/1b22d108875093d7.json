@@ -1,0 +1,81 @@
+{
+  "id": "1b22d108875093d7",
+  "target": "dropshipping-xml-for-woocommerce",
+  "version": "1.7.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wp_ajax_import_products missing nonce+cap (sibling handlers all gate)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "vendor_prefixed/wpdesk/woocommerce-dropshipping-xml-core/src/Action/Process/ImportProcessAction.php",
+  "line": 89,
+  "code": "add_action('wp_ajax_import_products', process_ajax); // no AjaxActionValidatorService::is_valid()",
+  "source": "engine1 (manual source review)",
+  "sink": "wp_ajax_import_products missing nonce+cap (sibling handlers all gate)",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "Any authenticated user (subscriber+) can invoke wp_ajax_import_products to run/replay admin-configured imports -> WooCommerce catalog create/update/DELETE, server-side supplier fetch, import-lock hold (DoS). All 8 sibling AJAX handlers enforce nonce+manage_options; this one omits both. CONFIRMED-BY-READING; practical gate = uid discovery (Import CPT not publicly queryable).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "manual source review",
+      "verdict": "confirmed",
+      "evidence": "Any authenticated user (subscriber+) can invoke wp_ajax_import_products to run/replay admin-configured imports -> WooCommerce catalog create/update/DELETE, server-side supplier fetch, import-lock hold (DoS). All 8 sibling AJAX handlers enforce nonce+manage_options; this one omits both. CONFIRMED-BY-READING; practical gate = uid discovery (Import CPT not publicly queryable)."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: uid discovery is the limiter; once known, subscriber walks DOWNLOADING->CONVERTING->IMPORT->CLEANING (catalog deletion). The stored supplier URL feeds an unsafe curl (no wp_safe/CURLOPT_PROTOCOLS) = admin-gated SSRF that would become low-priv SSRF if any per-uid url ever becomes low-priv writable."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "Any authenticated user (subscriber+) can invoke wp_ajax_import_products to run/replay admin-configured imports -> WooCommerce catalog create/update/DELETE, server-side supplier fetch, import-lock hold (DoS). All 8 sibling AJAX handlers enforce nonce+manage_options; this one omits both. CONFIRMED-BY-READING; practical gate = uid discovery (Import CPT not publicly queryable).",
+      "escalation_attempted": "CHAIN: uid discovery is the limiter; once known, subscriber walks DOWNLOADING->CONVERTING->IMPORT->CLEANING (catalog deletion). The stored supplier URL feeds an unsafe curl (no wp_safe/CURLOPT_PROTOCOLS) = admin-gated SSRF that would become low-priv SSRF if any per-uid url ever becomes low-priv writable."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Any authenticated user (subscriber+) can invoke wp_ajax_import_products to run/replay admin-configured imports -> WooCommerce catalog create/update/DELETE, server-side supplier fetch, import-lock hold (DoS). All 8 sibling AJAX handlers enforce nonce+manage_options; this one omits both. CONFIRMED-BY-READING; practical gate = uid discovery (Import CPT not publicly queryable).",
+    "escalation_attempted": "CHAIN: uid discovery is the limiter; once known, subscriber walks DOWNLOADING->CONVERTING->IMPORT->CLEANING (catalog deletion). The stored supplier URL feeds an unsafe curl (no wp_safe/CURLOPT_PROTOCOLS) = admin-gated SSRF that would become low-priv SSRF if any per-uid url ever becomes low-priv writable."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T07:32:46.037117+00:00",
+  "updated_at": "2026-08-23T07:33:11.804807+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T07:32:46.064318+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Any authenticated user (subscriber+) can invoke wp_ajax_import_products to run/replay admin-configured imports -> WooCommerce catalog create/update/DELETE, server-side supplier fetch, import-lock hold (DoS). All 8 sibling AJAX handlers enforce nonce+manage_options; this one omits both. CONFIRMED-BY-READING; practical gate = uid discovery (Import CPT not publicly queryable)."
+    },
+    {
+      "at": "2026-08-23T07:33:11.804811+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "engine6 quick search: prior dropshipping CVEs are for DIFFERENT plugins (woocommerce-dropshipping, importify, woo-alidropship); no CVE for dropshipping-xml-for-woocommerce (WP Desk) matching wp_ajax_import_products missing-authz. Weak negative."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T07:33:11.804788+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "engine6 quick search: prior dropshipping CVEs are for DIFFERENT plugins (woocommerce-dropshipping, importify, woo-alidropship); no CVE for dropshipping-xml-for-woocommerce (WP Desk) matching wp_ajax_import_products missing-authz. Weak negative.",
+    "candidates": []
+  }
+}

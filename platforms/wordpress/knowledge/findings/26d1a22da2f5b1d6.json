@@ -1,0 +1,82 @@
+{
+  "id": "26d1a22da2f5b1d6",
+  "target": "rentsyst",
+  "version": "2.0.136",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via REST access-token endpoint (permission_callback=__return_true; only gate=spoofable Origin header)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "site/Rentsyst_Site.php",
+  "line": 47,
+  "code": "register_rest_route('rentsyst/v1','/access-token',['permission_callback'=>'__return_true']); ... return ['token'=>getToken()]",
+  "source": "engine3 (manual HTTP PoC)",
+  "sink": "REST access-token endpoint (permission_callback=__return_true; only gate=spoofable Origin header)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated GET /wp-json/rentsyst/v1/access-token returns the tenant's live RentSyst CRM OAuth bearer token. Only gate is isValidOrigin() comparing the spoofable Origin/Referer header (CWE-346). Dynamically confirmed: no-Origin=403, unauthenticated + spoofed Origin header => {token:RT_LEAKED_CRM_TOKEN_9f3a}.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated GET /wp-json/rentsyst/v1/access-token returns the tenant's live RentSyst CRM OAuth bearer token. Only gate is isValidOrigin() comparing the spoofable Origin/Referer header (CWE-346). Dynamically confirmed: no-Origin=403, unauthenticated + spoofed Origin header => {token:RT_LEAKED_CRM_TOKEN_9f3a}."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: token authorizes the RentSyst CRM API (/order/info|update|cancel, /contact=customer/driver PII, /file/upload, /company/settings) -> unauth read/modify of the connected CRM's orders + customer PII outside WordPress. CRM calls not exercised (third-party); impact read from Rentsyst_Api::getConfig."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated GET /wp-json/rentsyst/v1/access-token returns the tenant's live RentSyst CRM OAuth bearer token. Only gate is isValidOrigin() comparing the spoofable Origin/Referer header (CWE-346). Dynamically confirmed: no-Origin=403, unauthenticated + spoofed Origin header => {token:RT_LEAKED_CRM_TOKEN_9f3a}.",
+      "escalation_attempted": "CHAIN: token authorizes the RentSyst CRM API (/order/info|update|cancel, /contact=customer/driver PII, /file/upload, /company/settings) -> unauth read/modify of the connected CRM's orders + customer PII outside WordPress. CRM calls not exercised (third-party); impact read from Rentsyst_Api::getConfig."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Unauthenticated GET /wp-json/rentsyst/v1/access-token returns the tenant's live RentSyst CRM OAuth bearer token. Only gate is isValidOrigin() comparing the spoofable Origin/Referer header (CWE-346). Dynamically confirmed: no-Origin=403, unauthenticated + spoofed Origin header => {token:RT_LEAKED_CRM_TOKEN_9f3a}.",
+    "escalation_attempted": "CHAIN: token authorizes the RentSyst CRM API (/order/info|update|cancel, /contact=customer/driver PII, /file/upload, /company/settings) -> unauth read/modify of the connected CRM's orders + customer PII outside WordPress. CRM calls not exercised (third-party); impact read from Rentsyst_Api::getConfig."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T07:32:45.775681+00:00",
+  "updated_at": "2026-08-23T07:33:10.469384+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T07:32:45.796599+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauthenticated GET /wp-json/rentsyst/v1/access-token returns the tenant's live RentSyst CRM OAuth bearer token. Only gate is isValidOrigin() comparing the spoofable Origin/Referer header (CWE-346). Dynamically confirmed: no-Origin=403, unauthenticated + spoofed Origin header => {token:RT_LEAKED_CRM_TOKEN_9f3a}."
+    },
+    {
+      "at": "2026-08-23T07:33:10.469387+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "engine6 quick search: no CVE/advisory for rentsyst matching unauth CRM access-token disclosure. Weak negative (advisories omit function names)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T07:33:10.469366+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "engine6 quick search: no CVE/advisory for rentsyst matching unauth CRM access-token disclosure. Weak negative (advisories omit function names).",
+    "candidates": []
+  }
+}

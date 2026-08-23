@@ -1,0 +1,61 @@
+{
+  "id": "230a70050a78db29",
+  "target": "zionbuilder",
+  "version": "3.6.17",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Api/RestControllers/Templates.php",
+  "line": 540,
+  "code": "$result = wp_trash_post($template_id);",
+  "source": "",
+  "sink": "wp_delete_post",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_delete_post with no sanitizer/guard on the path. Dataflow: CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post",
+  "diff": "--- a/includes/Api/RestControllers/Templates.php\n+++ b/includes/Api/RestControllers/Templates.php\n@@ -540 +540 @@\n+\t\t\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t\t\t$result = wp_trash_post($template_id);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a681c403ed13f0541b08803c6230bdf7ade8c9fc1199cd68f0b20fe32900bbc7",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T06:05:01.366055+00:00",
+  "updated_at": "2026-08-23T07:32:46.560221+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T07:32:46.560234+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v3.6.17: content-delete/insert/options/screenshot-SSRF candidates are all builder-gate (Permissions::user_allowed_edit = admin) or fixed-name option writes; the real low-priv defects (Author/Contributor cap-inconsistency on create/update/duplicate/upload) are recorded as Confirmed / documented separately, not these rows."
+    }
+  ],
+  "manual_review": "Subagent deep-read v3.6.17: content-delete/insert/options/screenshot-SSRF candidates are all builder-gate (Permissions::user_allowed_edit = admin) or fixed-name option writes; the real low-priv defects (Author/Contributor cap-inconsistency on create/update/duplicate/upload) are recorded as Confirmed / documented separately, not these rows."
+}
