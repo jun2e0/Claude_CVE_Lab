@@ -1,0 +1,40 @@
+{
+  "installs": 2000,
+  "id": "473d903a5eab9b6a",
+  "target": "import-markdown",
+  "version": "1.15",
+  "vuln_class": "xss_stored",
+  "finding": "XSS_STORED via create_new_post -> wp_insert_post(post_content=Parsedown output)",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "high",
+  "severity_hint": "none",
+  "file": "admin/inc/menu/child/class-daimma-import-menu-elements.php",
+  "line": 61,
+  "code": "get_html_from_markdown() Parsedown(safeMode off) -> create_new_post() -> wp_insert_post(no wp_kses_post)",
+  "source": "$_FILES['file_to_upload'] markdown body",
+  "sink": "create_new_post -> wp_insert_post(post_content=Parsedown output)",
+  "guards": [
+    "edit_posts + check_admin_referer(daimma_import) satisfied by attacker; but WP content_save_pre->wp_filter_post_kses runs for contributor"
+  ],
+  "engines": [
+    "engine1",
+    "engine3"
+  ],
+  "agreement": false,
+  "rationale": "Contributor stored XSS NOT exploitable: although Parsedown passes raw HTML and create_new_post calls wp_insert_post without an explicit wp_kses_post, WP core wp_insert_post()->sanitize_post(db)->content_save_pre applies wp_filter_post_kses for a user WITHOUT unfiltered_html (contributor). Verified dynamically: a contributor (uid168, NO_UNFILTERED) uploaded a .md with <script>alert(document.domain)</script> and <img src=x onerror=alert(1337)>; the stored draft post_content became bare \"alert(document.domain)\" and <img src=\"x\"> (script tag + onerror STRIPPED). No executable payload persists. Only an unfiltered_html user could store raw HTML, which crosses no privilege boundary.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {},
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T13:12:56.622047+00:00",
+  "updated_at": "2026-08-23T13:12:56.622064+00:00",
+  "attempts": 1,
+  "history": []
+}
