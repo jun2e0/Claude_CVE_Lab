@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `syntatis-feature-flipper` v2.1.0
 
-- Generated: 2026-08-22 09:18:18Z
+- Generated: 2026-08-23 01:42:51Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `306c6277f5886b549870aed75dd173fd99a0663439e6ef6f1d09f156c472bc89`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
