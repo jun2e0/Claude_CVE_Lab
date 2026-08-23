@@ -1,0 +1,83 @@
+{
+  "id": "514a8d54e39f8a44",
+  "target": "a1post-bg-shipping-for-woocommerce",
+  "version": "1.6.1",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via update_option($_POST key, no allowlist)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "a1post-shipping-woo.php",
+  "line": 158,
+  "code": "foreach ($_POST as $key => $value) { if (get_option($key) != $value) update_option($key, $value); }",
+  "source": "engine3 (manual HTTP PoC, remote-attacker)",
+  "sink": "update_option($_POST key, no allowlist)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "a1post_admin_settings_page writes EVERY posted key as a WP option with no allowlist (gate: manage_woocommerce + nonce). A shop_manager (no manage_options) posts default_role=administrator + users_can_register=1. Dynamically confirmed: options flipped (subscriber->administrator, 0->1) as rtshopmgr.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "a1post_admin_settings_page writes EVERY posted key as a WP option with no allowlist (gate: manage_woocommerce + nonce). A shop_manager (no manage_options) posts default_role=administrator + users_can_register=1. Dynamically confirmed: options flipped (subscriber->administrator, 0->1) as rtshopmgr."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: verified end-to-end - after the option write, an UNAUTHENTICATED visitor self-registered via the public form and received role=administrator = full site takeover. Lab restored."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "a1post_admin_settings_page writes EVERY posted key as a WP option with no allowlist (gate: manage_woocommerce + nonce). A shop_manager (no manage_options) posts default_role=administrator + users_can_register=1. Dynamically confirmed: options flipped (subscriber->administrator, 0->1) as rtshopmgr.",
+      "escalation_attempted": "CHAIN: verified end-to-end - after the option write, an UNAUTHENTICATED visitor self-registered via the public form and received role=administrator = full site takeover. Lab restored."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "a1post_admin_settings_page writes EVERY posted key as a WP option with no allowlist (gate: manage_woocommerce + nonce). A shop_manager (no manage_options) posts default_role=administrator + users_can_register=1. Dynamically confirmed: options flipped (subscriber->administrator, 0->1) as rtshopmgr.",
+    "escalation_attempted": "CHAIN: verified end-to-end - after the option write, an UNAUTHENTICATED visitor self-registered via the public form and received role=administrator = full site takeover. Lab restored."
+  },
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T03:53:29.773776+00:00",
+  "updated_at": "2026-08-23T03:54:13.272898+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:29.804883+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "a1post_admin_settings_page writes EVERY posted key as a WP option with no allowlist (gate: manage_woocommerce + nonce). A shop_manager (no manage_options) posts default_role=administrator + users_can_register=1. Dynamically confirmed: options flipped (subscriber->administrator, 0->1) as rtshopmgr."
+    },
+    {
+      "at": "2026-08-23T03:54:13.272902+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "CVE-2025-27012 (CSRF->privilege escalation, affected <=1.5, patched in 1.6) added the wp_verify_nonce gate (CSRF blocked - verified present in 1.6.1) but left the arbitrary 'foreach($_POST as k=>v) update_option(k,v)' primitive intact, so an AUTHENTICATED shop_manager still writes default_role=administrator. Incomplete fix; deep F-3 diff of 1.5 recommended before submission."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T03:54:13.272879+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2025-27012",
+    "evidence": "CVE-2025-27012 (CSRF->privilege escalation, affected <=1.5, patched in 1.6) added the wp_verify_nonce gate (CSRF blocked - verified present in 1.6.1) but left the arbitrary 'foreach($_POST as k=>v) update_option(k,v)' primitive intact, so an AUTHENTICATED shop_manager still writes default_role=administrator. Incomplete fix; deep F-3 diff of 1.5 recommended before submission.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2025-27012"
+}

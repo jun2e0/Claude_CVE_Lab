@@ -1,0 +1,82 @@
+{
+  "id": "18e07a6ba44739f2",
+  "target": "depart-deposit-and-part-payment-for-woo",
+  "version": "1.0.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via order meta write (validates token owner, NOT order owner)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/deposit-front-end.php",
+  "line": 1449,
+  "code": "$order = wc_get_order($order_id); $order->update_meta_data('_depart_auto_payment_token_id',$token_id);",
+  "source": "engine3 (manual HTTP PoC, remote-attacker)",
+  "sink": "order meta write (validates token owner, NOT order owner)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "depart_set_order_auto_payment validates the payment TOKEN owner but never the ORDER owner. Any customer, using their own token id + the _depart_nonce localized to every logged-in user, rebinds/strips the auto-payment token on ANY customer's deposit order. Dynamically confirmed: as rtcustomer, method=remove stripped victim order 730 token (111->''), method=add grafted attacker token (''->'1'); unauth control blocked.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "depart_set_order_auto_payment validates the payment TOKEN owner but never the ORDER owner. Any customer, using their own token id + the _depart_nonce localized to every logged-in user, rebinds/strips the auto-payment token on ANY customer's deposit order. Dynamically confirmed: as rtcustomer, method=remove stripped victim order 730 token (111->''), method=add grafted attacker token (''->'1'); unauth control blocked."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: remove -> victim's scheduled balance auto-charge silently fails (fulfilment sabotage); add -> attacker's token drives the later charge (cross-charge/order failure). Both verified. Order_id is enumerable -> applies to the whole store's deposit orders."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "depart_set_order_auto_payment validates the payment TOKEN owner but never the ORDER owner. Any customer, using their own token id + the _depart_nonce localized to every logged-in user, rebinds/strips the auto-payment token on ANY customer's deposit order. Dynamically confirmed: as rtcustomer, method=remove stripped victim order 730 token (111->''), method=add grafted attacker token (''->'1'); unauth control blocked.",
+      "escalation_attempted": "CHAIN: remove -> victim's scheduled balance auto-charge silently fails (fulfilment sabotage); add -> attacker's token drives the later charge (cross-charge/order failure). Both verified. Order_id is enumerable -> applies to the whole store's deposit orders."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "depart_set_order_auto_payment validates the payment TOKEN owner but never the ORDER owner. Any customer, using their own token id + the _depart_nonce localized to every logged-in user, rebinds/strips the auto-payment token on ANY customer's deposit order. Dynamically confirmed: as rtcustomer, method=remove stripped victim order 730 token (111->''), method=add grafted attacker token (''->'1'); unauth control blocked.",
+    "escalation_attempted": "CHAIN: remove -> victim's scheduled balance auto-charge silently fails (fulfilment sabotage); add -> attacker's token drives the later charge (cross-charge/order failure). Both verified. Order_id is enumerable -> applies to the whole store's deposit orders."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T03:53:29.692276+00:00",
+  "updated_at": "2026-08-23T03:54:12.930628+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:29.732219+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "depart_set_order_auto_payment validates the payment TOKEN owner but never the ORDER owner. Any customer, using their own token id + the _depart_nonce localized to every logged-in user, rebinds/strips the auto-payment token on ANY customer's deposit order. Dynamically confirmed: as rtcustomer, method=remove stripped victim order 730 token (111->''), method=add grafted attacker token (''->'1'); unauth control blocked."
+    },
+    {
+      "at": "2026-08-23T03:54:12.930632+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "engine6 quick search: no CVE/advisory found for depart-deposit-and-part-payment-for-woo (order-token IDOR in depart_set_order_auto_payment). Weak negative."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T03:54:12.930609+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "engine6 quick search: no CVE/advisory found for depart-deposit-and-part-payment-for-woo (order-token IDOR in depart_set_order_auto_payment). Weak negative.",
+    "candidates": []
+  }
+}

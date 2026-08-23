@@ -3,50 +3,95 @@
   "target": "tailored-tools",
   "version": "3.0.2",
   "vuln_class": "xss",
-  "finding": "XSS via rt-wp-xss-echo",
-  "status": "Candidate",
-  "verdict": "likely_true_positive_semgrep",
-  "confidence": "medium",
-  "severity_hint": "WARNING",
+  "finding": "XSS via echo unescaped option value (email.to) in value= attribute",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
   "file": "includes/class.forms.php",
   "line": 809,
-  "code": "<input type=\"text\" name=\"email[to]\" class=\"widefat\" value=\"<?php echo $this->opts['email']['to']; ?>\" />",
-  "source": "",
-  "sink": "rt-wp-xss-echo",
+  "code": "value=\"<?php echo $this->opts['email']['to']; ?>\"",
+  "source": "engine3 (manual HTTP PoC, remote-attacker)",
+  "sink": "echo unescaped option value (email.to) in value= attribute",
   "guards": [],
   "engines": [
-    "semgrep"
+    "manual",
+    "dynamic"
   ],
-  "agreement": false,
-  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
-  "diff": "--- a/includes/class.forms.php\n+++ b/includes/class.forms.php\n@@ -809 +809 @@\n+// FIX: esc_html( $this )   /* or esc_attr / wp_kses_post depending on context */\n <input type=\"text\" name=\"email[to]\" class=\"widefat\" value=\"<?php echo $this->opts['email']['to']; ?>\" />\n",
+  "agreement": true,
+  "rationale": "ContactForm settings page (index.php?page=contact_form_opts, add_submenu_page cap=edit_posts) saves $_POST via stripslashes_deep with NO sanitize, then echoes each option raw (no esc_attr). A contributor stores \"><script>...; dynamically confirmed stored raw and re-rendered unescaped (attribute break-out).",
+  "diff": "",
   "verification": [
     {
-      "method": "engine1_custom_taint",
-      "result": "miss",
-      "sanitizer_on_line": false,
-      "guards": []
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "ContactForm settings page (index.php?page=contact_form_opts, add_submenu_page cap=edit_posts) saves $_POST via stripslashes_deep with NO sanitize, then echoes each option raw (no esc_attr). A contributor stores \"><script>...; dynamically confirmed stored raw and re-rendered unescaped (attribute break-out)."
     },
     {
-      "method": "engine2_semgrep_taint",
-      "result": "hit"
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: executes in any Editor/Administrator browser that opens the settings page -> admin-session takeover (create admin / plant backdoor via the victim's nonce). Contributor->admin."
     },
     {
-      "method": "engine1b_dataflow_taint",
-      "result": "miss",
-      "detail": ""
+      "verdict": "confirmed",
+      "evidence": "ContactForm settings page (index.php?page=contact_form_opts, add_submenu_page cap=edit_posts) saves $_POST via stripslashes_deep with NO sanitize, then echoes each option raw (no esc_attr). A contributor stores \"><script>...; dynamically confirmed stored raw and re-rendered unescaped (attribute break-out).",
+      "escalation_attempted": "CHAIN: executes in any Editor/Administrator browser that opens the settings page -> admin-session takeover (create admin / plant backdoor via the victim's nonce). Contributor->admin."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "ContactForm settings page (index.php?page=contact_form_opts, add_submenu_page cap=edit_posts) saves $_POST via stripslashes_deep with NO sanitize, then echoes each option raw (no esc_attr). A contributor stores \"><script>...; dynamically confirmed stored raw and re-rendered unescaped (attribute break-out).",
+    "escalation_attempted": "CHAIN: executes in any Editor/Administrator browser that opens the settings page -> admin-session takeover (create admin / plant backdoor via the victim's nonce). Contributor->admin."
+  },
   "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
-  "rule_id": "rules.rt-wp-xss-echo",
-  "wordpress": "7.0.1",
-  "php": "8.3.32",
-  "docker_image": "wordpress:latest",
-  "plugin_sha256": "6034dad66f9a668725c2573e729978cd77f22ac60f11b81481b6c71497c6ddd2",
-  "os": "Windows 11",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
   "first_seen": "2026-08-23T02:59:12.617726+00:00",
-  "updated_at": "2026-08-23T02:59:12.617740+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-23T03:54:13.633155+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:29.847030+00:00",
+      "engine": "manual",
+      "verdict": "confirmed",
+      "evidence": "promoted in place from rules.rt-wp-xss-echo (likely_true_positive_semgrep)"
+    },
+    {
+      "at": "2026-08-23T03:53:29.888326+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "ContactForm settings page (index.php?page=contact_form_opts, add_submenu_page cap=edit_posts) saves $_POST via stripslashes_deep with NO sanitize, then echoes each option raw (no esc_attr). A contributor stores \"><script>...; dynamically confirmed stored raw and re-rendered unescaped (attribute break-out)."
+    },
+    {
+      "at": "2026-08-23T03:54:13.633160+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "CVE-2024-52503: Tailored Tools <=3.0.1 Contributor XSS, CVSS 6.5, 'No official patch available' (Patchstack). Same plugin/class/privilege/score; my v3.0.2 ContactForm-settings stored XSS is the same still-unpatched issue -> duplicate (Patchstack rejects already-published CVEs). Confirms 3.0.2 remains vulnerable."
+    }
+  ],
+  "promoted_from": {
+    "rule_id": "rules.rt-wp-xss-echo",
+    "verdict": "likely_true_positive_semgrep",
+    "engine": [
+      "semgrep"
+    ],
+    "message": ""
+  },
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T03:54:13.633137+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2024-52503",
+    "evidence": "CVE-2024-52503: Tailored Tools <=3.0.1 Contributor XSS, CVSS 6.5, 'No official patch available' (Patchstack). Same plugin/class/privilege/score; my v3.0.2 ContactForm-settings stored XSS is the same still-unpatched issue -> duplicate (Patchstack rejects already-published CVEs). Confirms 3.0.2 remains vulnerable.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2024-52503"
 }

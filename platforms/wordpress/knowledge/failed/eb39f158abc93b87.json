@@ -1,0 +1,67 @@
+{
+  "id": "eb39f158abc93b87",
+  "target": "advanced-post-manager",
+  "version": "4.5.5",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/tribe-meta-box.php",
+  "line": 921,
+  "code": "$new = call_user_func( [ 'Tribe_Meta_Box_Validate', $field['validate_func'] ], $new );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/tribe-meta-box.php\n+++ b/lib/tribe-meta-box.php\n@@ -921 +921 @@\n+\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $new ) + allowlist\n \t\t\t\t$new = call_user_func( [ 'Tribe_Meta_Box_Validate', $field['validate_func'] ], $new );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "10985104d4d5884ac8c4f518ef3d2a4665e4b520ea61d75dbde630f78268fa8d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T02:58:56.287917+00:00",
+  "updated_at": "2026-08-23T03:53:45.045167+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:45.045179+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v4.5.5: call_user_func callbacks come from developer field-config (not request), wp_handle_upload enforces the core MIME/ext allowlist (test_form only disables the form-nonce), print_r goes to error_log. The real defects (contributor arbitrary post deletion / POI in update_or_delete_saved_filters / init_active) require a host plugin to call tribe_setup_apm() - standalone APM never registers them (reachability hold documented in the round report), so no dynamically-confirmed row."
+    }
+  ],
+  "manual_review": "Subagent deep-read v4.5.5: call_user_func callbacks come from developer field-config (not request), wp_handle_upload enforces the core MIME/ext allowlist (test_form only disables the form-nonce), print_r goes to error_log. The real defects (contributor arbitrary post deletion / POI in update_or_delete_saved_filters / init_active) require a host plugin to call tribe_setup_apm() - standalone APM never registers them (reachability hold documented in the round report), so no dynamically-confirmed row."
+}

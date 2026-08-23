@@ -1,0 +1,67 @@
+{
+  "id": "f1850a1e2143199a",
+  "target": "ebook-store",
+  "version": "6.21",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions.php",
+  "line": 3279,
+  "code": "$upload = wp_upload_bits($_FILES['ebook_wp_custom_attachment_cover']['name'], null, file_get_contents($_FILES['ebook_wp_custom_attachment_cover']['tmp_name']));",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -3279 +3279 @@\n+\t\t\t// FIX: use an allowlist; validate_file($upload) and restrict to a known base dir\n \t\t\t$upload = wp_upload_bits($_FILES['ebook_wp_custom_attachment_cover']['name'], null, file_get_contents($_FILES['ebook_wp_custom_attachment_cover']['tmp_name']));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "451c90040d2e5e5215c54dace0b172e7f1f206a6259a4113bcef0a2c6fa21d8c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T03:00:01.720494+00:00",
+  "updated_at": "2026-08-23T03:53:45.229045+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:45.229059+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v6.21 (post-remediation release): the 3 real unserialize() sinks all reconstruct wp_upload_bits() result arrays - no attacker-controlled serialized string is ever written to those meta keys (no POI); the 19 'POI axis' rows are bundled-lib noise (TCPDF/FPDI/Stripe); downloads use hash_equals() on high-entropy keys (prior anon-download IDOR fixed); Stripe/Adyen/PayPal webhooks are signature/HMAC-verified with server-derived amounts; both uploads gated by edit_post + extension==format + magic-byte checks; path_traversal/lfi/file_delete rows are admin-only (manage_options) template/tools paths with escapeshellarg. No request-reachable defect at these lines."
+    }
+  ],
+  "manual_review": "Subagent deep-read v6.21 (post-remediation release): the 3 real unserialize() sinks all reconstruct wp_upload_bits() result arrays - no attacker-controlled serialized string is ever written to those meta keys (no POI); the 19 'POI axis' rows are bundled-lib noise (TCPDF/FPDI/Stripe); downloads use hash_equals() on high-entropy keys (prior anon-download IDOR fixed); Stripe/Adyen/PayPal webhooks are signature/HMAC-verified with server-derived amounts; both uploads gated by edit_post + extension==format + magic-byte checks; path_traversal/lfi/file_delete rows are admin-only (manage_options) template/tools paths with escapeshellarg. No request-reachable defect at these lines."
+}

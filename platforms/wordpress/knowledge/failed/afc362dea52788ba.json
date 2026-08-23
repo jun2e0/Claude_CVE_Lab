@@ -1,0 +1,52 @@
+{
+  "id": "afc362dea52788ba",
+  "target": "highlight-and-share",
+  "version": "6.0.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:has_email_form_submission",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "php/Emails.php",
+  "line": 25,
+  "code": "has_email_form_submission -> ajax_send_has_email()",
+  "source": "",
+  "sink": "unauth-ajax:has_email_form_submission",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_send_has_email() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['has_share_email'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_send_has_email() writes option/meta/user/post (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['has_share_email'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "8b1dd2ebb319698b1ec5e9550d22b4727f3d0b8ace91254a624b884e70ddb7cb",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T03:00:29.148233+00:00",
+  "updated_at": "2026-08-23T03:53:41.851557+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:41.851570+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v6.0.1: SSRF sinks target fixed hosts (recaptchaenterprise.googleapis.com / challenges.cloudflare.com), attacker controls only the request body, body not returned -> not SSRF. The 2 nopriv handlers (ajax_send_has_email / social_modal) are captcha + rate-limit gated and write nothing sensitive. Admin handlers are manage_options+nonce."
+    }
+  ],
+  "manual_review": "Subagent deep-read v6.0.1: SSRF sinks target fixed hosts (recaptchaenterprise.googleapis.com / challenges.cloudflare.com), attacker controls only the request body, body not returned -> not SSRF. The 2 nopriv handlers (ajax_send_has_email / social_modal) are captcha + rate-limit gated and write nothing sensitive. Admin handlers are manage_options+nonce."
+}

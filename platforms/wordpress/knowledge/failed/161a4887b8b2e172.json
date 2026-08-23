@@ -1,0 +1,60 @@
+{
+  "id": "161a4887b8b2e172",
+  "target": "tailored-tools",
+  "version": "3.0.2",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class.forms.php",
+  "line": 581,
+  "code": "echo \"\\t\".'<label><input type=\"'.$q['type'].'\" name=\"'.$name.'\" value=\"'.$val.'\"'.$sel.' /> '.$opt.'</label>'.\"\\n\";",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/class.forms.php\n+++ b/includes/class.forms.php\n@@ -581 +581 @@\n+\t\t\t// FIX: esc_html( $q['type'] )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\techo \"\\t\".'<label><input type=\"'.$q['type'].'\" name=\"'.$name.'\" value=\"'.$val.'\"'.$sel.' /> '.$opt.'</label>'.\"\\n\";\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6034dad66f9a668725c2573e729978cd77f22ac60f11b81481b6c71497c6ddd2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T02:59:12.878285+00:00",
+  "updated_at": "2026-08-23T03:53:31.763548+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:31.763567+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v3.0.2: reflected date params pass through date('...',strtotime()) so output is a safe date charset (no XSS/SQLi); most echo candidates are esc_attr/esc_textarea-wrapped or developer-defined option values; @unserialize at :1110 is unreachable (json_decode-first, logs always JSON). The real defect (contributor stored XSS at :809) is recorded as Confirmed; the process_upload sink is config+TOCTOU-race gated (documented in the round report)."
+    }
+  ],
+  "manual_review": "Subagent deep-read v3.0.2: reflected date params pass through date('...',strtotime()) so output is a safe date charset (no XSS/SQLi); most echo candidates are esc_attr/esc_textarea-wrapped or developer-defined option values; @unserialize at :1110 is unreachable (json_decode-first, logs always JSON). The real defect (contributor stored XSS at :809) is recorded as Confirmed; the process_upload sink is config+TOCTOU-race gated (documented in the round report)."
+}

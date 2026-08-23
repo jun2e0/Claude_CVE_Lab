@@ -1,0 +1,60 @@
+{
+  "id": "ac7e574fa76881b8",
+  "target": "quick-contact-form",
+  "version": "8.2.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via delete_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "settings.php",
+  "line": 1742,
+  "code": "delete_option('qcf_attach'.$id);",
+  "source": "",
+  "sink": "delete_option",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/settings.php\n+++ b/settings.php\n@@ -1742 +1742 @@\n+    // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n     delete_option('qcf_attach'.$id);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e70fd6c0624fe6fc45ba80a15506c4df24da69412edd98ea842ee8b53f9e2d00",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T02:58:20.177179+00:00",
+  "updated_at": "2026-08-23T03:53:41.690474+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:41.690488+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent deep-read v8.2.7: these candidates live in the DEAD duplicate top-level tree (settings.php/messages.php/options.php) which is never require()d - only legacy/* loads, and it is hardened (upload double-gated by allowed-type validator + core test_type; dispatcher calls fixed functions; admin viewer tab allowlisted + nonce-gated). post-smtp SSRF/print_r are hardcoded-host / error_log."
+    }
+  ],
+  "manual_review": "Subagent deep-read v8.2.7: these candidates live in the DEAD duplicate top-level tree (settings.php/messages.php/options.php) which is never require()d - only legacy/* loads, and it is hardened (upload double-gated by allowed-type validator + core test_type; dispatcher calls fixed functions; admin viewer tab allowlisted + nonce-gated). post-smtp SSRF/print_r are hardcoded-host / error_log."
+}

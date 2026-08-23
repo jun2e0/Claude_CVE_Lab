@@ -1,0 +1,82 @@
+{
+  "id": "7b9fe54e2af3fe7e",
+  "target": "a1post-bg-shipping-for-woocommerce",
+  "version": "1.6.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via WC_Order label fetch (no order-ownership check)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "a1post-shipping-woo.php",
+  "line": 58,
+  "code": "$order = new WC_Order($order_id); ... echo base64_decode($d->lbl);",
+  "source": "engine3 (manual HTTP PoC, remote-attacker)",
+  "sink": "WC_Order label fetch (no order-ownership check)",
+  "guards": [],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "a1post_window_print (admin_init, gated ONLY by is_user_logged_in) lets any customer fetch ANY order's A1POST shipping-label PDF (name/address/phone) via ?action=x&a1post_batch=<id> on admin-ajax.php. Dynamically confirmed cross-account retrieval as rtcustomer against victim order 730; unauth control blocked.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "a1post_window_print (admin_init, gated ONLY by is_user_logged_in) lets any customer fetch ANY order's A1POST shipping-label PDF (name/address/phone) via ?action=x&a1post_batch=<id> on admin-ajax.php. Dynamically confirmed cross-account retrieval as rtcustomer against victim order 730; unauth control blocked."
+    },
+    {
+      "method": "escalation/chain",
+      "verdict": "confirmed",
+      "evidence": "CHAIN: $_GET['a1post_batch'] is explode(',',...) -> one request ?a1post_batch=730,731,... harvests the whole store's shipment labels = bulk customer-PII exfiltration (single-order IDOR escalates to full customer-base PII)."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "a1post_window_print (admin_init, gated ONLY by is_user_logged_in) lets any customer fetch ANY order's A1POST shipping-label PDF (name/address/phone) via ?action=x&a1post_batch=<id> on admin-ajax.php. Dynamically confirmed cross-account retrieval as rtcustomer against victim order 730; unauth control blocked.",
+      "escalation_attempted": "CHAIN: $_GET['a1post_batch'] is explode(',',...) -> one request ?a1post_batch=730,731,... harvests the whole store's shipment labels = bulk customer-PII exfiltration (single-order IDOR escalates to full customer-base PII)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "a1post_window_print (admin_init, gated ONLY by is_user_logged_in) lets any customer fetch ANY order's A1POST shipping-label PDF (name/address/phone) via ?action=x&a1post_batch=<id> on admin-ajax.php. Dynamically confirmed cross-account retrieval as rtcustomer against victim order 730; unauth control blocked.",
+    "escalation_attempted": "CHAIN: $_GET['a1post_batch'] is explode(',',...) -> one request ?a1post_batch=730,731,... harvests the whole store's shipment labels = bulk customer-PII exfiltration (single-order IDOR escalates to full customer-base PII)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T03:53:29.574631+00:00",
+  "updated_at": "2026-08-23T03:54:12.601730+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T03:53:29.606949+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "a1post_window_print (admin_init, gated ONLY by is_user_logged_in) lets any customer fetch ANY order's A1POST shipping-label PDF (name/address/phone) via ?action=x&a1post_batch=<id> on admin-ajax.php. Dynamically confirmed cross-account retrieval as rtcustomer against victim order 730; unauth control blocked."
+    },
+    {
+      "at": "2026-08-23T03:54:12.601734+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "engine6 quick search: a1post-bg-shipping-for-woocommerce Patchstack VDP lists only CVE-2025-27012 (CSRF->privesc, <=1.5); no IDOR/BAC/sensitive-data-exposure entry. This customer order-label IDOR (a1post_window_print) has no conflicting CVE. Weak negative (advisories omit function names)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T03:54:12.601713+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "engine6 quick search: a1post-bg-shipping-for-woocommerce Patchstack VDP lists only CVE-2025-27012 (CSRF->privesc, <=1.5); no IDOR/BAC/sensitive-data-exposure entry. This customer order-label IDOR (a1post_window_print) has no conflicting CVE. Weak negative (advisories omit function names).",
+    "candidates": []
+  }
+}
