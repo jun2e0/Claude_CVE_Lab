@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `bopo-woo-product-bundle-builder` v1.2.3
 
-- Generated: 2026-08-21 05:45:35Z
+- Generated: 2026-08-23 04:45:21Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `cf56e7b03fe4c5fc2bfc422bfc02738b60c9ea84e7e642d0853e49c5923dd2a7`
+- Plugin SHA256: `6c6f93f014d97d88d5b04f221335b51af7efc95f9d800cb8dab4cdf615b069a7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
