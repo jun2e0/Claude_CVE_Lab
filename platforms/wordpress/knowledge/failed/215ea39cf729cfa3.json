@@ -1,0 +1,57 @@
+{
+  "id": "215ea39cf729cfa3",
+  "target": "ebook-store",
+  "version": "6.21",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "includes/ebook-store-chunked-upload.php",
+  "line": 517,
+  "code": "$written = file_put_contents( $part, $body, FILE_APPEND );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:ownership_gated] state-changing sink is behind an ownership/capability check; not reachable unauthenticated. [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_put_contents, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/ebook-store-chunked-upload.php\n+++ b/includes/ebook-store-chunked-upload.php\n@@ -517 +517 @@\n+\t// FIX: sanitize_file_name( basename( $written ) ) + base-dir containment check\n \t$written = file_put_contents( $part, $body, FILE_APPEND );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "451c90040d2e5e5215c54dace0b172e7f1f206a6259a4113bcef0a2c6fa21d8c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T03:00:01.878453+00:00",
+  "updated_at": "2026-08-23T03:00:01.878463+00:00",
+  "attempts": 1,
+  "history": []
+}
