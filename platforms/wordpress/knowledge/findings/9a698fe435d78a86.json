@@ -1,0 +1,53 @@
+{
+  "id": "9a698fe435d78a86",
+  "target": "infinite-uploads",
+  "version": "3.3.2",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/InfiniteUploadsVideo.php",
+  "line": 407,
+  "code": "$result = $this->api_call( \"/videos/$video_id/thumbnail\", file_get_contents( $_FILES['thumbnailFile']['tmp_name'] ), 'POST_FILE' );",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/inc/InfiniteUploadsVideo.php\n+++ b/inc/InfiniteUploadsVideo.php\n@@ -407 +407 @@\n+            // FIX: use an allowlist; validate_file($result) and restrict to a known base dir\n             $result = $this->api_call( \"/videos/$video_id/thumbnail\", file_get_contents( $_FILES['thumbnailFile']['tmp_name'] ), 'POST_FILE' );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "82d22fd1a710b137e8afab1b604a0dd0605207a6d3feabb89505ce479c813a6b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T09:47:01.913049+00:00",
+  "updated_at": "2026-08-23T09:47:01.913064+00:00",
+  "attempts": 1,
+  "history": []
+}

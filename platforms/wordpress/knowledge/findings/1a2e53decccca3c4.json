@@ -1,0 +1,53 @@
+{
+  "id": "1a2e53decccca3c4",
+  "target": "computer-repair-shop",
+  "version": "4.1224",
+  "vuln_class": "lfi",
+  "finding": "LFI via fopen",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/includes/classes/class-import-export.php",
+  "line": 236,
+  "code": "$rows = []; if (($h = fopen($_FILES['file']['tmp_name'], \"r\")) !== FALSE) { fgetcsv($h); while (($d = fgetcsv($h)) !== FALSE) { $rows[] = $d; } fclose($h); }",
+  "source": "$_FILES",
+  "sink": "fopen",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches fopen with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches fopen",
+  "diff": "--- a/lib/includes/classes/class-import-export.php\n+++ b/lib/includes/classes/class-import-export.php\n@@ -236 +236 @@\n+        // FIX: use an allowlist; validate_file($rows) and restrict to a known base dir\n         $rows = []; if (($h = fopen($_FILES['file']['tmp_name'], \"r\")) !== FALSE) { fgetcsv($h); while (($d = fgetcsv($h)) !== FALSE) { $rows[] = $d; } fclose($h); }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches fopen"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "545eb48fc099b2a928d72fabdeea3437d54a5ba85bd780e263084c48cd782d8c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T09:45:28.732007+00:00",
+  "updated_at": "2026-08-23T09:45:28.732018+00:00",
+  "attempts": 1,
+  "history": []
+}
