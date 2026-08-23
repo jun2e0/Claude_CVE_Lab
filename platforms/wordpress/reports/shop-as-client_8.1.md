@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `shop-as-client` v8.1
 
-- Generated: 2026-07-29 23:19:14Z
+- Generated: 2026-08-23 09:48:54Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e97d928bf1a3052e563b0e1882b0dd181f9ed64dd06d560c630ca08c991b7d81`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
