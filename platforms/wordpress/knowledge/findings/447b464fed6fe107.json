@@ -1,0 +1,74 @@
+{
+  "venue": "Patchstack mVDP + WPScan",
+  "id": "447b464fed6fe107",
+  "target": "cp-multi-view-calendar",
+  "version": "1.4.39",
+  "vuln_class": "idor",
+  "finding": "IDOR via removeCalendar($id)/updateCalendar($id): DELETE/UPDATE dc_mv_events WHERE id=%d (no ownership check)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high (CVSS 8.1 AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H)",
+  "file": "php/datafeed.php",
+  "line": 45,
+  "code": "case 'remove': check_ajax_referer('cp_multiviewmain'); cpmvc_confirm_basic(); removeCalendar(intval(get_param('calendarId')),...)",
+  "source": "mVDP round 2026-08-23_r2 (seed 1959)",
+  "sink": "removeCalendar($id)/updateCalendar($id): DELETE/UPDATE dc_mv_events WHERE id=%d (no ownership check)",
+  "guards": [
+    "check_ajax_referer('cp_multiviewmain') - nonce localized on public pages",
+    "cpmvc_confirm_basic()=current_user_can('read') only",
+    "NO per-object ownership check"
+  ],
+  "engines": [
+    "engine1(manual)",
+    "engine3(dynamic)"
+  ],
+  "agreement": true,
+  "rationale": "datafeed router update/remove/adddetails gated only by check_ajax_referer + current_user_can('read'); any subscriber deletes/modifies any event site-wide (calendarId not ownership-checked). Nonce harvestable from public [CPMV_CALENDAR] pages.",
+  "diff": "",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "method": "engine3 actor-diff",
+      "evidence": "unauth remove->'-1' (survives); subscriber no-nonce->'-1' (survives); subscriber+harvested nonce->{IsSuccess:true} event deleted.",
+      "escalation": "CHAIN attempted: adddetails/update also sets title/description rendered client-side; stored-XSS chain NOT confirmed (render escaping unverified). Direct impact = integrity/availability (delete/modify all events).",
+      "cve": "engine6 --quick not_found -> probably-new",
+      "poc": "poc/wp_cp-multi-view-calendar_1.4.39_datafeed-missing-authorization/"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": true
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T22:52:46.673505+00:00",
+  "updated_at": "2026-08-23T22:56:52.276147+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T22:56:52.276147+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Read 1.4.35 (CVE affected) source and diffed php/datafeed.php against 1.4.39: authorization guards IDENTICAL - list has no nonce/cap; update/remove/adddetails use only check_ajax_referer(cp_multiviewmain)+cpmvc_confirm_basic()=current_user_can('read'); only added sanitize_text_field on params. Same CWE-862 missing-authz in same file, unpatched 1.4.35->1.4.39. CVE under-scored (PR:H/3.8) vs actual subscriber-PR:L delete-all + unauth disclosure, but same defect."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T22:56:52.276147+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-58009",
+    "evidence": "Read 1.4.35 (CVE affected) source and diffed php/datafeed.php against 1.4.39: authorization guards IDENTICAL - list has no nonce/cap; update/remove/adddetails use only check_ajax_referer(cp_multiviewmain)+cpmvc_confirm_basic()=current_user_can('read'); only added sanitize_text_field on params. Same CWE-862 missing-authz in same file, unpatched 1.4.35->1.4.39. CVE under-scored (PR:H/3.8) vs actual subscriber-PR:L delete-all + unauth disclosure, but same defect.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-58009"
+}

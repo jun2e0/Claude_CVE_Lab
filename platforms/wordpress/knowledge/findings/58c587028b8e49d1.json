@@ -1,0 +1,72 @@
+{
+  "venue": "Patchstack mVDP + WPScan",
+  "id": "58c587028b8e49d1",
+  "target": "cp-multi-view-calendar",
+  "version": "1.4.39",
+  "vuln_class": "idor",
+  "finding": "IDOR via listCalendarByPage(): select * from dc_mv_events where calid=.. (no published filter); returns title/desc/location/owner",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium (CVSS 5.3 AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N)",
+  "file": "php/datafeed.php",
+  "line": 25,
+  "code": "case 'list': (NO check_ajax_referer, NO capability check) listCalendarByPage($calid,...)",
+  "source": "mVDP round 2026-08-23_r2 (seed 1959)",
+  "sink": "listCalendarByPage(): select * from dc_mv_events where calid=.. (no published filter); returns title/desc/location/owner",
+  "guards": [
+    "NONE - no nonce, no capability check on method=list"
+  ],
+  "engines": [
+    "engine1(manual)",
+    "engine3(dynamic)"
+  ],
+  "agreement": true,
+  "rationale": "datafeed method=list has no nonce/cap check, reached unauth via init router; dumps all events (title/desc/location/owner userID) of any calid incl unpublished; calid enumerable.",
+  "diff": "",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "method": "engine3 unauth",
+      "evidence": "no-cookie method=list&calid=1 returned seeded UNPUBLISHED event (title/location 'HQ private'/description 'confidential board notes'/owner=1).",
+      "escalation": "CHAIN: owner field leaks user IDs -> user enumeration; terminal impact is confidentiality (bulk event disclosure).",
+      "cve": "engine6 --quick not_found -> probably-new",
+      "poc": "poc/wp_cp-multi-view-calendar_1.4.39_datafeed-missing-authorization/"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "escalation_attempted": true
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-23T22:52:46.686533+00:00",
+  "updated_at": "2026-08-23T22:56:52.496568+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T22:56:52.496568+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Read 1.4.35 (CVE affected) source and diffed php/datafeed.php against 1.4.39: authorization guards IDENTICAL - list has no nonce/cap; update/remove/adddetails use only check_ajax_referer(cp_multiviewmain)+cpmvc_confirm_basic()=current_user_can('read'); only added sanitize_text_field on params. Same CWE-862 missing-authz in same file, unpatched 1.4.35->1.4.39. CVE under-scored (PR:H/3.8) vs actual subscriber-PR:L delete-all + unauth disclosure, but same defect."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T22:56:52.496568+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-58009",
+    "evidence": "Read 1.4.35 (CVE affected) source and diffed php/datafeed.php against 1.4.39: authorization guards IDENTICAL - list has no nonce/cap; update/remove/adddetails use only check_ajax_referer(cp_multiviewmain)+cpmvc_confirm_basic()=current_user_can('read'); only added sanitize_text_field on params. Same CWE-862 missing-authz in same file, unpatched 1.4.35->1.4.39. CVE under-scored (PR:H/3.8) vs actual subscriber-PR:L delete-all + unauth disclosure, but same defect.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-58009"
+}
