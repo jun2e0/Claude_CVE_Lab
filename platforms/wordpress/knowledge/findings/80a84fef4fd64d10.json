@@ -1,0 +1,84 @@
+{
+  "id": "80a84fef4fd64d10",
+  "target": "planet-pay-payment",
+  "version": "5.2.18",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:planetpay_check_payment_status",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "planet-pay-payment.php",
+  "line": 504,
+  "code": "planetpay_check_payment_status -> planetpay_check_payment_status_ajax_handler()",
+  "source": "",
+  "sink": "unauth-ajax:planetpay_check_payment_status",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler planetpay_check_payment_status_ajax_handler() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['planetpay_check_status'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler planetpay_check_payment_status_ajax_handler() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['planetpay_check_status'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 unauth prober (no cookies, scraped homepage nonce 42e4c364a0)",
+      "evidence": "Live lab (WC order #185 owned by victim@example.com): anon POST admin-ajax planetpay_check_payment_status with scraped nonce -> order 185 (exists)='An error occurred: {Empty response body}' (reached gateway-call path), order 999999='Order not found.', order 0='Invalid order ID.', BAD nonce=HTTP 403. Distinguishable responses = unauthenticated all-orders existence/status enumeration oracle with no ownership check. set_status('completed') force-complete is code-confirmed (line 530) but GATED behind getBlikStatus() returning COMPLETED from the real Planet Pay gateway; NOT reproduced in lab because forging the gateway response would make the stub more permissive than reality (forbidden). Honestly reported as gateway-gated, not lab-reproduced.",
+      "escalation_attempted": true,
+      "escalation": "CHAIN: confirmed oracle -> anonymous sequential order-ID enumeration + payment-state disclosure across ALL orders. Attempted to chain to set_status('completed') force-complete (premature fulfillment / downloadable access / order-completed emails on a non-owned order); did NOT escalate dynamically because it requires the merchant gateway to return COMPLETED and I refused to forge that response. Escalation path is real in code, blocked in lab by no merchant credentials. No path to SQLi/RCE downstream (all queries prepared)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 unauth prober (no cookies, scraped homepage nonce 42e4c364a0)",
+    "evidence": "Live lab (WC order #185 owned by victim@example.com): anon POST admin-ajax planetpay_check_payment_status with scraped nonce -> order 185 (exists)='An error occurred: {Empty response body}' (reached gateway-call path), order 999999='Order not found.', order 0='Invalid order ID.', BAD nonce=HTTP 403. Distinguishable responses = unauthenticated all-orders existence/status enumeration oracle with no ownership check. set_status('completed') force-complete is code-confirmed (line 530) but GATED behind getBlikStatus() returning COMPLETED from the real Planet Pay gateway; NOT reproduced in lab because forging the gateway response would make the stub more permissive than reality (forbidden). Honestly reported as gateway-gated, not lab-reproduced.",
+    "escalation_attempted": true,
+    "escalation": "CHAIN: confirmed oracle -> anonymous sequential order-ID enumeration + payment-state disclosure across ALL orders. Attempted to chain to set_status('completed') force-complete (premature fulfillment / downloadable access / order-completed emails on a non-owned order); did NOT escalate dynamically because it requires the merchant gateway to return COMPLETED and I refused to forge that response. Escalation path is real in code, blocked in lab by no merchant credentials. No path to SQLi/RCE downstream (all queries prepared)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b954f440a7b9f96181158f3c9b4fe7f04a306bab17f87363a316c20942ec7769",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T04:00:55.367005+00:00",
+  "updated_at": "2026-08-23T04:16:05.952179+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T04:15:49.784243+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Live lab (WC order #185 owned by victim@example.com): anon POST admin-ajax planetpay_check_payment_status with scraped nonce -> order 185 (exists)='An error occurred: {Empty response body}' (reached gateway-call path), order 999999='Order not found.', order 0='Invalid order ID.', BAD nonce=HTTP 403. Distinguishable responses = unauthenticated all-orders existence/status enumeration oracle with no ownership check. set_status('completed') force-complete is code-confirmed (line 530) but GATED behind getBlikStatus() returning COMPLETED from the real Planet Pay gateway; NOT reproduced in lab because forging the gateway response would make the stub more permissive than reality (forbidden). Honestly reported as gateway-gated, not lab-reproduced."
+    },
+    {
+      "at": "2026-08-23T04:16:05.952179+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'planet-pay-payment' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T04:16:05.952179+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'planet-pay-payment' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

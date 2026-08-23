@@ -1,0 +1,65 @@
+{
+  "id": "a9e4b6b3704301a6",
+  "target": "photoberry-studio",
+  "version": "1.0.26",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via loose_secret_compare",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "photoberry-studio.php",
+  "line": 255,
+  "code": "} else if ($password != sanitize_text_field(wp_unslash($_POST['password2']))) {",
+  "source": "$_POST",
+  "sink": "loose_secret_compare",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches loose_secret_compare, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/photoberry-studio.php\n+++ b/photoberry-studio.php\n@@ -255 +255 @@\n+\t\t\t\t\t\t\t\t// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n \t\t\t\t\t\t\t\t} else if ($password != sanitize_text_field(wp_unslash($_POST['password2']))) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches loose_secret_compare"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "86df83ba4758e2baa80e53dc820b5a53fee5526eed44a700da49082e094369d9",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T04:01:31.342898+00:00",
+  "updated_at": "2026-08-23T04:17:15.412346+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-23T04:17:15.412346+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 fan-out review: registration line; all photoberry endpoints reviewed — nopriv Favorite/Select are Session::can_*-gated, AdminNotifications author-scoped, upload/serve cap+nonce gated. The one real issue (ListClients PII) is CONFIRMED separately (1d22e99b). This row is not an independent bypass."
+    }
+  ],
+  "manual_review": "engine1 fan-out review: registration line; all photoberry endpoints reviewed — nopriv Favorite/Select are Session::can_*-gated, AdminNotifications author-scoped, upload/serve cap+nonce gated. The one real issue (ListClients PII) is CONFIRMED separately (1d22e99b). This row is not an independent bypass."
+}

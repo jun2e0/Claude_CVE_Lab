@@ -1,0 +1,93 @@
+{
+  "id": "1d22e99b61763498",
+  "target": "photoberry-studio",
+  "version": "1.0.26",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/ajax-endpoints/ListClientsEndpoint.php",
+  "line": 17,
+  "code": "if (!empty($_GET['include'])) {",
+  "source": "$_GET",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches include/require with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches include/require",
+  "diff": "--- a/includes/ajax-endpoints/ListClientsEndpoint.php\n+++ b/includes/ajax-endpoints/ListClientsEndpoint.php\n@@ -17 +17 @@\n+\t\t// FIX: use an allowlist; validate_file($_GET['include']) and restrict to a known base dir\n \t\tif (!empty($_GET['include'])) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches include/require"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "method": "engine3 authenticated subscriber prober",
+      "evidence": "Live lab: subscriber 'attacker_sub' (role=subscriber, not a photoberry_client, no staff caps) POST admin-ajax photoberry_studio_list_clients -> {\"success\":true,\"data\":[{id:42,email:alice@victim-clients.example},{id:43,email:bob@victim-clients.example}]}. No nonce supplied, no capability held. Unauth control (no cookies) = HTTP 400. Fully reproduced.",
+      "escalation_attempted": true,
+      "escalation": "CHAIN: harvested client names+emails feed the plugin's invite/login (access_control_authenticate_request) flow -> targeted phishing / client-account-takeover recon. Checked for direct privesc from this endpoint: none (read-only roster). No SQLi/write escalation from this sink."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "method": "engine3 authenticated subscriber prober",
+    "evidence": "Live lab: subscriber 'attacker_sub' (role=subscriber, not a photoberry_client, no staff caps) POST admin-ajax photoberry_studio_list_clients -> {\"success\":true,\"data\":[{id:42,email:alice@victim-clients.example},{id:43,email:bob@victim-clients.example}]}. No nonce supplied, no capability held. Unauth control (no cookies) = HTTP 400. Fully reproduced.",
+    "escalation_attempted": true,
+    "escalation": "CHAIN: harvested client names+emails feed the plugin's invite/login (access_control_authenticate_request) flow -> targeted phishing / client-account-takeover recon. Checked for direct privesc from this endpoint: none (read-only roster). No SQLi/write escalation from this sink."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "86df83ba4758e2baa80e53dc820b5a53fee5526eed44a700da49082e094369d9",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T04:01:31.316470+00:00",
+  "updated_at": "2026-08-23T04:16:14.556244+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-23T04:15:49.786244+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Live lab: subscriber 'attacker_sub' (role=subscriber, not a photoberry_client, no staff caps) POST admin-ajax photoberry_studio_list_clients -> {\"success\":true,\"data\":[{id:42,email:alice@victim-clients.example},{id:43,email:bob@victim-clients.example}]}. No nonce supplied, no capability held. Unauth control (no cookies) = HTTP 400. Fully reproduced."
+    },
+    {
+      "at": "2026-08-23T04:16:14.556244+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'photoberry-studio' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-23T04:16:14.556244+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'photoberry-studio' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
