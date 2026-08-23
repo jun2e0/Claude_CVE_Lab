@@ -310,6 +310,13 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
     (또 조용한 302). WooCommerce 를 끄니 subscriber 가 admin_init 에 도달해 익스플로잇이 터졌다.
     ⇒ **admin_init 계열 저권한 결함을 동적 검증할 땐 WooCommerce 를 끄고**(대상이 WC 를 요구하지 않으면),
     끝나면 다시 켠다. 표준 WP 는 subscriber 부터, WC 사이트는 contributor+ 부터 admin_init 에 도달한다.
+  - **⛔ WP7 admin-ajax.php 는 `action` 파라미터가 없으면 `admin_init` *이전에* `wp_die('0',400)` 한다 (2026-08-23 실측, mVDP 라운드에서 PoC 2회 실패).**
+    최신 코어(7.0.1) `wp-admin/admin-ajax.php:31` 이 `if (empty($_REQUEST['action']) || !is_scalar(...)) wp_die('0',400);`
+    을 `do_action('admin_init')`(:45) **앞**에 둔다(구버전엔 없던 가드). 그래서 `admin_init` 훅에 걸린 핸들러
+    (예: a1post 의 `a1post_window_print` 미인증 라벨 IDOR)를 `admin-ajax.php?a1post_batch=..` 로 찔러도
+    핸들러가 안 돌고 응답이 그냥 `0` 이다 — 나는 이걸 잠깐 "재현 안 됨"으로 읽었다(규칙 0-b 조용한 0 변종).
+    ⇒ **admin_init-훅 핸들러를 admin-ajax 로 재현할 땐 더미 `action` 을 반드시 붙인다**: `?action=x&<핸들러파라미터>`.
+    액션이 등록 핸들러일 필요는 없다(admin_init 은 액션 디스패치 전에 발화한다). admin-post.php 도 같은 계열이다.
 - **⚠ 브라우저 JS 는 `Host` 헤더를 설정할 수 없다 → Host 기반 취약점의 PoC 헬퍼는 예외 처리한다 (2026-07-30).**
   POC_FORMAT §3-2 는 미인증 건이면 헬퍼가 `fetch(..., {credentials:'omit'})` 로 공격하라고 정하지만,
   `Host` 헤더를 바꿔야 트리거되는 취약점은 브라우저에서 재현이 **불가능하다**(fetch 는 금지 헤더를 무시한다).
