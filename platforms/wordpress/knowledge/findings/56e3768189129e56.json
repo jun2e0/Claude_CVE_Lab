@@ -1,0 +1,57 @@
+{
+  "id": "56e3768189129e56",
+  "target": "cp-multi-view-calendar",
+  "version": "1.4.39",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "cp-main-class.inc.php",
+  "line": 619,
+  "code": "$wpdb->delete($wpdb->prefix.\"dc_mv_views\", array( 'id' => intval($_POST[\"id\"]) ));",
+  "source": "$_POST",
+  "sink": "wpdb_delete",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wpdb_delete, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/cp-main-class.inc.php\n+++ b/cp-main-class.inc.php\n@@ -619 +619 @@\n+        // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n         $wpdb->delete($wpdb->prefix.\"dc_mv_views\", array( 'id' => intval($_POST[\"id\"]) ));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e5da918dec323f500350a36b133a89493712e7f0934efe8a8cd5e65f7310a4f2",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T22:34:58.599104+00:00",
+  "updated_at": "2026-08-23T22:34:58.599104+00:00",
+  "attempts": 1,
+  "history": []
+}
