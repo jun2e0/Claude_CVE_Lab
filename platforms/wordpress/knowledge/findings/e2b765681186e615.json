@@ -1,0 +1,52 @@
+{
+  "id": "e2b765681186e615",
+  "target": "church-admin",
+  "version": "5.1.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "church-admin.php",
+  "line": 3455,
+  "code": "church_admin_email_send($row->recipient,$row->subject,$row->message,$from_name,$from_email,unserialize( $row->attachment),$reply_name,$reply_email,TRUE);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches unserialize",
+  "diff": "--- a/church-admin.php\n+++ b/church-admin.php\n@@ -3455 +3455 @@\n+// FIX: json_decode($row) OR unserialize($row, ['allowed_classes' => false])\n church_admin_email_send($row->recipient,$row->subject,$row->message,$from_name,$from_email,unserialize( $row->attachment),$reply_name,$reply_email,TRUE);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [second-order stored->read]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1601429d2238ceb197a54a2031f260b1197e08b8b7a595b3c356d9f9ce831dce",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T07:57:15.176150+00:00",
+  "updated_at": "2026-08-23T07:57:15.176159+00:00",
+  "attempts": 1,
+  "history": []
+}

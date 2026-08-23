@@ -1,0 +1,52 @@
+{
+  "id": "21726b9b002cba81",
+  "target": "church-admin",
+  "version": "5.1.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/directory.php",
+  "line": 250,
+  "code": "if ( empty( $page_limit) )  {$page_limit=20;update_option('church_admin_pagination_limit',20);}",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $member_type_id); second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/includes/directory.php\n+++ b/includes/directory.php\n@@ -250 +250 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n if ( empty( $page_limit) )  {$page_limit=20;update_option('church_admin_pagination_limit',20);}\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $member_type_id); second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1601429d2238ceb197a54a2031f260b1197e08b8b7a595b3c356d9f9ce831dce",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T07:57:15.264402+00:00",
+  "updated_at": "2026-08-23T07:57:15.264411+00:00",
+  "attempts": 1,
+  "history": []
+}

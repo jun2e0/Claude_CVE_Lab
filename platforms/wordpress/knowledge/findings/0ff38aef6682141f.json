@@ -1,0 +1,52 @@
+{
+  "id": "0ff38aef6682141f",
+  "target": "church-admin",
+  "version": "5.1.2",
+  "vuln_class": "xss",
+  "finding": "XSS via die/exit",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/pdf_creator.php",
+  "line": 292,
+  "code": "if(!empty( $loggedin)&&!is_user_logged_in() )exit(__('You must be logged in to view the PDF','church-admin') );",
+  "source": "",
+  "sink": "die/exit",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [interprocedural (param $loggedin/$member_type_id/$showDOB/$title); second-order stored->read]: taint reaches die/exit",
+  "diff": "--- a/includes/pdf_creator.php\n+++ b/includes/pdf_creator.php\n@@ -292 +292 @@\n+// FIX: esc_html( $loggedin )   /* or esc_attr / wp_kses_post depending on context */\n if(!empty( $loggedin)&&!is_user_logged_in() )exit(__('You must be logged in to view the PDF','church-admin') );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [interprocedural (param $loggedin/$member_type_id/$showDOB/$title); second-order stored->read]: taint reaches die/exit"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1601429d2238ceb197a54a2031f260b1197e08b8b7a595b3c356d9f9ce831dce",
+  "os": "Windows 11",
+  "first_seen": "2026-08-23T07:57:15.474427+00:00",
+  "updated_at": "2026-08-23T07:57:15.474436+00:00",
+  "attempts": 1,
+  "history": []
+}
