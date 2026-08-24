@@ -1,0 +1,64 @@
+{
+  "cvss": "6.1",
+  "cvss_vector": "AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-79",
+  "venue": "Patchstack mVDP + WPScan",
+  "precondition": "none (plugin active with default currency; unauthenticated)",
+  "cve_due_diligence": {
+    "verdict": "probably_new",
+    "evidence": "Read wordpress.org 1.3.2 changelog + Patchstack DB list + CVE-2026-42733 detail (2026-08-24). The only 1.3.x XSS on record is CVE-2026-42733: a DOM-based (client-side JS) XSS in <=1.3.1, fixed in 1.3.2 ('security fix, thanks to hhhai from patchstack.com'). This finding is a server-side reflected XSS in the PHP handler wpcs_get_prices_html, present in the CURRENT 1.3.2 (the fixed release) = different class and different code/sink. No advisory references wpcs_get_prices_html / prices_data. 1.3.1 source not fetchable (downloads.wordpress.org 404 for old tags) so no line-diff; class/sink distinction is authoritative from the CVE description. Verdict probably_new.",
+    "cve": ""
+  },
+  "id": "655075290a7fa73a",
+  "target": "currency-switcher",
+  "version": "1.3.2",
+  "vuln_class": "xss",
+  "finding": "XSS via wp_ajax_nopriv_wpcs_get_prices_html: $_REQUEST['prices_data'][N]['id'] -> array key $result[$d['id']] (index.php:1354/1358) -> wp_die(json_encode($data)) served as text/html",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "6.1 (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N)",
+  "file": "index.php",
+  "line": 1367,
+  "code": "$result[$d['id']] = $this->price_html(...); ... wp_die( json_encode( $data ) );",
+  "source": "engine1-manual+engine3",
+  "sink": "wp_ajax_nopriv_wpcs_get_prices_html: $_REQUEST['prices_data'][N]['id'] -> array key $result[$d['id']] (index.php:1354/1358) -> wp_die(json_encode($data)) served as text/html",
+  "guards": [
+    "none: no check_ajax_referer / wp_verify_nonce / current_user_can; registered wp_ajax_nopriv_ (index.php:168)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated reflected XSS. wpcs_get_prices_html() reads $_REQUEST['prices_data'] and uses each element's 'id' as a raw PHP array key, returned via wp_die(json_encode($data)). admin-ajax serves text/html and json_encode does not escape <>, so an <img onerror=...> key is reflected raw and executes. Quote/slash-free payloads bypass WP magic-quotes and json_encode '/' escaping. Dynamically confirmed: document.title set to document.domain via onerror in a headless browser.",
+  "diff": "- wp_die( json_encode( $data ) );\n+ wp_send_json( $data ); // application/json, no HTML interpretation; and/or sanitize the id used as array key",
+  "verification": [
+    {
+      "method": "dynamic-http-reflection",
+      "evidence": "curl GET admin-ajax.php?action=wpcs_get_prices_html&prices_data[0][id]=<img src=x onerror=...> -> HTTP 200, Content-Type: text/html, payload reflected RAW as JSON key. baseline bogus action -> HTTP 400.",
+      "verdict": "confirmed"
+    },
+    {
+      "method": "chain-escalation",
+      "evidence": "Reflected XSS -> arbitrary JS in site origin on victim click. Bottom (always): unauth attacker runs JS in a victim browser (6.1, UI:R). Conditional top: admin victim -> injected JS reads a fresh wp nonce and creates an admin / installs a plugin = full site compromise (single-site). Did not build the full admin-takeover PoC. Re-read the whole handler + index.php: this route only reflects; the plugin-wide missing-auth AJAX cluster (get_rate/manage_alert/download_geoip_db) are separate findings, not chained from here.",
+      "verdict": "noted"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "headless browser: navigating the crafted admin-ajax URL set document.title === document.domain === 'localhost' (onerror executed). curl: raw <img onerror> reflected in text/html body.",
+    "escalation_attempted": "Reflected XSS -> arbitrary JS in site origin. Bottom value 6.1 (needs victim click, UI:R). Conditional escalation: admin victim clicking the link -> injected JS performs authenticated admin actions (create admin user / install plugin -> webshell) = full site compromise on single-site; not built as a full PoC in-lab, bounded by requiring an admin to open the link. Same-handler re-read found no larger primitive; the plugin's other missing-auth AJAX handlers are separate, not reachable from this reflection."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual-xss-reflected-array-key",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "docker linux (rt_wordpress_wp)",
+  "first_seen": "2026-08-24T12:57:32.062393+00:00",
+  "updated_at": "2026-08-24T12:57:32.062409+00:00",
+  "attempts": 1,
+  "history": []
+}

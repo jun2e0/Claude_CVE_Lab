@@ -1,0 +1,65 @@
+{
+  "id": "74c6535bebc4d4a1",
+  "target": "cp-polls",
+  "version": "1.0.85",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "cp-main-class.inc.php",
+  "line": 950,
+  "code": "update_option('CP_POLLS_CSS', base64_encode(sanitize_textarea_field($_POST[\"editionarea\"])));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches update_option, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/cp-main-class.inc.php\n+++ b/cp-main-class.inc.php\n@@ -950 +950 @@\n-            update_option('CP_POLLS_CSS', base64_encode(sanitize_textarea_field($_POST[\"editionarea\"])));  \n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n+            update_option('CP_POLLS_CSS', base64_encode(sanitize_textarea_field($_POST[\"editionarea\"])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a7799d472eabaed57c4ba2517dd3dc1a5d088a1fb03ef20b479e8de7ccf95f96",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T12:20:01.668054+00:00",
+  "updated_at": "2026-08-24T13:01:34.631970+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-24T13:01:34.631984+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP (subagent deep-read): admin option writes / ALTER TABLE are gated by edit_pages capability + wp_verify_nonce(cfpoll_update_actions_*) and self-scoped to the plugin's own two tables. Not unauth/low-priv; no core-option write."
+    }
+  ],
+  "manual_review": "FP (subagent deep-read): admin option writes / ALTER TABLE are gated by edit_pages capability + wp_verify_nonce(cfpoll_update_actions_*) and self-scoped to the plugin's own two tables. Not unauth/low-priv; no core-option write."
+}
