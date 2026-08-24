@@ -60,6 +60,16 @@ MVDP_INELIGIBLE = {
     "fpd", "content-spoofing", "race-condition", "reorder", "cache-clear",
 }
 
+# ⛔ mVDP 등록은 CIA 임팩트 하한을 면제하지 않는다 (2026-08-24 실측: 아래 4건이 전부 동일 사유로 리젝 —
+#   "Out of scope due to not reaching high enough confidentiality, integrity or availability" #scope):
+#     photoberry-studio idor  4.3 C:L/I:N/A:N | planet-pay-payment idor 5.3 C:L/I:N/A:N (주문 IDOR)
+#     sell-downloads     bac   4.3 C:L/I:N/A:N | booktics  price-manipulation 7.5 C:N/I:H/A:N (비즈니스 로직)
+#   mVDP 는 '어떤 프로그램이 리포트를 받느냐'와 일부 역할/타입 관용만 넓힐 뿐, scope 섹션의 CIA 하한은 그대로다.
+#   → 다음은 mVDP 여도 자동 IN 이 아니라 CONDITIONAL: (a) 가격/결제/주문 조작 타입, (b) 단일 Low CIA(CVSS<6.0,
+#   보통 C:L/I:N/A:N = 4.3/5.3), (c) PII 단독/주문·첨부·예약 IDOR. 실제 C/I/A 상승을 코드로 보이지 못하면 제출 금지.
+MVDP_IMPACT_GATED = {"price-manipulation", "payment-bypass", "order-manipulation"}
+MVDP_CIA_FLOOR = 6.0
+
 # --------------------------------------------------------------------------- freshness
 # Patchstack drops plugins abandoned for years; a finding on a long-stale plugin is out of VDP scope
 # regardless of its type/severity. Two dynamically-confirmed 2026-08-19 findings (wp-spam-question-
@@ -255,6 +265,25 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             mvdp_verdict = "OUT"
             mv.append(f"`{slug}` 는 mVDP 등록 프로그램이지만 '{vtype}' 는 측정가능한 보안 임팩트가 "
                       f"없어 mVDP 도 제외")
+        elif vtype in MVDP_IMPACT_GATED or cvss < MVDP_CIA_FLOOR:
+            # mVDP registration does NOT waive the scope-section CIA impact floor. Empirically (2026-08-24)
+            # single-Low-CIA (CVSS<6, C:L/I:N/A:N) and business-logic price/order/payment manipulation are
+            # rejected with "not reaching high enough confidentiality, integrity or availability."
+            reason = (f"가격/결제/주문 조작 타입 '{vtype}'" if vtype in MVDP_IMPACT_GATED
+                      else f"CVSS {cvss} < {MVDP_CIA_FLOOR} (단일 Low CIA 의심: C:L/I:N/A:N)")
+            if "cia_impact" in met:
+                mvdp_verdict = "IN"
+                mv.append(f"`{slug}` mVDP 등록 + {reason} 이지만 --met cia_impact 로 실제 C/I/A 상승을 "
+                          f"실증함 → 제출 가능. 실증 근거를 리포트 본문에 코드로 남길 것.")
+            else:
+                mvdp_verdict = "CONDITIONAL"
+                mv.append(f"`{slug}` 는 mVDP 등록이지만 {reason} → **CONDITIONAL**. mVDP 도 scope 섹션의 "
+                          f"CIA 임팩트 하한을 적용한다. 2026-08-24 실측: 단일 Low CIA / PII 단독 / 주문·첨부·"
+                          f"예약 IDOR / 가격·결제·주문 조작 4건이 전부 *'not reaching high enough "
+                          f"confidentiality, integrity or availability'* 로 리젝됨.")
+                mv.append("→ 실제 C/I/A 상승(내부 인증정보 도달·권한상승·무결성 파괴 등)을 코드로 실증하지 "
+                          "못하면 Patchstack(mVDP 포함)에 제출하지 말 것 — 그런 건은 WPScan 으로만. 실증했으면 "
+                          "--met cia_impact 로 재실행.")
         else:
             mvdp_verdict = "IN"
             mv.append(f"`{slug}` 는 Patchstack mVDP 등록 프로그램 → mVDP 제출 가능 "
