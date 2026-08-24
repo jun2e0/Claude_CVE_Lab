@@ -176,6 +176,12 @@ XSS(reflected/stored) · SQLi · SSRF · LFI/RFI/Path Traversal · SSTI · File 
   - **안 걸리면 → `probably_new` 로 기록**(`depth: "search"`). 라운드 게이트는 이걸로 통과한다.
   - **`new`(단정)는 빠른 모드로 낼 수 없다** — `record()` 가 `depth="source"` 를 강제한다. 즉 **"신규 확정"은 옛 버전 소스를 읽었을 때만** 쓴다.
   - **`probably_new` 의 뜻을 오해하지 말 것:** "신규임이 증명됐다"가 아니라 **"이 검색으로는 충돌이 안 걸렸다"** 이다. 공개 어드바이저리는 취약 함수명을 거의 안 적으므로 **무히트는 약한 부정**일 뿐이다. KB 의 `depth` 필드가 이 신뢰도 차이를 기록하며(협업자가 오해하지 않게), **실제 제출 직전에는 사람이 최종 확인**한다.
+  - **⛔ F-3-D. NVD-only 는 중복검사로 불충분 — 제출 전 venue DB 4곳을 직접 확인한다 (2026-08-24 실패로 규칙화).** `--quick` 은 **NVD 만** 조회한다. 그런데 `builderius` unauth-SSRF 는 이미 **Patchstack DB** 에 있던 중복이었는데 NVD 엔 없어서(최근 리포트는 CVE 발급 전) `probably_new` 로 통과했고, 제출 후 duplicate 리젝을 먹었다. ⇒ **패키징/제출 직전에 slug+타입으로 아래 4곳을 전부 검색**한다(하나라도 걸리면 duplicate → 제출 안 함). `venue.py` 헤더가 이 4개 URL 을 자동으로 찍는다:
+    - Patchstack DB `https://patchstack.com/database/search?type=all&search=<slug>`
+    - Wordfence `https://www.wordfence.com/threat-intel/vulnerabilities/search?query=<slug>`
+    - WPScan `https://wpscan.com/plugin/<slug>/`
+    - NVD `python scripts/cve_check.py --quick <id>` (+ 웹 검색)
+    같은 slug 에 **다른 줄**(엔드포인트/함수 다름)이면 중복 아님(F-3 로 내려가 확인) — 하지만 판단 근거를 F-3-R 로 보고한다.
   - **전체 F-3 로 올려야 하는 경우:** ① 같은 CWE 충돌 후보가 있을 때(=`중복 의심`), ② 제출을 실제로 진행하기로 했을 때, ③ 사용자가 요구할 때. R49 `real3d-flipbook-lite` 가 ①의 예다 — 빠른 모드는 `중복 의심`으로 올렸고, 전체 F-3(4.19.1→4.19.2 diff)로 내려가서야 그 CVE 가 **다른 줄**(Settings 서브메뉴 capability)이었음이 드러났다.
   (R46 실증: `yith-woocommerce-product-add-ons` 4.32.0 미인증 `sortable_blocks` 는 **CVE-2023-46635 의 불완전 패치**였다 — 4.2.0 에선 네 핸들러 전부 게이트가 없었고, 4.2.1 이 nonce 를 넣으면서 `enable_disable_*` 엔 admin nonce(`wapo_action`), `sortable_*` 엔 **공개 프론트 nonce**(`addons-nonce`)를 골라 미인증 경로가 남았다. 반대로 같은 라운드 `gdpr-compliant-recaptcha-for-all-forms` 는 공개된 CSRF ≤4.1.1 패치가 `class-settings-menu.php` 만 건드렸고 `delete_message` 는 4.1.1→5.0 이 동일 → **신규 확정**.) **패치 버전이 wordpress.org 에서 내려간 경우(YITH 4.2.1)엔 "취약버전 vs 현재버전" 비교로 대체**할 수 있다.
 - **F-2. 제출 단위 = 결함 단위이지 엔드포인트 단위가 아니다.** 여러 엔드포인트가 **같은 인에이블러 + 같은 결함 패턴 + 같은 패치**를 공유하면 **리포트 1건**으로 묶는다(쪼개면 중복 처리). 대신 본문에 엔드포인트 인벤토리를 넣어 벤더가 각 지점을 고치게 한다. 반대로 인에이블러가 다르면(예: nonce 자체가 없는 핸들러, 미인증 + `post_status` 미검사) **별개 결함이므로 분리**한다. poc 폴더도 이 단위를 따른다([[POC_FORMAT.md]] "취약점당 1폴더" = 결함당 1폴더).

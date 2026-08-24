@@ -383,9 +383,19 @@ def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: di
     L.append("> - **WPScan — IN.** 수용 타입 목록도 설치수 문턱도 없다. "
              "단 Editor+ 는 **멀티사이트에서 악용 가능해야** 접수된다.")
     L.append(">")
+    # ⛔ 제출 전 필수 중복검사 (2026-08-24: builderius SSRF 가 duplicate 로 리젝됨 — 당시 dup-check 는
+    #   NVD 만 조회해서 Patchstack DB 에 이미 있던 중복을 못 걸렀다). NVD-only 로는 부족하다: 최근
+    #   Patchstack/Wordfence 리포트는 CVE 발급 전이라 NVD 에 없다 → 반드시 venue DB 를 직접 확인한다.
+    L.append("> ⛔ **제출 전 중복검사 필수 — 아래 4곳을 전부 확인**한다. 하나라도 같은 slug+타입 리포트가 "
+             "있으면 duplicate → 제출하지 않는다 (NVD-only 는 불충분: 최근 리포트는 CVE 발급 전이라 NVD 에 없다).")
+    L.append(f">   - Patchstack DB: https://patchstack.com/database/search?type=all&search={slug}")
+    L.append(f">   - Wordfence: https://www.wordfence.com/threat-intel/vulnerabilities/search?query={slug}")
+    L.append(f">   - WPScan: https://wpscan.com/plugin/{slug}/")
+    L.append(f">   - NVD/CVE: python scripts/cve_check.py --quick <finding-id>  (+ https://nvd.nist.gov/vuln/search 에서 '{slug}')")
+    L.append(">")
     L.append("> 아래 세 섹션은 venue 판정과 무관하게 **전부 완전히 채운다** "
              "(사용자가 제출처를 직접 고른다).")
-    if "CONDITIONAL" in (ps_v, wf_v):
+    if "CONDITIONAL" in (ps_v, mvdp_v, wf_v):
         L.append(">")
         L.append("> ⛔ **CONDITIONAL 은 '된다'가 아니다.** 위에 적힌 조건을 코드로 확인하기 전에는 "
                  "제출하지 않는다 — Patchstack 은 *'reports containing incorrect AI-generated "
