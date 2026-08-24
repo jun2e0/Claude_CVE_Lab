@@ -1,0 +1,61 @@
+{
+  "id": "b423b4bbd3992f31",
+  "target": "epow-custom-product-options-for-woocommerce",
+  "version": "1.0.12",
+  "vuln_class": "xss",
+  "finding": "XSS via printf",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/settings-helper.php",
+  "line": 382,
+  "code": "printf( \"<option value='%s' %s>%s</option>\", esc_attr( $value ), selected( $saved, $value ), esc_html( $text ) );",
+  "source": "",
+  "sink": "printf",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, semgrep) agree tainted input reaches printf with no sanitizer/guard on the path.",
+  "diff": "--- a/admin/settings-helper.php\n+++ b/admin/settings-helper.php\n@@ -382 +382 @@\n+\t\t\t\t// FIX: esc_html( $value )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\tprintf( \"<option value='%s' %s>%s</option>\", esc_attr( $value ), selected( $saved, $value ), esc_html( $text ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cec89b64fdfaf971c8ba18236dddea736f88c88df04c32d81f7e4d139d93c0f6",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T00:55:41.349352+00:00",
+  "updated_at": "2026-08-24T01:48:47.677715+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-24T01:48:47.677739+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: printf format is static; all interpolations escaped (esc_attr/esc_html/selected); data is a plugin settings-schema array, not request/low-priv input; admin settings screen only."
+    }
+  ],
+  "manual_review": "FP: printf format is static; all interpolations escaped (esc_attr/esc_html/selected); data is a plugin settings-schema array, not request/low-priv input; admin settings screen only."
+}

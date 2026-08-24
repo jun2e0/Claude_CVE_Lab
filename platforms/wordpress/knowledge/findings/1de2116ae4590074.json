@@ -1,0 +1,35 @@
+{
+  "id": "1de2116ae4590074",
+  "target": "dashboard-notes",
+  "version": "1.0.3",
+  "vuln_class": "xss",
+  "finding": "CSRF -> Stored XSS via nonce-less widget-context save (dashboard_notes_options) rendered unescaped in admin_notices",
+  "status": "Candidate",
+  "verdict": "code_verified_needs_dynamic",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "dashboard-notes.php",
+  "line": 465,
+  "code": "save: array_merge($this->dn_options, $_POST[\"dn\"]) [:378] -> update_option [:380] (NO nonce, admin_init) ; sink: <div class=\"<?php echo $class ?> dashboard-note\"> [:465] with $style unescaped (also logo-url :472)",
+  "source": "admin_init -> save_widget_context_settings (dashboard-notes.php:368-381) : $_POST['dn'] merged verbatim, no check_admin_referer/wp_verify_nonce -> CSRF",
+  "sink": "echo (unescaped $style in class attr / $logo-url in img src, display_notices :465/:472)",
+  "guards": [
+    "capability(edit_theme_options) on write; NO nonce; NO output escaping"
+  ],
+  "engines": [
+    "engine1_manual"
+  ],
+  "rationale": "Missing nonce on the admin_init settings save (CSRF) + verbatim $_POST['dn'] merge into dashboard_notes_options + unescaped output in display_notices. No sanitize_text_field, so <script> tag injection works (magic-quotes backslash on quotes is irrelevant once the class attr is closed and the div tag terminated). Executes for any logged-in role viewing wp-admin when a widget exists in the Dashboard Notes sidebar.",
+  "cvss": 6.1,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "venue": "Patchstack(mVDP)+WPScan (slug 'dashboard-notes' has no known CVE — novel; Patchstack '0 present')",
+  "manual_review": "Code-verified via source read (subagent + spot-check of :59/:368/:378/:380). NOT dynamically confirmed end-to-end: full chain needs the classic-widgets dependency plugin active + at least one widget placed in the 'dashboard-notes' sidebar (a normal user's state; display_notices only renders when that sidebar is non-empty). Recommend dynamic PoC (CSRF-write dn[<widget-id>][style]=\"><script>alert(document.domain)</script> then load wp-admin) before packaging/submission.",
+  "cve_note": "No CVE for slug 'dashboard-notes' (Patchstack DB shows 0 present/0 patched). The CVE-2024-43226 hit is a DIFFERENT plugin, slug 'wp-dashboard-notes'. Likely novel.",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T01:45:32.177913+00:00",
+  "updated_at": "2026-08-24T01:45:32.177913+00:00",
+  "attempts": 1,
+  "history": []
+}
