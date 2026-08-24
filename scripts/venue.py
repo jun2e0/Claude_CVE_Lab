@@ -388,10 +388,10 @@ def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: di
     #   Patchstack/Wordfence 리포트는 CVE 발급 전이라 NVD 에 없다 → 반드시 venue DB 를 직접 확인한다.
     L.append("> ⛔ **제출 전 중복검사 필수 — 아래 4곳을 전부 확인**한다. 하나라도 같은 slug+타입 리포트가 "
              "있으면 duplicate → 제출하지 않는다 (NVD-only 는 불충분: 최근 리포트는 CVE 발급 전이라 NVD 에 없다).")
-    L.append(f">   - Patchstack DB: https://patchstack.com/database/search?type=all&search={slug}")
-    L.append(f">   - Wordfence: https://www.wordfence.com/threat-intel/vulnerabilities/search?query={slug}")
-    L.append(f">   - WPScan: https://wpscan.com/plugin/{slug}/")
-    L.append(f">   - NVD/CVE: python scripts/cve_check.py --quick <finding-id>  (+ https://nvd.nist.gov/vuln/search 에서 '{slug}')")
+    L.append(f">   - Patchstack DB: https://patchstack.com/database/wordpress/plugin/{slug}/  (⛔ `/search?...` 는 JS SPA라 fetch 404 — 이 per-plugin URL 을 브라우저로 연다)")
+    L.append(f">   - WPScan: https://wpscan.com/plugin/{slug}/  (WebFetch 는 403 → 브라우저/WebSearch 로 확인)")
+    L.append(f">   - Wordfence: https://www.wordfence.com/threat-intel/vulnerabilities/wordpress-plugins/{slug}/")
+    L.append(f">   - NVD/CVE: python scripts/cve_check.py --quick <finding-id>  (+ WebSearch '{slug} vulnerability CVE')")
     L.append(">")
     L.append("> 아래 세 섹션은 venue 판정과 무관하게 **전부 완전히 채운다** "
              "(사용자가 제출처를 직접 고른다).")
