@@ -404,6 +404,12 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - 실제로 이 프로젝트의 확정 취약점들은 자동 결과를 사람이 파고들어 찾았다: SSRF는 "XSS"로 잘못 분류된 후보를 수동 재분석, 비번 우회는 taint에 안 걸려 수동/제보로 발견 → engine 4로 자동화. **자동 결과가 조용하다고 안전하다는 뜻이 아니다.**
 - 정직성 원칙: 심각도·권한요건·악용 전제조건을 부풀리지 않는다. 동적 미확정은 "not_confirmed"(오탐 증거이지 안전 증명 아님)로, 권한 경계는 코드로 추적해 명시한다.
 
+- **⛔ 세션이 컨텍스트 압축으로 이어졌을 때 요약 속 "아직 커밋 안 됨" 을 그대로 믿지 말 것 (2026-08-24 실측).**
+  `Stop` 훅(`auto-sync.sh`)이 이전 세션 종료 시 자동 커밋+푸시를 했을 수 있다. **`git status` 와
+  `git log origin/main..HEAD` 를 먼저 확인하고 나서** 커밋/푸시 여부를 답한다 — 요약은 훅 실행 전에
+  쓰여졌으므로 현재 상태와 다를 수 있다. 같은 이유로, 세션 재개 직후 "방금 만든 변경"이라고 가정하고
+  `git add` / `git commit` 을 시도하기 전에 반드시 현재 상태를 본다.
+
 ## 검증 후 정리 (Hygiene)
 
 - PoC용 테스트 장치는 검증 후 반드시 제거한다: 임시 mu-plugin(`rt_*_verify_helper.php` 등), 내부 데모 서비스(`internal-secret`), 테스트 포스트(`wp post delete <id> --force`).
