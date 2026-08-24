@@ -11,6 +11,40 @@
 > **판정의 주체는 engine 1 = Claude 의 수동 코드리뷰다.** 아래 스크립트들은 판정자가 아니라 "어디를 볼지"를
 > 알려주는 정찰 지도 + "빠뜨림"을 잡는 백스톱이다. 자동 결과가 조용하다고 안전하다는 뜻이 아니다.
 
+### 엔진 의존성 플로우
+
+```
+pick_targets.py  ──▶  bulk_scan.py (= engine 0 + 1b + 2 + 4 + 7 + 8 일괄)
+                          │
+          ┌───────────────┼───────────────────────────────┐
+          ▼               ▼               ▼               ▼
+     engine 0         engine 1b       engine 2        engine 4
+     (정찰 지도)       (함수간 taint)   (semgrep)      (접근제어)
+          │               │               │               │
+          └───────┬───────┴───────┬───────┘               │
+                  ▼               ▼                       ▼
+             triage.py        engine 7              engine 8
+          (표면점수→T1/T2)   (VDP 8축)           (진입점 스윕)
+                  │               │                       │
+                  ▼               ▼                       ▼
+           ★ engine 1 (Claude 수동 정독 = verdict 주체) ◀──┘
+                  │
+                  ▼
+             engine 3 (동적 확정 — Docker PoC)
+                  │
+          ┌───────┼───────┐
+          ▼       ▼       ▼
+     engine 5  engine 6  §I 체이닝
+     (n-day)   (CVE실사)  (에스컬레이션)
+                  │
+                  ▼
+          coverage_reconcile.py (라운드 마감 게이트)
+```
+
+- **왼쪽 열(0→triage→1→3)** 이 메인 경로. 나머지는 백스톱·보조.
+- `bulk_scan.py` 가 0/1b/2/4/7/8 을 한 번에 돌리고 리뷰 플랜(T1/T2 배분)을 출력한다.
+- `coverage_reconcile.py` 가 CVE 실사(6)·체이닝(§I)·스윕(8)·축(7) 결과를 **전부 확인한 뒤** PASS/FAIL.
+
 | 엔진 | 파일 | 역할 |
 |---|---|---|
 | **engine 0 (정찰)** | `rt/scanner.py` + `rt/authz.py` + `rt/semgrep_engine.py` | **판정하지 않는다.** 엔트리포인트·source·sink·파일 목록을 뽑아 Claude 가 정독할 **공격표면 지도**를 만든다. 대량 라운드에서 20개 전부의 지도를 싸게 생성 |

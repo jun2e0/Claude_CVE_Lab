@@ -11,6 +11,16 @@
 
 ---
 
+## 세션 시작 체크리스트
+
+```bash
+git pull                                                    # 협업자 변경 수신
+docker ps --format '{{.Names}} {{.Status}}' | grep rt_      # 랩 컨테이너 확인 (없으면 docker compose up -d)
+```
+그 다음 사용자에게 **설치수 밴드**를 묻는다(아래 ⛔⛔ 참조). 밴드 없이 진단을 시작하지 않는다.
+
+---
+
 ## 구현된 도구 (Toolkit) — 빠른 시작
 
 취약점 스캔 파이프라인은 `scripts/`에 구현되어 있다. 상세는 [scripts/README.md](scripts/README.md) 참고.

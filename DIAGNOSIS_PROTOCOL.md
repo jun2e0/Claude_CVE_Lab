@@ -374,6 +374,27 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
   이름만으로 임팩트가 서는 클래스에 authz 후보가 닿으면 그것도 B형(강등 제외)이다.
 - 라운드 리포트의 BAC 줄엔 **A형/B형을 구분해서** 적는다("A형 n건 강등, B형 m건 추적").
 
+### H-confirmed. 클래스별 확정 실적 (2026-08-24 KB 스냅샷, findings 10,382건)
+
+| 클래스 | 확정 | 비고 |
+|---|---|---|
+| broken_access_control | 150 | 전체의 56% — 자동화가 가장 못 보는 영역, 이 프로젝트 주력 |
+| xss (전체) | 26 | stored + reflected + contributor 합산 |
+| ssrf | 14 | read-SSRF(본문반환)가 대부분 |
+| options_write | 9 | `update_option` 미인증 도달 |
+| idor | 9 | 첨부·주문·이벤트 데이터 노출 |
+| sqli | 11 | magic quotes 통과 자리(ORDER BY·LIMIT·unslash) |
+| lfi / path_traversal | 8 | include + readfile 합산 |
+| auth_bypass | 5 | type juggling · fail-open · 2FA 우회 |
+| file_upload | 3 | 확장자 완전 제어만 확정 |
+| privilege_escalation | 2 | Contributor+ 획득 |
+| 기타 (csrf, dos, xxe, poi, csv_inj, payment, shortcode_inj) | 각 1~2 | |
+| **합계** | **268** | |
+
+- **BAC 가 절반 이상** — A형(로그인+저임팩트) 강등 후에도 B형이 주력. 정독 예산을 VDP 클래스에 더 써도 BAC B형은 계속 최다.
+- **XSS 후보 4,463건 vs 확정 26건**(0.6%) — 잡음 대비 신호가 극히 낮다. `triage.py` 가 per-candidate 0.75 로 낮게 둔 이유.
+- 이 표는 `python -c "..."` 로 KB 를 세서 만든다(스크립트 아님 — 필요하면 `scripts/kb_stats.py` 로 도구화).
+
 ### H-0. 툴킷에 반영된 것 (2026-07-26)
 
 - **`triage.py` 가중치 재조정** — 고위험 인젝션 sink 를 authz 와 **동급(3.0, 이전 2.0)** 으로 올리고,
