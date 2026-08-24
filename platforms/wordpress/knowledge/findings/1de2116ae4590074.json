@@ -4,9 +4,9 @@
   "version": "1.0.3",
   "vuln_class": "xss",
   "finding": "CSRF -> Stored XSS via nonce-less widget-context save (dashboard_notes_options) rendered unescaped in admin_notices",
-  "status": "Candidate",
-  "verdict": "code_verified_needs_dynamic",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "dashboard-notes.php",
   "line": 465,
@@ -29,7 +29,62 @@
   "php": "8.3.32",
   "os": "Windows 11",
   "first_seen": "2026-08-24T01:45:32.177913+00:00",
-  "updated_at": "2026-08-24T01:45:32.177913+00:00",
+  "updated_at": "2026-08-24T02:07:10.428376+00:00",
   "attempts": 1,
-  "history": []
+  "history": [
+    {
+      "at": "2026-08-24T02:07:10.047887+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "window.__dnxss=localhost via injected <script> on admin dashboard"
+    },
+    {
+      "at": "2026-08-24T02:07:10.428385+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "No CVE for slug 'dashboard-notes' (Patchstack DB shows 0 present/0 patched). CVE-2024-43226 is a DIFFERENT plugin (slug 'wp-dashboard-notes'). CSRF->Stored XSS via nonce-less admin_init save + unescaped display_notices; dashboard-notes 1.0.3 is latest. Human confirm pre-submission."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3_dynamic_manual+chain",
+    "engine": "dynamic",
+    "result": "hit",
+    "verdict": "confirmed",
+    "evidence": "Local Docker WP 7.0.1, dashboard-notes 1.0.3 + classic-widgets. Placed a Text widget (text-2) in the 'dashboard-notes' admin sidebar. Sent a NONCE-LESS admin POST to /wp-admin/index.php with sidebar=dashboard-notes & dn[text-2][style]=\"><script>window.__dnxss=document.domain</script> & dn[text-2][incexc]=show (HTTP 200) -> save_widget_context_settings (admin_init) merged $_POST['dn'] verbatim into dashboard_notes_options (stored: {\"text-2\":{\"style\":\"\\\"><script>window.__dnxss=document.domain</script>\",\"incexc\":\"show\"}}). Loading the admin Dashboard as admin: display_notices (admin_notices) rendered <div class=\"updated \\\"><script>window.__dnxss=document.domain</script> ... dashboard-note\">; the injected <script> is a real executed element (window.__dnxss === 'localhost'), not encoded text.",
+    "escalation_attempted": "CHAIN: executes in an administrator's authenticated wp-admin session -> can mint a fresh nonce and create a rogue admin / install a plugin -> full site takeover. Admin-context execution proven; account-takeover step not scripted.",
+    "chain": "csrf (no nonce on admin_init save) -> stored XSS in dashboard_notes_options -> <script> in admin wp-admin session -> takeover",
+    "cvss": 6.1,
+    "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+    "venue": "Patchstack (mVDP) + WPScan (600 installs; Wordfence OUT csrf tier 50k; PS-standard OUT 600<1000 & 6.1<8.5 -> mVDP-only).",
+    "magic_quotes_note": "$_POST['dn'] merged verbatim (no wp_unslash, no sanitize). Magic quotes backslash the quotes, but tag injection still works: class attr closes at the (backslashed) quote, > closes the div, then <script> runs. No sanitize_text_field, so tags are NOT stripped.",
+    "at": "2026-08-24T02:07:10.047887+00:00"
+  },
+  "dynamic_verdict": "confirmed",
+  "verification": [
+    {
+      "method": "engine3_dynamic_manual+chain",
+      "engine": "dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "evidence": "Local Docker WP 7.0.1, dashboard-notes 1.0.3 + classic-widgets. Placed a Text widget (text-2) in the 'dashboard-notes' admin sidebar. Sent a NONCE-LESS admin POST to /wp-admin/index.php with sidebar=dashboard-notes & dn[text-2][style]=\"><script>window.__dnxss=document.domain</script> & dn[text-2][incexc]=show (HTTP 200) -> save_widget_context_settings (admin_init) merged $_POST['dn'] verbatim into dashboard_notes_options (stored: {\"text-2\":{\"style\":\"\\\"><script>window.__dnxss=document.domain</script>\",\"incexc\":\"show\"}}). Loading the admin Dashboard as admin: display_notices (admin_notices) rendered <div class=\"updated \\\"><script>window.__dnxss=document.domain</script> ... dashboard-note\">; the injected <script> is a real executed element (window.__dnxss === 'localhost'), not encoded text.",
+      "escalation_attempted": "CHAIN: executes in an administrator's authenticated wp-admin session -> can mint a fresh nonce and create a rogue admin / install a plugin -> full site takeover. Admin-context execution proven; account-takeover step not scripted.",
+      "chain": "csrf (no nonce on admin_init save) -> stored XSS in dashboard_notes_options -> <script> in admin wp-admin session -> takeover",
+      "cvss": 6.1,
+      "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "venue": "Patchstack (mVDP) + WPScan (600 installs; Wordfence OUT csrf tier 50k; PS-standard OUT 600<1000 & 6.1<8.5 -> mVDP-only).",
+      "magic_quotes_note": "$_POST['dn'] merged verbatim (no wp_unslash, no sanitize). Magic quotes backslash the quotes, but tag injection still works: class attr closes at the (backslashed) quote, > closes the div, then <script> runs. No sanitize_text_field, so tags are NOT stripped.",
+      "at": "2026-08-24T02:07:10.047887+00:00"
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-24T02:07:10.428301+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "No CVE for slug 'dashboard-notes' (Patchstack DB shows 0 present/0 patched). CVE-2024-43226 is a DIFFERENT plugin (slug 'wp-dashboard-notes'). CSRF->Stored XSS via nonce-less admin_init save + unescaped display_notices; dashboard-notes 1.0.3 is latest. Human confirm pre-submission.",
+    "candidates": []
+  }
 }
