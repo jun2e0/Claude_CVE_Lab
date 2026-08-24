@@ -157,6 +157,20 @@ poc/
 Wordfence `Environment`)의 코드블록 **직후**에 `> **한국어**: …` 인용구로 단다.
 `Component slug`·`Prefix`·`CWE` 처럼 그대로 옮기는 짧은 값에는 붙이지 않는다.
 
+**⭐ Patchstack Markdown 서식 (2026-08-24 사용자 지시).**
+Patchstack 은 다음 세 필드에 **Markdown 을 렌더**한다: `Vulnerability description` · `How to reproduce` ·
+`Additional information`. 공식 안내: *"Markdown is supported. End a line with two or more spaces for a
+line-break, or soft-return."* 따라서 이 세 필드의 값을 쓸 때 아래 규칙을 지킨다:
+- **단계 번호에 `#` 를 쓰지 않는다** — `# 1.` 은 H1 헤딩으로 렌더된다. **`**1.**`** bold 로 매긴다.
+- **curl · `<form>` · `<script>` · diff 등 코드/페이로드는 반드시 4-space 들여쓰기 코드블록**에 넣는다.
+  안 넣으면 `<tag>` 가 HTML 로 해석되고 특수문자가 깨진다. (**backtick-fence 는 submit.md 의 폼필드 구분자와
+  충돌하므로 4-space 들여쓰기만 쓴다.**)
+- **함수·파일명·경로는 `` `inline code` ``** 로 감싼다.
+- **CWE·CVSS·라벨은 `**bold**`** 로 강조한다.
+- **줄바꿈은 빈 줄**(문단 구분) 또는 **줄 끝 공백 2개**(soft-return)로 한다.
+- ⛔ **WPScan·Wordfence 필드는 Markdown 지원 여부 미확인** — 그쪽은 기존 plain-text 형식을 유지한다.
+  (`check_poc.py` 가 How to reproduce 에 `# N.` 스타일 헤더가 남아 있으면 WARN 을 낸다.)
+
 3-1. `# A. PATCHSTACK` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증 — ⚠ **실제 curl HTTP 요청으로 쓴다**: Patchstack 은 원격 공격자 시점 HTTP PoC 를 요구하고 WP-CLI 전용 절차는 반려한다(아래 (f)·①-O.5). 서술형 단계 대신 baseline curl → attack curl → 판정을, 반사형 XSS 면 실행 전달용 자동 제출 `<form>`+`<script>` 도 함께 넣는다. 골격은 `templates/poc/submit.md` 참조) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix)
    - **patchstack.com/database/report 실제 드롭다운 값 (2026-07-24 폼 직접 열어 DOM 에서 추출 — OWASP 표준 명칭을 상상해서 쓰지 말 것):**
      - **OWASP 2021: Vulnerability class** (10개, `A01:2021 – …` 형식 **아님**): `A1: Broken Access Control · A2: Cryptographic Failures · A3: Injection · A4: Insecure Design · A5: Security Misconfiguration · A6: Vulnerable and Outdated Components · A7: Identification and Authentication Failures · A8: Software and Data Integrity Failures · A9: Security Logging and Monitoring Failures · A10: Server-Side Request Forgery (SSRF)`

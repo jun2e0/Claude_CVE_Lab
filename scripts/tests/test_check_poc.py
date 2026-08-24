@@ -276,6 +276,20 @@ with tempfile.TemporaryDirectory() as td:
     check("flags Patchstack 'How to reproduce' with no curl/form",
           any("How to reproduce" in m and "no curl" in m for _, m in rep.errors))
 
+    # ---- Patchstack 'How to reproduce' with '# 1.' Markdown H1 step numbering (2026-08-24) ----
+    bad10 = os.path.join(td, "wp_demo-plugin_1.0_bad10")
+    os.makedirs(bad10)
+    make_good(bad10)
+    _write(bad10, "submit.md", GOOD_SUBMIT.replace(
+        'How to reproduce\ncurl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" '
+        '--data "action=demo&x=<script>alert(1)</script>"',
+        'How to reproduce\n# 1. Baseline\ncurl -s "https://TARGET/?x=1"\n# 2. Attack\n'
+        'curl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" '
+        '--data "action=demo&x=<script>alert(1)</script>"'))
+    rep = check_poc.check_package(bad10)
+    check("warns Patchstack 'How to reproduce' with '# 1.' H1 step numbering",
+          any("# N." in m and "H1" in m for _, m in rep.warns))
+
 print()
 if fails:
     print(f"FAILED: {fails} case(s)")

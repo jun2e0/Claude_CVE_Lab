@@ -86,13 +86,21 @@ OWASP 2021: Vulnerability type
 <!-- ⚠ Patchstack 라이브 폼에는 수동 `Vulnerability title` 입력란이 없다 (POC_FORMAT §3-3 line 166).
      제목은 컴포넌트+버전+타입으로 자동 생성되므로 폼 필드로 넣지 않는다.
      참고용 제목(폼에 안 넣음): <Plugin> <= <version> - <타입> via <함수/엔드포인트> -->
+<!-- ⚠ Patchstack 은 이 필드에 Markdown 을 렌더한다 (2026-08-24 확인).
+     함수·파일명은 `inline code`, 강조는 **bold**. <tag> 를 본문에 넣으면 HTML 로 해석되므로
+     페이로드는 반드시 4-space 들여쓰기 코드블록 안에 넣는다. -->
 ```
 Vulnerability description
-<1–2문장. 무엇이 열려 있고, 누가, 무엇을 할 수 있는지.>
+The `<function_name>` handler in `<file>` lacks <무엇이 빠졌는지>. An <unauthenticated user / subscriber-level user> can <무엇을 할 수 있는지>.
 ```
 > **한국어**: <위 설명의 번역>
 
-<!-- ⚠ Patchstack 은 "step-by-step from a REMOTE ATTACKER's perspective, with HTTP requests" 를 요구하고
+<!-- ⚠ Patchstack 은 이 필드에 Markdown 을 렌더한다 (2026-08-24 확인).
+     ⛔ `# N.` 으로 단계를 매기면 H1 으로 렌더된다 → `**N.**` bold 로 매긴다.
+     ⛔ curl / <form> / <script> 등 코드·페이로드는 4-space 들여쓰기 코드블록에 넣는다
+        (안 넣으면 <tag> 가 HTML 로 해석되거나 특수문자가 깨진다).
+     ⛔ 함수·파일명은 `inline code` 로 감싼다.
+     ⚠ Patchstack 은 "step-by-step from a REMOTE ATTACKER's perspective, with HTTP requests" 를 요구하고
      **WP-CLI 전용 절차는 반려**한다(POC_FORMAT §3-3 (f), ①-O.5). ⇒ 이 칸은 서술형이 아니라 **실제 curl HTTP
      요청**으로 쓴다. 미인증이면 쿠키/nonce 없이, 인증이면 로그인 쿠키를 -b 로 싣는다(-b "wordpress_logged_in_...").
      판정은 응답이 아니라 남은 상태(§E-2)로 하되, 상태 확인도 가능하면 HTTP 로 보인다. TARGET 을 사이트 호스트로 바꾼다.
@@ -101,33 +109,49 @@ Vulnerability description
 How to reproduce
 Preconditions: <전제조건. 벤더 지원 구성인지 명시. 없으면 "none".> Replace TARGET with the site host.
 
-# 1. Baseline — a bogus action returns WordPress's standard refusal (proves the difference below is the finding)
-curl -s -o /dev/null -w "%{http_code}\n" -X POST "https://TARGET/wp-admin/admin-ajax.php" --data "action=rt_bogus"
-# -> 400
+**1. Baseline** — a bogus action returns WordPress's standard refusal (proves the difference below is the finding)
 
-# 2. Attack — the remote attacker's HTTP request (미인증: 쿠키/nonce 없음 / 인증: -b "wordpress_logged_in_...=..." 로 세션)
-curl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" \
-  --data "action=<action>" \
-  --data-urlencode "<param>=<payload>"
-# -> <expected: HTTP status + Content-Type + 반사/저장된 증거 문자열>
+    curl -s -o /dev/null -w "%{http_code}\n" -X POST "https://TARGET/wp-admin/admin-ajax.php" --data "action=rt_bogus"
+    # -> 400
 
-# 3. <판정 — 응답이 아니라 남은 상태로(§E-2). 상태 확인 HTTP 요청이 있으면 여기에.>
-#    <반사형 XSS 면 실제 실행 전달용 자동 제출 폼도 여기 넣는다:>
-#    <form action="https://TARGET/wp-admin/admin-ajax.php" method="POST">
-#      <input name="action" value="<action>"><input name="<param>" value="<payload>"></form>
-#    <script>document.forms[0].submit();</script>
+**2. Attack** — the remote attacker's HTTP request (미인증: 쿠키/nonce 없음 / 인증: `-b "wordpress_logged_in_...=..."` 로 세션)
 
-Lab verification: <WP/PHP/MySQL 버전, 활성 플러그인, 심어 둔 카나리 — step 2 의 curl 이 실제로 무엇을 돌려줬는지>
+    curl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" \
+      --data "action=<action>" \
+      --data-urlencode "<param>=<payload>"
+    # -> <expected: HTTP status + Content-Type + 반사/저장된 증거 문자열>
+
+**3. Verify** — <판정 — 응답이 아니라 남은 상태로(§E-2). 상태 확인 HTTP 요청이 있으면 여기에.>
+
+    <상태 확인 curl 이 있으면 여기에 넣는다>
+
+<반사형 XSS 면 실제 실행 전달용 자동 제출 폼 — 코드블록 안에 넣어야 Markdown 이 HTML 로 해석하지 않는다:>
+
+    <form action="https://TARGET/wp-admin/admin-ajax.php" method="POST">
+      <input name="action" value="<action>"><input name="<param>" value="<payload>"></form>
+    <script>document.forms[0].submit();</script>
+
+**Lab verification:** <WP/PHP/MySQL 버전, 활성 플러그인, 심어 둔 카나리 — step 2 의 curl 이 실제로 무엇을 돌려줬는지>
 ```
 > **한국어 (전제조건·재현)**: <번역>
 
+<!-- ⚠ Patchstack 은 이 필드에 Markdown 을 렌더한다 (2026-08-24 확인).
+     파일:라인은 `inline code`, CWE·CVSS 는 **bold**, Fix 는 4-space 들여쓰기 diff 블록. -->
 ```
 Additional information
-<근본원인: file:line, 무엇이 빠졌고 형제 코드가 무엇을 하는지>
-<CWE + CVSS 벡터>
-<실측한 한계 — 안 되는 것도 적는다>
-<중복 아님을 뒷받침하는 CVE 실사 결론 한두 줄>
-<Fix: 구체적으로>
+**Root cause:** `<file>:<line>` — <무엇이 빠졌고 형제 코드가 무엇을 하는지>
+
+**CWE:** CWE-### <name>
+**CVSS 3.1:** `<AV:?/AC:?/PR:?/UI:?/S:?/C:?/I:?/A:?>` (<점수>)
+
+**Limits:** <실측한 한계 — 안 되는 것도 적는다>
+
+**CVE due diligence:** <중복 아님을 뒷받침하는 CVE 실사 결론 한두 줄>
+
+**Suggested fix** (`<file>:<line>`):
+
+    - <vulnerable code>
+    + <fixed code>
 ```
 > **한국어 (근본원인·한계·수정)**: <번역>
 

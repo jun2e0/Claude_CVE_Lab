@@ -207,6 +207,11 @@ def check_poc_present(rep, text):
     elif "curl " not in htr and "<form" not in htr:
         rep.err(f, "Patchstack 'How to reproduce' has no curl request and no <form> PoC "
                    "(Patchstack requires a remote-attacker HTTP PoC; CSRF may use a <form>)")
+    # Patchstack renders Markdown — '# N.' becomes an H1 heading.
+    if htr and re.search(r"^# \d", htr, re.MULTILINE):
+        rep.warn(f, "Patchstack 'How to reproduce' uses '# N.' step numbering — "
+                    "Patchstack renders Markdown, so this becomes an H1 heading. "
+                    "Use '**N.**' bold numbering instead.")
 
     # B. WPScan — "PoC (cURL)" must contain a curl command.
     bpoc = _block_by_prefix(_codeblocks(wp), "PoC (cURL)")
