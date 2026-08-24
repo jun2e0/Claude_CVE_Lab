@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `vite-coupon` v2.0.0
 
-- Generated: 2026-08-21 04:20:14Z
+- Generated: 2026-08-23 23:11:29Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `add052fc17f9aa6a7ff275316e64dae2a9653c88829abd245a38f9ad8599ff8c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

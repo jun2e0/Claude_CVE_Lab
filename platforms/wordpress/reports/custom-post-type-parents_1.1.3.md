@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-post-type-parents` v1.1.3
 
-- Generated: 2026-08-24 07:25:20Z
+- Generated: 2026-08-23 23:10:28Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c60be9bd42ec982b337b5ccb178ecf87fa0d362a5bc33e8f9147f47fa86bdad6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

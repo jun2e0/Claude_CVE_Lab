@@ -1,0 +1,57 @@
+{
+  "id": "638bdd5589f81458",
+  "target": "rabbit-loader",
+  "version": "3.1.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "inc/admin.php",
+  "line": 192,
+  "code": "$json_body = json_decode(file_get_contents('php://input'), true);",
+  "source": "file_get_contents('php://input",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/admin.php\n+++ b/inc/admin.php\n@@ -192 +192 @@\n+            // FIX: use an allowlist; validate_file($json_body) and restrict to a known base dir\n             $json_body = json_decode(file_get_contents('php://input'), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a5c2cd82e9e84f9025b96a625b40e2a9db1831c5e6b4a125a2b7d093230f8a3a",
+  "os": "Windows 10",
+  "first_seen": "2026-08-23T23:09:23.705924+00:00",
+  "updated_at": "2026-08-23T23:09:23.705924+00:00",
+  "attempts": 1,
+  "history": []
+}
