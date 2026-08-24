@@ -350,6 +350,20 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 - 모든 테스트 전 Docker Volume Snapshot 또는 Backup을 생성한다.
 - 테스트 종료 후 언제든 초기 상태로 복원 가능해야 한다.
 
+### 커밋 메시지 prefix 컨벤션
+
+| prefix | 용도 | 예시 |
+|---|---|---|
+| `round <날짜_시각> (...)` | 라운드 결과 (기본/VDP) | `round 20260819_091647 (band 1k-100k, seed 61137, VDP mode): 10 targets, 2 confirmed` |
+| `mVDP round <날짜> (...)` | mVDP 라운드 결과 | `mVDP round 20260823 (seed 74209, mVDP mode): 9 targets, 1 confirmed` |
+| `<slug> <ver>:` | 개별 플러그인 확정/승격 | `dashboard-notes 1.0.3: promote CSRF-to-Stored-XSS to CONFIRMED` |
+| `docs:` | 프로토콜·문서 변경 | `docs: condense 4 protocol files (-298 lines)` |
+| `toolkit:` | 스크립트·엔진 변경 | `toolkit: add ssrf axis to engine 7` |
+| `auto-sync:` | Stop 훅 자동 커밋 (건드리지 않는다) | `auto-sync: 2026-08-24T13:10:22` |
+
+- `round`/`mVDP round` 뒤에 **seed·모드·대상수·확정수**를 괄호로 붙인다 — `git log --grep="^round"` 으로 라운드만 뽑을 수 있다.
+- 기존 `check_poc.py:`, `venue:`, `CLAUDE.md:` 같은 파일명 prefix 는 `toolkit:` 또는 `docs:` 로 통일한다.
+
 ---
 
 ## KB 및 Git 관리
