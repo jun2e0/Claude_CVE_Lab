@@ -795,9 +795,22 @@ python scripts/check_poc.py --all                            # poc/ 전체
 - Patchstack OWASP class/type, WPScan type, Wordfence auth level 이 enum 밖이면 ERROR
   (`Missing Authorization` → `Broken Access Control` 힌트 포함).
 - 남은 템플릿 플레이스홀더(`<slug>`·`RT_X_`·`rt_x_seed` 등)가 있으면 ERROR — **poc.py/helper.php 를 골격째
-  방치한 이번 사고를 정확히 잡는다.**
+  방치한 사고를 정확히 잡는다.**
+- ⭐ **제출처별 PoC 존재 검사 (2026-08-24 추가)** — 각 절에 **실제 PoC** 가 있어야 ERROR 를 면한다:
+  A. Patchstack `How to reproduce` 코드블록에 `curl ` 또는 (CSRF 면) `<form` 이 있어야 하고,
+  B. WPScan `PoC (cURL)` 에 `curl `, C. Wordfence `Proof of Concept` 에 실제 코드(poc.py 본문 등)가 있어야 한다.
+- ⭐ **템플릿 지시문 잔존 검사 (2026-08-24 추가)** — Wordfence `Proof of Concept` 에 `(poc.py 내용을
+  붙여넣는다)` 가 남아 있거나, 템플릿 안내 주석(`POC_FORMAT.md §3-3`·`이 주석은 완성본에서 지운다` 등)이
+  결과물에 남으면 ERROR.
 - VERIFY.md 9개 고정 섹션 누락/순서, submit A/B/C 순서, Wordfence Impact 200자, 섹션 존재도 검사.
-- 회귀 테스트 `scripts/tests/test_check_poc.py`(8케이스). **exit 0 이어야 제출 준비 완료로 본다.**
+- 회귀 테스트 `scripts/tests/test_check_poc.py`. **exit 0 이어야 제출 준비 완료로 본다.**
+
+> ⛔ **2026-08-24 재발 — 그리고 진짜 원인은 "린터를 안 돌린 것"이다.** vikrestaurants·dashboard-notes 두
+> 패키지에서 (a) Wordfence `Proof of Concept` 를 `(poc.py 내용을 붙여넣는다)` 로 방치했고 (b) dashboard-notes
+> 의 Patchstack `How to reproduce` 에 curl 이 하나도 없었다(CSRF `<form>` 만 있었다). 린터는 2026-08-19 부터
+> 있었지만 **그 세션에 돌리지 않았고**, 게다가 이 두 구멍(제출처별 PoC 존재·지시문 잔존)을 검사하지 않았다.
+> 구멍은 위 두 줄로 메웠다. **교훈: 4파일을 다 쓴 직후, KB confirmed 기록 전에 `check_poc.py <folder>` 를
+> 무조건 돌린다 — "다 됐다" 판단의 조건이 내 눈이 아니라 exit 0 이다.**
 
 ## 5. 흐름
 확정(engine3 동적 재현 성공) → `poc/wp_<slug>_<ver>_<type>/` 폴더 + 위 4파일 생성 → **`check_poc.py` 로 규격

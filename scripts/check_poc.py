@@ -107,6 +107,21 @@ PLACEHOLDER_ALLOW = {
     "rt_bogus_action_zz": {"poc.py", "helper.php"},   # baseline probe, intentional
 }
 
+# Template INSTRUCTION text / unfilled-field markers that must never survive into a
+# finished package. Added 2026-08-24 after two recurrences where the Wordfence
+# "Proof of Concept" field was left as the paste-instruction and the Patchstack
+# "How to reproduce" had no curl. The placeholder list above catches <foo> tokens;
+# these catch the prose instructions the template hands to the author.
+LEFTOVER_TOKENS = [
+    "poc.py 내용을 붙여넣는다",
+    "POC_FORMAT.md §3-3",           # template comment header
+    "POC_FORMAT.md §3-1",           # VERIFY.md template comment header
+    "이 주석은 완성본에서 지운다",
+    "지우거나 순서를 바꾸지 말고",
+    "<one-line summary>",
+    "<한 줄 취약점 요약>",
+]
+
 
 def _codeblocks(md):
     """Yield (field_name, value) for each ``` fenced block: first line is the
@@ -162,6 +177,55 @@ def check_placeholders(rep, fname, text):
             if allow and fname in allow:
                 continue
             rep.err(fname, f"leftover template placeholder {ph!r}")
+    for tok in LEFTOVER_TOKENS:
+        if tok in text:
+            rep.err(fname, f"leftover template instruction {tok!r} (fill it / delete the comment)")
+
+
+def _block_by_prefix(blocks, prefix):
+    for name, val in blocks:
+        if name.startswith(prefix):
+            return val
+    return None
+
+
+def check_poc_present(rep, text):
+    """Every venue section must carry an actual PoC, not just prose. This is the
+    check that was missing when the Wordfence PoC field kept the paste-instruction
+    and the Patchstack 'How to reproduce' had no curl (2026-08-24)."""
+    f = "submit.md"
+    ps = _section(text, "# A. PATCHSTACK", "# B. WPSCAN")
+    wp = _section(text, "# B. WPSCAN", "# C. WORDFENCE")
+    wf = _section(text, "# C. WORDFENCE", None)
+
+    # A. Patchstack — "How to reproduce" must carry a remote-attacker HTTP PoC:
+    #    a curl request, or (for CSRF) a cross-site auto-submitting <form>.
+    htr = _block_by_prefix(_codeblocks(ps), "How to reproduce")
+    if htr is None:
+        if ps:
+            rep.err(f, "Patchstack section has no 'How to reproduce' code block")
+    elif "curl " not in htr and "<form" not in htr:
+        rep.err(f, "Patchstack 'How to reproduce' has no curl request and no <form> PoC "
+                   "(Patchstack requires a remote-attacker HTTP PoC; CSRF may use a <form>)")
+
+    # B. WPScan — "PoC (cURL)" must contain a curl command.
+    bpoc = _block_by_prefix(_codeblocks(wp), "PoC (cURL)")
+    if bpoc is None:
+        if wp:
+            rep.err(f, "WPScan section has no 'PoC (cURL)' code block")
+    elif "curl " not in bpoc:
+        rep.err(f, "WPScan 'PoC (cURL)' block has no curl command")
+
+    # C. Wordfence — "Proof of Concept" must hold real PoC content, not the paste-instruction.
+    cpoc = _block_by_prefix(_codeblocks(wf), "Proof of Concept")
+    if cpoc is None:
+        if wf:
+            rep.err(f, "Wordfence section has no 'Proof of Concept' code block")
+    elif "poc.py 내용" in cpoc:
+        rep.err(f, "Wordfence 'Proof of Concept' still holds the placeholder - "
+                   "paste the actual poc.py content")
+    elif not any(s in cpoc for s in ("curl ", "<form", "<script", "def ", "#!/", "<?php", "import ")):
+        rep.warn(f, "Wordfence 'Proof of Concept' block looks empty / has no code or request")
 
 
 def check_submit(rep, text):
@@ -232,6 +296,9 @@ def check_submit(rep, text):
             rep.err(f, f"Wordfence Impact Statement is {len(impact)} chars (>200 hard limit)")
         if "Environment / configuration" not in wf:
             rep.warn(f, "Wordfence section missing 'Environment / configuration' (required)")
+
+    # every venue section must carry an actual PoC (curl / form / code), not just prose
+    check_poc_present(rep, text)
 
 
 def check_verify(rep, text):

@@ -55,6 +55,10 @@ Cross Site Scripting (XSS)
 Vulnerability description
 An unauthenticated user stores JS that runs site-wide.
 ```
+```
+How to reproduce
+curl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" --data "action=demo&x=<script>alert(1)</script>"
+```
 
 # B. WPSCAN
 ```
@@ -69,11 +73,21 @@ XSS
 Min Required Access
 Unauthenticated
 ```
+```
+PoC (cURL)
+curl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" --data "action=demo&x=<script>alert(1)</script>"
+```
 
 # C. WORDFENCE
 ```
 Vulnerability Type
 Stored Cross-Site Scripting (XSS)
+```
+```
+Proof of Concept  [type: script:python]
+import requests
+def main():
+    requests.post("http://localhost:8080/wp-admin/admin-ajax.php", data={"action": "demo"})
 ```
 ```
 Impact Statement
@@ -237,6 +251,30 @@ with tempfile.TemporaryDirectory() as td:
     rep = check_poc.check_package(bad7)
     check("flags a genuinely out-of-order section",
           any("out of order" in m for _, m in rep.warns))
+
+    # ---- Wordfence 'Proof of Concept' left as the paste-instruction (2026-08-24) ----
+    bad8 = os.path.join(td, "wp_demo-plugin_1.0_bad8")
+    os.makedirs(bad8)
+    make_good(bad8)
+    _write(bad8, "submit.md", GOOD_SUBMIT.replace(
+        "Proof of Concept  [type: script:python]\nimport requests\n"
+        "def main():\n    requests.post(\"http://localhost:8080/wp-admin/admin-ajax.php\", data={\"action\": \"demo\"})",
+        "Proof of Concept  [type: script:python]\n(poc.py 내용을 붙여넣는다)"))
+    rep = check_poc.check_package(bad8)
+    check("flags Wordfence PoC left as the paste-instruction",
+          any("placeholder" in m and "poc.py" in m for _, m in rep.errors))
+
+    # ---- Patchstack 'How to reproduce' with no curl and no <form> (2026-08-24) ----
+    bad9 = os.path.join(td, "wp_demo-plugin_1.0_bad9")
+    os.makedirs(bad9)
+    make_good(bad9)
+    _write(bad9, "submit.md", GOOD_SUBMIT.replace(
+        'How to reproduce\ncurl -s -X POST "https://TARGET/wp-admin/admin-ajax.php" '
+        '--data "action=demo&x=<script>alert(1)</script>"',
+        "How to reproduce\nOpen the page and the payload runs. (no request shown)"))
+    rep = check_poc.check_package(bad9)
+    check("flags Patchstack 'How to reproduce' with no curl/form",
+          any("How to reproduce" in m and "no curl" in m for _, m in rep.errors))
 
 print()
 if fails:
