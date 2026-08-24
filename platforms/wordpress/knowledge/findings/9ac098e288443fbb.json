@@ -4,9 +4,9 @@
   "version": "0.1.0.4",
   "vuln_class": "xss",
   "finding": "XSS via echo",
-  "status": "Candidate",
-  "verdict": "inconclusive_authgated",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "nice_loader_admin.php",
   "line": 167,
@@ -39,9 +39,40 @@
       "method": "engine1b_dataflow_taint",
       "result": "miss",
       "detail": ""
+    },
+    {
+      "method": "engine3_dynamic_manual+chain",
+      "engine": "dynamic",
+      "result": "hit",
+      "verdict": "confirmed",
+      "vuln_class": "csrf_to_stored_xss",
+      "real_sink": "nice_loader_front.php:25 <img src=\"<?php echo $nice_loader_logo_url ?>\"> (also :19 class attr, :29/:32 title/subtitle) — option echoed unescaped on wp_footer to ALL front-end visitors when home_only=1 on home/front page",
+      "entry": "nice_loader_admin.php:6-27 settings save has NO nonce (only current_user_can('administrator')) -> CSRF: attacker forces a logged-in admin to submit the malicious options",
+      "payload": "nice_loader_logo_url = x\" onerror=window.__rtxss=document.domain x=  (magic-quotes-aware: WP wp_magic_quotes addslashes + plugin omits wp_unslash, so quoted-value payloads get \\\"-corrupted; an UNQUOTED onerror value plus a trailing dummy attr that absorbs the template's closing quote executes cleanly. sanitize_text_field keeps quotes.)",
+      "evidence": "Dynamic PoC, local Docker WP 7.0.1: (1) authenticated-admin POST to admin.php?page=wp-nice-loader-settings WITHOUT any nonce succeeded (HTTP 200, option stored) -> CSRF confirmed; (2) unauthenticated GET / rendered: <img src=\"x\\\" onerror=window.__rtxss=document.domain x=\" alt=\"RT\" />; (3) real browser: window.__rtxss === 'localhost' -> onerror executed, arbitrary JS ran in unauthenticated visitor context.",
+      "escalation_attempted": "CHAIN analyzed: front loader has NO login gate, so a logged-in admin viewing the home page runs the same JS in their authenticated same-origin context -> fetch fresh nonce -> create admin user / install plugin -> full site takeover. Standard stored-XSS->admin-context escalation; not separately PoC'd because the finding is a known duplicate (no submission).",
+      "chain": "csrf -> stored xss (site-wide front-end, unauth victims) -> admin-context JS on admin homepage visit -> account takeover",
+      "cve_due_diligence": "DUPLICATE of CVE-2024-56232 (WP Nice Loader <= 0.1.0.4, CSRF to Stored XSS, CVSS 7.1, reporter SOPROBRO, reported 2024-10-12, published 2024-12-19, no official patch — plugin abandoned). Version, type and CVSS all match this finding.",
+      "venue": "By gate: Patchstack(mVDP)+WPScan (30 installs -> PS-standard OUT, Wordfence OUT). But DUPLICATE -> NOT submittable as new.",
+      "at": "2026-08-24T00:42:49.234815+00:00"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "method": "engine3_dynamic_manual+chain",
+    "engine": "dynamic",
+    "result": "hit",
+    "verdict": "confirmed",
+    "vuln_class": "csrf_to_stored_xss",
+    "real_sink": "nice_loader_front.php:25 <img src=\"<?php echo $nice_loader_logo_url ?>\"> (also :19 class attr, :29/:32 title/subtitle) — option echoed unescaped on wp_footer to ALL front-end visitors when home_only=1 on home/front page",
+    "entry": "nice_loader_admin.php:6-27 settings save has NO nonce (only current_user_can('administrator')) -> CSRF: attacker forces a logged-in admin to submit the malicious options",
+    "payload": "nice_loader_logo_url = x\" onerror=window.__rtxss=document.domain x=  (magic-quotes-aware: WP wp_magic_quotes addslashes + plugin omits wp_unslash, so quoted-value payloads get \\\"-corrupted; an UNQUOTED onerror value plus a trailing dummy attr that absorbs the template's closing quote executes cleanly. sanitize_text_field keeps quotes.)",
+    "evidence": "Dynamic PoC, local Docker WP 7.0.1: (1) authenticated-admin POST to admin.php?page=wp-nice-loader-settings WITHOUT any nonce succeeded (HTTP 200, option stored) -> CSRF confirmed; (2) unauthenticated GET / rendered: <img src=\"x\\\" onerror=window.__rtxss=document.domain x=\" alt=\"RT\" />; (3) real browser: window.__rtxss === 'localhost' -> onerror executed, arbitrary JS ran in unauthenticated visitor context.",
+    "escalation_attempted": "CHAIN analyzed: front loader has NO login gate, so a logged-in admin viewing the home page runs the same JS in their authenticated same-origin context -> fetch fresh nonce -> create admin user / install plugin -> full site takeover. Standard stored-XSS->admin-context escalation; not separately PoC'd because the finding is a known duplicate (no submission).",
+    "chain": "csrf -> stored xss (site-wide front-end, unauth victims) -> admin-context JS on admin homepage visit -> account takeover",
+    "cve_due_diligence": "DUPLICATE of CVE-2024-56232 (WP Nice Loader <= 0.1.0.4, CSRF to Stored XSS, CVSS 7.1, reporter SOPROBRO, reported 2024-10-12, published 2024-12-19, no official patch — plugin abandoned). Version, type and CVSS all match this finding.",
+    "venue": "By gate: Patchstack(mVDP)+WPScan (30 installs -> PS-standard OUT, Wordfence OUT). But DUPLICATE -> NOT submittable as new.",
+    "at": "2026-08-24T00:42:49.234815+00:00"
+  },
   "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -50,7 +81,33 @@
   "plugin_sha256": "a1d1f30a12c95b3fd2171fb2ae4b3e7f96fe1cabf25fa2c789e7ce7b9118dd92",
   "os": "Windows 11",
   "first_seen": "2026-08-24T00:10:18.333237+00:00",
-  "updated_at": "2026-08-24T00:10:18.333247+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-24T00:42:58.813690+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-24T00:42:49.235070+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Dynamic PoC, local Docker WP 7.0.1: (1) authenticated-admin POST to admin.php?page=wp-nice-loader-settings WITHOUT any nonce succeeded (HTTP 200, option stored) -> CSRF confirmed; (2) unauthenticated GET / rendered: <img src=\"x\\\" onerror=window.__rtxss=document.domain x=\" alt=\"RT\" />; (3) real browser: window.__rtxss === 'localhost' -> onerror executed, arbitrary JS ran in unauthenticated visitor context."
+    },
+    {
+      "at": "2026-08-24T00:42:58.813693+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Read full 0.1.0.4 source (the exact vulnerable version) + Patchstack advisory: CSRF-to-Stored-XSS via nonce-less settings save (nice_loader_admin.php:6-27) + unescaped option echo in nice_loader_front.php. Matches CVE-2024-56232 (<=0.1.0.4, CSRF to Stored XSS, CVSS 7.1, SOPROBRO, published 2024-12-19). Dynamically reproduced in lab. Duplicate -> not submittable."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-24T00:42:58.813670+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2024-56232",
+    "evidence": "Read full 0.1.0.4 source (the exact vulnerable version) + Patchstack advisory: CSRF-to-Stored-XSS via nonce-less settings save (nice_loader_admin.php:6-27) + unescaped option echo in nice_loader_front.php. Matches CVE-2024-56232 (<=0.1.0.4, CSRF to Stored XSS, CVSS 7.1, SOPROBRO, published 2024-12-19). Dynamically reproduced in lab. Duplicate -> not submittable.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2024-56232"
 }
