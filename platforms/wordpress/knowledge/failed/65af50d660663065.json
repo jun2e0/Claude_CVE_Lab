@@ -1,0 +1,60 @@
+{
+  "id": "65af50d660663065",
+  "target": "wp-w3all-phpbb-integration",
+  "version": "3.0.9",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "class.wp.w3all-admin.php",
+  "line": 19,
+  "code": "$w3all_conf_pref = empty(trim($w3all_conf_pref)) ? array() : unserialize($w3all_conf_pref);",
+  "source": "",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/class.wp.w3all-admin.php\n+++ b/class.wp.w3all-admin.php\n@@ -19 +19 @@\n+   // FIX: json_decode($w3all_conf_pref) OR unserialize($w3all_conf_pref, ['allowed_classes' => false])\n    $w3all_conf_pref = empty(trim($w3all_conf_pref)) ? array() : unserialize($w3all_conf_pref);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6c35b48ed08de287c6e8a931b2d610a9f794c225a10ce13bb0be0d639888c26e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T08:07:03.842213+00:00",
+  "updated_at": "2026-08-24T08:31:19.034074+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-24T08:31:19.034088+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1: reviewed ~30 unserialize(): sources are internal constants from plugin queries / WP options / phpBB DB rows; no attacker-controlled serialized bytes with a reachable POP gadget."
+    }
+  ],
+  "manual_review": "engine1: reviewed ~30 unserialize(): sources are internal constants from plugin queries / WP options / phpBB DB rows; no attacker-controlled serialized bytes with a reachable POP gadget."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "36d016431a3cb06a",
+  "target": "ai-flash-tune",
+  "version": "1.0.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/AIFLT_License_Manager.php",
+  "line": 1248,
+  "code": "file_put_contents($tmp, $body);",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $addon_slug/$current_version/$target_version)]: taint reaches file_put_contents",
+  "diff": "--- a/includes/AIFLT_License_Manager.php\n+++ b/includes/AIFLT_License_Manager.php\n@@ -1248 +1248 @@\n+// FIX: sanitize_file_name( basename( $tmp ) ) + base-dir containment check\n file_put_contents($tmp, $body);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $addon_slug/$current_version/$target_version)]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "cf258f61d2549da8d79ac1140a414f5bd607a2bb81c53ed4d694aff5498e1ffa",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T08:05:56.344601+00:00",
+  "updated_at": "2026-08-24T08:31:16.639228+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-24T08:31:16.639242+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1: require_once use ABSPATH/AIFLT_PLUGIN_PATH constants; call_user_func uses internal $tabs callback map; no attacker-controlled path/callable."
+    }
+  ],
+  "manual_review": "engine1: require_once use ABSPATH/AIFLT_PLUGIN_PATH constants; call_user_func uses internal $tabs callback map; no attacker-controlled path/callable."
+}
