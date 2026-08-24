@@ -1,0 +1,52 @@
+{
+  "id": "700db490bf8d01ae",
+  "target": "wp-w3all-phpbb-integration",
+  "version": "3.0.9",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "wp_w3all.php",
+  "line": 492,
+  "code": "$wpu = $wpdb->get_row(\"SELECT * FROM $wpu_db_utab WHERE ID = '\".$user_id.\"'\");",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $hash/$password/$user_id)]: taint reaches wpdb->get_row",
+  "diff": "--- a/wp_w3all.php\n+++ b/wp_w3all.php\n@@ -492 +492 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpu )   /* never interpolate raw */\n $wpu = $wpdb->get_row(\"SELECT * FROM $wpu_db_utab WHERE ID = '\".$user_id.\"'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $hash/$password/$user_id)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6c35b48ed08de287c6e8a931b2d610a9f794c225a10ce13bb0be0d639888c26e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T08:07:03.256146+00:00",
+  "updated_at": "2026-08-24T08:07:03.256155+00:00",
+  "attempts": 1,
+  "history": []
+}

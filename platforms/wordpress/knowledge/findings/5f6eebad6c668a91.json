@@ -1,0 +1,53 @@
+{
+  "id": "5f6eebad6c668a91",
+  "target": "wp-w3all-phpbb-integration",
+  "version": "3.0.9",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_signon",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "functions.php",
+  "line": 1311,
+  "code": "$w3all_exec_u_login = wp_signon( array('user_login' => $_POST['w3all_username'], 'user_password' => trim($_POST['w3all_password']), 'remember' => 1), is_ssl() ); // remember = true -> lead to fail login",
+  "source": "$_POST",
+  "sink": "wp_signon",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_signon with no sanitizer/guard on the path. Dataflow: AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon",
+  "diff": "--- a/functions.php\n+++ b/functions.php\n@@ -1311 +1311 @@\n+     // FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n      $w3all_exec_u_login = wp_signon( array('user_login' => $_POST['w3all_username'], 'user_password' => trim($_POST['w3all_password']), 'remember' => 1), is_ssl() ); // remember = true -> lead to fail login\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_signon"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6c35b48ed08de287c6e8a931b2d610a9f794c225a10ce13bb0be0d639888c26e",
+  "os": "Windows 11",
+  "first_seen": "2026-08-24T08:07:02.487469+00:00",
+  "updated_at": "2026-08-24T08:07:02.487479+00:00",
+  "attempts": 1,
+  "history": []
+}
