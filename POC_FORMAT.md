@@ -37,22 +37,15 @@ poc/
 | **poc.py** (코드/주석) | **영문** | 코드 |
 
 > ⚠ **PoC 폴더를 만들기 전에 이 문서를 처음부터 다시 읽어라 (2026-07-26 R55, 사용자 지적).**
-> R55 `profit-products-tables-for-woocommerce` 건에서 내가 이 문서를 안 보고 기억으로 써서 **4개 파일 중
-> 3개를 규격에서 벗어나게** 만들었다:
-> - `VERIFY.md` — **한글 + §3-1 의 9단계 고정 구조**여야 하는데 영문 자유서술로 씀
-> - `helper.php` — **`?rt_<slug>_verify=1` 버튼 페이지 mu-plugin**(상태 🟢/🔴 + ①공격/②확인/리셋)이어야
->   하는데 `wp eval-file` 용 셋업 스크립트로 씀
-> - `submit.md` — 섹션 순서가 **A=PATCHSTACK, B=WPSCAN** 고정인데 뒤집어 씀 + `## 0. Shared facts` 표 누락
->   + OWASP class 를 `A01:` 형식으로 씀(실제 값은 `A1: …`) + **type 에 `Missing Authorization` 을 씀 —
->   그 값은 Patchstack 드롭다운에 아예 없다**(§3-3 에 이미 경고돼 있던 바로 그 실수를 반복).
-> 규격은 전부 이 문서 안에 이미 적혀 있었다. **기억으로 쓰지 말고 §2·§3 을 그때그때 열어서 대조할 것.**
+> R55 에서 이 문서를 안 열고 기억으로 써서 4개 파일 중 3개를 규격 이탈시켰다(이전 출력에 앵커링해 오류 복제).
 >
 > **⛔ 사용자 지시 (2026-07-26): PoC 를 만들 땐 무조건 이 md 를 참고해서 양식을 만든다.** 예외 없음.
-> 실패 경로가 이랬다 — R52 에서 이 문서를 열긴 했지만 **venue 섹션(§3-3 중간)만** 읽고 §2·§3-1·§3-2·§4 는
-> 건너뛰었고, R55 에서는 문서를 아예 안 열고 **R52 에 내가 만든(이미 틀린) 결과물을 본떠** 썼다. 즉
-> **명세가 아니라 내 이전 출력에 앵커링**해서 오류가 복제됐다. 새 PoC 폴더를 만들기 전 체크리스트:
-> ① §2 언어 규칙 표 → ② §3-1 VERIFY 9단계 → ③ §3-2 helper 버튼 페이지 규격 → ④ §3-3 submit 섹션 순서와
-> **드롭다운 enum** → ⑤ §4 의 `templates/poc/` 를 **복사해서 시작**(기억으로 새로 쓰지 말 것).
+> 새 PoC 폴더를 만들기 전 체크리스트:
+> 1. §2 언어 규칙 표
+> 2. §3-1 VERIFY 9단계 고정 구조(한글)
+> 3. §3-2 helper 버튼 페이지 규격(`?rt_<slug>_verify=1`, 상태 🟢/🔴 + ①공격/②확인/리셋)
+> 4. §3-3 submit 섹션 순서(A=PATCHSTACK, B=WPSCAN, C=WORDFENCE) 및 **드롭다운 enum**(특히 `Missing Authorization` 은 Patchstack 에 없음)
+> 5. §4 의 `templates/poc/` 를 **복사해서 시작**(기억으로 새로 쓰지 말 것)
 >
 > **⚠ 미수정 상태로 남아 있는 폴더 (2026-07-26 기준, 사용자가 "일단 넘어가고" 지시):** 아래 두 개는 위
 > 항목들을 위반한 채 남아 있다. **이 상태로 제출하지 말 것.** 제출 전 반드시 규격대로 재작성한다.
@@ -171,7 +164,7 @@ line-break, or soft-return."* 따라서 이 세 필드의 값을 쓸 때 아래 
 - ⛔ **WPScan·Wordfence 필드는 Markdown 지원 여부 미확인** — 그쪽은 기존 plain-text 형식을 유지한다.
   (`check_poc.py` 가 How to reproduce 에 `# N.` 스타일 헤더가 남아 있으면 WARN 을 낸다.)
 
-3-1. `# A. PATCHSTACK` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability title · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증 — ⚠ **실제 curl HTTP 요청으로 쓴다**: Patchstack 은 원격 공격자 시점 HTTP PoC 를 요구하고 WP-CLI 전용 절차는 반려한다(아래 (f)·①-O.5). 서술형 단계 대신 baseline curl → attack curl → 판정을, 반사형 XSS 면 실행 전달용 자동 제출 `<form>`+`<script>` 도 함께 넣는다. 골격은 `templates/poc/submit.md` 참조) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix)
+3-1. `# A. PATCHSTACK` — **폼 필드별 코드블록**: Component type · Affected component · Component slug · Component link · Prefix(dropdown) · Affected version(s) · Pre-requisite(권한 dropdown) · OWASP class · OWASP type · Vulnerability description(1–2문장) · How to reproduce(전제조건+단계+랩검증 — ⚠ **실제 curl HTTP 요청으로 쓴다**: Patchstack 은 원격 공격자 시점 HTTP PoC 를 요구하고 WP-CLI 전용 절차는 반려한다(아래 (f)·①-O.5). 서술형 단계 대신 baseline curl → attack curl → 판정을, 반사형 XSS 면 실행 전달용 자동 제출 `<form>`+`<script>` 도 함께 넣는다. 골격은 `templates/poc/submit.md` 참조) · Additional information(근본원인 file:line/가드/sink/CWE/CVSS/fix)
    - **patchstack.com/database/report 실제 드롭다운 값 (2026-07-24 폼 직접 열어 DOM 에서 추출 — OWASP 표준 명칭을 상상해서 쓰지 말 것):**
      - **OWASP 2021: Vulnerability class** (10개, `A01:2021 – …` 형식 **아님**): `A1: Broken Access Control · A2: Cryptographic Failures · A3: Injection · A4: Insecure Design · A5: Security Misconfiguration · A6: Vulnerable and Outdated Components · A7: Identification and Authentication Failures · A8: Software and Data Integrity Failures · A9: Security Logging and Monitoring Failures · A10: Server-Side Request Forgery (SSRF)`
      - **OWASP 2021: Vulnerability type** (42개): `SQL Injection · Cross Site Scripting (XSS) · Remote File Inclusion · Local File Inclusion · Session Hijacking · Cross Site Request Forgery (CSRF) · Open Redirection · Bypass Vulnerability · Multiple Vulnerabilities · Unknown · Arbitrary File Download · Sensitive Data Exposure · Arbitrary Code Execution · Arbitrary File Upload · Server Side Request Forgery (SSRF) · Full Path Disclosure (FPD) · Directory Traversal · Denial of Service Attack · Direct static code injection · CRLF Injection · PHP Object Injection · XML External Entity (XXE) · Insecure Direct Object References (IDOR) · Remote Code Execution (RCE) · Unvalidated Redirects and Forwards · Privilege Escalation · CSV Injection · Deserialization of untrusted data · Other Vulnerability Type · Broken Authentication · Arbitrary File Deletion · Content Spoofing · Clickjacking · Enumeration · Arbitrary Content Deletion · Cross-Frame Scripting (XFS) · Content Injection · Backdoor · Settings Change · Broken Access Control · Path Traversal · Race Condition`
@@ -674,10 +667,6 @@ line-break, or soft-return."* 따라서 이 세 필드의 값을 쓸 때 아래 
      - `Any SQL injection requiring wp_magic_quotes to be disabled` 가 FP 인 것은 우리 §H-2 와 정확히 같은 얘기다.
      - **Self XSS 의 원문 정의를 그대로 쓴다**: *payload 가 저장되지 않고 최초 동작에서만 렌더된다.*
        (2026-08-04 `sumome` 의 `$_COOKIE['__smToken']` 건을 이 정의로 닫았다.)
-     - **`Issues that lead to username enumeration` 는 FP** → 사용자 열거를 대표 임팩트로 내세우지 말 것.
-     - 미인가 FP 규칙은 **(a)와 (b)가 모두 참일 때만** 리젝이다. 플러그인이 저권한자/방문자에게 nonce 를
-       내주면 (b)가 거짓이라 **이 조항에 안 걸린다** — 그 문장을 리포트 맨 앞에 놓는다.
-     - `Any SQL injection requiring wp_magic_quotes to be disabled` 가 FP 인 것은 우리 §H-2 와 정확히 같은 얘기다.
      - **`Contributor`·`Author` 는 "mid-level authentication" 으로 명시 제외.** → Contributor 건은 Wordfence **불가**(Patchstack 공개폼도 하드블록) → **WPScan 단독**.
      - ⚠ **스코프 제외 항목이 대표 임팩트면, 다른 타입으로 갈아끼워 우회하지 말 것.** 같은 결함에서
        **스코프 안에 드는 별개의 임팩트**(예: 미공개글 열람 ✗ 이지만 post meta 의 시크릿 유출 ✓)가
