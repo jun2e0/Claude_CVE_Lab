@@ -1,0 +1,96 @@
+{
+  "id": "5e6e1c9fc59c502a",
+  "target": "chinads-dropshipping-taobao-woocommerce",
+  "version": "2.2.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via Setup_Wizard::setup_wizard() admin_head install branch -> WC_Install::background_installer($slug) (inc/setup-wizard.php:88): installs+activates w.org plugins with NO nonce and NO capability check",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/setup-wizard.php",
+  "line": 80,
+  "code": "if ( isset( $_POST['submit'] ) && $_POST['submit'] === 'tbds_install_recommend_plugins' ) { ... background_installer($plugin['slug']) ... }",
+  "source": "manual_review+dynamic",
+  "sink": "Setup_Wizard::setup_wizard() admin_head install branch -> WC_Install::background_installer($slug) (inc/setup-wizard.php:88): installs+activates w.org plugins with NO nonce and NO capability check",
+  "guards": [
+    "add_action('admin_head', setup_wizard) - fires on any wp-admin page",
+    "install branch (inc/setup-wizard.php:80): NO wp_verify_nonce, NO current_user_can",
+    "WC_Install::background_installer does not check install_plugins",
+    "sibling wizard-display branch (inc/setup-wizard.php:99) DOES verify 'tbds_setup' nonce -> omission is install-branch-only"
+  ],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Missing authorization (CWE-862) + CSRF (CWE-352). A Contributor (edit_posts, NO install_plugins) - or an admin tricked via CSRF - POSTs submit=tbds_install_recommend_plugins with vi_install_<slug>=1 to any /wp-admin/*.php page; setup_wizard() (admin_head) installs+activates plugins from the fixed recommended_plugins() list via WC_Install::background_installer with no nonce/cap. Dynamically confirmed: a Contributor with install_plugins=false installed+activated exmage-wp-image-links.",
+  "diff": "--- a/inc/setup-wizard.php\n+++ b/inc/setup-wizard.php\n@@ setup_wizard() (admin_head)\n-\t\tif ( isset( $_POST['submit'] ) && $_POST['submit'] === 'tbds_install_recommend_plugins' ) {\n+\t\tif ( isset( $_POST['submit'] ) && $_POST['submit'] === 'tbds_install_recommend_plugins'\n+\t\t     && current_user_can( 'install_plugins' )\n+\t\t     && check_admin_referer( 'tbds_install_recommend_plugins' ) ) {\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3_dynamic",
+      "method": "local Docker HTTP + in-process; two-actor (contributor attacks, admin observes)",
+      "evidence": "poc.py over real HTTP: admin BEFORE exmage present=False active=False; contributor poc_contrib (install_plugins=false) POST /wp-admin/index.php submit=tbds_install_recommend_plugins vi_install_exmage_wp_image_links=1 with NO nonce -> HTTP 302 -> admin.php?page=tbds-settings; admin AFTER exmage present=True active=True. Also reproduced in-process as contributor id=173.",
+      "cvss": "6.5 (CVSS3.1 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N) contributor missing-authz; CSRF-vs-admin vector PR:N/UI:R",
+      "escalation_attempted": "Chaining (protocol I): primitive is forced install+activation of the FIXED recommended_plugins() list (8 w.org plugins), not an arbitrary slug or uploaded ZIP - so no direct RCE/read primitive. Escalation to code execution would require one of those 8 plugins to itself be exploitable (not chained here). Realized impact bounded to integrity (I:H): forced site config/code-state change + attack-surface expansion. No confidentiality/read reached from this entry."
+    },
+    {
+      "engine": "engine3_dynamic",
+      "method": "chain/escalation",
+      "verdict": "integrity_only",
+      "evidence": "fixed 8-plugin list -> no arbitrary-code/read chain; impact bounded to I:H."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "engine3_dynamic",
+    "method": "local Docker HTTP + in-process; two-actor (contributor attacks, admin observes)",
+    "evidence": "poc.py over real HTTP: admin BEFORE exmage present=False active=False; contributor poc_contrib (install_plugins=false) POST /wp-admin/index.php submit=tbds_install_recommend_plugins vi_install_exmage_wp_image_links=1 with NO nonce -> HTTP 302 -> admin.php?page=tbds-settings; admin AFTER exmage present=True active=True. Also reproduced in-process as contributor id=173.",
+    "cvss": "6.5 (CVSS3.1 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N) contributor missing-authz; CSRF-vs-admin vector PR:N/UI:R",
+    "escalation_attempted": "Chaining (protocol I): primitive is forced install+activation of the FIXED recommended_plugins() list (8 w.org plugins), not an arbitrary slug or uploaded ZIP - so no direct RCE/read primitive. Escalation to code execution would require one of those 8 plugins to itself be exploitable (not chained here). Realized impact bounded to integrity (I:H): forced site config/code-state change + attack-surface expansion. No confidentiality/read reached from this entry."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "chinads-setup_wizard-missing-authz-csrf-plugin-install",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-25T04:25:52.824990+00:00",
+  "updated_at": "2026-08-25T04:25:53.665241+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-25T04:25:52.844863+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "poc.py over real HTTP: admin BEFORE exmage present=False active=False; contributor poc_contrib (install_plugins=false) POST /wp-admin/index.php submit=tbds_install_recommend_plugins vi_install_exmage_wp_image_links=1 with NO nonce -> HTTP 302 -> admin.php?page=tbds-settings; admin AFTER exmage present=True active=True. Also reproduced in-process as contributor id=173."
+    },
+    {
+      "at": "2026-08-25T04:25:53.665245+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "No public CVE found for chinads-dropshipping-taobao-woocommerce setup-wizard forced plugin install / CSRF (WebSearch 2026-08-25). ChinaDS is a Patchstack mVDP-registered program. Missing-authz+CSRF in setup_wizard() install branch, dynamically confirmed at 2.2.2 (latest). Recheck Patchstack DB + WPScan before submit."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "title": "Contributor missing-authorization + CSRF -> forced plugin install/activation (fixed list)",
+  "privilege": "contributor (edit_posts); also unauth CSRF-vs-admin",
+  "entrypoint": "admin_head Setup_Wizard::setup_wizard() install branch; POST submit=tbds_install_recommend_plugins + vi_install_<slug>",
+  "installs": 100,
+  "vdp_accepted_class": true,
+  "cwe": "CWE-862 + CWE-352",
+  "cve_context": "No public CVE found for this slug's setup-wizard forced-install/CSRF (probably_new). ChinaDS is in Patchstack mVDP scope.",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-25T04:25:53.665224+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "No public CVE found for chinads-dropshipping-taobao-woocommerce setup-wizard forced plugin install / CSRF (WebSearch 2026-08-25). ChinaDS is a Patchstack mVDP-registered program. Missing-authz+CSRF in setup_wizard() install branch, dynamically confirmed at 2.2.2 (latest). Recheck Patchstack DB + WPScan before submit.",
+    "candidates": []
+  }
+}
