@@ -1,0 +1,72 @@
+{
+  "cvss": 6.5,
+  "cwe": "CWE-79",
+  "venue": "Patchstack-mVDP",
+  "id": "b1098f8e333fe656",
+  "target": "simple-payment",
+  "version": "2.5.2",
+  "vuln_class": "xss",
+  "finding": "XSS via sprintf('<a class=\"btn\" href=\"%1$s\"'.($target?' target=\"'.$target.'\"':'').'>%2$s</a>', ...)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "6.5 (CVSS3.1 AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N) - CWE-79 stored XSS (contributor)",
+  "file": "simple-payment-plugin.php",
+  "line": 837,
+  "code": "checkout() TYPE_BUTTON branch concatenates the shortcode 'target' attribute RAW into target=\"$target\" with no esc_attr (only $title is esc_html'd, href is http_build_query-encoded).",
+  "source": "[simple_payment] shortcode 'target' attribute (contributor)",
+  "sink": "sprintf('<a class=\"btn\" href=\"%1$s\"'.($target?' target=\"'.$target.'\"':'').'>%2$s</a>', ...)",
+  "guards": "shortcode_atts default target=>null, NO sanitization. WP shortcode_parse_atts permits a double-quote inside a single-quoted attribute, enabling attribute breakout. Shortcode output produced at render AFTER wp_filter_post_kses (KSES runs on the raw bracketed text on save, which has no HTML), so contributor content filtering does not neutralize it.",
+  "engines": [
+    "engine1-fanout",
+    "engine1-verify",
+    "engine3-dynamic"
+  ],
+  "agreement": "high",
+  "rationale": "A Contributor stores a post containing [simple_payment type=\"button\" target='_blank\" onmouseover=alert(document.cookie) x=\"'] . At render, checkout() emits <a ... target=\"_blank\" onmouseover=alert(document.cookie) x=\"\">Buy</a> - the injected event handler executes when an editor/admin previews/publishes the pending post, or for any visitor once published. Contributor-level stored XSS (mVDP-IN class).",
+  "diff": "Escape the target attribute: ' target=\"'.esc_attr($target).'\"' in the TYPE_BUTTON branch of checkout().",
+  "verification": [
+    "dynamic: do_shortcode('[simple_payment type=\"button\" amount=\"1\" target='_blank\" onmouseover=alert(document.cookie) x=\"']') rendered <a class=\"btn\" ... target=\"_blank\" onmouseover=alert(document.cookie) x=\"\">Buy</a> in lab WP - event handler unescaped, no &quot; encoding"
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "lab WP: rendered anchor contains raw onmouseover=alert(document.cookie) via target attribute breakout",
+    "escalation_attempted": "Contributor stored XSS executes in the viewer's context; when an editor/admin previews the pending post the JS runs in an admin session -> admin action forgery / session theft possible. Not separately weaponized (same unescaped $target sink already reported as reflected XSS CVE-2025-62076; filed duplicate)."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual-mvdp-37467",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-25T04:53:17.560927+00:00",
+  "updated_at": "2026-08-25T04:57:02.398493+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T04:55:17.977943+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "The unescaped sink (simple-payment-plugin.php button branch: ' target=\"'.$target.'\"') is BYTE-IDENTICAL in 2.4.6 (the version CVE-2025-62076 / CVE-2024-54303 reflected-XSS cover) and current 2.5.2 - confirmed by diffing both. Simple Payment already has reflected XSS CVEs on the $target-derived sink (CVE-2025-62076, CVE-2024-54303, both PR:N reflected). My finding reaches the SAME unescaped sink via the [simple_payment] shortcode 'target' attribute (contributor stored, PR:L) - a different vector but the same underlying unescaped-$target defect that is already publicly reported and still unpatched in 2.5.2. Conservatively filed as duplicate of the known XSS to avoid a Patchstack duplicate submission; a human may escalate to incomplete_fix if the vendor's 62076 remediation is confirmed to have shipped for a different sink. NOT to be submitted as a new XSS. (Dynamically confirmed exploitable in 2.5.2 regardless.)"
+    },
+    {
+      "at": "2026-08-25T04:57:02.398501+00:00",
+      "engine": "manual",
+      "verdict": "chain",
+      "evidence": "Contributor stored XSS executes in the viewer's context; when an editor/admin previews the pending post the JS runs in an admin session -> admin action forgery / session theft possible. Not separately"
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-25T04:55:17.977925+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-62076",
+    "evidence": "The unescaped sink (simple-payment-plugin.php button branch: ' target=\"'.$target.'\"') is BYTE-IDENTICAL in 2.4.6 (the version CVE-2025-62076 / CVE-2024-54303 reflected-XSS cover) and current 2.5.2 - confirmed by diffing both. Simple Payment already has reflected XSS CVEs on the $target-derived sink (CVE-2025-62076, CVE-2024-54303, both PR:N reflected). My finding reaches the SAME unescaped sink via the [simple_payment] shortcode 'target' attribute (contributor stored, PR:L) - a different vector but the same underlying unescaped-$target defect that is already publicly reported and still unpatched in 2.5.2. Conservatively filed as duplicate of the known XSS to avoid a Patchstack duplicate submission; a human may escalate to incomplete_fix if the vendor's 62076 remediation is confirmed to have shipped for a different sink. NOT to be submitted as a new XSS. (Dynamically confirmed exploitable in 2.5.2 regardless.)",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-62076"
+}

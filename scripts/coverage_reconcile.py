@@ -76,6 +76,11 @@ def _has_chain_record(entry: dict) -> bool:
     if str(dyn.get("escalation_attempted") or "").strip():
         return True
     for v in entry.get("verification", []):
+        if not isinstance(v, dict):
+            # verification entries are normally dicts ({"method": ...}); a manual record may
+            # store plain strings. Don't crash the whole round gate on the shape - skip them
+            # (the escalation_attempted field above is the reliable chain signal for such records).
+            continue
         m = (v.get("method") or "").lower()
         if any(h in m for h in CHAIN_METHOD_HINTS):
             return True

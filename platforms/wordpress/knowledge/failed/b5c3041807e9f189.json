@@ -1,0 +1,60 @@
+{
+  "id": "b5c3041807e9f189",
+  "target": "wp-club-manager",
+  "version": "2.4.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/settings/class-wpcm-settings-tools.php",
+  "line": 221,
+  "code": "$json = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/includes/admin/settings/class-wpcm-settings-tools.php\n+++ b/includes/admin/settings/class-wpcm-settings-tools.php\n@@ -221 +221 @@\n+// FIX: use an allowlist; validate_file($json) and restrict to a known base dir\n $json = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c94b0a2b01175bdfe49629f6eb671f4b91f52172e43c0710072eb05a9f9b464a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-25T04:10:45.258640+00:00",
+  "updated_at": "2026-08-25T04:59:46.546052+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T04:59:46.546066+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine axis/dataflow candidate; subagent deep source read did not find a reachable, guard-free sink of this class in the plugin's own code."
+    }
+  ],
+  "manual_review": "engine axis/dataflow candidate; subagent deep source read did not find a reachable, guard-free sink of this class in the plugin's own code."
+}

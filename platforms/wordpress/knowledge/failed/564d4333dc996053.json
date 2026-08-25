@@ -1,0 +1,60 @@
+{
+  "id": "564d4333dc996053",
+  "target": "simple-payment",
+  "version": "2.5.2",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via loose_secret_compare",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "addons/woocommerce/init.php",
+  "line": 38,
+  "code": "if ( $_sp_woocommerce_save_token == $token ) return( null );",
+  "source": "",
+  "sink": "loose_secret_compare",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. AUTH_BYPASS candidate via dataflow [interprocedural (param $transaction/$user_id)]: taint reaches loose_secret_compare",
+  "diff": "--- a/addons/woocommerce/init.php\n+++ b/addons/woocommerce/init.php\n@@ -38 +38 @@\n+// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n if ( $_sp_woocommerce_save_token == $token ) return( null );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [interprocedural (param $transaction/$user_id)]: taint reaches loose_secret_compare"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "76eb2f543a446b47a3a0f4947f63bf49fc8d9a46213ea6818e123b4faf79b03a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-25T04:12:34.916943+00:00",
+  "updated_at": "2026-08-25T04:59:48.315900+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T04:59:48.315913+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "auth_bypass dataflow row: helper/token-read path with no privilege boundary crossed unauthenticated. (The confirmed unauth WooCommerce payment-completion bypass at addons/woocommerce/init.php:421 is recorded separately.)"
+    }
+  ],
+  "manual_review": "auth_bypass dataflow row: helper/token-read path with no privilege boundary crossed unauthenticated. (The confirmed unauth WooCommerce payment-completion bypass at addons/woocommerce/init.php:421 is recorded separately.)"
+}

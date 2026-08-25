@@ -1,0 +1,60 @@
+{
+  "id": "9587b3a0002159f4",
+  "target": "simple-payment",
+  "version": "2.5.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "updater.php",
+  "line": 528,
+  "code": "$version_info->sections = maybe_unserialize( $version_info->sections );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/updater.php\n+++ b/updater.php\n@@ -528 +528 @@\n+// FIX: json_decode($version_info) OR unserialize($version_info, ['allowed_classes' => false])\n $version_info->sections = maybe_unserialize( $version_info->sections );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "76eb2f543a446b47a3a0f4947f63bf49fc8d9a46213ea6818e123b4faf79b03a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-25T04:12:34.898693+00:00",
+  "updated_at": "2026-08-25T04:59:48.928237+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T04:59:48.928250+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine7/semgrep row in the EDD software-licensing updater: wp_remote_post target is the plugin's FIXED vendor api_url (not user-controlled=no SSRF), and maybe_unserialize operates on the vendor licensing-API JSON response (not attacker-controlled=no POI); update_option is the admin-triggered version cache. Vendor-pattern FP."
+    }
+  ],
+  "manual_review": "engine7/semgrep row in the EDD software-licensing updater: wp_remote_post target is the plugin's FIXED vendor api_url (not user-controlled=no SSRF), and maybe_unserialize operates on the vendor licensing-API JSON response (not attacker-controlled=no POI); update_option is the admin-triggered version cache. Vendor-pattern FP."
+}
