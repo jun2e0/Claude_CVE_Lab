@@ -1,0 +1,56 @@
+{
+  "installs": "4000",
+  "cvss": "6.1",
+  "cvss_vector": "AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+  "cwe": "CWE-79",
+  "venue": "Patchstack (std+mVDP) + WPScan + Wordfence",
+  "precondition": "link_encoding=base64 (or aes256/numbers), non-default; click logging on by default",
+  "cve_due_diligence": "Prior XSS: CVE-2022-1095 (Admin+ settings stored XSS, fixed 5.0.2) - different vector/privilege/branch. CVE-2025-58659 / CVE-2025-58679 are CSRF (different class). No unauthenticated stored XSS via the redirect logger or Logs table in Patchstack, WPScan, Wordfence, or NVD as of 2026-08-25. probably_new.",
+  "id": "88c5097934bb4c1c",
+  "target": "mihdan-no-external-links",
+  "version": "5.2.0",
+  "vuln_class": "xss",
+  "finding": "XSS via WP_List_Table echo of '<strong>'.$item['url'].'</strong>' without esc_html (admin/LogTable.php:95)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/LogTable.php",
+  "line": 95,
+  "code": "$title = '<strong>' . $item['url'] . '</strong>';",
+  "source": "$_SERVER['REQUEST_URI'] /goto/ path segment (public/Frontend.php:437 check_redirect, template_redirect, unauthenticated)",
+  "sink": "WP_List_Table echo of '<strong>'.$item['url'].'</strong>' without esc_html (admin/LogTable.php:95)",
+  "guards": [
+    "wp_strip_all_tags applied to still-encoded blob before base64_decode (bypassed)"
+  ],
+  "engines": [
+    "engine1",
+    "engine3"
+  ],
+  "agreement": true,
+  "rationale": "check_redirect() (public/Frontend.php:454) applies wp_strip_all_tags() to the still-base64-encoded /goto/ path segment; decode_link() (public/Frontend.php:801) base64_decodes it back into raw HTML AFTER the filter; add_log() (public/Frontend.php:992) stores it in wp_external_links_logs.url; admin/LogTable.php:95 echoes it unescaped. Unauthenticated stored XSS firing in an admin's session when the Logs screen is viewed. Not a duplicate of CVE-2022-1095 (Admin+ settings XSS, fixed 5.0.2).",
+  "diff": "--- a/admin/LogTable.php\n+++ b/admin/LogTable.php\n-        $title = '<strong>' . $item['url'] . '</strong>';\n+        $title = '<strong>' . esc_html( $item['url'] ) . '</strong>';",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Unauthenticated GET /goto/<base64(<svg/onload=alert(document.domain)>)> returned HTTP 302; SELECT url FROM wp_external_links_logs held the raw <svg/onload=alert(document.domain)>; admin Logs page (wp-admin/admin.php?page=mihdan-no-external-links-logs) rendered '<strong><svg/onload=alert(document.domain)></strong>' UNESCAPED. Precondition: link_encoding=base64 (non-default); click logging on by default. Default 'none' encoding not vulnerable."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Unauthenticated GET /goto/<base64(<svg/onload=alert(document.domain)>)> returned HTTP 302; SELECT url FROM wp_external_links_logs held the raw <svg/onload=alert(document.domain)>; admin Logs page (wp-admin/admin.php?page=mihdan-no-external-links-logs) rendered '<strong><svg/onload=alert(document.domain)></strong>' UNESCAPED. Precondition: link_encoding=base64 (non-default); click logging on by default. Default 'none' encoding not vulnerable."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual",
+  "wordpress": "7.0.1",
+  "php": "8.3",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "Docker (MySQL 8.0)",
+  "first_seen": "2026-08-25T11:28:13.709609+00:00",
+  "updated_at": "2026-08-25T11:28:13.709609+00:00",
+  "attempts": 1,
+  "history": []
+}
