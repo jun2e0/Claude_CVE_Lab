@@ -1,0 +1,52 @@
+{
+  "id": "6e4465be19626386",
+  "target": "premmerce-woocommerce-variation-swatches",
+  "version": "1.2.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "src/AttributesModel.php",
+  "line": 36,
+  "code": "return $wpdb->get_row(\"SELECT * FROM \" . $wpdb->prefix . \"premmerce_attributes WHERE attribute_id = '$attribute_id'\");",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $attribute_id)]: taint reaches wpdb->get_row",
+  "diff": "--- a/src/AttributesModel.php\n+++ b/src/AttributesModel.php\n@@ -36 +36 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return $wpdb->get_row(\"SELECT * FROM \" . $wpdb->prefix . \"premmerce_attributes WHERE attribute_id = '$attribute_id'\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $attribute_id)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4717a840fb6d86af76b8f9696aa7aabe3ab96a31b31dda299de231c8c4b1c9f9",
+  "os": "Windows 11",
+  "first_seen": "2026-08-25T01:32:14.953874+00:00",
+  "updated_at": "2026-08-25T01:32:14.953882+00:00",
+  "attempts": 1,
+  "history": []
+}

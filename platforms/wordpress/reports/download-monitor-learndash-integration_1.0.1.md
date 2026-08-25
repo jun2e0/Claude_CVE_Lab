@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `download-monitor-learndash-integration` v1.0.1
 
-- Generated: 2026-08-23 22:34:45Z
+- Generated: 2026-08-25 01:31:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9e927f8a1931f48d48e1e08482ffefad8fd1175df181c38ea1f29d3c89d67106`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

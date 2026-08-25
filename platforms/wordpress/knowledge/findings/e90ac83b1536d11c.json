@@ -1,0 +1,52 @@
+{
+  "id": "e90ac83b1536d11c",
+  "target": "autoship-cloud",
+  "version": "2.16.1",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "src/cart.php",
+  "line": 416,
+  "code": "extract( $schedule_values ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $cart_item_data)]: taint reaches extract",
+  "diff": "--- a/src/cart.php\n+++ b/src/cart.php\n@@ -416 +416 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $schedule_values ) + allowlist\n extract( $schedule_values ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $cart_item_data)]: taint reaches extract"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "70d5f1610f1a7c061827440a146de7bbe3fdf3d82a9e7b4c6c1a712fa6477358",
+  "os": "Windows 11",
+  "first_seen": "2026-08-25T01:30:41.065702+00:00",
+  "updated_at": "2026-08-25T01:30:41.065711+00:00",
+  "attempts": 1,
+  "history": []
+}
