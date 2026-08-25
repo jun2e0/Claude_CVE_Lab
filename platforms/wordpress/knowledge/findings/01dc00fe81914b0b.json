@@ -1,0 +1,93 @@
+{
+  "id": "01dc00fe81914b0b",
+  "target": "hr-management",
+  "version": "1.2.3",
+  "vuln_class": "idor",
+  "finding": "IDOR via Application::getApplications() -> SELECT first_name,last_name,email,phone,date_of_birth,gender,cover_letter",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "6.5 AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+  "file": "classes/Controllers/JobManagement.php",
+  "line": 33,
+  "code": "'getApplicationsByJob' => array()  // empty PREREQUISITES -> validateRole(uid,[]) = true",
+  "source": "$_POST[job_id]",
+  "sink": "Application::getApplications() -> SELECT first_name,last_name,email,phone,date_of_birth,gender,cover_letter",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "Subscriber+ IDOR: empty PREREQUISITES lets any authenticated user read applicant PII via crewhrm_getApplicationsByJob. Nonce is exposed on every frontend page (wp_head). CVE-2026-9237/27351 patched write actions only; these 3 read endpoints remain unpatched in 1.2.3.",
+  "diff": "- 'getApplicationsByJob' => array(),\n+ 'getApplicationsByJob' => array('role' => array('administrator')),",
+  "verification": [
+    {
+      "step": "baseline",
+      "request": "POST admin-ajax.php action=rt_bogus",
+      "code": 400,
+      "body": "0"
+    },
+    {
+      "step": "logged_out",
+      "request": "POST admin-ajax.php action=crewhrm_getApplicationsByJob",
+      "code": 400,
+      "body": "0"
+    },
+    {
+      "step": "bad_nonce",
+      "request": "subscriber + invalid nonce",
+      "code": 200,
+      "body": "Nonce verification failed"
+    },
+    {
+      "step": "attack",
+      "request": "subscriber + valid nonce + job_id=1",
+      "code": 200,
+      "body": "PII returned: first_name,email,phone,date_of_birth,gender,cover_letter"
+    },
+    {
+      "method": "escalation_chain",
+      "result": "no_escalation",
+      "detail": "fetchEmployee self-only guard, getEmployeeList WP role gate, updateEmployee limited to self-meta."
+    }
+  ],
+  "dynamic": {
+    "status": "confirmed",
+    "wp": "7.0.1",
+    "php": "8.3.32",
+    "mysql": "8.0.46",
+    "escalation_attempted": true,
+    "escalation_result": "no_escalation",
+    "escalation_detail": "Chaining attempted: (1) fetchEmployee has self-only guard (uid != target && !admin). (2) getEmployeeList checks WP role crewhrm-employee, not granted by updateEmployee. (3) updateEmployee limited to self-meta injection. No privilege escalation found."
+  },
+  "patch": "",
+  "rule_id": "manual-engine1-fanout",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-25T01:19:00.730946+00:00",
+  "updated_at": "2026-08-25T01:19:49.196135+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T01:19:49.196138+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "CVE-2026-9237 (<=1.2.2) patched write actions (singleJobAction: delete/archive/duplicate) by adding role=administrator. CVE-2026-27351 (<=1.2.2) also covers BAC. Both list 1.2.3 as patched. However getApplicationsByJob (read) still has empty PREREQUISITES in 1.2.3 tags source. This is an incomplete fix - read-side IDOR not covered by existing CVEs."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-25T01:19:49.196121+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-9237",
+    "evidence": "CVE-2026-9237 (<=1.2.2) patched write actions (singleJobAction: delete/archive/duplicate) by adding role=administrator. CVE-2026-27351 (<=1.2.2) also covers BAC. Both list 1.2.3 as patched. However getApplicationsByJob (read) still has empty PREREQUISITES in 1.2.3 tags source. This is an incomplete fix - read-side IDOR not covered by existing CVEs.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-9237"
+}

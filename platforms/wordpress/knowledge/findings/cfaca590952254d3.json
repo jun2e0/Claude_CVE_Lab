@@ -1,0 +1,75 @@
+{
+  "id": "cfaca590952254d3",
+  "target": "hr-management",
+  "version": "1.2.3",
+  "vuln_class": "bac",
+  "finding": "BAC via JobManagement::getJobsDashboard() -> draft/private job listings + stats",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "4.3 AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+  "file": "classes/Controllers/JobManagement.php",
+  "line": 31,
+  "code": "'getJobsDashboard' => array()  // empty PREREQUISITES -> validateRole(uid,[]) = true",
+  "source": "n/a (no user-controlled object key)",
+  "sink": "JobManagement::getJobsDashboard() -> draft/private job listings + stats",
+  "guards": [],
+  "engines": [
+    "manual"
+  ],
+  "agreement": true,
+  "rationale": "Subscriber+ BAC: empty PREREQUISITES lets any authenticated user read draft/unpublished job listings and recruitment stats via crewhrm_getJobsDashboard. Same root cause as getApplicationsByJob IDOR. Reported together.",
+  "diff": "- 'getJobsDashboard' => array(),\n+ 'getJobsDashboard' => array('role' => array('administrator')),",
+  "verification": [
+    {
+      "step": "attack",
+      "request": "subscriber + valid nonce + filters[]=",
+      "code": 200,
+      "body": "draft job listings returned"
+    },
+    {
+      "method": "escalation_chain",
+      "result": "no_escalation",
+      "detail": "fetchEmployee self-only guard, getEmployeeList WP role gate, updateEmployee limited to self-meta."
+    }
+  ],
+  "dynamic": {
+    "status": "confirmed",
+    "wp": "7.0.1",
+    "php": "8.3.32",
+    "mysql": "8.0.46",
+    "escalation_attempted": true,
+    "escalation_result": "no_escalation",
+    "escalation_detail": "Chaining attempted: (1) fetchEmployee has self-only guard (uid != target && !admin). (2) getEmployeeList checks WP role crewhrm-employee, not granted by updateEmployee. (3) updateEmployee limited to self-meta injection. No privilege escalation found."
+  },
+  "patch": "",
+  "rule_id": "manual-engine1-fanout",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-25T01:19:14.660009+00:00",
+  "updated_at": "2026-08-25T01:19:52.822242+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-25T01:19:52.822245+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Same root cause as 01dc00fe81914b0b. CVE-2026-9237/27351 patched write actions only. getJobsDashboard (read) still has empty PREREQUISITES in 1.2.3. Incomplete fix of the same access control gap."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-25T01:19:52.822226+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-9237",
+    "evidence": "Same root cause as 01dc00fe81914b0b. CVE-2026-9237/27351 patched write actions only. getJobsDashboard (read) still has empty PREREQUISITES in 1.2.3. Incomplete fix of the same access control gap.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-9237"
+}
