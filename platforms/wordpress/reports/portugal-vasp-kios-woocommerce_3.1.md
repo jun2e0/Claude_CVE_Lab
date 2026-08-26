@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `portugal-vasp-kios-woocommerce` v3.1
 
-- Generated: 2026-08-24 12:19:40Z
+- Generated: 2026-08-26 22:35:44Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d6d56c367eea476bc2b797783efea8de362197760122eea813912881b9957c2d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
