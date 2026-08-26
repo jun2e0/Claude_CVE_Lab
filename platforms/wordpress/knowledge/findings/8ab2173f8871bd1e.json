@@ -1,0 +1,54 @@
+{
+  "id": "8ab2173f8871bd1e",
+  "target": "wp2leads",
+  "version": "3.5.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/class-wp2leads-admin-ajax.php",
+  "line": 2520,
+  "code": "$wpdb->query( \"DELETE FROM $wpdb->options WHERE option_name LIKE '%wp2lead_map_to_api_results__\".$map_id.\"%'\" );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches wpdb->query with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query",
+  "diff": "--- a/admin/class-wp2leads-admin-ajax.php\n+++ b/admin/class-wp2leads-admin-ajax.php\n@@ -2520 +2520 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n         $wpdb->query( \"DELETE FROM $wpdb->options WHERE option_name LIKE '%wp2lead_map_to_api_results__\".$map_id.\"%'\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9e224fe2f8eee59f2584f395f87f7c5d97224bdf1ddf99356657f240f389dda1",
+  "os": "Windows 10",
+  "first_seen": "2026-08-26T22:58:01.168842+00:00",
+  "updated_at": "2026-08-26T22:58:01.168842+00:00",
+  "attempts": 1,
+  "history": []
+}

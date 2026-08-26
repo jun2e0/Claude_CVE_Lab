@@ -1,0 +1,52 @@
+{
+  "id": "d29f1f0a49e24d19",
+  "target": "wp2leads",
+  "version": "3.5.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/library/MapBuilderManager.php",
+  "line": 1160,
+  "code": "$result = $wpdb->get_row( \"SELECT * FROM $table WHERE  name = '\" . $name . \"'\" );",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $name)]: taint reaches wpdb->get_row",
+  "diff": "--- a/includes/library/MapBuilderManager.php\n+++ b/includes/library/MapBuilderManager.php\n@@ -1160 +1160 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $result )   /* never interpolate raw */\n $result = $wpdb->get_row( \"SELECT * FROM $table WHERE  name = '\" . $name . \"'\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $name)]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9e224fe2f8eee59f2584f395f87f7c5d97224bdf1ddf99356657f240f389dda1",
+  "os": "Windows 10",
+  "first_seen": "2026-08-26T22:58:02.156991+00:00",
+  "updated_at": "2026-08-26T22:58:02.156991+00:00",
+  "attempts": 1,
+  "history": []
+}
