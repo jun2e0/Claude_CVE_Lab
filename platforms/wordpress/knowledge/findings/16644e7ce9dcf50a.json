@@ -1,0 +1,77 @@
+{
+  "id": "16644e7ce9dcf50a",
+  "target": "progress-planner",
+  "version": "1.9.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via Plugin_Upgrader->install() / activate_plugin()",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "classes/class-plugin-installer.php",
+  "line": 33,
+  "code": "check_capabilities() returns true (bool) when user HAS install_plugins, otherwise a non-empty error string. install()/:33 and activate()/:95 guard with if (!$can_install) { wp_die(...); } — both branches are falsy under negation (!true===false, !'Sorry...'===false), so wp_die is never reached.",
+  "source": "$_POST['plugin_slug'] via wp_ajax_progress_planner_install_plugin",
+  "sink": "Plugin_Upgrader->install() / activate_plugin()",
+  "guards": [
+    "check_ajax_referer('progress_planner','nonce') — only remaining guard; nonce leaked to Editors via dashboard widget"
+  ],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Inverted-boolean capability check makes the authorization gate inert. The only remaining guard is a nonce, and that nonce is localized to any user with edit_others_posts (Editors) via class-dashboard-widget-score.php:60 and class-enqueue.php:260. Dynamic verification: Editor installed+activated classic-widgets via AJAX endpoints.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine1_manual_read",
+      "detail": "class-plugin-installer.php:228-232 check_capabilities() returns bool true vs non-empty string. Lines 30-35 and 92-97 use if(!$can_install) which is falsy for both true and truthy string. Lines 21-22 register wp_ajax without privilege gate. class-base.php:102 gates dashboard widget on edit_others_posts (Editor has this)."
+    },
+    {
+      "method": "engine3_dynamic",
+      "detail": "poc.py: baseline bogus action -> HTTP 400; Editor no-nonce -> -1; Editor with nonce -> install success:true + activate success:true. wp plugin list confirms classic-widgets active. Editor has install_plugins=NO."
+    },
+    {
+      "method": "escalation",
+      "detail": "Editor arbitrary plugin install/activate IS the terminal primitive -> RCE. An attacker installs a malicious plugin containing arbitrary PHP (webshell). No further chaining needed: install+activate = code execution on server. CVSS impact C:H/I:H/A:H with S:C (escapes Editor scope to full server)."
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "attacker_role": "editor (edit_others_posts, NO install_plugins)",
+    "entry": "authed",
+    "impact": "arbitrary plugin install+activate = RCE",
+    "escalation_attempted": "Editor arbitrary plugin install/activate IS the terminal primitive -> RCE. An attacker installs a malicious plugin containing arbitrary PHP (webshell). No further chaining needed: install+activate = code execution on server."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual-review-mvdp-93455",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-26T23:47:51.799923+00:00",
+  "updated_at": "2026-08-26T23:49:31.542362+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-26T23:49:31.542365+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "1.8.0 and 1.8.1 and 1.9.1 all have identical check_capabilities() at classes/class-plugin-installer.php:228-232 returning bool true vs non-empty string. The inverted-boolean guard is present in all versions from at least 1.8.0 through 1.9.1 (latest). CVE-2025-48082 (CWE-266 Incorrect Privilege Assignment, CVSS 8.8) targets exactly this bug. Vendor has NOT patched it despite CVE assignment (2025-10-22). Our finding is the same defect, still present."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-26T23:49:31.542346+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-48082",
+    "evidence": "1.8.0 and 1.8.1 and 1.9.1 all have identical check_capabilities() at classes/class-plugin-installer.php:228-232 returning bool true vs non-empty string. The inverted-boolean guard is present in all versions from at least 1.8.0 through 1.9.1 (latest). CVE-2025-48082 (CWE-266 Incorrect Privilege Assignment, CVSS 8.8) targets exactly this bug. Vendor has NOT patched it despite CVE assignment (2025-10-22). Our finding is the same defect, still present.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-48082"
+}

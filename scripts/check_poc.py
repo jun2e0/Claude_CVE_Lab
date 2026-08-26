@@ -104,7 +104,7 @@ PLACEHOLDERS = [
 ]
 # placeholders that are legitimately allowed in specific files
 PLACEHOLDER_ALLOW = {
-    "rt_bogus_action_zz": {"poc.py", "helper.php"},   # baseline probe, intentional
+    "rt_bogus_action_zz": {"poc.py", "helper.php", "submit.md"},   # baseline probe, intentional (submit embeds poc.py)
 }
 
 # Template INSTRUCTION text / unfilled-field markers that must never survive into a
