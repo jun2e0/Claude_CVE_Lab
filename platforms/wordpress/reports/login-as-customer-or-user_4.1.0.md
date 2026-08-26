@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `login-as-customer-or-user` v4.1.0
 
-- Generated: 2026-08-24 12:23:50Z
+- Generated: 2026-08-26 22:34:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `607800bf1440e66f34ea0d00245806667f068e42ab1d89125ca50e460bed7dde`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
