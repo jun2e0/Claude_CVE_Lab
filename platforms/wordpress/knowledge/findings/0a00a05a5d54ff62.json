@@ -1,0 +1,81 @@
+{
+  "id": "0a00a05a5d54ff62",
+  "target": "wpshapere-lite",
+  "version": "1.4.1",
+  "vuln_class": "csrf",
+  "finding": "CSRF via update_option(WPSHAPERE_LITE_OPTIONS_SLUG) via broken nonce -> login_custom_css echoed raw inside <style> on wp-login.php (login_head, unauth) + admin_footer_txt echoed raw in wp-admin footer (authenticated admin)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/acmee-framework/inc/aof.class.php",
+  "line": 149,
+  "code": "if ( isset($post['aof_options_nonce']) && !wp_verify_nonce($post['aof_options_nonce'],'aof_options_form') ) return;  // nonce checked ONLY when field present -> omit field == no CSRF check",
+  "source": "$_POST['login_custom_css'] / $_POST['admin_footer_txt'] (cross-site forged, no nonce)",
+  "sink": "update_option(WPSHAPERE_LITE_OPTIONS_SLUG) via broken nonce -> login_custom_css echoed raw inside <style> on wp-login.php (login_head, unauth) + admin_footer_txt echoed raw in wp-admin footer (authenticated admin)",
+  "guards": [
+    "BROKEN CSRF gate: nonce verified only when aof_options_nonce is present (aof.class.php:149); outer gate is only is_admin() && current_user_can('manage_options') at main-settings.php:62, no referer check; validateInputs() default branch is stripslashes(trim()) only -> raw HTML/JS stored"
+  ],
+  "engines": [
+    "manual_engine1",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "SaveSettings() (admin_init) persists all plugin option fields from $_POST via update_option. The sole CSRF guard skips verification when the nonce field is absent, so a cross-site auto-submitting POST to /wp-admin/ (no aof_options_nonce) executed in a logged-in admin's browser writes attacker-controlled values. login_custom_css is echoed unescaped inside a <style> block on wp-login.php (served to unauthenticated visitors) and admin_footer_txt unescaped in the wp-admin footer -> CSRF to Stored XSS (CWE-352 -> CWE-79).",
+  "diff": "--- a/includes/acmee-framework/inc/aof.class.php\n+++ b/includes/acmee-framework/inc/aof.class.php\n@@ SaveSettings()\n-    if ( isset($post['aof_options_nonce']) && !wp_verify_nonce($post['aof_options_nonce'],'aof_options_form') )\n-        return;\n+    if ( ! isset($post['aof_options_nonce']) || ! wp_verify_nonce($post['aof_options_nonce'],'aof_options_form') )\n+        return; // require a valid nonce; absent nonce must fail closed\n     // additionally: escape option values on output (esc_html/esc_attr) at the login-CSS and admin-footer sinks",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "class": "csrf",
+      "target": "http://localhost:8080/wp-admin/index.php  (POST aof_options_save=saveoptions, NO aof_options_nonce, admin cookie = CSRF victim)",
+      "method": "engine3_dynamic + escalation_chain",
+      "evidence": "Nonce-less admin POST returned 302 and update_option persisted the RAW payload (login_custom_css = '</style><script>alert(/RT_XSS_9f3a/)</script>', hex 3c2f7374796c653e3c73). Unauthenticated GET /wp-login.php (HTTP 200, no cookies) emits it verbatim at line 92 ('</style><script>...' ) inside the <style> opened at line 9 -> stored XSS executes for logged-out visitors. admin_footer_txt renders raw as <script>...</script> inside <p id=footer-left> on authenticated wp-admin pages.",
+      "escalation_attempted": "CHAIN (§I): (1) same broken-nonce CSRF writes ALL plugin option fields; (2) login_custom_css sink = XSS on wp-login.php for UNAUTHENTICATED visitors -> capture credentials typed into the login form; (3) admin_footer_txt sink = XSS in the AUTHENTICATED admin session on every wp-admin page -> use admin nonces/AJAX to create an admin user or install a plugin = full takeover/RCE (higher-severity path, sink render dynamically confirmed); (4) additional primitives via same CSRF, NOT claimed as confirmed impact: toggle disable_auto_updates/disable_update_emails (silent persistence on vulnerable versions), and aof_import_settings -> unserialize() of attacker data (POI, needs a gadget chain -> not asserted as RCE). Score held at CVSS 7.1 (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N) = canonical CSRF->Stored XSS; not inflated despite admin-context sink because exploitation still needs admin interaction (UI:R)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "class": "csrf",
+    "target": "http://localhost:8080/wp-admin/index.php  (POST aof_options_save=saveoptions, NO aof_options_nonce, admin cookie = CSRF victim)",
+    "method": "engine3_dynamic + escalation_chain",
+    "evidence": "Nonce-less admin POST returned 302 and update_option persisted the RAW payload (login_custom_css = '</style><script>alert(/RT_XSS_9f3a/)</script>', hex 3c2f7374796c653e3c73). Unauthenticated GET /wp-login.php (HTTP 200, no cookies) emits it verbatim at line 92 ('</style><script>...' ) inside the <style> opened at line 9 -> stored XSS executes for logged-out visitors. admin_footer_txt renders raw as <script>...</script> inside <p id=footer-left> on authenticated wp-admin pages.",
+    "escalation_attempted": "CHAIN (§I): (1) same broken-nonce CSRF writes ALL plugin option fields; (2) login_custom_css sink = XSS on wp-login.php for UNAUTHENTICATED visitors -> capture credentials typed into the login form; (3) admin_footer_txt sink = XSS in the AUTHENTICATED admin session on every wp-admin page -> use admin nonces/AJAX to create an admin user or install a plugin = full takeover/RCE (higher-severity path, sink render dynamically confirmed); (4) additional primitives via same CSRF, NOT claimed as confirmed impact: toggle disable_auto_updates/disable_update_emails (silent persistence on vulnerable versions), and aof_import_settings -> unserialize() of attacker data (POI, needs a gadget chain -> not asserted as RCE). Score held at CVSS 7.1 (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N) = canonical CSRF->Stored XSS; not inflated despite admin-context sink because exploitation still needs admin interaction (UI:R)."
+  },
+  "patch": "",
+  "rule_id": "manual-engine1-2026-08-27",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-27T01:39:02.480788+00:00",
+  "updated_at": "2026-08-27T01:39:13.948051+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-27T01:39:02.494553+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Nonce-less admin POST returned 302 and update_option persisted the RAW payload (login_custom_css = '</style><script>alert(/RT_XSS_9f3a/)</script>', hex 3c2f7374796c653e3c73). Unauthenticated GET /wp-login.php (HTTP 200, no cookies) emits it verbatim at line 92 ('</style><script>...' ) inside the <style> opened at line 9 -> stored XSS executes for logged-out visitors. admin_footer_txt renders raw as <script>...</script> inside <p id=footer-left> on authenticated wp-admin pages."
+    },
+    {
+      "at": "2026-08-27T01:39:13.948055+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Patchstack CVE-2025-53317 (reporter Skalucy, published 2025-06-27): 'CSRF in WPShapere - WordPress admin theme', affected versions <= 1.4.1 (includes our 1.4.1), CVSS 7.1, no official patch. CVSS 7.1 == canonical CSRF->Stored XSS, matching our confirmed chain (broken nonce aof.class.php:149 -> update_option -> login_custom_css/admin_footer_txt raw echo). Same version range, same class, same score -> DUPLICATE. Vendor still unpatched. Not submittable."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T01:39:13.948034+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-53317",
+    "evidence": "Patchstack CVE-2025-53317 (reporter Skalucy, published 2025-06-27): 'CSRF in WPShapere - WordPress admin theme', affected versions <= 1.4.1 (includes our 1.4.1), CVSS 7.1, no official patch. CVSS 7.1 == canonical CSRF->Stored XSS, matching our confirmed chain (broken nonce aof.class.php:149 -> update_option -> login_custom_css/admin_footer_txt raw echo). Same version range, same class, same score -> DUPLICATE. Vendor still unpatched. Not submittable.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-53317"
+}
