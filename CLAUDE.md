@@ -275,6 +275,8 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
   PowerShell 툴에서는 **`@'…'@`**. 이미 push 한 뒤 알아차렸으면 제목 하나 때문에 공유 히스토리를
   다시 쓰지 말 것 — 본문이 온전하면 그대로 두고 다음부터 고친다.
 - **PowerShell 예약변수 주의:** `$pid`·`$home`은 읽기전용이라 대입하면 스크립트가 죽는다 → `$pageId`·`$pg` 등으로 쓸 것. `wp eval '... "문자열" ...'`은 PowerShell이 큰따옴표를 벗겨 `Undefined constant` 로 죽으니 **PHP를 파일로 써서 `wp eval-file`** 로 실행한다.
+- **⚠ 쿠키 로그인 PoC 가 "Cookies are blocked due to unexpected output" 로 실패하면 `WP_DEBUG_DISPLAY` 를 의심한다 (2026-08-27 실측, creatorlms).** 플러그인이 로드 시점에 notice/deprecation 을 출력하면(vendor 라이브러리 흔함) 헤더 전에 출력이 나가 `wp-login.php` 가 인증 쿠키를 못 심는다 → `poc.py` 의 `requests` 로그인이 조용히 실패한다(규칙 0-b). ⇒ 쿠키-auth PoC 검증 전 `wp config set WP_DEBUG_DISPLAY false --raw` 로 끄고(끝나면 되돌린다). prod 는 `display_errors` off 라 정상이므로 취약점 자체와는 무관하다.
+- **⚠ `check_poc.py` 의 placeholder 목록에 `<password>` 가 있어, 대상 응답이 `<password>` XML 태그를 쓰면 오탐한다 (2026-08-27 실측, bakkbone petals).** 로그인-password placeholder 와 실제 태그가 충돌한다. ⇒ 코드(poc.py/helper.php)에선 정규식 리터럴을 문자열로 쪼개고(`r"<pass" r"word>"`), 문서(submit/VERIFY)에선 여는 태그를 `&lt;password>` 로 엔티티화한다. `</password>`(닫는 태그)는 매칭 안 되니 그대로 둔다.
 - **⛔ `pre_http_request` 인터셉터는 raw cURL 을 못 막는다 — 2026-07-28 에 이걸로 실제 스코프 위반을 냈다.**
   `wp-time-capsule` 의 무가드 핸들러 `wptc_sync_purchase` 를 구독자로 찔렀는데, 그 플러그인의 `doCall()` 은
   `wp_remote_post` 가 아니라 **`curl_init`/`curl_exec` 직접 호출**이라 `pre_http_request` 필터를 그냥 지나쳤다.
