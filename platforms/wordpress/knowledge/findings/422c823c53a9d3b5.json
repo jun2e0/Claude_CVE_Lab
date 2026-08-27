@@ -4,9 +4,9 @@
   "version": "1.9.1",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via content / user write",
-  "status": "Candidate",
-  "verdict": "axis_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "core/Notices.php",
   "line": 28,
@@ -28,9 +28,28 @@
       "method": "engine7_axes",
       "result": "hit",
       "detail": "axis nonce: handler bpb_admin_notice_viewed is [NO-GUARD | HIGH] with guard=admin_post_bpb_admin_notice_viewed,wp_ajax_bpb_admin_notice_viewed and no capability check"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "dynamic+escalation",
+      "engine": "engine3",
+      "privilege": "subscriber",
+      "evidence": "Activated stax-buddy-builder 1.9.1 (no Elementor needed). Logged in as subscriber uid=171, POST admin-ajax.php action=bpb_admin_notice_viewed&notice_id=rt_poc_key with NO nonce -> HTTP 200; wp user meta get 171 rt_poc_key = 1. Handler wp_ajax_bpb_admin_notice_viewed (core/Notices.php:18-20, registered unconditionally via Plugin::__construct->Notices::get_instance at core/Plugin.php:168, before the Elementor/BuddyPress gate) reaches update_user_meta(get_current_user_id(), $notice_id, 1) at line 35 with no check_ajax_referer and no current_user_can. CWE-862 + CWE-352.",
+      "escalation_attempted": "Chained: value is pinned to 1 and target is always get_current_user_id() (self); only the meta KEY is attacker-controlled. No cross-user write, no arbitrary value => no privilege escalation in core WP (wp_capabilities=1 self-corrupts caps rather than granting; wp_user_level=1 is not elevation). Residual (speculative, env-dependent): could toggle a boolean self-flag another plugin reads from user_meta. No in-plugin escalation. Impact = self-scoped integrity, negligible.",
+      "impact": "low",
+      "venue": "Patchstack std/mVDP + Wordfence OUT (non-sensitive object / no measurable CIA impact); WPScan formally IN but marginal."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "dynamic+escalation",
+    "engine": "engine3",
+    "privilege": "subscriber",
+    "evidence": "Activated stax-buddy-builder 1.9.1 (no Elementor needed). Logged in as subscriber uid=171, POST admin-ajax.php action=bpb_admin_notice_viewed&notice_id=rt_poc_key with NO nonce -> HTTP 200; wp user meta get 171 rt_poc_key = 1. Handler wp_ajax_bpb_admin_notice_viewed (core/Notices.php:18-20, registered unconditionally via Plugin::__construct->Notices::get_instance at core/Plugin.php:168, before the Elementor/BuddyPress gate) reaches update_user_meta(get_current_user_id(), $notice_id, 1) at line 35 with no check_ajax_referer and no current_user_can. CWE-862 + CWE-352.",
+    "escalation_attempted": "Chained: value is pinned to 1 and target is always get_current_user_id() (self); only the meta KEY is attacker-controlled. No cross-user write, no arbitrary value => no privilege escalation in core WP (wp_capabilities=1 self-corrupts caps rather than granting; wp_user_level=1 is not elevation). Residual (speculative, env-dependent): could toggle a boolean self-flag another plugin reads from user_meta. No in-plugin escalation. Impact = self-scoped integrity, negligible.",
+    "impact": "low",
+    "venue": "Patchstack std/mVDP + Wordfence OUT (non-sensitive object / no measurable CIA impact); WPScan formally IN but marginal."
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "axes/nonce",
   "wordpress": "7.0.1",
@@ -39,7 +58,32 @@
   "plugin_sha256": "f41832b32631df6b0dfce36ea765e4acb1fd27bd06e5f4d397236d27d61fbbab",
   "os": "Windows 11",
   "first_seen": "2026-08-27T06:24:05.978097+00:00",
-  "updated_at": "2026-08-27T06:24:05.978106+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-27T09:12:35.238027+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-27T09:12:02.946924+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Activated stax-buddy-builder 1.9.1 (no Elementor needed). Logged in as subscriber uid=171, POST admin-ajax.php action=bpb_admin_notice_viewed&notice_id=rt_poc_key with NO nonce -> HTTP 200; wp user meta get 171 rt_poc_key = 1. Handler wp_ajax_bpb_admin_notice_viewed (core/Notices.php:18-20, registered unconditionally via Plugin::__construct->Notices::get_instance at core/Plugin.php:168, before the Elementor/BuddyPress gate) reaches update_user_meta(get_current_user_id(), $notice_id, 1) at line 35 with no check_ajax_referer and no current_user_can. CWE-862 + CWE-352."
+    },
+    {
+      "at": "2026-08-27T09:12:35.238030+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "WebSearch 2026-08-27: known stax-buddy-builder advisories are all <=1.7.4 and target a DIFFERENT handler handle_settings_request (settings CSRF): CVE-2022-47150 (CSRF <=1.7.1), CSRF <1.7.4 (CVSS 4.3), Info-Exposure <=1.7.4. My finding is bpb_admin_notice_viewed (core/Notices.php:28) on 1.9.1 -> not an exact duplicate; same CSRF/missing-authz class but lower impact (self user_meta key=1). Did not read old-version source, so probably_new not new."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T09:12:35.238010+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "WebSearch 2026-08-27: known stax-buddy-builder advisories are all <=1.7.4 and target a DIFFERENT handler handle_settings_request (settings CSRF): CVE-2022-47150 (CSRF <=1.7.1), CSRF <1.7.4 (CVSS 4.3), Info-Exposure <=1.7.4. My finding is bpb_admin_notice_viewed (core/Notices.php:28) on 1.9.1 -> not an exact duplicate; same CSRF/missing-authz class but lower impact (self user_meta key=1). Did not read old-version source, so probably_new not new.",
+    "candidates": []
+  }
 }
