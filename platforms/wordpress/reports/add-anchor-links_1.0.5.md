@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `add-anchor-links` v1.0.5
 
-- Generated: 2026-07-29 03:57:00Z
+- Generated: 2026-08-27 11:12:40Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e5724a9979fc07634ffbdc9eb8e0186b8def0fd5e060baaedcb4e064a529b97e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
