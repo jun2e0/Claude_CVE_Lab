@@ -1,8 +1,8 @@
 # Vulnerability Scan Report — `no-right-click-images-plugin` v4.1
 
-- Generated: 2026-07-28 00:59:16Z
+- Generated: 2026-08-27 23:38:39Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `beebe21c5b682a78405f43fbc5e62d95e66cd63ee6dae7c17d227c591b01edef`
+- Plugin SHA256: `040ca39e046affe65c1ac889d3af0270dd425a431eeb07e3048da81f409765aa`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
