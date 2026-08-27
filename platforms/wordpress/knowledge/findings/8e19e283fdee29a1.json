@@ -1,0 +1,57 @@
+{
+  "id": "8e19e283fdee29a1",
+  "target": "help-scout",
+  "version": "6.5.7",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "controllers/Forms.php",
+  "line": 159,
+  "code": "'data' => base64_encode( wp_remote_get( sanitize_text_field( $_FILES['message_attachment']['tmp_name'][ $n ] ) ) ),",
+  "source": "$_FILES",
+  "sink": "wp_remote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_remote, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/controllers/Forms.php\n+++ b/controllers/Forms.php\n@@ -159 +159 @@\n+\t\t\t\t\t\t// FIX: wp_http_validate_url( $_FILES['message_attachment'] ) + host allowlist before the request\n \t\t\t\t\t\t'data' => base64_encode( wp_remote_get( sanitize_text_field( $_FILES['message_attachment']['tmp_name'][ $n ] ) ) ),\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [interprocedural (param $form_data)]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4ac6b99bd67602b03b6808a497188f9183afab83134ce370d3b8bcb04e7e5f3c",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T13:45:05.297429+00:00",
+  "updated_at": "2026-08-27T13:45:05.297441+00:00",
+  "attempts": 1,
+  "history": []
+}

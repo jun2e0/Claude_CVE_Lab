@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `acychecker` v2.0.1
 
-- Generated: 2026-08-23 10:16:20Z
+- Generated: 2026-08-27 13:44:24Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b8584890162d688feab08dab3170987d9c7fa225a6dfb798e3efa3eff807d729`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
