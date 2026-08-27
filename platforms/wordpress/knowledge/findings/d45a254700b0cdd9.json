@@ -1,0 +1,52 @@
+{
+  "id": "d45a254700b0cdd9",
+  "target": "creatorlms",
+  "version": "1.2.16",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/Abstracts/SettingsApi.php",
+  "line": 226,
+  "code": "return call_user_func( $field['sanitize_callback'], $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/includes/Abstracts/SettingsApi.php\n+++ b/includes/Abstracts/SettingsApi.php\n@@ -226 +226 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $field['sanitize_callback'] ) + allowlist\n return call_user_func( $field['sanitize_callback'], $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "62b736e66b8a67995e08217c3903bb28ac29ccf87b7290ea453914f05e297a5a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T04:13:22.095809+00:00",
+  "updated_at": "2026-08-27T04:13:22.095818+00:00",
+  "attempts": 1,
+  "history": []
+}

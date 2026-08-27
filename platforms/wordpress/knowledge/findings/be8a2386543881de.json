@@ -1,0 +1,53 @@
+{
+  "id": "be8a2386543881de",
+  "target": "creatorlms",
+  "version": "1.2.16",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Rest/V1/DashboardController.php",
+  "line": 453,
+  "code": "$results = $wpdb->get_results( $query, ARRAY_A );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/Rest/V1/DashboardController.php\n+++ b/includes/Rest/V1/DashboardController.php\n@@ -453 +453 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $results )   /* never interpolate raw */\n $results = $wpdb->get_results( $query, ARRAY_A );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "62b736e66b8a67995e08217c3903bb28ac29ccf87b7290ea453914f05e297a5a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T04:13:21.998140+00:00",
+  "updated_at": "2026-08-27T04:13:21.998150+00:00",
+  "attempts": 1,
+  "history": []
+}

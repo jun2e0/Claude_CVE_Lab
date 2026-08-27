@@ -1,0 +1,56 @@
+{
+  "id": "878b0a04402c9999",
+  "target": "creatorlms",
+  "version": "1.2.16",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/Ajax.php",
+  "line": 918,
+  "code": "$enroll_data = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM $table_name WHERE user_id = %d AND course_id = %d\", $student_id, $course_id ), ARRAY_A );",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/Ajax.php\n+++ b/includes/Ajax.php\n@@ -918 +918 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $enroll_data )   /* never interpolate raw */\n \t\t\t\t$enroll_data = $wpdb->get_row( $wpdb->prepare( \"SELECT * FROM $table_name WHERE user_id = %d AND course_id = %d\", $student_id, $course_id ), ARRAY_A );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "62b736e66b8a67995e08217c3903bb28ac29ccf87b7290ea453914f05e297a5a",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T04:13:22.242435+00:00",
+  "updated_at": "2026-08-27T04:13:22.242444+00:00",
+  "attempts": 1,
+  "history": []
+}
