@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `miniorange-ai-agent` v1.2.2
 
-- Generated: 2026-08-25 10:21:49Z
+- Generated: 2026-08-27 04:14:11Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `60c51f1844d23193460517eb8e0dbb7c7dca1779e1400a37fda3124e892a27bd`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

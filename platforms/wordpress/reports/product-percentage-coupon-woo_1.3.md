@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `product-percentage-coupon-woo` v1.3
 
-- Generated: 2026-08-23 23:10:20Z
+- Generated: 2026-08-27 01:16:01Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8d27f1b583035214081e361dcbfe54cd91a27dc81ced2516036b6f0196677ff0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,0 +1,44 @@
+# Vulnerability Scan Report — `lang-attribute-blocks` v3.2
+
+- Generated: 2026-08-27 00:21:12Z
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `23ae0bdbfc545913b0b524cd1cbbb494ac948bd4c879f9f22cc068bf3fb4edb4`
+- Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
+
+## Summary
+
+| Verdict | Count |
+|---|---|
+| 🔶 axis_review | 1 |
+
+## Findings (candidates / confirmed)
+
+### 🔶 PHP_OBJECT_INJECTION — `includes/class-lang-attribute-blocks.php:297` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=_nakedcatplugins_page_dir, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+---
+
+```
+======================================
+Round Summary
+
+Target:          lang-attribute-blocks
+Version:         3.2
+Finding:         php_object_injection via WRITER
+Status:          axis_review
+Candidates:      1  FalsePositives(x-verified): 0
+Root Cause:      update_post_meta( $wp_id, '_nakedcatplugins_page_dir', $dir );
+Knowledge:       findings/ + failed/ shards updated
+Next Step:       dynamic PoC on top candidate
+======================================
+```

@@ -1,0 +1,65 @@
+{
+  "id": "38490843dbab1d99",
+  "target": "gravity-otp-verification",
+  "version": "3.2.0",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "gravity-otp-verification.php",
+  "line": 1674,
+  "code": "$del4db = $wpdb->delete($table, array('ID' => sanitize_text_field(wp_unslash($_POST[\"dparam\"]))), array('%d'));",
+  "source": "$_POST",
+  "sink": "wpdb_delete",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches wpdb_delete, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/gravity-otp-verification.php\n+++ b/gravity-otp-verification.php\n@@ -1674 +1674 @@\n+              // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n               $del4db = $wpdb->delete($table, array('ID' => sanitize_text_field(wp_unslash($_POST[\"dparam\"]))), array('%d'));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "59b91330c0a3d130d488557832c07ecf8bd8dc7adcaa7f525a5a9825c52123f1",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T00:22:01.652775+00:00",
+  "updated_at": "2026-08-27T01:04:50.786495+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T01:04:50.786508+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Admin-gated content delete behind current_user_can check"
+    }
+  ],
+  "manual_review": "Admin-gated content delete behind current_user_can check"
+}
