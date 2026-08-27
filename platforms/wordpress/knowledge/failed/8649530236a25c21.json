@@ -1,16 +1,16 @@
 {
-  "id": "244e1805a59f3779",
+  "id": "8649530236a25c21",
   "target": "wpml-translation-check",
   "version": "1.2.7",
   "vuln_class": "options_write",
   "finding": "OPTIONS_WRITE via update_option",
-  "status": "Candidate",
-  "verdict": "likely_true_positive_dataflow",
-  "confidence": "medium",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
   "severity_hint": "high",
-  "file": "includes/routes/bulk-translation-route.php",
-  "line": 659,
-  "code": "update_option( 'automlp_ai_translation_models', $previous_models );",
+  "file": "index.php",
+  "line": 173,
+  "code": "update_option('automlp_feedback_opt_in', $options);",
   "source": "",
   "sink": "update_option",
   "guards": [],
@@ -19,7 +19,7 @@
   ],
   "agreement": false,
   "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
-  "diff": "--- a/includes/routes/bulk-translation-route.php\n+++ b/includes/routes/bulk-translation-route.php\n@@ -659 +659 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'automlp_ai_translation_models', $previous_models );\n",
+  "diff": "--- a/index.php\n+++ b/index.php\n@@ -173 +173 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option('automlp_feedback_opt_in', $options);\n",
   "verification": [
     {
       "method": "engine1_custom_taint",
@@ -45,8 +45,16 @@
   "docker_image": "wordpress:latest",
   "plugin_sha256": "608dcd249066c62f26064221e7d30aef3c6abe83a7d4b4cbc7015ab9632eb40d",
   "os": "Windows 11",
-  "first_seen": "2026-08-27T01:14:54.824879+00:00",
-  "updated_at": "2026-08-27T01:14:54.824887+00:00",
+  "first_seen": "2026-08-27T01:14:54.841773+00:00",
+  "updated_at": "2026-08-27T01:44:01.811698+00:00",
   "attempts": 1,
-  "history": []
+  "history": [
+    {
+      "at": "2026-08-27T01:44:01.811713+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "[adversarial-verify FP] update_option('automlp_feedback_opt_in', $options) where $options is hardcoded to the literal string 'yes' one line above. Runs inside the 'cpfm_after_opt_in_wpml-translation-check' action callback (opt-in flow). Fixed option name, fixed value, no request input. Not exploitable."
+    }
+  ],
+  "manual_review": "[adversarial-verify FP] update_option('automlp_feedback_opt_in', $options) where $options is hardcoded to the literal string 'yes' one line above. Runs inside the 'cpfm_after_opt_in_wpml-translation-check' action callback (opt-in flow). Fixed option name, fixed value, no request input. Not exploitable."
 }
