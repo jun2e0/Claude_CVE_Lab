@@ -1,0 +1,61 @@
+{
+  "id": "9336d8812ccb21f6",
+  "target": "sky-elementor-addons",
+  "version": "3.8.4",
+  "vuln_class": "sqli",
+  "finding": "SQLI via INSERT INTO {$wpdb->postmeta} (...) VALUES ( $new_post_id, '{$meta_info->meta_key}', '{$meta_value}' ) via $wpdb->query() — meta_key interpolated WITHOUT escaping (only meta_value is wp_slash'd)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/features/class-duplicator.php",
+  "line": 101,
+  "code": "",
+  "source": "",
+  "sink": "INSERT INTO {$wpdb->postmeta} (...) VALUES ( $new_post_id, '{$meta_info->meta_key}', '{$meta_value}' ) via $wpdb->query() — meta_key interpolated WITHOUT escaping (only meta_value is wp_slash'd)",
+  "guards": [],
+  "engines": [
+    "engine1-subagent",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Second-order SQL injection in the 'Duplicate Post' feature. duplicate_edit_post() reads all source-post meta then rebuilds a raw multi-VALUES INSERT string, single-quoting meta_key but never escaping it (wp_slash is applied only to meta_value). A contributor/author can persist a single-quote-bearing meta_key on their OWN post via the core Custom Fields metabox (add_post_meta stores the key verbatim). The low-priv attacker cannot self-trigger (the row-action link + its wp_nonce are rendered only to edit_others_posts/manage_options, and the nonce check precedes the capability branch), so this is a stored/second-order SQLi that fires when a privileged user (editor/admin) clicks 'Duplicate Post' on the attacker's post.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {
+    "confirmed": true,
+    "endpoint": "admin.php?action=sky_duplicate_as_draft (Duplicate Post row action)",
+    "param": "postmeta meta_key (planted via Custom Fields)",
+    "evidence": "Lab (rt_wordpress_wp, plugin 3.8.4 + elementor active): author uid51 owns post197 with meta_key=\"zz','1'),(0,'sqli_proof',(SELECT user_pass FROM wp_users WHERE ID=1))-- -\" (stored verbatim: quoted meta_key persisted YES). Admin (uid1) invokes Duplicator::duplicate_edit_post(197) => the crafted INSERT executes and creates postmeta row post_id=0 meta_key='sqli_proof' meta_value=$wp$2y$10$mzY3cIZVOFjhIxVAixzGPO9UZA/LqQstgI5hKPM1mX9k/lZ1L6Xz6 == wp_users.ID=1 user_pass (match=YES). Test artifacts cleaned up afterward.",
+    "escalation_attempted": "CHAINED: the injected sub-SELECT exfiltrated the administrator's password hash into an attacker-readable postmeta row (Confidentiality:High demonstrated). The same unescaped INSERT gives arbitrary SQL read/write in the wp_postmeta context — an attacker can also inject usermeta/options rows (e.g. wp_capabilities) or read secret keys/other users' data, i.e. potential privilege escalation to admin. Precondition/limiter: requires a privileged victim (edit_others_posts/manage_options) to duplicate the attacker's post — no unauth self-exploitation; UI:R by a higher-priv user. NOT a duplicate: WPScan (10 vulns) + Patchstack DB (0 present/10 patched) list only XSS/authz/CSRF for this plugin, none SQLi and none in the duplicator; latest version 3.8.4 affected. Probably NEW."
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "manual-mvdp",
+  "wordpress": "6.x",
+  "php": "8.x",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32/docker (rt_wordpress_wp)",
+  "first_seen": "2026-08-27T22:51:10.437547+00:00",
+  "updated_at": "2026-08-27T22:51:25.624470+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T22:51:25.624470+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 9 CVE(s) for 'sky-elementor-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T22:51:25.624470+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 9 CVE(s) for 'sky-elementor-addons' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}
