@@ -1,0 +1,60 @@
+{
+  "id": "aa63825af46f0b1b",
+  "target": "bakkbone-florist-companion",
+  "version": "7.8.4",
+  "vuln_class": "csrf",
+  "finding": "CSRF via phone_order(): wc_create_order/set_customer_id/payment_complete + wc_create_new_customer from $_REQUEST, cap-checked but NO nonce",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "src/core/ajax.php",
+  "line": 1293,
+  "code": "",
+  "source": "",
+  "sink": "phone_order(): wc_create_order/set_customer_id/payment_complete + wc_create_new_customer from $_REQUEST, cap-checked but NO nonce",
+  "guards": [],
+  "engines": [
+    "engine1-subagent"
+  ],
+  "agreement": true,
+  "rationale": "Nonce-less privileged state-changing AJAX. current_user_can('manage_woocommerce') present but no wp_verify_nonce/check_ajax_referer anywhere in the ~200-line handler (verified in source; ~20 sibling handlers DO call wp_verify_nonce($_REQUEST['nonce'],'bkf')). A forged cross-site request in a logged-in shop_manager's session creates orders, marks them paid, and creates customer accounts with attacker billing meta.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {
+    "confirmed": false,
+    "endpoint": "admin-ajax.php?action=bkf_phone_order",
+    "param": "-",
+    "evidence": "Static-confirmed: 0 nonce/referer occurrences across the handler body (awk); sibling resend_invoice + ~20 handlers use wp_verify_nonce. CSRF defect is the missing token on a privileged endpoint.",
+    "escalation_attempted": "CHAINED: victim shop_manager session -> forged paid orders + attacker-seeded customer accounts (billing_* meta). Requires victim interaction (CSRF); no unauth self-exploitation."
+  },
+  "patch": "",
+  "rule_id": "manual-mvdp",
+  "wordpress": "6.x",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32/docker (rt_wordpress_wp)",
+  "first_seen": "2026-08-27T05:00:27.954894+00:00",
+  "updated_at": "2026-08-27T05:01:03.751197+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T05:01:03.751202+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB FloristPress lists reflected XSS noresults <=7.8.2 (CVE-2026-1986), reflected XSS <=7.2.0, BAC <=7.3.0, nonce-leakage-BAC <=7.3.0 — none name petals_outbound / bkf_nonfloral / bkf_nonfloral_exclude_shipping / bkf_phone_order; older BAC affects <=7.3.0 (fixed) while defects confirmed present at 7.8.4. probably_new."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T05:01:03.751176+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Patchstack DB FloristPress lists reflected XSS noresults <=7.8.2 (CVE-2026-1986), reflected XSS <=7.2.0, BAC <=7.3.0, nonce-leakage-BAC <=7.3.0 — none name petals_outbound / bkf_nonfloral / bkf_nonfloral_exclude_shipping / bkf_phone_order; older BAC affects <=7.3.0 (fixed) while defects confirmed present at 7.8.4. probably_new.",
+    "candidates": []
+  }
+}

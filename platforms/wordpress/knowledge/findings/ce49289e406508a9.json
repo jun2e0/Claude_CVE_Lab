@@ -1,0 +1,61 @@
+{
+  "id": "ce49289e406508a9",
+  "target": "creatorlms",
+  "version": "1.2.16",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents($this->temp_dir.'/'.$resource['href']) via REST import-scorm",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/Importers/ScormImporter.php",
+  "line": 751,
+  "code": "",
+  "source": "",
+  "sink": "file_get_contents($this->temp_dir.'/'.$resource['href']) via REST import-scorm",
+  "guards": [],
+  "engines": [
+    "engine1-subagent",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Contributor (edit_posts) path traversal -> arbitrary file READ. REST POST /creator-lms/v1/courses/import-scorm (permission=current_user_can('edit_posts')), no creator_lms_is_pro gate on import_scorm. imsmanifest.xml resource href is used unsanitized as temp_dir.'/'.href; process_scorm_html returns files with no <body> whole; stored as published crlms-lesson and read back via GET /lessons/{id}.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {
+    "confirmed": true,
+    "endpoint": "/creator-lms/v1/courses/import-scorm",
+    "param": "imsmanifest href",
+    "evidence": "As contributor id177: href=../../../wp-config.php -> lesson#788 content=6669B full wp-config.php (DB_PASSWORD/AUTH_KEY); href=../../../../../../etc/passwd -> lesson#789 root:x:0:0. Read-back GET /lessons/788 returns content with DB_PASSWORD.",
+    "escalation_attempted": "CHAINED: wp-config.php disclosure yields DB creds + AUTH/SECRET salts -> salts allow forging valid auth cookies (wp_generate_auth_cookie) = contributor -> full admin session/site takeover; also arbitrary read of /etc/passwd and any server-readable file."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "manual-mvdp",
+  "wordpress": "6.x",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32/docker (rt_wordpress_wp)",
+  "first_seen": "2026-08-27T05:00:27.888447+00:00",
+  "updated_at": "2026-08-27T05:00:48.361100+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T05:00:48.361104+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB creatorlms lists only 3 patched vulns (privesc <=1.1.18, arbitrary-options-update <=1.1.12, BAC <=1.1.12) — none match SCORM path traversal / REST /users enumeration / certificate hardcoded-key IDOR, and all affect versions far below tested 1.2.16. WebSearch found no CVE. probably_new (intermediate versions not source-read)."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T05:00:48.361082+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Patchstack DB creatorlms lists only 3 patched vulns (privesc <=1.1.18, arbitrary-options-update <=1.1.12, BAC <=1.1.12) — none match SCORM path traversal / REST /users enumeration / certificate hardcoded-key IDOR, and all affect versions far below tested 1.2.16. WebSearch found no CVE. probably_new (intermediate versions not source-read).",
+    "candidates": []
+  }
+}

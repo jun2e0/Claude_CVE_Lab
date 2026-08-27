@@ -1,0 +1,61 @@
+{
+  "id": "a92036fe942697f4",
+  "target": "creatorlms",
+  "version": "1.2.16",
+  "vuln_class": "lfi",
+  "finding": "LFI via copy($this->temp_dir.'/'.$file_path, uploads) after ltrim('./') bypass, via <img src> in SCORM html",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Importers/ScormImporter.php",
+  "line": 2024,
+  "code": "",
+  "source": "",
+  "sink": "copy($this->temp_dir.'/'.$file_path, uploads) after ltrim('./') bypass, via <img src> in SCORM html",
+  "guards": [],
+  "engines": [
+    "engine1-subagent",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Second traversal sink: import_media_file ltrim($path,'./') only strips leading dot/slash, so a non-leading traversal (d/../../../etc/passwd) survives and copy() writes the arbitrary server file into public wp-content/uploads, then wp_insert_attachment publishes it at a fetchable URL. Contributor via import-scorm.",
+  "diff": "",
+  "verification": [],
+  "dynamic": {
+    "confirmed": true,
+    "endpoint": "/creator-lms/v1/courses/import-scorm",
+    "param": "content.html <img src>",
+    "evidence": "As contributor: content.html <img src='d/../../../../../../../../etc/passwd'> -> attachment#792 at wp-content/uploads/2026/08/passwd, file content = root:x:0:0 (PASSWD_CONTENT=YES), public URL http://localhost:8080/wp-content/uploads/2026/08/passwd.",
+    "escalation_attempted": "CHAINED: arbitrary non-PHP file read via public uploads URL (complements the file_get_contents sink). A .php source landing in uploads may execute on some configs -> potential RCE; conservatively scoped as arbitrary file disclosure."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "manual-mvdp",
+  "wordpress": "6.x",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "win32/docker (rt_wordpress_wp)",
+  "first_seen": "2026-08-27T05:00:27.899580+00:00",
+  "updated_at": "2026-08-27T05:00:48.703072+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T05:00:48.703076+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB creatorlms lists only 3 patched vulns (privesc <=1.1.18, arbitrary-options-update <=1.1.12, BAC <=1.1.12) — none match SCORM path traversal / REST /users enumeration / certificate hardcoded-key IDOR, and all affect versions far below tested 1.2.16. WebSearch found no CVE. probably_new (intermediate versions not source-read)."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T05:00:48.703050+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Patchstack DB creatorlms lists only 3 patched vulns (privesc <=1.1.18, arbitrary-options-update <=1.1.12, BAC <=1.1.12) — none match SCORM path traversal / REST /users enumeration / certificate hardcoded-key IDOR, and all affect versions far below tested 1.2.16. WebSearch found no CVE. probably_new (intermediate versions not source-read).",
+    "candidates": []
+  }
+}
