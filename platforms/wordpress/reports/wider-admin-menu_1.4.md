@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wider-admin-menu` v1.4
 
-- Generated: 2026-08-13 02:02:00Z
+- Generated: 2026-08-27 06:22:17Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f9406404ea20e71b5dbc54d9a0d60d5a2ca0c1894559a70b60e75df0be2eff61`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

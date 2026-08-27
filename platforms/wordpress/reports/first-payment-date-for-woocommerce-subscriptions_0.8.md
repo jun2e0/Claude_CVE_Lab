@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `first-payment-date-for-woocommerce-subscriptions` v0.8
 
-- Generated: 2026-08-24 10:59:07Z
+- Generated: 2026-08-27 06:21:58Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a3e3ac62d55acf65e253be54cdd5823b6eed9507d6d6d11822496534ba345975`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
