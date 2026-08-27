@@ -1,0 +1,67 @@
+{
+  "installs": 100,
+  "cvss": 8.1,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:L",
+  "cwe": "CWE-98",
+  "venue": "Patchstack (mVDP) + WPScan",
+  "precondition": "none (unauthenticated). Full RCE conditional on a co-resident attacker-writable .php.",
+  "cve_due_diligence": {
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "quick search 2026-08-27 (Patchstack DB, WPScan, Wordfence threat-intel, NVD + WebSearch 'rootblox vulnerability CVE') found NO existing rootblox LFI/CVE. 1.0.6 is the latest stable (and only) release and is unpatched -> probably_new (live 0-day). 'new' not asserted (would require prior-version diff, but this IS the current release).",
+    "checked_at": "2026-08-27T14:10:38.826152+00:00"
+  },
+  "id": "2a11bac3fef1874a",
+  "target": "rootblox",
+  "version": "1.0.6",
+  "vuln_class": "lfi",
+  "finding": "LFI via rest:rootblox/v1/pattern-content -> include_once $pattern_file",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/api/class-rootblox-api.php",
+  "line": 136,
+  "code": "get_pattern_content(): include_once ROOTBLOX_PLUGIN_DIR.'core/library/patterns/'.$pattern_slug.'.php'  (slug from $request->get_param('slug'))",
+  "source": "$request->get_param('slug')  [REST]",
+  "sink": "rest:rootblox/v1/pattern-content -> include_once $pattern_file",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated PHP Local File Inclusion / path traversal (CWE-98/CWE-22). The public REST route GET /wp-json/rootblox/v1/pattern-content (permission_callback __return_true) builds an include path from the request 'slug' with only sanitize_text_field(wp_unslash()) applied -- which strips tags and percent-octets but NOT literal '../' -- so an attacker traverses out of core/library/patterns/ and include_once's any local .php (extension is force-appended). Confirmed dynamically: planted PHP executed and its output was reflected. RCE when any attacker-influenced .php exists on disk.",
+  "diff": "--- a/core/api/class-rootblox-api.php\n+++ b/core/api/class-rootblox-api.php\n@@ get_pattern_content()\n-        $pattern_slug = $request->get_param( 'slug' ) ? sanitize_text_field( wp_unslash( $request->get_param( 'slug' ) ) ) : '';\n+        $pattern_slug = $request->get_param( 'slug' ) ? sanitize_text_field( wp_unslash( $request->get_param( 'slug' ) ) ) : '';\n+        // reject traversal + pin to the patterns dir; allow only a bare slug\n+        if ( ! preg_match( '/^[a-z0-9-]+(\\/[a-z0-9-]+)?$/i', $pattern_slug ) ) { return ''; }\n+        $base = realpath( ROOTBLOX_PLUGIN_DIR . 'core/library/patterns/' );\n+        $target = realpath( ROOTBLOX_PLUGIN_DIR . 'core/library/patterns/' . $pattern_slug . '.php' );\n+        if ( ! $target || strpos( $target, $base . DIRECTORY_SEPARATOR ) !== 0 ) { return ''; }\n         // ... then include $target (add manage_options / capability check if this is admin-only)",
+  "verification": [
+    {
+      "method": "engine1-manual",
+      "result": "hit",
+      "detail": "get_pattern_content() (class-rootblox-api.php:125-144) reads $request->get_param('slug'), passes it only through sanitize_text_field(wp_unslash()) (does NOT strip '../' or '/'), concatenates ROOTBLOX_PLUGIN_DIR.'core/library/patterns/'.$slug.'.php' and include_once's it. Route registered with permission_callback => '__return_true' (line 84) = unauthenticated. No nonce, no current_user_can, no realpath/basename containment."
+    },
+    {
+      "method": "engine3-dynamic+escalation",
+      "result": "confirmed",
+      "detail": "GET /?rest_route=/rootblox/v1/pattern-content&slug=../../../../../plugins-research/_rt_lfi_probe returned JSON string \"RTLFI-EXEC-1337-uid33-WPLOADED\": the planted probe's PHP executed (7*191=1337) as www-data(uid33) inside full WP context (get_bloginfo present). Negative control (nonexistent slug) returned \"\". Baseline (slug=footer-1) returned the real pattern's serialized blocks. No cookies were sent -> unauthenticated. permission_callback => '__return_true'. || Chaining pass (protocol section I): (1) Re-read the whole REST file - the sibling route /rootblox/v1/parse-block IS gated by current_user_can('manage_options') (class-rootblox-api.php:100), so no larger unauth bug is adjacent; get_pattern_content() is the entire unauth surface. (2) Traced include_once to its effect: proven it executes arbitrary local .php (planted probe ran: 7*191=1337 computed by PHP, reflected via serialize_blocks). (3) 2nd stage -> full unauth RCE needs an attacker-plantable .php on disk; rootblox alone exposes NO unauth file-write, so STANDALONE RCE is NOT achieved (documented, not claimed). On real multi-plugin sites a co-resident write primitive (upload/backup/cache plugin) realizes RCE. (4) Info-disclosure of non-.php files is impossible (.php is force-appended); include executes rather than dumps, so reading secrets from config .php (which do not echo) is limited. (5) Range per protocol I-5: floor 8.1 (unauth arbitrary local .php inclusion+exec, always true); conditional upper 9.8 (RCE) when a .php-write primitive co-resides."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3-dynamic+escalation",
+    "result": "confirmed",
+    "evidence": "GET /?rest_route=/rootblox/v1/pattern-content&slug=../../../../../plugins-research/_rt_lfi_probe returned JSON string \"RTLFI-EXEC-1337-uid33-WPLOADED\": the planted probe's PHP executed (7*191=1337) as www-data(uid33) inside full WP context (get_bloginfo present). Negative control (nonexistent slug) returned \"\". Baseline (slug=footer-1) returned the real pattern's serialized blocks. No cookies were sent -> unauthenticated. permission_callback => '__return_true'.",
+    "escalation_attempted": "Chaining pass (protocol section I): (1) Re-read the whole REST file - the sibling route /rootblox/v1/parse-block IS gated by current_user_can('manage_options') (class-rootblox-api.php:100), so no larger unauth bug is adjacent; get_pattern_content() is the entire unauth surface. (2) Traced include_once to its effect: proven it executes arbitrary local .php (planted probe ran: 7*191=1337 computed by PHP, reflected via serialize_blocks). (3) 2nd stage -> full unauth RCE needs an attacker-plantable .php on disk; rootblox alone exposes NO unauth file-write, so STANDALONE RCE is NOT achieved (documented, not claimed). On real multi-plugin sites a co-resident write primitive (upload/backup/cache plugin) realizes RCE. (4) Info-disclosure of non-.php files is impossible (.php is force-appended); include executes rather than dumps, so reading secrets from config .php (which do not echo) is limited. (5) Range per protocol I-5: floor 8.1 (unauth arbitrary local .php inclusion+exec, always true); conditional upper 9.8 (RCE) when a .php-write primitive co-resides."
+  },
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ecb27d251772c641e9b813b95866a1ede56372dd98e018270f73008236374873",
+  "os": "Windows 11",
+  "first_seen": "2026-08-27T14:07:35.053054+00:00",
+  "updated_at": "2026-08-27T14:07:35.053078+00:00",
+  "attempts": 1,
+  "history": []
+}
