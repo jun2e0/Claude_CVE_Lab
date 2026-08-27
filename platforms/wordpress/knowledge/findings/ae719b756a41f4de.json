@@ -1,0 +1,70 @@
+{
+  "id": "ae719b756a41f4de",
+  "target": "catna-woo-name-your-price-and-offers",
+  "version": "2.0.2",
+  "vuln_class": "price_manipulation",
+  "finding": "PRICE_MANIPULATION via woocommerce_add_cart_item_data -> vicatna_woocommerce_get_price (floatval of request price, no min floor)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "7.5",
+  "file": "includes/frontend/product.php",
+  "line": 211,
+  "code": "$price_value = sanitize_text_field(wp_unslash($_REQUEST['vicatna_nyp_value'])); ... $cart_item_data['vicatna_nyp']=['price'=>$price_value]; // get_price returns floatval() with no server-side min check",
+  "source": "mvdp-round-20260827",
+  "sink": "woocommerce_add_cart_item_data -> vicatna_woocommerce_get_price (floatval of request price, no min floor)",
+  "guards": "nonce vicatna_nonce only (nopriv-obtainable, localized on every product page)",
+  "engines": [
+    "engine1-subagent",
+    "engine3-dynamic"
+  ],
+  "agreement": "",
+  "rationale": "Unauthenticated/customer arbitrary price manipulation. add_cart_item_data stores client vicatna_nyp_value as cart line price with only a nopriv nonce check and NO min-price enforcement (min is display-only; the check AJAX even reads $_POST['price_min']). Works on ANY product, even non-NYP-configured. Dynamically confirmed in lab: product regular=100/min=50 -> cart total 0.01; also 0.00 with free_purchase.",
+  "diff": "",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "lab: WC()->cart add_to_cart with vicatna_nyp_value=0.01 -> cart_total=0.01 on min=50 product AND on plain non-NYP product (250->0.01). nonce localized on every is_product() page for anon."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "cart_total=0.01 below configured min 50; arbitrary price on any product",
+    "classes": [
+      "price_manipulation"
+    ],
+    "escalation_attempted": true,
+    "escalation_result": "no_escalation",
+    "escalation_detail": "Price manipulation is the terminal primitive. Impact IS the financial loss (buy any product at attacker price). No chain to RCE/data-exfil. Negative prices floored to 0.00 by WC (no credit gain). I:H stands on floatval of attacker price controlling the order total."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-27T03:50:09.935603+00:00",
+  "updated_at": "2026-08-27T04:38:01.404970+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T04:38:01.404970+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB 0 vulns for catna-woo-name-your-price-and-offers (2026-08-27). NVD 0. CVE-2025-12115 is wpc-name-your-price (different plugin). No prior advisory."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T04:38:01.404970+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Patchstack DB 0 vulns for catna-woo-name-your-price-and-offers (2026-08-27). NVD 0. CVE-2025-12115 is wpc-name-your-price (different plugin). No prior advisory.",
+    "candidates": []
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "id": "388d60dd4dd72ee2",
+  "target": "epoi-wp-points-and-rewards",
+  "version": "1.0.18",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via Admin_Edit::add_point (arbitrary user points credit) + update_user_meta epoi_user_blocked",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "7.1",
+  "file": "inc/admin/manage/manager-page.php",
+  "line": 100,
+  "code": "case 'bulk_edit_point': $user_ids=array_map('absint',$_REQUEST['users']); $point_value=floatval($_REQUEST['point_value']); ... add_point(['user_id'=>$uid,'point'=>$point,...]); // no nonce, no current_user_can",
+  "source": "mvdp-round-20260827",
+  "sink": "Admin_Edit::add_point (arbitrary user points credit) + update_user_meta epoi_user_blocked",
+  "guards": "none (only checks $_REQUEST['page']==='epoi'); runs on admin_init via Manager_Page::__construct",
+  "engines": [
+    "engine1-subagent",
+    "engine3-dynamic"
+  ],
+  "agreement": "",
+  "rationale": "Subscriber-level Broken Access Control (CWE-862, no nonce/cap). handle_bulk_actions runs on admin_init and credits arbitrary points to any user (users[]) and blocks/unblocks any account. Reachable via admin-post.php (fires admin_init WITHOUT the page-cap gate that 403s a ?page= request on regular admin pages). Dynamically confirmed: subscriber poc_sub self-credited 1,000,000 pts, credited admin(uid1) 777 pts, blocked uid41.",
+  "diff": "",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "lab: GET admin-post.php?page=epoi&action=bulk_edit_point&users[]=28&point_value=1000000 as subscriber -> epoi_total_point=1000000; users[]=1 -> admin credited 777; action=block_user&block_user_id=41 -> epoi_user_blocked=1. profile.php path 403s (core page-cap) but admin-post.php fires admin_init first."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "subscriber arbitrary-user points credit + account block via admin-post.php admin_init",
+    "classes": [
+      "broken_access_control"
+    ],
+    "escalation_attempted": true,
+    "escalation_result": "no_escalation",
+    "escalation_detail": "Points credit is terminal (loyalty points, not currency/balance). block_user is a secondary primitive (DoS on specific accounts via epoi_user_blocked meta). Attempted: no chain to admin privilege escalation (handler only writes to epoi-specific meta keys, not role/capabilities). No chain to RCE/data-exfil. CVSS stands at 7.1 without escalation."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-08-27T03:50:09.940604+00:00",
+  "updated_at": "2026-08-27T04:38:03.290067+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-27T04:38:03.290067+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB 0 vulns for epoi-wp-points-and-rewards (2026-08-27). NVD 0. No prior advisory for this plugin."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-08-27T04:38:03.290067+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Patchstack DB 0 vulns for epoi-wp-points-and-rewards (2026-08-27). NVD 0. No prior advisory for this plugin.",
+    "candidates": []
+  }
+}
