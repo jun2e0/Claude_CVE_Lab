@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `taina` v0.2.8
 
-- Generated: 2026-08-28 06:46:55Z
+- Generated: 2026-08-28 07:18:25Z
 - Target type: theme
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cdbb876476db129badfed21aad75c8f5c0625f12f321d96ce5578cd65b261fbc`
