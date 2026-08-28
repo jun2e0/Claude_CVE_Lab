@@ -1,0 +1,41 @@
+{
+ "venue": "WPScan-only",
+ "id": "7a27ecb80112cc32",
+ "target": "astra",
+ "version": "4.13.10",
+ "vuln_class": "idor",
+ "finding": "IDOR via get_post_meta($post_id, <14 astra layout keys>) + returns $post->post_title/post_type for an attacker-supplied post_id/post_title (post_status='any'); execute() performs NO per-object read_post/edit_post capability check",
+ "status": "Candidate",
+ "verdict": "manual_candidate",
+ "confidence": "high",
+ "severity_hint": "low",
+ "file": "inc/abilities/admin/postmeta/class-astra-get-postmeta.php",
+ "line": 134,
+ "code": "public function check_permission($request){ return current_user_can('edit_posts'); }  // sibling Astra_Update_Postmeta additionally enforces current_user_can('edit_post',$post_id); this READ path does not",
+ "source": "REST-ability(edit_posts)",
+ "sink": "get_post_meta($post_id, <14 astra layout keys>) + returns $post->post_title/post_type for an attacker-supplied post_id/post_title (post_status='any'); execute() performs NO per-object read_post/edit_post capability check",
+ "guards": [
+  "edit_posts (contributor+) class-level only; NO per-object authorization; ability registered only when the WordPress Abilities API (wp_register_ability) is active"
+ ],
+ "engines": [
+  "engine1-manual"
+ ],
+ "agreement": false,
+ "rationale": "Missing-per-object-authorization IDOR on the astra/get-post-meta Ability. check_permission only requires edit_posts (contributor+), and execute() reads meta for any post_id/post_title with post_status='any' and no read_post/edit_post check, disclosing 14 Astra presentation-meta values plus post_title/post_type of arbitrary private/draft posts by other authors. LOW impact (presentation toggles + title/type; no post content/PII). Precondition: WordPress Abilities API feature plugin active (non-default). Novel (no existing WPScan/Patchstack/Wordfence/CVE report as of 2026-08-28; known astra CVEs are XSS/RCE of different classes). Venue: WPScan-only (Patchstack std OUT=contributor; Patchstack mVDP CONDITIONAL but below CIA floor; Wordfence OUT=mid-level+private-post). Not dynamically confirmed: Abilities API not present in default lab.",
+ "diff": "",
+ "verification": [
+  "engine1 manual code read (workflow fan-out agent read:astra) + main-loop adversarial re-read of full execute()/check_permission; dedup via WebSearch 2026-08-28"
+ ],
+ "dynamic": {},
+ "patch": "",
+ "rule_id": "manual/idor-missing-object-authz",
+ "wordpress": "7.0.1",
+ "php": "8.3",
+ "docker_image": "wordpress:latest",
+ "plugin_sha256": "",
+ "os": "Windows 11",
+ "first_seen": "2026-08-28T07:02:19.672463+00:00",
+ "updated_at": "2026-08-28T07:02:19.672478+00:00",
+ "attempts": 1,
+ "history": []
+}
