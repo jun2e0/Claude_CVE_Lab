@@ -141,6 +141,24 @@ check("NEGATIVE: same SQLi with AC:L is unaffected (vector present, AC not High)
       "x", "sqli", "unauthenticated", 8.8, 200_000, "IN", "IN",
       vector="AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
 
-total = 29
+print("\n--- Patchstack minor-impact floor: all-Low CIA (no High) is CONDITIONAL, only via --vector ---")
+# Scope doc "Severity & scoring thresholds": unauth one-Low (5.3), subscriber+ two-Low (5.4) /
+# three-Low (6.3) are minor/insignificant -> rejected. Kept CONDITIONAL (soft), cleared with --met.
+check("unauth all-Low impact (C:L/I:N/A:N ~5.3) is a minor-impact CONDITIONAL at Patchstack",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "CONDITIONAL", "IN",
+      vector="AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N")
+check("--met cia_impact clears the minor-impact floor once real impact is shown",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "IN", "IN",
+      met=["cia_impact"], vector="AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N")
+check("subscriber three-Low (C:L/I:L/A:L ~6.3) is likewise minor-impact CONDITIONAL",
+      "x", "sqli", "subscriber", 6.3, 200_000, "CONDITIONAL", "IN",
+      vector="AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L")
+check("NEGATIVE: one CIA at High (C:H/I:N/A:N) is NOT minor -> unaffected",
+      "x", "sqli", "unauthenticated", 7.5, 200_000, "IN", "IN",
+      vector="AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N")
+check("NEGATIVE: no --vector means the floor can't be judged -> unchanged (IN)",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "IN", "IN")
+
+total = 34
 print("\n%d/%d cases pass" % (total - fails, total))
 sys.exit(1 if fails else 0)

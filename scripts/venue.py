@@ -209,6 +209,8 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     wf: list[str] = []
     ps_verdict = wf_verdict = "IN"
     ac_high = "AC:H" in vector.upper()
+    _cia = _cia_values(vector)
+    cia_all_minor = bool(_cia) and "H" not in _cia and "L" in _cia
 
     # ---------------- Patchstack ----------------
     if installs < 100:
@@ -274,6 +276,16 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     elif not vector:
         ps.append("(S) ⚠ AC:H 심각도 게이트 미확인 — `--vector` 를 주면 확인됨 "
                   "(Patchstack 은 AC:H 를 자동 거부: 2FA 우회 등 password 필요 케이스가 대표)")
+
+    # Severity threshold: "minor / insignificant" impact — no CIA component reaches High. The scope doc
+    # rejects unauth one-Low (CVSS 5.3) and subscriber+ two-Low (5.4) / three-Low (6.3). Kept SOFT
+    # (CONDITIONAL, not OUT) because a mis-scored vector should not silently bury a real finding; the
+    # human clears it with --met cia_impact after showing real High impact or a chain to one.
+    if cia_all_minor and ps_verdict != "OUT" and "cia_impact" not in met:
+        ps_verdict = "CONDITIONAL"
+        ps.append("(S2) C/I/A 가 전부 Low (High 없음) — Patchstack 심각도 문턱상 minor/insignificant "
+                  "임팩트로 거부 대상 (미인증 1×Low=5.3 · subscriber+ 2×Low=5.4 / 3×Low=6.3). 실제 High "
+                  "임팩트나 상위 임팩트로의 체이닝을 코드로 보이면 --met cia_impact 로 재실행")
 
     if ps_verdict != "OUT":
         ps.append("(5) 제출 요건: 영어, 최신 버전, 원격 공격자 HTTP PoC — "
@@ -369,6 +381,18 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
 
     return {"patchstack": (ps_verdict, ps), "patchstack_mvdp": (mvdp_verdict, mv),
             "wordfence": (wf_verdict, wf)}
+
+
+def _cia_values(vector: str):
+    """(C, I, A) as 'N'/'L'/'H' parsed from a CVSS 3.1 vector, or None if C/I/A aren't all present."""
+    parts = {}
+    for tok in (vector or "").upper().split("/"):
+        k, _, v = tok.partition(":")
+        if k and v:
+            parts[k] = v
+    if all(x in parts for x in ("C", "I", "A")):
+        return parts["C"], parts["I"], parts["A"]
+    return None
 
 
 def _cond_key(vtype: str) -> str:
