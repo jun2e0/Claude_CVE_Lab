@@ -1,0 +1,60 @@
+{
+  "id": "29d10e25ec22baec",
+  "target": "sk-wp-admin-login-captcha",
+  "version": "1.0.5",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "public/includes/class-skwpalc-captcha.php",
+  "line": 138,
+  "code": "$google_captcha_response = file_get_contents($url);",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/public/includes/class-skwpalc-captcha.php\n+++ b/public/includes/class-skwpalc-captcha.php\n@@ -138 +138 @@\n+// FIX: use an allowlist; validate_file($google_captcha_response) and restrict to a known base dir\n $google_captcha_response = file_get_contents($url);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d60b454a4d97771be273be63317f7a8104c0dc410fdb96a3eeb750e5c877a843",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T13:04:06.655218+00:00",
+  "updated_at": "2026-08-28T13:19:28.669372+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T13:19:28.669389+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "file_get_contents() targets the HARDCODED URL https://www.google.com/recaptcha/api/siteverify; $recaptcha (login captcha response) and $secret_key are appended only to the QUERY STRING of that fixed host, so scheme+host are not attacker-controllable -> not LFI and not SSRF (query-only injection into a fixed third-party endpoint)."
+    }
+  ],
+  "manual_review": "file_get_contents() targets the HARDCODED URL https://www.google.com/recaptcha/api/siteverify; $recaptcha (login captcha response) and $secret_key are appended only to the QUERY STRING of that fixed host, so scheme+host are not attacker-controllable -> not LFI and not SSRF (query-only injection into a fixed third-party endpoint)."
+}
