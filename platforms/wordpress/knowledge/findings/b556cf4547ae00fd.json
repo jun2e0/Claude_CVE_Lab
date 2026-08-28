@@ -1,0 +1,80 @@
+{
+  "id": "b556cf4547ae00fd",
+  "target": "better-post-filter-widgets-for-elementor",
+  "version": "1.8.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via $document->render_element($widget_data)  [page_id fallback, no status check]",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "inc/classes/class-bpfwe-ajax.php",
+  "line": 308,
+  "code": "if ( ! $widget_data && ! empty( $page_id ) ) { $document = \\Elementor\\Plugin::$instance->documents->get( $page_id ); ... }",
+  "source": "REST body template_id / page_id / widget_id (permission_callback=__return_true)",
+  "sink": "$document->render_element($widget_data)  [page_id fallback, no status check]",
+  "guards": [
+    "permission_callback:__return_true",
+    "status_check:template_id_only",
+    "cap:none"
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "REST bpfwe/v1/filter (:1018) is permission_callback=__return_true; the status gate at :296 checks get_post_status(template_id) only; the page_id fallback at :308 renders render_element(:768) from page_id's document with NO status/read-cap check -> unauthenticated disclosure of non-published (draft/private/pending) content given a known widget_id.",
+  "diff": "  if ( ! $widget_data && ! empty( $page_id ) ) {\n+     if ( 'publish' !== get_post_status( $page_id ) && ! current_user_can( 'read_post', $page_id ) ) {\n+         return new WP_Error( 'rest_forbidden', 'No permission for this page.', [ 'status' => 403 ] );\n+     }\n      $document = \\Elementor\\Plugin::$instance->documents->get( $page_id );\n  }",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "verdict": "confirmed",
+      "result": "confirmed",
+      "evidence": "Seeded a PUBLISHED elementor template (id P) and a DRAFT page (id D) holding a heading widget 'RT_SECRET_DRAFT_1942919' under widget id rtsecretwidget. Unauth POST /wp-json/bpfwe/v1/filter template_id=P page_id=D widget_id=rtsecretwidget -> {\"html\":\"<h2 ...>RT_SECRET_DRAFT_1942919</h2>\"} (draft content disclosed). Control: template_id=D (draft) directly -> 403 rest_forbidden. WP 7.0.1/PHP 8.3.32; better-post-filter 1.8.8 + elementor active.",
+      "escalation_attempted": "Chained per protocol I: read-only primitive returning one widget's rendered HTML. No update_option/user-role/write path reachable from this handler -> cannot chain to write/privesc. One widget per request (not full-page/DB dump); widget_id is required and not enumerable (generic widget_not_found 400, ~16^7). Escalation did NOT raise impact: confidentiality-only disclosure of non-published content. CVSS 3.7 (AC:H), 5.3 if target page was ever public (widget ids then known)."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3_dynamic",
+    "verdict": "confirmed",
+    "result": "confirmed",
+    "evidence": "Seeded a PUBLISHED elementor template (id P) and a DRAFT page (id D) holding a heading widget 'RT_SECRET_DRAFT_1942919' under widget id rtsecretwidget. Unauth POST /wp-json/bpfwe/v1/filter template_id=P page_id=D widget_id=rtsecretwidget -> {\"html\":\"<h2 ...>RT_SECRET_DRAFT_1942919</h2>\"} (draft content disclosed). Control: template_id=D (draft) directly -> 403 rest_forbidden. WP 7.0.1/PHP 8.3.32; better-post-filter 1.8.8 + elementor active.",
+    "escalation_attempted": "Chained per protocol I: read-only primitive returning one widget's rendered HTML. No update_option/user-role/write path reachable from this handler -> cannot chain to write/privesc. One widget per request (not full-page/DB dump); widget_id is required and not enumerable (generic widget_not_found 400, ~16^7). Escalation did NOT raise impact: confidentiality-only disclosure of non-published content. CVSS 3.7 (AC:H), 5.3 if target page was ever public (widget ids then known)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual/bac",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T01:12:17.197887+00:00",
+  "updated_at": "2026-08-28T01:12:27.908204+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-28T01:12:17.219566+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Seeded a PUBLISHED elementor template (id P) and a DRAFT page (id D) holding a heading widget 'RT_SECRET_DRAFT_1942919' under widget id rtsecretwidget. Unauth POST /wp-json/bpfwe/v1/filter template_id=P page_id=D widget_id=rtsecretwidget -> {\"html\":\"<h2 ...>RT_SECRET_DRAFT_1942919</h2>\"} (draft content disclosed). Control: template_id=D (draft) directly -> 403 rest_forbidden. WP 7.0.1/PHP 8.3.32; better-post-filter 1.8.8 + elementor active."
+    },
+    {
+      "at": "2026-08-28T01:12:27.908207+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Only prior Patchstack entry for better-post-filter is an unrelated XSS <=1.6.1 (patched 2025-08-21); no REST/page_id-fallback disclosure advisory anywhere; Wordfence/WPScan none; web search nothing. v1.8.8 current and affected."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-28T01:12:27.908186+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Only prior Patchstack entry for better-post-filter is an unrelated XSS <=1.6.1 (patched 2025-08-21); no REST/page_id-fallback disclosure advisory anywhere; Wordfence/WPScan none; web search nothing. v1.8.8 current and affected.",
+    "candidates": []
+  }
+}
