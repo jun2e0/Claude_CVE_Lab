@@ -16,6 +16,7 @@ VERDICT_EMOJI = {
     "needs_review": "⚪",
     "authz_review": "🟣",
     "axis_review": "🔶",
+    "sweep_review": "🧭",   # engine 8 (entry-point sweep: unguarded + sensitive)
     "likely_false_positive": "⚫",
 }
 
@@ -30,6 +31,7 @@ def plugin_report(
     vfs: list[VerifiedFinding],
     context: dict,
     prior: list[dict] | None = None,
+    kind: str = "plugin",
 ) -> Path:
     prior = prior or []
     positives = [v for v in vfs if v.verdict in POSITIVE_VERDICTS]
@@ -39,6 +41,7 @@ def plugin_report(
     lines.append(f"# Vulnerability Scan Report — `{slug}` v{version}")
     lines.append("")
     lines.append(f"- Generated: {_now()}")
+    lines.append(f"- Target type: {kind}")
     lines.append(f"- WordPress: {context.get('wordpress','?')}  |  PHP: {context.get('php','?')}"
                  f"  |  Image: {context.get('docker_image','?')}")
     lines.append(f"- Plugin SHA256: `{context.get('plugin_sha256','')}`")
@@ -50,12 +53,12 @@ def plugin_report(
     lines.append("| Verdict | Count |")
     lines.append("|---|---|")
     for verdict in ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
-                    "axis_review", "authz_review",
+                    "axis_review", "authz_review", "sweep_review",
                     "likely_true_positive_dataflow", "inconclusive_authgated",
                     "authz_review", "needs_review", "likely_false_positive"]:
         n = sum(1 for v in vfs if v.verdict == verdict)
         if n:
-            lines.append(f"| {VERDICT_EMOJI[verdict]} {verdict} | {n} |")
+            lines.append(f"| {VERDICT_EMOJI.get(verdict, '▫️')} {verdict} | {n} |")
     lines.append("")
     if prior:
         lines.append(f"> Knowledge base has {len(prior)} prior record(s) for this plugin "
@@ -68,7 +71,7 @@ def plugin_report(
         lines.append(f"## {title}")
         lines.append("")
         for v in group:
-            lines.append(f"### {VERDICT_EMOJI[v.verdict]} {v.vuln_class.upper()} — `{v.file}:{v.line}` "
+            lines.append(f"### {VERDICT_EMOJI.get(v.verdict, '▫️')} {v.vuln_class.upper()} — `{v.file}:{v.line}` "
                          f"({v.confidence} confidence)")
             lines.append("")
             lines.append(f"- **Verdict:** {v.verdict}")
@@ -132,8 +135,11 @@ def bulk_summary(results: list[dict]) -> Path:
     for r in sorted(results, key=lambda x: (x.get("tier", 3),
                                             -x.get("surface_score", 0.0),
                                             -x.get("positives", 0))):
+        # Themes flow through the same pipeline (mVDP scope selects them); flag them so a
+        # round report shows the target was a theme, not a silently-dropped plugin 404.
+        name = r['slug'] + (" (theme)" if r.get("kind") == "theme" else "")
         lines.append(
-            f"| {r['slug']} | {r.get('version','')} | {r.get('tier','-')} "
+            f"| {name} | {r.get('version','')} | {r.get('tier','-')} "
             f"| {r.get('surface_score','-')} | {r.get('positives',0)} "
             f"| {r.get('fps',0)} | {r.get('top','-')} | {r.get('error','') or ''} |"
         )

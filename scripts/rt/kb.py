@@ -398,7 +398,7 @@ def mark_manual_fp(target: str, file: str, line: int, reason: str) -> str:
     return "moved"
 
 
-def record_sweep(slug: str, version: str, stats: dict) -> str:
+def record_sweep(slug: str, version: str, stats: dict, kind: str = "plugin") -> str:
     """Persist engine-8 entry-point sweep COVERAGE for one target.
 
     This is not a finding, it is evidence that the target was looked at. It exists because the
@@ -411,6 +411,7 @@ def record_sweep(slug: str, version: str, stats: dict) -> str:
     """
     rec = {
         "target": slug,
+        "kind": kind,
         "version": version,
         "swept_at": _now(),
         "entry_points": int(stats.get("entry_points", 0)),

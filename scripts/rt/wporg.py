@@ -11,6 +11,7 @@ import io
 import json
 import shutil
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -46,6 +47,10 @@ class PluginInfo:
     requires_php: str
     active_installs: int
     last_updated: str
+    # "plugin" or "theme". Themes are selected as targets by the mVDP scope list
+    # (e.g. `astra`); the plugin API 404s on them, so metadata is fetched from the
+    # themes API and tagged here so the download path and reports stay uniform.
+    kind: str = "plugin"
 
     @classmethod
     def from_api(cls, d: dict) -> "PluginInfo":
@@ -78,6 +83,71 @@ def get_plugin_info(slug: str) -> PluginInfo:
 
 def get_latest_version(slug: str) -> str:
     return get_plugin_info(slug).version
+
+
+def _normalize_author(author) -> str:
+    """The themes API returns `author` as an object, the plugins API as an HTML string.
+    Collapse both to a plain display string so PluginInfo.author stays a str."""
+    if isinstance(author, dict):
+        return author.get("display_name") or author.get("user_nicename") or ""
+    return author or ""
+
+
+def get_theme_info(slug: str) -> PluginInfo:
+    """Fetch current metadata (incl. latest stable version) for a THEME slug.
+
+    Returned as a PluginInfo with kind='theme' so callers can treat plugins and themes
+    uniformly. Raises LookupError if the slug is not a theme on wordpress.org.
+    """
+    q = urllib.parse.urlencode({
+        "action": "theme_information",
+        "request[slug]": slug,
+        "request[fields][active_installs]": "true",
+        "request[fields][last_updated]": "true",
+    })
+    data = _get_json(f"{THEME_API}?{q}")
+    if not data or data.get("error"):
+        raise LookupError(f"theme not found on wp.org: {slug} ({(data or {}).get('error')})")
+    return PluginInfo(
+        slug=data.get("slug", slug) or slug,
+        name=data.get("name", "") or "",
+        version=data.get("version", "") or "",
+        author=_normalize_author(data.get("author", "")),
+        download_link=data.get("download_link", "") or "",
+        tested=data.get("tested", "") or "",
+        requires=data.get("requires", "") or "",
+        requires_php=data.get("requires_php", "") or "",
+        active_installs=int(data.get("active_installs", 0) or 0),
+        last_updated=data.get("last_updated", "") or "",
+        kind="theme",
+    )
+
+
+def _try_plugin_info(slug: str) -> PluginInfo | None:
+    """get_plugin_info, but return None (instead of raising) when the slug simply is not
+    a plugin, so the caller can fall back to the themes API. Genuine transient errors
+    (non-404 HTTP, network) still propagate — we must not treat a blip as 'not a plugin'."""
+    try:
+        return get_plugin_info(slug)
+    except LookupError:
+        return None
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def get_target_info(slug: str) -> PluginInfo:
+    """Plugin metadata if `slug` is a plugin, else theme metadata (kind='theme').
+
+    Used where only metadata is needed (install count, version, freshness) and the
+    caller does not care whether the target is a plugin or a theme — e.g. venue.py.
+    Raises LookupError if it is neither.
+    """
+    info = _try_plugin_info(slug)
+    if info is not None:
+        return info
+    return get_theme_info(slug)
 
 
 def get_versions(slug: str) -> dict[str, str]:
@@ -272,6 +342,7 @@ class FetchResult:
     download_link: str
     already_latest: bool
     fetched_at: str
+    kind: str = "plugin"  # "plugin" (plugins/<slug>) or "theme" (themes/<slug>)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -279,22 +350,13 @@ class FetchResult:
         return d
 
 
-def download_plugin(
-    slug: str,
-    base: Path | None = None,
-    force: bool = False,
-) -> FetchResult:
-    """Download + extract the LATEST stable version of `slug` into base/<slug>/.
+def _fetch_and_extract(slug: str, info: PluginInfo, base: Path, force: bool) -> FetchResult:
+    """Shared download+extract for a resolved target (plugin OR theme) into base/<slug>/.
 
-    If a local copy already matches the latest version, extraction is skipped
-    unless force=True. Always queries the API first to confirm 'latest'.
+    Skips extraction if a local copy already matches info.version (unless force). The
+    target `kind` (info.kind) rides through to the FetchResult and the .rt-meta.json.
     """
-    base = base or config.PLUGINS_DIR
     base.mkdir(parents=True, exist_ok=True)
-
-    info = get_plugin_info(slug)
-    if not info.download_link:
-        raise LookupError(f"no download_link for {slug}")
 
     local = read_local_meta(slug, base)
     if local and local.get("version") == info.version and not force:
@@ -307,6 +369,7 @@ def download_plugin(
             download_link=info.download_link,
             already_latest=True,
             fetched_at=local.get("fetched_at", ""),
+            kind=info.kind,
         )
 
     # Download zip into memory, verify, extract.
@@ -322,7 +385,7 @@ def download_plugin(
         shutil.rmtree(dest)
 
     with zipfile.ZipFile(io.BytesIO(blob)) as zf:
-        # Plugin zips contain a top-level <slug>/ dir; extract into base.
+        # Plugin/theme zips contain a top-level <slug>/ dir; extract into base.
         zf.extractall(base)
 
     if not dest.exists():
@@ -338,6 +401,7 @@ def download_plugin(
         "slug": slug,
         "name": info.name,
         "version": info.version,
+        "kind": info.kind,
         "author": info.author,
         "download_link": info.download_link,
         "sha256": sha256,
@@ -358,7 +422,38 @@ def download_plugin(
         download_link=info.download_link,
         already_latest=False,
         fetched_at=meta["fetched_at"],
+        kind=info.kind,
     )
+
+
+def download_plugin(
+    slug: str,
+    base: Path | None = None,
+    force: bool = False,
+) -> FetchResult:
+    """Download + extract the LATEST stable version of `slug`.
+
+    Plugins go to plugins/<slug>/. If `slug` is not a plugin (the plugin API/download
+    404s — e.g. a THEME selected by the mVDP scope list, such as `astra`), fall back to
+    the themes API and extract into themes/<slug>/ instead. Extraction is skipped when a
+    local copy already matches the latest version unless force=True. The returned
+    FetchResult.kind ('plugin'|'theme') tells the caller which tree the target landed in.
+
+    An explicit `base` overrides the default tree for whichever kind is resolved.
+    """
+    info = _try_plugin_info(slug)
+    if info is not None:
+        if not info.download_link:
+            raise LookupError(f"no download_link for {slug}")
+        return _fetch_and_extract(slug, info, base or config.PLUGINS_DIR, force)
+
+    # Not a plugin — try the themes API/URL. mVDP rounds select themes as targets and the
+    # plugin download 404s on them; this used to silently drop the target (2026-08-27/28:
+    # astra + 3 others). get_theme_info raises LookupError if it is neither plugin nor theme.
+    theme = get_theme_info(slug)
+    if not theme.download_link:
+        raise LookupError(f"no download_link for theme {slug}")
+    return _fetch_and_extract(slug, theme, base or config.THEMES_DIR, force)
 
 
 def download_many(slugs: list[str], base: Path | None = None, force: bool = False):

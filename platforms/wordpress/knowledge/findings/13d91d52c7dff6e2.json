@@ -1,0 +1,80 @@
+{
+  "id": "13d91d52c7dff6e2",
+  "target": "woo-coupon-reminder",
+  "version": "2.1.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via update_post_meta($post_id,'viwcr_email_enable',$checkboxChecked)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-woo-coupon-reminder-admin.php",
+  "line": 1267,
+  "code": "if ( ! isset( $_POST['nonce'] ) || wp_verify_nonce( sanitize_key( $_POST['nonce'] ), 'viwcr_nonce' ) ) { return; }",
+  "source": "$_POST['post_id'] (arbitrary), $_POST['checkboxChecked'] (arbitrary value)",
+  "sink": "update_post_meta($post_id,'viwcr_email_enable',$checkboxChecked)",
+  "guards": [
+    "nopriv",
+    "cap:none",
+    "nonce:inverted(fail-open on invalid)"
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "wp_ajax_nopriv_action_ajax_enable_email (includes/class-woo-coupon-reminder.php:183) is unauthenticated; the only gate at :1267 is an INVERTED nonce check (missing '!' before wp_verify_nonce) so an invalid nonce falls through; no current_user_can; is_admin() is always true on admin-ajax. Sibling handlers 391/461/893 use the correct form -> omission.",
+  "diff": "- if ( ! isset( $_POST['nonce'] ) || wp_verify_nonce( sanitize_key( $_POST['nonce'] ), 'viwcr_nonce' ) ) {\n+ if ( ! isset( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['nonce'] ), 'viwcr_nonce' ) || ! current_user_can( 'manage_woocommerce' ) ) {\n      return;\n  }",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "verdict": "confirmed",
+      "result": "confirmed",
+      "evidence": "Unauth POST /wp-admin/admin-ajax.php action=action_ajax_enable_email nonce=deadbeefjunk post_id=<real> checkboxChecked=RT_PWNED_1942919 -> HTTP200 success; wp post meta get showed viwcr_email_enable = RT_PWNED_1942919 (baseline empty). Control (no nonce) -> body '0' blocked; bogus action -> 400. WP 7.0.1/PHP 8.3.32; woo-coupon-reminder 2.1.8 + woocommerce active.",
+      "escalation_attempted": "Chained per protocol I: meta KEY is fixed to 'viwcr_email_enable' (cannot reach wp_capabilities/user_roles -> no privesc); value passes sanitize_text_field (tags stripped -> not stored XSS; downstream reads are '=='/'===' string compares at 547/720/1176/1231/1357); line 1281 only reads back the same key (no arbitrary meta read). Escalation did NOT raise impact: bounded to unauth integrity write (toggle coupon-reminder email flags site-wide / stray meta on arbitrary post). CVSS 5.3 I:L."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3_dynamic",
+    "verdict": "confirmed",
+    "result": "confirmed",
+    "evidence": "Unauth POST /wp-admin/admin-ajax.php action=action_ajax_enable_email nonce=deadbeefjunk post_id=<real> checkboxChecked=RT_PWNED_1942919 -> HTTP200 success; wp post meta get showed viwcr_email_enable = RT_PWNED_1942919 (baseline empty). Control (no nonce) -> body '0' blocked; bogus action -> 400. WP 7.0.1/PHP 8.3.32; woo-coupon-reminder 2.1.8 + woocommerce active.",
+    "escalation_attempted": "Chained per protocol I: meta KEY is fixed to 'viwcr_email_enable' (cannot reach wp_capabilities/user_roles -> no privesc); value passes sanitize_text_field (tags stripped -> not stored XSS; downstream reads are '=='/'===' string compares at 547/720/1176/1231/1357); line 1281 only reads back the same key (no arbitrary meta read). Escalation did NOT raise impact: bounded to unauth integrity write (toggle coupon-reminder email flags site-wide / stray meta on arbitrary post). CVSS 5.3 I:L."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual/bac",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T01:12:17.173712+00:00",
+  "updated_at": "2026-08-28T01:12:27.582711+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-28T01:12:17.196693+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Unauth POST /wp-admin/admin-ajax.php action=action_ajax_enable_email nonce=deadbeefjunk post_id=<real> checkboxChecked=RT_PWNED_1942919 -> HTTP200 success; wp post meta get showed viwcr_email_enable = RT_PWNED_1942919 (baseline empty). Control (no nonce) -> body '0' blocked; bogus action -> 400. WP 7.0.1/PHP 8.3.32; woo-coupon-reminder 2.1.8 + woocommerce active."
+    },
+    {
+      "at": "2026-08-28T01:12:27.582714+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB 0 present/0 patched for woo-coupon-reminder; Wordfence lists none; WPScan no entry; web search finds nothing for this plugin+inverted-nonce BAC. v2.1.8 is current stable (updated 2026-08-22) and affected."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-28T01:12:27.582694+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Patchstack DB 0 present/0 patched for woo-coupon-reminder; Wordfence lists none; WPScan no entry; web search finds nothing for this plugin+inverted-nonce BAC. v2.1.8 is current stable (updated 2026-08-22) and affected.",
+    "candidates": []
+  }
+}

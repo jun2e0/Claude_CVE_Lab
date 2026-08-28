@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `the-events-calendar-category-colors` v7.4.2
 
-- Generated: 2026-08-25 10:19:52Z
+- Generated: 2026-08-28 01:29:31Z
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b62f595f20cbd3b0aed1ca2ff44dc19699456dc5c3df55c1428b93777924d972`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -343,7 +343,8 @@ def _cond_key(vtype: str) -> str:
             "dos": "whole-site"}.get(vtype, vtype)
 
 
-def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: dict) -> str:
+def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: dict,
+           kind: str = "plugin") -> str:
     ps_v, ps_r = res["patchstack"]
     mvdp_v, mvdp_r = res.get("patchstack_mvdp", ("N/A", []))
     wf_v, wf_r = res["wordfence"]
@@ -358,7 +359,7 @@ def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: di
     head = " + ".join(ins)
 
     L = [f"> ⚠ **VENUE / 제출처: {head}.**  "
-         f"`{slug}` · **{installs:,} active installs** · {priv} · CVSS {cvss} · type `{vtype}`",
+         f"`{slug}` ({kind}) · **{installs:,} active installs** · {priv} · CVSS {cvss} · type `{vtype}`",
          ">",
          "> 게이트를 순서대로 적용한 결과다 (`python scripts/venue.py` 생성).",
          ">"]
@@ -450,9 +451,13 @@ def main() -> int:
 
     installs = a.installs
     last_updated = a.last_updated
+    kind = "plugin"
     if installs < 0 or not last_updated:
         try:
-            info = wporg.get_plugin_info(a.slug)
+            # get_target_info tries the plugin API, then the themes API — so a theme slug
+            # (e.g. an mVDP-scope theme like `astra`) resolves its install count/freshness too.
+            info = wporg.get_target_info(a.slug)
+            kind = info.kind
             if installs < 0:
                 installs = info.active_installs
             if not last_updated:
@@ -476,7 +481,7 @@ def main() -> int:
     mvdp_in = mvdp.in_scope(a.slug)
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
                  {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in)
-    print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res))
+    print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res, kind))
     return 0
 
 

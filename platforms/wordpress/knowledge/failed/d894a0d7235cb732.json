@@ -1,0 +1,60 @@
+{
+  "id": "d894a0d7235cb732",
+  "target": "hitsteps-visitor-manager",
+  "version": "5.96",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin-settings-page.php",
+  "line": 78,
+  "code": "<button id=\"hs-signup-tab\" type=\"button\" class=\"hs-auth-tab<?php if ($hitsteps_posted_mode!='loyal') { ?> is-active<?php } ?>\" role=\"tab\" tabindex=\"<?php echo $hitsteps_posted_mode!='loyal' ? '0' : '-1'; ?>\" aria-selected=\"<?php echo $hitsteps_posted_mode!='loyal' ? 'true' : 'false'; ?>\" aria-controls=\"hs-signup-panel\" data-hs-auth-tab=\"signup\"><?php echo __(\"Create account\",'hitsteps-visitor-manager');?></button>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin-settings-page.php\n+++ b/admin-settings-page.php\n@@ -78 +78 @@\n+\t\t\t\t\t\t\t\t// FIX: esc_html( $hitsteps_posted_mode )   /* or esc_attr / wp_kses_post depending on context */\n \t\t\t\t\t\t\t\t<button id=\"hs-signup-tab\" type=\"button\" class=\"hs-auth-tab<?php if ($hitsteps_posted_mode!='loyal') { ?> is-active<?php } ?>\" role=\"tab\" tabindex=\"<?php echo $hitsteps_posted_mode!='loyal' ? '0' : '-1'; ?>\" aria-selected=\"<?php echo $hitsteps_posted_mode!='loyal' ? 'true' : 'false'; ?>\" aria-controls=\"hs-signup-panel\" data-hs-auth-tab=\"signup\"><?php echo __(\"Create account\",'hitsteps-visitor-manager');?></button>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "69325ca5e8ab73d6306122b8f90b71545b4ae6c3e866387971e01368f1b0146d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T00:29:26.089740+00:00",
+  "updated_at": "2026-08-28T01:14:02.441624+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T01:14:02.441636+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Subagent engine1 full read (8 files): thin SaaS-client tracker. Every echo is admin-side and esc_attr/esc_html/esc_url escaped; the only state write (set_hst_conf->update_option, fixed option name) is gated by current_user_can('manage_options') (hitsteps.php:686) + wp_verify_nonce('hst-plugin'). No wp_ajax(_nopriv)/admin_post/REST/shortcode sink on unauth input. Not exploitable XSS."
+    }
+  ],
+  "manual_review": "Subagent engine1 full read (8 files): thin SaaS-client tracker. Every echo is admin-side and esc_attr/esc_html/esc_url escaped; the only state write (set_hst_conf->update_option, fixed option name) is gated by current_user_can('manage_options') (hitsteps.php:686) + wp_verify_nonce('hst-plugin'). No wp_ajax(_nopriv)/admin_post/REST/shortcode sink on unauth input. Not exploitable XSS."
+}
