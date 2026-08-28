@@ -22,9 +22,11 @@ def scan_plugin(
     fetch = wporg.download_plugin(slug, force=force_fetch)
     root: Path = fetch.path
     version = fetch.version
+    kind = fetch.kind
     if verbose:
         tag = "cached-latest" if fetch.already_latest else "downloaded"
-        print(f"  [{tag}] {slug} v{version}")
+        ktag = " [theme]" if kind == "theme" else ""
+        print(f"  [{tag}]{ktag} {slug} v{version}")
 
     # 2. learn from KB (prior cases + known false positives)
     prior = kb.prior_for_plugin(slug)
@@ -126,10 +128,10 @@ def scan_plugin(
     # engine-8 coverage evidence, stored per TARGET so the gate can tell "swept, nothing there"
     # from "never swept". Without this a zero-candidate target is indistinguishable from an
     # unexamined one, which is exactly how ten of twenty targets closed green last round.
-    kb.record_sweep(slug, version, sweep_stats)
+    kb.record_sweep(slug, version, sweep_stats, kind=kind)
 
     # 6. report
-    rep = report.plugin_report(slug, version, vfs, ctx, prior)
+    rep = report.plugin_report(slug, version, vfs, ctx, prior, kind=kind)
 
     positives = [v for v in vfs if v.verdict in verifier.POSITIVE_VERDICTS]
     fps = [v for v in vfs if v.verdict == "likely_false_positive"]
@@ -140,7 +142,7 @@ def scan_plugin(
         print(f"  [kb] {counts} -> report: {rep.relative_to(config.WORKSPACE)}")
         print(f"  [triage] surface={surface_score} ({triage._sig_str(surface_sig)})")
     return {
-        "slug": slug, "version": version, "sha256": fetch.sha256,
+        "slug": slug, "version": version, "sha256": fetch.sha256, "kind": kind,
         "positives": len(positives), "fps": len(fps), "top": top,
         "surface_score": surface_score, "surface": surface_sig,
         "report": str(rep), "vfs": vfs, "error": "",

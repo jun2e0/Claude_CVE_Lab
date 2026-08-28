@@ -217,6 +217,13 @@ python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed
   전체 재수집 → `mvdp_scope.json` 재작성). 픽커가 `# mvdp scope: N programs (fetched YYYY-MM-DD)` 를 출력한다.
 - venue 연동: `venue.py` 가 slug 의 mVDP 등록 여부를 자동 인식해 `Patchstack mVDP — IN/OUT` 줄을 낸다
   (`rt/mvdp.py` 공용 로더). 회귀 테스트: `python scripts/tests/test_mvdp.py`
+- **테마 대상 자동 처리 (2026-08-28):** mVDP 목록엔 플러그인뿐 아니라 **테마**(예: `astra`)도 있다. 이전엔
+  `bulk_scan`/`scan_plugin` 이 wordpress.org **플러그인** API/다운로드만 써서 테마는 404 로 조용히 누락됐다
+  (2026-08-27 "3 theme-404", 2026-08-28 astra). 이제 `wporg.download_plugin` 이 플러그인 미스 시
+  **테마 API/URL(`downloads.wordpress.org/theme/<slug>.zip`)로 폴백**해 `platforms/wordpress/themes/<slug>/`
+  로 풀고, `FetchResult.kind='theme'` 를 달아 engine8 스윕·리포트·KB·venue 가 플러그인/테마를 동일하게 처리한다
+  (리포트 헤더 `Target type:`, 라운드 요약에 `(theme)` 표시, `venue.py` 는 `get_target_info` 로 테마 설치수/
+  신선도도 조회). 플러그인 경로는 그대로다. 회귀 테스트: `python scripts/tests/test_theme_fallback.py`
 
 ## 라운드 마감·협업 보조 도구
 

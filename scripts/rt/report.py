@@ -30,6 +30,7 @@ def plugin_report(
     vfs: list[VerifiedFinding],
     context: dict,
     prior: list[dict] | None = None,
+    kind: str = "plugin",
 ) -> Path:
     prior = prior or []
     positives = [v for v in vfs if v.verdict in POSITIVE_VERDICTS]
@@ -39,6 +40,7 @@ def plugin_report(
     lines.append(f"# Vulnerability Scan Report — `{slug}` v{version}")
     lines.append("")
     lines.append(f"- Generated: {_now()}")
+    lines.append(f"- Target type: {kind}")
     lines.append(f"- WordPress: {context.get('wordpress','?')}  |  PHP: {context.get('php','?')}"
                  f"  |  Image: {context.get('docker_image','?')}")
     lines.append(f"- Plugin SHA256: `{context.get('plugin_sha256','')}`")
@@ -132,8 +134,11 @@ def bulk_summary(results: list[dict]) -> Path:
     for r in sorted(results, key=lambda x: (x.get("tier", 3),
                                             -x.get("surface_score", 0.0),
                                             -x.get("positives", 0))):
+        # Themes flow through the same pipeline (mVDP scope selects them); flag them so a
+        # round report shows the target was a theme, not a silently-dropped plugin 404.
+        name = r['slug'] + (" (theme)" if r.get("kind") == "theme" else "")
         lines.append(
-            f"| {r['slug']} | {r.get('version','')} | {r.get('tier','-')} "
+            f"| {name} | {r.get('version','')} | {r.get('tier','-')} "
             f"| {r.get('surface_score','-')} | {r.get('positives',0)} "
             f"| {r.get('fps',0)} | {r.get('top','-')} | {r.get('error','') or ''} |"
         )
