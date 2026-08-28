@@ -1,0 +1,68 @@
+{
+  "id": "50fcad2dc0fe49af",
+  "target": "mobile-app-for-woocommerce",
+  "version": "0.4.69",
+  "kind": "plugin",
+  "file": "Controllers/AuthController.php",
+  "line": 630,
+  "vuln_class": "auth_bypass",
+  "type": "auth_bypass",
+  "sink": "get_keys_of_customer -> victim read_write consumer_key/secret returned to unauthenticated caller",
+  "severity": "high",
+  "entry": "rest-open",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "rationale": "Unauthenticated account takeover via OTP parameter confusion. REST route /phone-number-verify is permission_callback => __return_true (registration AuthController.php:117). The handler verifies the OTP against formatted_phone (line 628) but resolves the account by a SEPARATE 'phone' param (line 630) and returns that account's fresh read_write WooCommerce API key (get_keys_of_customer, line 632). Confirmed dynamically in local Docker with both third-party deps mocked (no external contact).",
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "dynamic",
+    "evidence": "Local Docker (WP 7.0.1, PHP 8.3, plugin 0.4.69, WooCommerce active). Third-party deps mocked with ZERO external contact: shopapper.com login-settings intercepted via a pre_http_request mu-plugin; Twilio Verify (bundled vendor/twilio, raw curl to verify.twilio.com) mocked with a local TLS server (self-signed cert trusted via update-ca-certificates, verify.twilio.com pinned to 127.0.0.1) returning valid:true -- i.e. the attacker completed OTP for the number THEY control (formatted_phone). ATTACK (unauthenticated, no cookies): POST /wp-json/shopapper/client/v1/phone-number-verify with service=twillio, formatted_phone=+15559998888 (attacker), code=123456, phone=+15550001111 (VICTIM id=189). RESULT: HTTP 200 -> {\"id\":189,\"consumer_key\":\"ck_ae75...072f79e\",\"consumer_secret\":\"cs_a9a4...\"}. The victim's woocommerce_api_keys row went 0->1 (user_id=189, permissions=read_write). TLS mock log proves the OTP was checked for To=+15559998888 (attacker) while the credentials issued belong to phone=+15550001111 (victim). Root cause: phone_number_verify() calls verify_code() on $request->get_param('formatted_phone') (line 628) but selects the account with find_customer_by_phone($request->get_param('phone')) (line 630); the two request params are never bound server-side, so proof-of-control of formatted_phone yields credentials for a different account. verify_code()'s default:throw means there is no service-confusion shortcut.",
+    "payload": "POST /wp-json/shopapper/client/v1/phone-number-verify service=twillio&formatted_phone=+15559998888&code=123456&phone=+15550001111",
+    "escalation_attempted": "Chained unauth -> full victim account: the unauth /phone-number-verify response hands the attacker the victim's freshly-minted read_write WooCommerce consumer_key. That key alone (no secret) then authenticates AS the victim via customer_permissions_check -> is_user_logged_in(consumer_key) -> login_via_user_id(): GET /shopapper/client/v1/customers/189?consumer_key=ck_ae75... returned HTTP 200 with the victim's PII (email victim@example.test, roles [customer]); the no-key control returned 401. read_write scope also allows edit_customer (PUT), order access, etc. Escalation confirmed; nothing higher needed (already account takeover).",
+    "method": "dynamic+chain"
+  },
+  "dynamic_verdict": "confirmed",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "dynamic",
+      "evidence": "Local Docker (WP 7.0.1, PHP 8.3, plugin 0.4.69, WooCommerce active). Third-party deps mocked with ZERO external contact: shopapper.com login-settings intercepted via a pre_http_request mu-plugin; Twilio Verify (bundled vendor/twilio, raw curl to verify.twilio.com) mocked with a local TLS server (self-signed cert trusted via update-ca-certificates, verify.twilio.com pinned to 127.0.0.1) returning valid:true -- i.e. the attacker completed OTP for the number THEY control (formatted_phone). ATTACK (unauthenticated, no cookies): POST /wp-json/shopapper/client/v1/phone-number-verify with service=twillio, formatted_phone=+15559998888 (attacker), code=123456, phone=+15550001111 (VICTIM id=189). RESULT: HTTP 200 -> {\"id\":189,\"consumer_key\":\"ck_ae75...072f79e\",\"consumer_secret\":\"cs_a9a4...\"}. The victim's woocommerce_api_keys row went 0->1 (user_id=189, permissions=read_write). TLS mock log proves the OTP was checked for To=+15559998888 (attacker) while the credentials issued belong to phone=+15550001111 (victim). Root cause: phone_number_verify() calls verify_code() on $request->get_param('formatted_phone') (line 628) but selects the account with find_customer_by_phone($request->get_param('phone')) (line 630); the two request params are never bound server-side, so proof-of-control of formatted_phone yields credentials for a different account. verify_code()'s default:throw means there is no service-confusion shortcut.",
+      "payload": "POST /wp-json/shopapper/client/v1/phone-number-verify service=twillio&formatted_phone=+15559998888&code=123456&phone=+15550001111",
+      "escalation_attempted": "Chained unauth -> full victim account: the unauth /phone-number-verify response hands the attacker the victim's freshly-minted read_write WooCommerce consumer_key. That key alone (no secret) then authenticates AS the victim via customer_permissions_check -> is_user_logged_in(consumer_key) -> login_via_user_id(): GET /shopapper/client/v1/customers/189?consumer_key=ck_ae75... returned HTTP 200 with the victim's PII (email victim@example.test, roles [customer]); the no-key control returned 401. read_write scope also allows edit_customer (PUT), order access, etc. Escalation confirmed; nothing higher needed (already account takeover).",
+      "method": "dynamic+chain"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-08-28T08:01:40.287297+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "see dynamic.evidence"
+    },
+    {
+      "at": "2026-08-28T08:02:08.361220+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Patchstack DB (checked 2026-08-28) lists 4 entries for mobile-app-for-woocommerce: IDOR <=0.4.62, arbitrary product stock update <=0.4.69, Broken Access Control <=0.4.62, XSS <=0.4.62 (CVE-2025-32638) - NONE is an OTP/phone auth bypass or account takeover. Web search (wpscan/cve.org) returned CVE-2025-32638 (this plugin, XSS) plus unrelated OTP-bypass CVEs in OTHER plugins (Login With OTP; WooCommerce OTP Login CVE-2025-8342). Affects latest 0.4.69 = 0-day (not an n-day silent patch), so no old-version source to read. Search-depth diligence only."
+    }
+  ],
+  "created_at": "2026-08-28T08:01:40.287319+00:00",
+  "updated_at": "2026-08-28T08:02:08.361215+00:00",
+  "manual_review": "Found by main-loop manual review during mVDP round 20260828 (missed by the automated scanner and by the fan-out auth subagent, which stopped at 'Twilio validates').",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-28T08:02:08.361193+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Patchstack DB (checked 2026-08-28) lists 4 entries for mobile-app-for-woocommerce: IDOR <=0.4.62, arbitrary product stock update <=0.4.69, Broken Access Control <=0.4.62, XSS <=0.4.62 (CVE-2025-32638) - NONE is an OTP/phone auth bypass or account takeover. Web search (wpscan/cve.org) returned CVE-2025-32638 (this plugin, XSS) plus unrelated OTP-bypass CVEs in OTHER plugins (Login With OTP; WooCommerce OTP Login CVE-2025-8342). Affects latest 0.4.69 = 0-day (not an n-day silent patch), so no old-version source to read. Search-depth diligence only.",
+    "candidates": []
+  }
+}
