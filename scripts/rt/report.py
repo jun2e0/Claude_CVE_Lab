@@ -16,6 +16,7 @@ VERDICT_EMOJI = {
     "needs_review": "⚪",
     "authz_review": "🟣",
     "axis_review": "🔶",
+    "sweep_review": "🧭",   # engine 8 (entry-point sweep: unguarded + sensitive)
     "likely_false_positive": "⚫",
 }
 
@@ -52,12 +53,12 @@ def plugin_report(
     lines.append("| Verdict | Count |")
     lines.append("|---|---|")
     for verdict in ["confirmed", "likely_true_positive", "likely_true_positive_semgrep",
-                    "axis_review", "authz_review",
+                    "axis_review", "authz_review", "sweep_review",
                     "likely_true_positive_dataflow", "inconclusive_authgated",
                     "authz_review", "needs_review", "likely_false_positive"]:
         n = sum(1 for v in vfs if v.verdict == verdict)
         if n:
-            lines.append(f"| {VERDICT_EMOJI[verdict]} {verdict} | {n} |")
+            lines.append(f"| {VERDICT_EMOJI.get(verdict, '▫️')} {verdict} | {n} |")
     lines.append("")
     if prior:
         lines.append(f"> Knowledge base has {len(prior)} prior record(s) for this plugin "
@@ -70,7 +71,7 @@ def plugin_report(
         lines.append(f"## {title}")
         lines.append("")
         for v in group:
-            lines.append(f"### {VERDICT_EMOJI[v.verdict]} {v.vuln_class.upper()} — `{v.file}:{v.line}` "
+            lines.append(f"### {VERDICT_EMOJI.get(v.verdict, '▫️')} {v.vuln_class.upper()} — `{v.file}:{v.line}` "
                          f"({v.confidence} confidence)")
             lines.append("")
             lines.append(f"- **Verdict:** {v.verdict}")
