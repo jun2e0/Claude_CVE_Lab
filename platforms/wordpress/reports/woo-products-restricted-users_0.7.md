@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `woo-products-restricted-users` v0.7
 
-- Generated: 2026-08-23 07:56:13Z
+- Generated: 2026-08-30 03:46:57Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `016fe3929d789ef96c78cdbf0d1362aed44b34fe3683e2172e289dea7a7e03c1`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
