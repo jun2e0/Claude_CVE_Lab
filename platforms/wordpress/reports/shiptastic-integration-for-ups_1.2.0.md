@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `shiptastic-integration-for-ups` v1.2.0
 
-- Generated: 2026-08-25 01:32:23Z
+- Generated: 2026-08-30 02:46:04Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0b9ce2d4f317f0c081ead9970509abd38b815315489d31eba6679260922b1006`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

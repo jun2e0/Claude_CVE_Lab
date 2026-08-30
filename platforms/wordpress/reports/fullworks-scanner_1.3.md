@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `fullworks-scanner` v1.3
 
-- Generated: 2026-08-27 00:22:12Z
+- Generated: 2026-08-30 02:45:05Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `41767b5ef711c1b9537a06aa3108174c8e83976899decdde8393f4b329e85caa`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

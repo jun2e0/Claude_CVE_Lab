@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `podlove-web-player` v5.9.2
 
-- Generated: 2026-08-28 13:30:49Z
+- Generated: 2026-08-30 02:44:38Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d203014f82167d8616a9813c49c5b8df12ef0af3bd153321904819b0fd9b22a9`
