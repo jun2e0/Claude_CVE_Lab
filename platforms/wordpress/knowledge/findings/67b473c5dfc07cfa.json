@@ -6,7 +6,7 @@
   "finding": "XSS via echo",
   "status": "Candidate",
   "verdict": "axis_review",
-  "confidence": "medium",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "widgets/blog/template/blog-style-one.php",
   "line": 16,
@@ -38,7 +38,15 @@
   "plugin_sha256": "d13a2ff8d8ae0b8adce127b40faae27295bfa7f7d3e3e9c9020c5c79f3638af6",
   "os": "Windows 11",
   "first_seen": "2026-08-30T07:25:28.353172+00:00",
-  "updated_at": "2026-08-30T07:25:28.353183+00:00",
+  "updated_at": "2026-08-30T07:40:13.802252+00:00",
   "attempts": 1,
-  "history": []
+  "history": [
+    {
+      "at": "2026-08-30T07:40:13.802237+00:00",
+      "engine": "engine1-manual",
+      "verdict": "reviewed_real_not_dynamic",
+      "evidence": "Author-priv stored XSS via unescaped _wp_attachment_image_alt in Blog widget template; venue=WPScan; dynamic not run (disproportionate)."
+    }
+  ],
+  "manual_review": "REVIEWED (real, code-review verified; NOT dynamically confirmed). Static engine1 read + independent adversarial verify both return 'real': widgets/blog/template/blog-style-one.php:16 echoes get_post_meta(get_post_thumbnail_id(),'_wp_attachment_image_alt',true) directly inside alt=\"...\" with a phpcs:ignore OutputNotEscaped comment and NO esc_attr(). Reached on the frontend via the Elementor 'Blog' widget render() (widgets/blog/blog.php:1341 -> include :1378), rendering published posts with a featured image. Storage: WP core saves alt via update_post_meta(_wp_attachment_image_alt, wp_slash(wp_strip_all_tags($alt,true))); wp_strip_all_tags removes <...> tags (blocks <script>/<svg> tag injection) but preserves double-quotes and event-handler syntax, so a payload like \" onmouseover=alert(document.domain) x=\" breaks out of the alt attribute (attribute break-out, fires on hover / UI:R). TRUST BOUNDARY = Author (upload_files + publish_posts to set the malicious attachment alt and publish a post using it as featured image; additionally depends on an editor/admin having placed the FlexiType Blog widget over that post). NOT unauthenticated, NOT subscriber/contributor. VENUE (venue.py, installs 1000): Patchstack OUT (author > subscriber scope), Wordfence OUT (author = mid-level), WPScan IN (author-level stored XSS). Marginal/low-value; honestly reported, not inflated. engine3 dynamic confirmation (full Elementor page-build + media-modal alt save) NOT run: disproportionate for an Author-privileged, editor-placement-dependent, hover-triggered, WPScan-only finding. Surfaced to user for a decision on dynamic confirmation + responsible disclosure. Fix: wrap the meta in esc_attr(). CVSS ~6.4 (PR:L/UI:R/S:C)."
 }
