@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `media-slider` v1.6.1
 
-- Generated: 2026-07-27 00:54:12Z
+- Generated: 2026-08-30 23:35:43Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `cbcad9f4d2b43ff319a29ad1e451bd4d424dd2d01a6f6623989116e7a851fe17`
+- Plugin SHA256: `eb2d51feaa59ab4f55e84168e6795b19a0ac9f36b202128d12583a2dcf0e48b6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
