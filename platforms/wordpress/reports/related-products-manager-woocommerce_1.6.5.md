@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `related-products-manager-woocommerce` v1.6.5
 
-- Generated: 2026-08-04 02:03:24Z
+- Generated: 2026-08-30 12:47:26Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `71823bf267ae92d63a77ae8282b7bd36140c727c8d94f67c18ad3a3a462e5edb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
