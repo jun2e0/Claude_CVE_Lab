@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `wp-sheet-editor-yoast-seo` v1.1.8
 
-- Generated: 2026-08-04 12:22:28Z
+- Generated: 2026-08-28 13:46:22Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `1785f8ad2e48fd8bfbc09f90c8b051c0452235efc1b362b5a705f4260d40585d`
+- Plugin SHA256: `075135801c94ceb6c5bf3bb105016892bcb4de2d0d6f3d4720780a623dfeda35`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

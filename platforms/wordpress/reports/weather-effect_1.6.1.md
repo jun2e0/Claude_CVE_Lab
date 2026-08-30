@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `weather-effect` v1.6.1
 
-- Generated: 2026-08-10 05:01:12Z
+- Generated: 2026-08-28 13:04:22Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `4c523d8746860307fe612431d757d25571b1bc10f5eb1da2cdf9ea604336123d`
+- Plugin SHA256: `851101f4fcff2d789c0ee2855681fc9fa76a16e2d1b1b3484aee66ef1146aa4c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `powerpack-addon-for-beaver-builder` v1.3.1
 
-- Generated: 2026-08-03 07:36:34Z
+- Generated: 2026-08-28 13:31:18Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0aa7ec96996376eaa072a71a00d8bbb657860d3aa786c37700596eceb4be8dff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -13,6 +14,8 @@
 | 🟢 likely_true_positive_dataflow | 2 |
 | 🔵 inconclusive_authgated | 1 |
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

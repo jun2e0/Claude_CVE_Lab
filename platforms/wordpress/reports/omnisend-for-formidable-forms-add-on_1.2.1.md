@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `omnisend-for-formidable-forms-add-on` v1.2.1
 
-- Generated: 2026-08-28 05:20:01Z
+- Generated: 2026-08-28 06:49:07Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ec448e4ce7cbca1761c2fb3235b3944e54851e94d8cf96c13634439ff9976c3d`

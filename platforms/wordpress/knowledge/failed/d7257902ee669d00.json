@@ -1,0 +1,60 @@
+{
+  "id": "d7257902ee669d00",
+  "target": "simple-pin-it-for-pinterest",
+  "version": "1.2",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "pin-or-save-button-for-pinterest.php",
+  "line": 174,
+  "code": "$result5 = update_option('pinsavepinterest_autohide', $autohide);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/pin-or-save-button-for-pinterest.php\n+++ b/pin-or-save-button-for-pinterest.php\n@@ -174 +174 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n $result5 = update_option('pinsavepinterest_autohide', $autohide);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c89489e95279688745cd676beeeef023a7fe068e96a6e51a6c73d10cef4d8edf",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T13:25:11.323425+00:00",
+  "updated_at": "2026-08-28T13:40:16.259960+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T13:40:16.259993+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: options_write is cap+nonce gated. Settings page registered via add_menu_page(manage_options) (line 127) so WP only invokes the callback for admins; the update_option block is wrapped in wp_verify_nonce($nonce,\"pinsavepinterest-settings-group-options\") (lines 139-141). Engine hint guards=none is wrong. Values sanitize_text_field/sanitize_hex_color/absint. Admin-only, correctly gated."
+    }
+  ],
+  "manual_review": "FP: options_write is cap+nonce gated. Settings page registered via add_menu_page(manage_options) (line 127) so WP only invokes the callback for admins; the update_option block is wrapped in wp_verify_nonce($nonce,\"pinsavepinterest-settings-group-options\") (lines 139-141). Engine hint guards=none is wrong. Values sanitize_text_field/sanitize_hex_color/absint. Admin-only, correctly gated."
+}

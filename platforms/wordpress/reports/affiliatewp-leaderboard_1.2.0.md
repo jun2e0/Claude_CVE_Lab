@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `affiliatewp-leaderboard` v1.2.0
 
-- Generated: 2026-08-10 05:14:31Z
+- Generated: 2026-08-28 13:26:59Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `09bd281f62c8ddf79aa9ace0d4acd8b5f6781063235b695b35309f5bcac0b6bc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

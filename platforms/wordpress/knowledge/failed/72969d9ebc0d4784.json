@@ -1,0 +1,60 @@
+{
+  "id": "72969d9ebc0d4784",
+  "target": "themehunk-customizer",
+  "version": "2.8.7",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "shopline/woo/ajax-woocommerce.php",
+  "line": 103,
+  "code": "echo '<div id=\"shopline-popup-boxes\">",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/shopline/woo/ajax-woocommerce.php\n+++ b/shopline/woo/ajax-woocommerce.php\n@@ -103 +103 @@\n+// FIX: esc_html( $input )   /* or esc_attr / wp_kses_post depending on context */\n echo '<div id=\"shopline-popup-boxes\">\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f078464b311bc9b569a68d534e75275d124e2af1fb094e8d23c601bfa656b356",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T13:02:46.906337+00:00",
+  "updated_at": "2026-08-28T13:19:28.448196+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T13:19:28.448227+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauth reflected XSS SOURCE flaw is real ($_POST['popup'] echoed raw into HTML attr in the no-gallery else-branch, lines 91-93; no nonce/cap). But dynamically NOT exploitable in the current release pairing (plugin 2.8.7 + shopline theme 1.4.6 + WooCommerce 10.9.4): shopline_popup_product() ALWAYS fatals at line 121 shopline_whish_list() (called with 0 args; theme inc/woocommerce.php:756 requires exactly 1) during evaluation of the single echo expression, so nothing is output and the payload never reaches the browser. Measured 2026-08-28: unauth POST action=shopline_popup_product popup=836\"><marker>, product 836 published no-gallery -> WSOD/PHP Fatal, zero reflected bytes. NOT confirmed; not a live vuln in current versions."
+    }
+  ],
+  "manual_review": "Unauth reflected XSS SOURCE flaw is real ($_POST['popup'] echoed raw into HTML attr in the no-gallery else-branch, lines 91-93; no nonce/cap). But dynamically NOT exploitable in the current release pairing (plugin 2.8.7 + shopline theme 1.4.6 + WooCommerce 10.9.4): shopline_popup_product() ALWAYS fatals at line 121 shopline_whish_list() (called with 0 args; theme inc/woocommerce.php:756 requires exactly 1) during evaluation of the single echo expression, so nothing is output and the payload never reaches the browser. Measured 2026-08-28: unauth POST action=shopline_popup_product popup=836\"><marker>, product 836 published no-gallery -> WSOD/PHP Fatal, zero reflected bytes. NOT confirmed; not a live vuln in current versions."
+}

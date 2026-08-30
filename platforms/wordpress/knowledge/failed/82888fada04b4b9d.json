@@ -1,0 +1,60 @@
+{
+  "id": "82888fada04b4b9d",
+  "target": "mobile-app-for-woocommerce",
+  "version": "0.4.69",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via copy",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Controllers/MediaController.php",
+  "line": 353,
+  "code": "if (!copy($attachment->guid, $new_file_path))",
+  "source": "",
+  "sink": "copy",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy",
+  "diff": "--- a/Controllers/MediaController.php\n+++ b/Controllers/MediaController.php\n@@ -353 +353 @@\n+// FIX: sanitize_file_name( basename( $attachment ) ) + base-dir containment check\n if (!copy($attachment->guid, $new_file_path))\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches copy"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "79d1f4d41303a60fafa6be118318249a2f6af33e82c9135224c80a3d43b54266",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T07:19:21.731312+00:00",
+  "updated_at": "2026-08-28T07:39:55.466128+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T07:39:55.466146+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "copy() gated by shopapper_admin_dashboard_permission_check (manage_options OR ShopApper Bearer hash_equals); source is attachment_url_to_postid() of an existing local attachment, dest stays inside uploads. No arbitrary path/extension."
+    }
+  ],
+  "manual_review": "copy() gated by shopapper_admin_dashboard_permission_check (manage_options OR ShopApper Bearer hash_equals); source is attachment_url_to_postid() of an existing local attachment, dest stays inside uploads. No arbitrary path/extension."
+}

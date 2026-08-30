@@ -1,0 +1,61 @@
+{
+  "id": "05090e74e1827ddf",
+  "target": "mobile-app-for-woocommerce",
+  "version": "0.4.69",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_password",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "Controllers/AuthController.php",
+  "line": 757,
+  "code": "wp_set_password($request->get_param('newPassword'), $user_data->ID);",
+  "source": "->get_param(",
+  "sink": "wp_set_password",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches wp_set_password with no sanitizer/guard on the path. Dataflow: AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_password",
+  "diff": "--- a/Controllers/AuthController.php\n+++ b/Controllers/AuthController.php\n@@ -757 +757 @@\n+            // FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n             wp_set_password($request->get_param('newPassword'), $user_data->ID);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_password"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "79d1f4d41303a60fafa6be118318249a2f6af33e82c9135224c80a3d43b54266",
+  "os": "Windows 11",
+  "first_seen": "2026-08-28T07:19:20.934375+00:00",
+  "updated_at": "2026-08-28T07:39:49.860860+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-28T07:39:49.860893+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST /change-password permission_callback=__return_true, but change_password() gates the sink at line 751 with wp_check_password($currentPassword, user_pass, ID) before wp_set_password(); attacker must already know the target account's current password. Scanner 'Guards: none' missed the in-handler gate. Not an ATO."
+    }
+  ],
+  "manual_review": "REST /change-password permission_callback=__return_true, but change_password() gates the sink at line 751 with wp_check_password($currentPassword, user_pass, ID) before wp_set_password(); attacker must already know the target account's current password. Scanner 'Guards: none' missed the in-handler gate. Not an ATO."
+}

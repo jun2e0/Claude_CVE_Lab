@@ -30,9 +30,9 @@ fails = 0
 
 
 def check(name, slug, vtype, priv, cvss, installs, want_ps, want_wf, met=(), zero_day=False,
-          mvdp_in=False, want_mvdp=None):
+          mvdp_in=False, want_mvdp=None, vector=""):
     global fails
-    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day, mvdp_in)
+    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day, mvdp_in, vector)
     ps = res["patchstack"][0]
     wf = res["wordfence"][0]
     mv = res["patchstack_mvdp"][0]
@@ -114,6 +114,51 @@ check("in-scope + open-redirect: no measurable impact -> mVDP OUT too",
 check("NOT in scope + contributor stored-XSS: no mVDP route at all (N/A)",
       "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT", mvdp_in=False, want_mvdp="N/A")
 
-total = 23
+print("\n--- mVDP does NOT waive file-operation arbitrariness (2026-08-28: rootblox false-IN bug) ---")
+# rootblox 1.0.6: mVDP-registered, unauth LFI, but '.php' is force-appended -> extension NOT controlled.
+# The old mVDP branch returned IN without re-checking the accepted-type condition; it must be CONDITIONAL.
+check("rootblox-type: mVDP + LFI without path+extension control is CONDITIONAL, not IN",
+      "rootblox", "lfi", "unauthenticated", 8.1, 100, "OUT", "OUT",
+      mvdp_in=True, want_mvdp="CONDITIONAL")
+# creatorlms 1.2.16: mVDP-registered, contributor arbitrary file read (file_get_contents, no suffix
+# appended) -> path AND extension both controlled. Standard OUT (contributor), but mVDP genuinely IN
+# once the condition is asserted.
+check("creatorlms-type: mVDP + LFI WITH path+extension control (--met) is IN",
+      "creatorlms", "lfi", "contributor", 8.8, 100, "OUT", "OUT",
+      met=["path-and-extension"], mvdp_in=True, want_mvdp="IN")
+check("creatorlms-type: same finding WITHOUT the --met assertion is CONDITIONAL",
+      "creatorlms", "lfi", "contributor", 8.8, 100, "OUT", "OUT",
+      mvdp_in=True, want_mvdp="CONDITIONAL")
+check("NEGATIVE: mVDP + file-download WITH the condition met stays IN (gate doesn't over-correct)",
+      "x", "file-download", "unauthenticated", 7.5, 4_000, "IN", "OUT",
+      met=["path-and-extension"], mvdp_in=True, want_mvdp="IN")
+
+print("\n--- AC:H is an outright Patchstack reject, checkable only from --vector ---")
+check("AC:H sinks an otherwise-in SQLi at Patchstack (standard AND mVDP)",
+      "x", "sqli", "unauthenticated", 7.5, 200_000, "OUT", "IN",
+      mvdp_in=True, want_mvdp="OUT", vector="AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H")
+check("NEGATIVE: same SQLi with AC:L is unaffected (vector present, AC not High)",
+      "x", "sqli", "unauthenticated", 8.8, 200_000, "IN", "IN",
+      vector="AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
+
+print("\n--- Patchstack minor-impact floor: all-Low CIA (no High) is CONDITIONAL, only via --vector ---")
+# Scope doc "Severity & scoring thresholds": unauth one-Low (5.3), subscriber+ two-Low (5.4) /
+# three-Low (6.3) are minor/insignificant -> rejected. Kept CONDITIONAL (soft), cleared with --met.
+check("unauth all-Low impact (C:L/I:N/A:N ~5.3) is a minor-impact CONDITIONAL at Patchstack",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "CONDITIONAL", "IN",
+      vector="AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N")
+check("--met cia_impact clears the minor-impact floor once real impact is shown",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "IN", "IN",
+      met=["cia_impact"], vector="AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N")
+check("subscriber three-Low (C:L/I:L/A:L ~6.3) is likewise minor-impact CONDITIONAL",
+      "x", "sqli", "subscriber", 6.3, 200_000, "CONDITIONAL", "IN",
+      vector="AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:L")
+check("NEGATIVE: one CIA at High (C:H/I:N/A:N) is NOT minor -> unaffected",
+      "x", "sqli", "unauthenticated", 7.5, 200_000, "IN", "IN",
+      vector="AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N")
+check("NEGATIVE: no --vector means the floor can't be judged -> unchanged (IN)",
+      "x", "sqli", "unauthenticated", 5.3, 200_000, "IN", "IN")
+
+total = 34
 print("\n%d/%d cases pass" % (total - fails, total))
 sys.exit(1 if fails else 0)

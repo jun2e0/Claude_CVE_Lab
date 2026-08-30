@@ -70,6 +70,17 @@ MVDP_INELIGIBLE = {
 MVDP_IMPACT_GATED = {"price-manipulation", "payment-bypass", "order-manipulation"}
 MVDP_CIA_FLOOR = 6.0
 
+# ⛔ mVDP 는 역할(contributor)과 일부 타입(SSRF / 좁은 IDOR·BAC / 비-사이트와이드 stored XSS / 가격·결제·
+#   주문 조작)만 넓힌다. 파일연산의 '임의성(arbitrariness)' 요건은 면제하지 않는다 — 범위외 원문에서
+#   "Non-arbitrary LFI" 는 mVDP 로 열리는 "Not processed outside the mVDP program" 이 아니라 **"File
+#   operations" 거부 섹션**에 있으므로 mVDP 에서도 거부된다. 아래 타입은 mVDP 등록이어도 path+extension
+#   (및 동작하는 traversal) 조건을 그대로 건다.
+#   (2026-08-28 실측: rootblox 1.0.6 미인증 LFI 가 리젝됨. 리젝 메시지는 일반 문구 'does not meet the
+#    bug bounty rules' 였고 — 위 범위외 원문에서 일치하는 조항이 정확히 이것이다: '.php' 가 강제 append
+#    되어 공격자가 확장자를 통제하지 못한다. 그 전 venue.py 는 mVDP 분기에서 이 조건을 재적용하지 않아
+#    rootblox 를 mVDP-IN 으로 잘못 판정했고, 이 집합이 그 구멍을 막는다.)
+MVDP_ARBITRARINESS_GATED = {"lfi", "rfi", "file-upload", "file-delete", "file-download"}
+
 # --------------------------------------------------------------------------- freshness
 # Patchstack drops plugins abandoned for years; a finding on a long-stale plugin is out of VDP scope
 # regardless of its type/severity. Two dynamically-confirmed 2026-08-19 findings (wp-spam-question-
@@ -128,11 +139,12 @@ PS_ACCEPTED = {
     "sqli": None,
     "rce": None,
     "poi": None,
-    "file-upload": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
-    "file-delete": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
-    "file-download": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
-    "lfi": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
-    "rfi": "경로와 확장자 모두를 완전히 제어할 수 있어야 함",
+    "file-upload": "경로와 확장자 모두를 완전히 제어 (legacy 확장자 .phtml 등만으로는 미달)",
+    "file-delete": "경로와 확장자 모두를 완전히 제어",
+    "file-download": "경로와 확장자 모두를 완전히 제어",
+    "lfi": "경로와 확장자 모두를 완전히 제어 + 실제 동작하는 디렉터리 traversal "
+           "(constrained-path / Windows 전용 우회는 미달)",
+    "rfi": "경로와 확장자 모두를 완전히 제어",
     "settings-change": "사이트에 중대한 영향을 미치는 WordPress 옵션/설정이어야 함",
     "privesc": "contributor 이상의 권한으로 상승해야 함",
     "bac": "민감 객체(API 키/시크릿(영향 실증 필요), 패스워드 해시, 백업/SQL 파일)에 "
@@ -192,10 +204,13 @@ def wf_threshold(vtype: str) -> tuple[int, str]:
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
-           met: set[str], zero_day: bool, mvdp_in: bool = False) -> dict:
+           met: set[str], zero_day: bool, mvdp_in: bool = False, vector: str = "") -> dict:
     ps: list[str] = []
     wf: list[str] = []
     ps_verdict = wf_verdict = "IN"
+    ac_high = "AC:H" in vector.upper()
+    _cia = _cia_values(vector)
+    cia_all_minor = bool(_cia) and "H" not in _cia and "L" in _cia
 
     # ---------------- Patchstack ----------------
     if installs < 100:
@@ -252,6 +267,26 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             ps.append(f"(3) '{vtype}' 는 수용 타입 목록에 없음 — 목록은 닫혀 있다 "
                       f"(부재 = 제외). zero-day 주장 없음(--zero-day).")
 
+    # Severity threshold: Patchstack rejects "Any report involving Attack Complexity: High (AC:H)".
+    # Mechanically checkable only from the CVSS vector, so it fires only when --vector is supplied.
+    if ac_high:
+        ps_verdict = "OUT"
+        ps.append("(S) CVSS 벡터 **AC:H** — Patchstack 심각도 문턱 'Any report involving Attack "
+                  "Complexity: High' 에 해당하여 거부")
+    elif not vector:
+        ps.append("(S) ⚠ AC:H 심각도 게이트 미확인 — `--vector` 를 주면 확인됨 "
+                  "(Patchstack 은 AC:H 를 자동 거부: 2FA 우회 등 password 필요 케이스가 대표)")
+
+    # Severity threshold: "minor / insignificant" impact — no CIA component reaches High. The scope doc
+    # rejects unauth one-Low (CVSS 5.3) and subscriber+ two-Low (5.4) / three-Low (6.3). Kept SOFT
+    # (CONDITIONAL, not OUT) because a mis-scored vector should not silently bury a real finding; the
+    # human clears it with --met cia_impact after showing real High impact or a chain to one.
+    if cia_all_minor and ps_verdict != "OUT" and "cia_impact" not in met:
+        ps_verdict = "CONDITIONAL"
+        ps.append("(S2) C/I/A 가 전부 Low (High 없음) — Patchstack 심각도 문턱상 minor/insignificant "
+                  "임팩트로 거부 대상 (미인증 1×Low=5.3 · subscriber+ 2×Low=5.4 / 3×Low=6.3). 실제 High "
+                  "임팩트나 상위 임팩트로의 체이닝을 코드로 보이면 --met cia_impact 로 재실행")
+
     if ps_verdict != "OUT":
         ps.append("(5) 제출 요건: 영어, 최신 버전, 원격 공격자 HTTP PoC — "
                   "WP-CLI 전용 재현 절차는 거부 사유로 명시돼 있음")
@@ -261,10 +296,25 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
     # types (SSRF / order-IDOR / payment-order-price manipulation) with measurable security impact.
     mvdp_verdict, mv = "N/A", []
     if mvdp_in:
-        if vtype in MVDP_INELIGIBLE:
+        if ac_high:
+            mvdp_verdict = "OUT"
+            mv.append(f"`{slug}` 는 mVDP 등록이지만 CVSS 벡터 **AC:H** — 심각도 문턱상 mVDP 도 거부 "
+                      f"('Any report involving Attack Complexity: High')")
+        elif vtype in MVDP_INELIGIBLE:
             mvdp_verdict = "OUT"
             mv.append(f"`{slug}` 는 mVDP 등록 프로그램이지만 '{vtype}' 는 측정가능한 보안 임팩트가 "
                       f"없어 mVDP 도 제외")
+        elif vtype in MVDP_ARBITRARINESS_GATED and not (
+                "conditions" in met or vtype in met or _cond_key(vtype) in met):
+            # mVDP 는 파일연산 임의성(경로+확장자) 요건을 면제하지 않는다 (범위외 원문 "File operations" 섹션).
+            # 표준 경로처럼 조건을 재적용해 미충족이면 IN 이 아니라 CONDITIONAL 로 떨군다.
+            mvdp_verdict = "CONDITIONAL"
+            mv.append(f"`{slug}` 는 mVDP 등록이지만 '{vtype}' 의 파일연산 임의성 조건 미충족 → "
+                      f"**CONDITIONAL**. mVDP 는 역할·일부 타입만 넓힐 뿐, 'Non-arbitrary LFI'(범위외 "
+                      f"원문의 File operations 거부 섹션)는 그대로 적용한다: {PS_ACCEPTED[vtype]}")
+            mv.append(f"→ 경로+확장자 완전제어(+동작하는 traversal, constrained-path/Windows 우회 제외)를 "
+                      f"코드로 확인한 뒤 --met {_cond_key(vtype)} 로 재실행. 확인 못 하면 mVDP 포함 제출 금지 "
+                      f"(2026-08-28 실측: rootblox 1.0.6 미인증 LFI 가 '.php' 강제 append 로 확장자 미제어 → 리젝).")
         elif vtype in MVDP_IMPACT_GATED or cvss < MVDP_CIA_FLOOR:
             # mVDP registration does NOT waive the scope-section CIA impact floor. Empirically (2026-08-24)
             # single-Low-CIA (CVSS<6, C:L/I:N/A:N) and business-logic price/order/payment manipulation are
@@ -331,6 +381,18 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
 
     return {"patchstack": (ps_verdict, ps), "patchstack_mvdp": (mvdp_verdict, mv),
             "wordfence": (wf_verdict, wf)}
+
+
+def _cia_values(vector: str):
+    """(C, I, A) as 'N'/'L'/'H' parsed from a CVSS 3.1 vector, or None if C/I/A aren't all present."""
+    parts = {}
+    for tok in (vector or "").upper().split("/"):
+        k, _, v = tok.partition(":")
+        if k and v:
+            parts[k] = v
+    if all(x in parts for x in ("C", "I", "A")):
+        return parts["C"], parts["I"], parts["A"]
+    return None
 
 
 def _cond_key(vtype: str) -> str:
@@ -412,6 +474,9 @@ def main() -> int:
                     help="lowest role that can exploit it (unauthenticated/subscriber/customer/"
                          "contributor/author/editor/shop_manager/administrator)")
     ap.add_argument("--cvss", type=float, default=0.0)
+    ap.add_argument("--vector", default="",
+                    help="CVSS 3.1 vector (예: AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H) — 'AC:H' 심각도 "
+                         "게이트를 켠다. 생략하면 그 게이트는 '미확인'으로 안내만 하고 건너뛴다")
     ap.add_argument("--installs", type=int, default=-1,
                     help="override the fetched install count (offline use)")
     ap.add_argument("--last-updated", default="",
@@ -480,7 +545,7 @@ def main() -> int:
 
     mvdp_in = mvdp.in_scope(a.slug)
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
-                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in)
+                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in, a.vector)
     print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res, kind))
     return 0
 
