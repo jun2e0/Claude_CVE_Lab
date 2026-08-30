@@ -4,9 +4,9 @@
   "version": "0.6.22",
   "vuln_class": "lfi",
   "finding": "LFI via rt-wp-lfi-include",
-  "status": "Candidate",
-  "verdict": "likely_true_positive_semgrep",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "ERROR",
   "file": "includes/uploader.php",
   "line": 113,
@@ -35,9 +35,32 @@
       "method": "engine1b_dataflow_taint",
       "result": "miss",
       "detail": ""
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "subscriber (rt_sub, ID=171) reads wp-config.php via path traversal: ../../wp-config.php relative to uploads dir. Nonce leaked on all admin pages without cap check. File content (5927 bytes) base64-encoded and sent to vendor API (ls.wplayouts.space) via wp_remote_post. Interceptor captured full request body with DB credentials.",
+      "engine": "engine3",
+      "payload": "POST /wp-admin/admin-ajax.php?action=ags_layouts_export&ags-layouts-nonce=<nonce> jobState[layoutId]=1&jobState[request]=<baseurl>/../../wp-config.php",
+      "privilege": "subscriber",
+      "auth": "nonce-only (leaked to all logged-in users)"
+    },
+    {
+      "method": "escalation",
+      "at": "2026-08-30T01:26:23.262545+00:00",
+      "result": "LFI to wp-config.php confirmed. Chaining to DB credential theft possible when plugin is configured. Direct AJAX response does not contain file content (blind exfiltration to vendor)."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "subscriber (rt_sub, ID=171) reads wp-config.php via path traversal: ../../wp-config.php relative to uploads dir. Nonce leaked on all admin pages without cap check. File content (5927 bytes) base64-encoded and sent to vendor API (ls.wplayouts.space) via wp_remote_post. Interceptor captured full request body with DB credentials.",
+    "engine": "engine3",
+    "payload": "POST /wp-admin/admin-ajax.php?action=ags_layouts_export&ags-layouts-nonce=<nonce> jobState[layoutId]=1&jobState[request]=<baseurl>/../../wp-config.php",
+    "privilege": "subscriber",
+    "auth": "nonce-only (leaked to all logged-in users)",
+    "escalation_attempted": true,
+    "escalation_result": "partial",
+    "escalation_notes": "LFI primitive reads arbitrary files as www-data. Escalation paths: (1) wp-config.php -> DB credentials (DB_USER, DB_PASSWORD, AUTH_KEY/SALT) -> confirmed readable. With DB creds attacker can connect to MySQL if port is exposed, or forge auth cookies using AUTH_KEY/SALT. (2) /etc/passwd readable -> user enumeration. (3) Other plugin config files with API keys/tokens. Limitation: content is exfiltrated to vendor API (ls.wplayouts.space), not returned to attacker directly in AJAX response. Attacker needs plugin configured (token exists) AND access to vendor account to retrieve data. Without token: file is read server-side but API call fails with auth error -> no exfiltration. Impact depends on plugin configuration state. When configured (normal usage), subscriber -> full wp-config.php exfiltration to vendor."
+  },
   "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
   "rule_id": "rules.rt-wp-lfi-include",
   "wordpress": "7.0.1",
@@ -46,7 +69,57 @@
   "plugin_sha256": "32741a1725d9f9a3b6fe60613975499a23a95f6b731aa7fc67350b6243d6cbd0",
   "os": "Windows 11",
   "first_seen": "2026-08-30T00:46:42.437214+00:00",
-  "updated_at": "2026-08-30T00:46:42.437225+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-30T01:26:48.795758+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-30T01:25:31.865418+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "subscriber (rt_sub, ID=171) reads wp-config.php via path traversal: ../../wp-config.php relative to uploads dir. Nonce leaked on all admin pages without cap check. File content (5927 bytes) base64-encoded and sent to vendor API (ls.wplayouts.space) via wp_remote_post. Interceptor captured full request body with DB credentials."
+    },
+    {
+      "at": "2026-08-30T01:26:06.381684+00:00",
+      "engine": "cve_dd",
+      "verdict": "probably_new",
+      "evidence": "searched 5 databases, no prior report"
+    },
+    {
+      "at": "2026-08-30T01:26:23.262560+00:00",
+      "engine": "chain",
+      "verdict": "partial",
+      "evidence": "blind exfil to vendor, not direct return"
+    },
+    {
+      "at": "2026-08-30T01:26:48.795761+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Searched Patchstack, WPScan, Wordfence, NVD - no prior LFI/path-traversal/arbitrary-file-read report for wp-layouts plugin. Similar-named plugins have CVEs but are different. This is a novel finding."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_dd": {
+    "verdict": "probably_new",
+    "method": "quick",
+    "searched": [
+      "patchstack.com",
+      "wpscan.com",
+      "wordfence.com",
+      "NVD/CVE",
+      "WebSearch"
+    ],
+    "evidence": "No prior CVE or vulnerability report found for wp-layouts plugin in any database. No LFI/path traversal/arbitrary file read report exists. Similar-named plugins (wp-blog-post-layouts) have CVEs but are different plugins.",
+    "at": "2026-08-30T01:26:06.381669+00:00"
+  },
+  "cve_due_diligence": {
+    "checked_at": "2026-08-30T01:26:48.795741+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Searched Patchstack, WPScan, Wordfence, NVD - no prior LFI/path-traversal/arbitrary-file-read report for wp-layouts plugin. Similar-named plugins have CVEs but are different. This is a novel finding.",
+    "candidates": []
+  }
 }
