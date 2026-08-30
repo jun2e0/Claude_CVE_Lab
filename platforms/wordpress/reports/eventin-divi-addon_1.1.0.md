@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `eventin-divi-addon` v1.1.0
 
-- Generated: 2026-08-24 00:09:52Z
+- Generated: 2026-08-30 22:48:33Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `653cfe26be70ab1e0491cc2657ce2fa625569f60035a11234bfd802a1caf440b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `blacklist-updater` v1.0.2
 
-- Generated: 2026-07-27 07:12:49Z
+- Generated: 2026-08-30 22:49:41Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d4013362d10b423c6823cfe30f1a5e38f0ff0ea72f518c054fe5c34a13558015`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
