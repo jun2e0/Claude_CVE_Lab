@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `acf-hide-layout` v1.2.1
 
-- Generated: 2026-08-03 06:25:40Z
+- Generated: 2026-08-30 23:05:15Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0974e0e0eac4eefef23857f4fb62961a4b9c15529e89036af143b32eeef1001d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

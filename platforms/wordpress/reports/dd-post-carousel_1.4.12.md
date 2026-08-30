@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `dd-post-carousel` v1.4.12
 
-- Generated: 2026-08-03 07:52:13Z
+- Generated: 2026-08-30 23:06:26Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1a7362cdefc815478e40290b597431f66e8ff2fb42d620e646944e60a2aa066c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
