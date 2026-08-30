@@ -1,0 +1,61 @@
+{
+  "id": "b6bcbf76906a3054",
+  "target": "validar-certificados-de-cursos",
+  "version": "1.6.5",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-stvc-menu.php",
+  "line": 86,
+  "code": "$resultados = $wpdb->get_results(\"SELECT * FROM $tabla_stvc_validatecertify LIMIT $offset, $registros_por_pagina\");",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wpdb->get_results with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results",
+  "diff": "--- a/includes/class-stvc-menu.php\n+++ b/includes/class-stvc-menu.php\n@@ -86 +86 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $resultados )   /* never interpolate raw */\n         $resultados = $wpdb->get_results(\"SELECT * FROM $tabla_stvc_validatecertify LIMIT $offset, $registros_por_pagina\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_results"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "93cdfba9ff1b6535ca21afa8e081f44b4ddd5c97ccf07eabc291a4ce865aeb16",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T12:49:05.098198+00:00",
+  "updated_at": "2026-08-30T13:18:00.396645+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T13:18:00.396663+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SQLi (likely_true_positive + axis): the [ValidateCertify] shortcode passes sanitize_text_field($_POST['codigomuestra']) to $wpdb->prepare('...WHERE codigo=%s'). Prepared -> no SQLi. Unescaped echo of $codigo is HTML text-context where sanitize_text_field already stripped tags. FP."
+    }
+  ],
+  "manual_review": "SQLi (likely_true_positive + axis): the [ValidateCertify] shortcode passes sanitize_text_field($_POST['codigomuestra']) to $wpdb->prepare('...WHERE codigo=%s'). Prepared -> no SQLi. Unescaped echo of $codigo is HTML text-context where sanitize_text_field already stripped tags. FP."
+}

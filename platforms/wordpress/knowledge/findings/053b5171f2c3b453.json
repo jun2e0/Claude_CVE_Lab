@@ -1,0 +1,86 @@
+{
+  "installs": 1000,
+  "cvss": 5.3,
+  "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+  "cwe": "CWE-639",
+  "venue": "WPScan (Patchstack order-IDOR=mVDP-only; Wordfence installs<50k)",
+  "precondition": "WooCommerce active; at least one order with an empty shipping field (or targeting _shipping_number/_shipping_neighborhood meta which are overwritten unconditionally).",
+  "id": "053b5171f2c3b453",
+  "target": "superfrete",
+  "version": "3.3.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via wc_get_order(intval($_POST['order_id']))->set_address($current_shipping,'shipping'); $order->save() + update_meta_data('_shipping_number'/'_shipping_neighborhood') — no ownership/capability check",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "app/App.php",
+  "line": 461,
+  "code": "handle_superfrete_update_address() registered on wp_ajax_nopriv_superfrete_update_address",
+  "source": "",
+  "sink": "wc_get_order(intval($_POST['order_id']))->set_address($current_shipping,'shipping'); $order->save() + update_meta_data('_shipping_number'/'_shipping_neighborhood') — no ownership/capability check",
+  "guards": "wp_verify_nonce($_POST['_ajax_nonce'],'superfrete_update_address_nonce') ONLY. Nonce is created in SuperFrete_Notice::display_errors() (wp_footer) and is a uid=0 / empty-session-token nonce -> shared across all anonymous visitors within the tick window and scrapeable. CSRF protection, NOT authorization: no current_user_can, no order ownership comparison.",
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": 2,
+  "rationale": "Unauthenticated IDOR / missing object-level authorization. A logged-out attacker who obtains the anonymous 'superfrete_update_address_nonce' (rendered to any visitor after a checkout/shipping error) can POST admin-ajax action=superfrete_update_address with an arbitrary order_id and address fields. Dynamically confirmed on order 843: empty shipping fields (first_name,address_1,city,postcode) were filled with attacker data, populated field (state=RJ) was NOT overwritten (empty-only guard at line 503), and _shipping_number was overwritten ORIG-123->666 and _shipping_neighborhood written unconditionally (lines 495-500). order_id is a sequential integer with no ownership check -> mass order-data tampering across all orders.",
+  "diff": "",
+  "verification": [
+    {
+      "engine": "dynamic",
+      "method": "engine3 unauth HTTP PoC",
+      "verdict": "confirmed",
+      "evidence": "logged-out curl to /wp-admin/admin-ajax.php action=superfrete_update_address with anon nonce 3a66299e01 -> {success:true}; order 843 shipping first_name ''->'HACKED_NAME', city ''->'HackerCity', address_1 ''->'666 Evil St', postcode ''->'99999-000'; state 'RJ' unchanged (populated-field guard); _shipping_number 'ORIG-123'->'666'; _shipping_neighborhood ->'HackHood'."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic + escalation/chain pass",
+      "evidence": "Confirmed unauth order shipping-address tampering on order 843 (see verification).",
+      "escalation_attempted": "CHAIN (§I): (a) overwrite of already-populated core shipping fields -> BLOCKED (line 503 empty-only guard; dynamically proven: state 'RJ' unchanged). (b) reach sensitive objects (credentials/secrets/hashes/backups) -> NO: handler only writes shipping address + 2 shipping meta, reads nothing sensitive. (c) BREADTH escalation -> YES: order_id is a sequential integer with no ownership check, so an attacker can sweep wc_get_order(1..N) and fill empty shipping fields + overwrite _shipping_number/_shipping_neighborhood on ALL orders (mass tampering). Integrity impact stays Low (cannot overwrite existing core address data; no confidentiality/availability). CVSS held at 5.3 (I:L). Venue re-checked after chaining: still WPScan (order data)."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic + escalation/chain pass",
+    "evidence": "Confirmed unauth order shipping-address tampering on order 843 (see verification).",
+    "escalation_attempted": "CHAIN (§I): (a) overwrite of already-populated core shipping fields -> BLOCKED (line 503 empty-only guard; dynamically proven: state 'RJ' unchanged). (b) reach sensitive objects (credentials/secrets/hashes/backups) -> NO: handler only writes shipping address + 2 shipping meta, reads nothing sensitive. (c) BREADTH escalation -> YES: order_id is a sequential integer with no ownership check, so an attacker can sweep wc_get_order(1..N) and fill empty shipping fields + overwrite _shipping_number/_shipping_neighborhood on ALL orders (mass tampering). Integrity impact stays Low (cannot overwrite existing core address data; no confidentiality/availability). CVSS held at 5.3 (I:L). Venue re-checked after chaining: still WPScan (order data)."
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "6.x lab",
+  "php": "8.x",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "docker rt_wordpress_wp",
+  "first_seen": "2026-08-30T13:17:46.777324+00:00",
+  "updated_at": "2026-08-30T13:18:37.505632+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-30T13:17:46.851436+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Confirmed unauth order shipping-address tampering on order 843 (see verification)."
+    },
+    {
+      "at": "2026-08-30T13:18:37.505636+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'superfrete' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-30T13:18:37.505617+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'superfrete' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

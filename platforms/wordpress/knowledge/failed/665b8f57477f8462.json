@@ -1,0 +1,60 @@
+{
+  "id": "665b8f57477f8462",
+  "target": "custom-login-url",
+  "version": "1.0.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions-admin.php",
+  "line": 45,
+  "code": "update_option(\"clu_config\", $options);",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $input); second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/functions-admin.php\n+++ b/functions-admin.php\n@@ -45 +45 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option(\"clu_config\", $options);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $input); second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1e1d660738d7c03709d524e4760642245e161bb639fc3bfe0f661f8effb19e7f",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T12:50:12.122174+00:00",
+  "updated_at": "2026-08-30T13:18:05.020174+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T13:18:05.020195+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "options_write dataflow: clu_options_validate writes update_option on the HARDCODED name 'clu_config' and is nonce-gated ('clu-config-nonce') as of 1.0.3; the pre-1.0.3 BAC is an already-patched n-day. FP for 1.0.3."
+    }
+  ],
+  "manual_review": "options_write dataflow: clu_options_validate writes update_option on the HARDCODED name 'clu_config' and is nonce-gated ('clu-config-nonce') as of 1.0.3; the pre-1.0.3 BAC is an already-patched n-day. FP for 1.0.3."
+}

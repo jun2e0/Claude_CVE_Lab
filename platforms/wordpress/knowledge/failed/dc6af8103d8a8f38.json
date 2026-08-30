@@ -1,0 +1,52 @@
+{
+  "id": "dc6af8103d8a8f38",
+  "target": "customer-email-verification-for-woocommerce",
+  "version": "2.8",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:verify_otp",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-wc-customer-email-verification-signup.php",
+  "line": 55,
+  "code": "verify_otp -> verify_otp()",
+  "source": "",
+  "sink": "unauth-ajax:verify_otp",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler verify_otp() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['verify_otp_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler verify_otp() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['verify_otp_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "62f89421bb129377a903828b7888a3edc13eab05c2f1645fdb48cf5b3b9d691d",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T12:46:08.394911+00:00",
+  "updated_at": "2026-08-30T13:17:50.477954+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T13:17:50.477975+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "wp_ajax_nopriv_verify_otp registration hook: self-scoped PIN check, no sensitive sink. Not a vuln."
+    }
+  ],
+  "manual_review": "wp_ajax_nopriv_verify_otp registration hook: self-scoped PIN check, no sensitive sink. Not a vuln."
+}
