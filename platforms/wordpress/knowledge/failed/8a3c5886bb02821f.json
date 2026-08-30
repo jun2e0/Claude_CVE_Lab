@@ -1,0 +1,50 @@
+{
+  "id": "8a3c5886bb02821f",
+  "target": "wpadverts",
+  "version": "2.3.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:wpadverts-contact-form-submit",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "addons/contact-form/contact-form.php",
+  "line": 308,
+  "code": "wpadverts-contact-form-submit -> adext_contact_form_ajax_submit()",
+  "source": "",
+  "sink": "unauth-ajax:wpadverts-contact-form-submit",
+  "guards": [],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler adext_contact_form_ajax_submit() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler adext_contact_form_ajax_submit() reads/renders post content or meta (via a helper it calls) with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ec611c6e4b131b441f2cd2f00fb43b7adedadbb7b73eaa524127611f284711f0",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T23:06:02.822276+00:00",
+  "updated_at": "2026-08-30T23:28:35.973636+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T23:28:35.973648+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine4/7 flagged the wp_ajax_nopriv gallery/tmp/payment/contact registration or handler. Deep review traced each: the gallery upload/update/order/delete handlers are gated by Adverts_Checksum (public but server-bound) PLUS the uid-bound per-post nonce 'wpadverts-publish-{post_id}' whenever _post_id>0 (uid-bound => cannot be forged/obtained for a victim's post); the ownership check is a redundant no-op. Payment ajax (adext_payments_render/complete_payment) is render-only (hash lookup, no state change) or nonce+author-owned. contact-form-submit is nonce-gated and only sends WP mail. No unauth/low-priv write to a protected resource. FP."
+    }
+  ],
+  "manual_review": "engine4/7 flagged the wp_ajax_nopriv gallery/tmp/payment/contact registration or handler. Deep review traced each: the gallery upload/update/order/delete handlers are gated by Adverts_Checksum (public but server-bound) PLUS the uid-bound per-post nonce 'wpadverts-publish-{post_id}' whenever _post_id>0 (uid-bound => cannot be forged/obtained for a victim's post); the ownership check is a redundant no-op. Payment ajax (adext_payments_render/complete_payment) is render-only (hash lookup, no state change) or nonce+author-owned. contact-form-submit is nonce-gated and only sends WP mail. No unauth/low-priv write to a protected resource. FP."
+}
