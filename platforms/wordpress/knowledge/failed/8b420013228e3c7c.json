@@ -1,0 +1,53 @@
+{
+  "id": "8b420013228e3c7c",
+  "target": "gutensuite-reviewkit",
+  "version": "1.1.4",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via fixed option / meta write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/Admin/Ajax.php",
+  "line": 34,
+  "code": "update_option( 'gutensuite_reviewkit_tp_reviews_original_domain', $original_domain );",
+  "source": "",
+  "sink": "fixed option / meta write",
+  "guards": [
+    "reach:ANY-LOGGED-IN?",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler get_reviews is [ANY-LOGGED-IN? | HIGH] with guard=gutensuite_reviewkit_nonce and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler get_reviews is [ANY-LOGGED-IN? | HIGH] with guard=gutensuite_reviewkit_nonce and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2aecb3982cb6e5b6486acb2e754a46d140b7fb76241878886d591c38bbe22598",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T06:49:37.303345+00:00",
+  "updated_at": "2026-08-30T07:03:50.379333+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T07:03:50.379349+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "broken_access_control/axis_review + engine7 nonce star: get_reviews. Guarded by check_ajax_referer('gutensuite_reviewkit_nonce','security'); that nonce is wp_create_nonce'd only in Admin/Assets.php:46, enqueued via plugin_scripts() which early-returns unless $hook is in $this->pages (the manage_options-gated menu, Menu.php:25). Nonce is user-bound and issued to admins only, so a subscriber cannot forge it -> effectively admin. Sink $api_url = fixed constant GUTENSUITE_REVIEWKIT_TP_API . urlencode($domain) -> host fixed (api.gutensuite.net), urlencode blocks host/path breakout -> not SSRF (matches precision hardcoded_ssrf). FP."
+    }
+  ],
+  "manual_review": "broken_access_control/axis_review + engine7 nonce star: get_reviews. Guarded by check_ajax_referer('gutensuite_reviewkit_nonce','security'); that nonce is wp_create_nonce'd only in Admin/Assets.php:46, enqueued via plugin_scripts() which early-returns unless $hook is in $this->pages (the manage_options-gated menu, Menu.php:25). Nonce is user-bound and issued to admins only, so a subscriber cannot forge it -> effectively admin. Sink $api_url = fixed constant GUTENSUITE_REVIEWKIT_TP_API . urlencode($domain) -> host fixed (api.gutensuite.net), urlencode blocks host/path breakout -> not SSRF (matches precision hardcoded_ssrf). FP."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "104405d2c784d3e2",
+  "target": "woo-product-category-discount",
+  "version": "5.16",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-woo-product-category-discount-admin.php",
+  "line": 1433,
+  "code": "$this->wpdb->delete( $this->wpdb->prefix . 'wpcd_discounts', [ 'id' => $discount_data['id'] ] );",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/class-woo-product-category-discount-admin.php\n+++ b/admin/class-woo-product-category-discount-admin.php\n@@ -1433 +1433 @@\n+\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t$this->wpdb->delete( $this->wpdb->prefix . 'wpcd_discounts', [ 'id' => $discount_data['id'] ] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c86a7445ac5a8c80b6981587a0134b5e053b6c0fb12f439b18246bf0507f8bf2",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T06:48:31.279904+00:00",
+  "updated_at": "2026-08-30T07:03:50.135120+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-30T07:03:50.135135+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "content_delete candidate in delete_discount. Admin-only: reachable only from add_submenu_page('quanticedge',...,'manage_options',...) and delete_discount_action is guarded by wp_verify_nonce('wpcd_delete_discount_'.$id). Deletes only the plugin's own wpcd_discounts/wpcd_cart_discount_rules rows via $wpdb->prepare, not cross-owner WP content. No boundary crossing. FP."
+    }
+  ],
+  "manual_review": "content_delete candidate in delete_discount. Admin-only: reachable only from add_submenu_page('quanticedge',...,'manage_options',...) and delete_discount_action is guarded by wp_verify_nonce('wpcd_delete_discount_'.$id). Deletes only the plugin's own wpcd_discounts/wpcd_cart_discount_rules rows via $wpdb->prepare, not cross-owner WP content. No boundary crossing. FP."
+}

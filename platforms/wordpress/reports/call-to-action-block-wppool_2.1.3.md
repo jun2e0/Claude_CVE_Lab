@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `call-to-action-block-wppool` v2.1.3
 
-- Generated: 2026-08-17 06:24:05Z
+- Generated: 2026-08-30 06:48:51Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2a3cec9b9d2b48b812e37136b669355048f880c431f2d195d953df368d812578`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
