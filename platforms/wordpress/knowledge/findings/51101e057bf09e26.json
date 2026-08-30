@@ -1,0 +1,52 @@
+{
+  "id": "51101e057bf09e26",
+  "target": "pubjet",
+  "version": "5.4.6",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via fwrite",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/functions.php",
+  "line": 732,
+  "code": "$bytes = fwrite($file, $method . \"::\" . current_time('mysql') . \":: line \" . $line . \"::\" . $entry . \"\\n\");",
+  "source": "",
+  "sink": "fwrite",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $entry)]: taint reaches fwrite",
+  "diff": "--- a/includes/functions.php\n+++ b/includes/functions.php\n@@ -732 +732 @@\n+// FIX: sanitize_file_name( basename( $bytes ) ) + base-dir containment check\n $bytes = fwrite($file, $method . \"::\" . current_time('mysql') . \":: line \" . $line . \"::\" . $entry . \"\\n\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $entry)]: taint reaches fwrite"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f337a8259cf1067d2cffaa97e6b6eb3fbcde5b2d0c5aac50a8742e81cb50034b",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T02:29:55.804344+00:00",
+  "updated_at": "2026-08-30T02:29:55.804353+00:00",
+  "attempts": 1,
+  "history": []
+}
