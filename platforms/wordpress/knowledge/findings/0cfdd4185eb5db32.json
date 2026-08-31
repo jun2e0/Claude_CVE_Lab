@@ -1,0 +1,84 @@
+{
+  "id": "0cfdd4185eb5db32",
+  "target": "export-plugins-and-templates",
+  "version": "1.3",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via ep_plugins_themes_mokfie_export_plugins: rscandir(wp-content/plugins/$_POST[plugins]/) + PclZip->add -> zip written to a public path built from the same unsanitized value",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "export-plugins-templates.php",
+  "line": 109,
+  "code": "$plugins_root = substr($_SERVER['SCRIPT_FILENAME'],0,-20).'wp-content/plugins/'.$plugins.'/'; $files_plugin = rscandir($plugins_root); ... new PclZip(THE_MAIN_PATH.'plugins/'.$plugins.'.zip');",
+  "source": "",
+  "sink": "ep_plugins_themes_mokfie_export_plugins: rscandir(wp-content/plugins/$_POST[plugins]/) + PclZip->add -> zip written to a public path built from the same unsanitized value",
+  "guards": [
+    "reach:admin(manage_options via add_plugins_page)",
+    "nonce:NONE (CSRF)",
+    "path:UNSANITIZED-TRAVERSAL"
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "$_POST['plugins'] (and the twin $_POST['themes'] at export-plugins-templates.php:88) flow with NO sanitization into the directory path scanned by rscandir() and into the PclZip output path. '../' is unaffected by magic quotes, so the value traverses out of wp-content/plugins to zip an arbitrary server directory (incl. outside the webroot). Neither export form carries a nonce and neither handler verifies one, so the manage_options-gated action is CSRF-forgeable. The archive lands in a web-accessible location and is then downloadable unauthenticated.",
+  "diff": "--- a/includes/export-plugin-page.php\n+++ b/includes/export-plugin-page.php\n@@\n+// require a nonce and validate the folder name against an allowlist of real plugin dirs\n-if(isset($_POST['plugins'])){ ep_plugins_themes_mokfie_export_plugins($_POST['plugins']); }\n+if(isset($_POST['plugins']) && check_admin_referer('ep_export_plugins') && current_user_can('manage_options')){\n+  $slug = basename( wp_unslash($_POST['plugins']) ); // strip path separators\n+  if ( in_array($slug, array_keys(get_plugins() ? array_map('dirname', array_keys(get_plugins())) : array()), true) )\n+    ep_plugins_themes_mokfie_export_plugins($slug);\n+}",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3_dynamic + chain",
+      "result": "executed",
+      "evidence": "Admin session, NO nonce: POST /wp-admin/plugins.php?page=export_plugins plugins=../../../rt_secret_dir -> HTTP 301 Location .../plugins/../../../rt_secret_dir.zip. Zip written to /var/www/html/wp-content/rt_secret_dir.zip containing '/var/www/rt_secret_dir/secret.txt' (a file OUTSIDE the webroot). Then UNAUTH GET /wp-content/rt_secret_dir.zip -> HTTP 200 application/zip, canary 'CANARY-9776396 db_password_leak_test' recovered. Themes page (export-plugins-templates.php:88) is the identical defect at a second entry point.",
+      "escalation_attempted": "Chained CSRF -> arbitrary-file-read -> public exfil: (1) no nonce => CSRF-forgeable against a logged-in admin; (2) traversal reads ANY server-readable directory including outside the webroot (wp-config.php/DB creds, /etc); (3) the init-time cleanup only globs the plugin's OWN plugins/ dir, so a traversed-out zip PERSISTS in wp-content/ -> reliable exfil, no race needed. Bounded by the manage_options menu gate for the direct request, hence CSRF is the enabler.",
+      "cvss": "6.5 (AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N)",
+      "venue": "WPScan"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3_dynamic + chain",
+    "result": "executed",
+    "evidence": "Admin session, NO nonce: POST /wp-admin/plugins.php?page=export_plugins plugins=../../../rt_secret_dir -> HTTP 301 Location .../plugins/../../../rt_secret_dir.zip. Zip written to /var/www/html/wp-content/rt_secret_dir.zip containing '/var/www/rt_secret_dir/secret.txt' (a file OUTSIDE the webroot). Then UNAUTH GET /wp-content/rt_secret_dir.zip -> HTTP 200 application/zip, canary 'CANARY-9776396 db_password_leak_test' recovered. Themes page (export-plugins-templates.php:88) is the identical defect at a second entry point.",
+    "escalation_attempted": "Chained CSRF -> arbitrary-file-read -> public exfil: (1) no nonce => CSRF-forgeable against a logged-in admin; (2) traversal reads ANY server-readable directory including outside the webroot (wp-config.php/DB creds, /etc); (3) the init-time cleanup only globs the plugin's OWN plugins/ dir, so a traversed-out zip PERSISTS in wp-content/ -> reliable exfil, no race needed. Bounded by the manage_options menu gate for the direct request, hence CSRF is the enabler.",
+    "cvss": "6.5 (AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N)",
+    "venue": "WPScan"
+  },
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "manual/vdp",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-31T09:25:09.042339+00:00",
+  "updated_at": "2026-08-31T09:25:36.596239+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-31T09:25:09.066346+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Admin session, NO nonce: POST /wp-admin/plugins.php?page=export_plugins plugins=../../../rt_secret_dir -> HTTP 301 Location .../plugins/../../../rt_secret_dir.zip. Zip written to /var/www/html/wp-content/rt_secret_dir.zip containing '/var/www/rt_secret_dir/secret.txt' (a file OUTSIDE the webroot). Then UNAUTH GET /wp-content/rt_secret_dir.zip -> HTTP 200 application/zip, canary 'CANARY-9776396 db_password_leak_test' recovered. Themes page (export-plugins-templates.php:88) is the identical defect at a second entry point."
+    },
+    {
+      "at": "2026-08-31T09:25:36.596242+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'export-plugins-and-templates' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T09:25:36.596227+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 0 CVE(s) for 'export-plugins-and-templates' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": []
+  }
+}

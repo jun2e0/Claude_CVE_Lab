@@ -262,6 +262,23 @@ engine0/1b/2/4 가 **한 건도 후보로 올리지 않았고** 수동 정독으
   ```
 - **"도달 불가"는 확정만큼 강한 주장이다 — 같은 수준으로 증명하라.** 검증 후 mu-plugin 과 로그는 반드시 삭제.
 
+**⚠ G-2d. `admin_init` 은 `admin-post.php`·`admin-ajax.php` 에서 *미인증* 으로도 발화한다 → 등록 메뉴가 `manage_options`
+여도 핸들러가 미인증 도달일 수 있다 (2026-08-31 실측 확정, wpupper-share-buttons).** G-2c 의 확장이자 반전이다.
+`add_submenu_page(..., 'manage_options', '<slug>', <cb>)` 로 등록된 관리자 페이지의 로직을 **`admin_init` 훅**에서 돌리고
+그 훅을 `$_GET['page']==='<slug>'` 같은 **요청 파라미터로만** 게이트하면(capability 검사 없이), 이건 관리자 전용이 아니다.
+- 이유: `wp-admin/admin.php`(모든 admin 파일이 최상단에서 require)는 `page` 파라미터가 있으면 **`admin_init` *전에*** 그
+  페이지의 등록 capability 를 검사해 미달이면 `wp_die`(302/403) 한다. 그래서 `/wp-admin/admin.php?page=<slug>` 나
+  코어 페이지(`profile.php?page=<slug>` 등, 이들도 admin.php 를 require)로는 저권한자가 `admin_init` 에 **도달하지 못한다** —
+  "가드가 있는 것처럼" 보인다.
+- **그런데 `admin-post.php` 와 `admin-ajax.php` 는 그 per-page capability 라우팅을 하지 않고, nopriv 를 지원하므로
+  `admin_init` 을 `user=0`(미인증) 에게도 발화시킨다.** ⇒ `/wp-admin/admin-post.php?page=<slug>&<핸들러 파라미터>` 로
+  치면 미인증 요청이 `admin_init` 에 도달하고, 그 핸들러가 capability 를 스스로 확인하지 않으면 그대로 실행된다.
+  (⚠ `admin-ajax.php` 는 WP7 에서 `action` 파라미터가 없으면 `wp_die('0',400)` 하므로 **더미 `&action=x`** 를 붙인다 — 랩 함정 목록의 WP7 항목과 동일.)
+- **판정 절차:** `admin_init`(또는 `admin_menu` 밖에서 도는 초기화) 에 걸린 핸들러를 보면, 게이트가 **capability 냐 요청 파라미터냐**를
+  가른다. `is_sharing_report_page()` 처럼 `$_GET['page']` 만 비교하는 헬퍼는 **가드가 아니다.** 등록 메뉴의 `manage_options` 는
+  그 훅을 지키지 않는다(메뉴 렌더만 지킨다). 실측은 세 진입점을 대조한다: `admin.php?page=`(→302/403, 코어 게이트) vs
+  `admin-post.php?page=`(→실행) vs 미인증 반복. 프로브 mu-plugin 으로 `admin_init … user=0 login=N 핸들러훅=YES` 를 확인한다.
+
 **⚠ G-3. 엔진 패턴 아티팩트 — sink 처럼 보이는 "글자" (2026-07-26 R52).** 정독 중 아래는 즉시 FP 로 닫는다.
 - **배열 키가 `include`** : `$args['include'] = $terms;` 가 include/require sink 으로 잡힘
   (`tag-groups/include/helpers/class.rest_api.php:468`).

@@ -1,0 +1,84 @@
+{
+  "id": "143f8e3808ce7e6a",
+  "target": "wpupper-share-buttons",
+  "version": "3.52",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via export_csv -> render_csv (get_the_title of any-status posts + share stats)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "Controller/share-reports.controller.php",
+  "line": 367,
+  "code": "public function export_csv(){ if(!WPUSB_Utils::is_sharing_report_page() || 'true'!==WPUSB_Utils::get('export')) return; $this->prepare_items(ARRAY_A); $this->csv_headers(); $this->render_csv(); exit(1); }",
+  "source": "",
+  "sink": "export_csv -> render_csv (get_the_title of any-status posts + share stats)",
+  "guards": [
+    "reach:UNAUTH",
+    "cap:NONE",
+    "nonce:NONE"
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated missing authorization (CWE-862). export_csv is bound to admin_init and guarded ONLY by is_sharing_report_page() (checks GET 'page') + GET export==true; no capability, no nonce. The registered report page requires manage_options, but admin_init also fires for user=0 on /wp-admin/admin-post.php and /wp-admin/admin-ajax.php (which skip admin.php's per-page capability routing), so any unauthenticated visitor reaches export_csv and downloads the full sharing-report CSV: titles of ALL tracked posts (incl. private/draft/pending via get_the_title) + per-network share counts + post dates.",
+  "diff": "--- a/Controller/share-reports.controller.php\n+++ b/Controller/share-reports.controller.php\n@@ export_csv()\n+\tif ( ! current_user_can( WPUSB_Utils::get_capability() ) ) { return; }\n\tif ( ! WPUSB_Utils::is_sharing_report_page() || 'true' !== WPUSB_Utils::get( 'export' ) ) { return; }",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3_dynamic + escalation",
+      "result": "executed",
+      "evidence": "UNAUTH (no cookies) GET /wp-admin/admin-post.php?page=wpusb-sharing-report&export=true -> HTTP 200 text/csv attachment; body leaked private post title 'SECRET Private Draft RT-9776396' + share counts. Same via /wp-admin/admin-ajax.php?page=wpusb-sharing-report&export=true&action=x (WP7 needs a dummy action). Probe mu-plugin: admin_init fired user=0 login=N export_hook=YES. admin.php path returns 403 (core per-page cap gate) but admin-post.php/admin-ajax.php bypass it. Logged-out control on admin.php = 302 login redirect.",
+      "escalation_attempted": "Attempted to chain to unauth SQLi via the same path: orderby/order are whitelisted (_get_sql_orderby/_get_sql_order), search=esc_sql+esc_like inside a quoted LIKE, dates via convert_date_for_sql (esc_sql + date validation) -> NO SQLi. Did not escalate. Ceiling = unauthenticated sensitive-data disclosure (all tracked post titles incl. non-public + share stats + dates).",
+      "cvss": "5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N)",
+      "venue": "WPScan"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3_dynamic + escalation",
+    "result": "executed",
+    "evidence": "UNAUTH (no cookies) GET /wp-admin/admin-post.php?page=wpusb-sharing-report&export=true -> HTTP 200 text/csv attachment; body leaked private post title 'SECRET Private Draft RT-9776396' + share counts. Same via /wp-admin/admin-ajax.php?page=wpusb-sharing-report&export=true&action=x (WP7 needs a dummy action). Probe mu-plugin: admin_init fired user=0 login=N export_hook=YES. admin.php path returns 403 (core per-page cap gate) but admin-post.php/admin-ajax.php bypass it. Logged-out control on admin.php = 302 login redirect.",
+    "escalation_attempted": "Attempted to chain to unauth SQLi via the same path: orderby/order are whitelisted (_get_sql_orderby/_get_sql_order), search=esc_sql+esc_like inside a quoted LIKE, dates via convert_date_for_sql (esc_sql + date validation) -> NO SQLi. Did not escalate. Ceiling = unauthenticated sensitive-data disclosure (all tracked post titles incl. non-public + share stats + dates).",
+    "cvss": "5.3 (AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N)",
+    "venue": "WPScan"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "manual/vdp",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-31T09:25:08.977968+00:00",
+  "updated_at": "2026-08-31T09:27:13.329808+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-31T09:25:08.991799+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "UNAUTH (no cookies) GET /wp-admin/admin-post.php?page=wpusb-sharing-report&export=true -> HTTP 200 text/csv attachment; body leaked private post title 'SECRET Private Draft RT-9776396' + share counts. Same via /wp-admin/admin-ajax.php?page=wpusb-sharing-report&export=true&action=x (WP7 needs a dummy action). Probe mu-plugin: admin_init fired user=0 login=N export_hook=YES. admin.php path returns 403 (core per-page cap gate) but admin-post.php/admin-ajax.php bypass it. Logged-out control on admin.php = 302 login redirect."
+    },
+    {
+      "at": "2026-08-31T09:27:13.329811+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "WPScan lists 3 wpupper-share-buttons vulns, all fixed by <=3.52: (a) CSRF-to-custom-CSS <3.52, (b) Missing Authorization CVE-2024-4997 <3.50, (c) Admin+ Stored XSS <3.43. The CWE-862 conflict CVE-2024-4997 is a DIFFERENT function/endpoint: it exposes password-protected post CONTENT via the front-end share-LINK generation, fixed in 3.50. My finding is the admin sharing-REPORT CSV export (WPUSB_Share_Reports_Controller::export_csv), reachable unauthenticated via admin-post.php/admin-ajax.php in the CURRENT 3.52 (all known CVEs patched). Distinct endpoint + present in latest version -> not a duplicate. Pre-submission: human to confirm Patchstack/Wordfence per-plugin pages."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T09:27:13.329792+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "WPScan lists 3 wpupper-share-buttons vulns, all fixed by <=3.52: (a) CSRF-to-custom-CSS <3.52, (b) Missing Authorization CVE-2024-4997 <3.50, (c) Admin+ Stored XSS <3.43. The CWE-862 conflict CVE-2024-4997 is a DIFFERENT function/endpoint: it exposes password-protected post CONTENT via the front-end share-LINK generation, fixed in 3.50. My finding is the admin sharing-REPORT CSV export (WPUSB_Share_Reports_Controller::export_csv), reachable unauthenticated via admin-post.php/admin-ajax.php in the CURRENT 3.52 (all known CVEs patched). Distinct endpoint + present in latest version -> not a duplicate. Pre-submission: human to confirm Patchstack/Wordfence per-plugin pages.",
+    "candidates": []
+  }
+}
