@@ -5,16 +5,16 @@
 - **Scan backstops (bulk_scan, all engines on):** `_bulk_summary_20260831_074956.md`. All 10 scored surface 0.0 — read anyway per mVDP discipline.
 - **engine1:** 10 targets fanned out to subagents (full `grep -rn` source reads, VDP-class aim-line).
 
-## Result: 10 targets, **0 confirmed**. 1 dynamically-refuted, 1 high-value unconfirmed static candidate, rest clean.
+## Result: 10 targets, **0 confirmed**. 2 dynamically-refuted (engine3), rest clean.
 
-No submission this round. One candidate was refuted by dynamic testing (engine3); the strongest remaining candidate needs a 3-plugin dependency stack + POP gadget to confirm and was not submitted (Patchstack bans AI-assumption submissions).
+No submission this round. Two candidates were refuted by dynamic testing (engine3): supsystic XSS by varchar(16) column constraint, ninja-signature POI by WP's `maybe_serialize` defense wrapping `O:` payloads.
 
 ## Per-target verdicts
 
 | # | slug | ver | installs | verdict |
 |---|------|-----|----------|---------|
 | 1 | fewc-extra-checkout-fields-for-woocommerce | 1.0.15 | 700 | CLEAN — both AJAX handlers nonce+cap gated; customer field values `wp_kses_post` on every render; no `woocommerce_admin_order_*` hook so no stored-XSS-to-admin sink; no `$_FILES`. |
-| 2 | ninja-signature-contract-forms-add-on | 3.2.4 | 300 | **UNCONFIRMED CANDIDATE (POI)** — see below. Not submitted. |
+| 2 | ninja-signature-contract-forms-add-on | 3.2.4 | 300 | **REFUTED (POI)** — engine3 dynamic: WP `maybe_serialize` wraps `O:` payload → unserialize yields string, not object. See below. |
 | 3 | eventin-divi-addon | 1.1.0 | 800 | CLEAN (mVDP bar) — 35 REST preview routes all `edit_posts`; template_redirect frame `edit_posts`-gated. Two residuals: contributor shortcode-attribute injection (`sanitize_text_field` doesn't strip single-quote → attribute breakout into core Eventin shortcodes, bounded/contributor); `/events-attendee-list-pro-preview` PII depends on core shortcode's own cap — can't confirm from addon. Both hinge on core plugin, contributor-gated. |
 | 4 | ultimate-integration-for-telegram | 1.5.4 | 20 | CLEAN (below floor) — unauth webhook `handle_bot_webhook` has no Telegram `secret_token` validation → bot-message spoofing with STATIC help text only; no WP DB/option/SSRF impact. Below CIA floor, not submitted. Authed AJAX effectively admin-only (nonce emitted only on `manage_options` page). |
 | 5 | magic-coupon | 2.3 | 100 | CLEAN — `$_GET['mcoupon']` → `sanitize_text_field`, coupon lookup via WC core (no raw SQL), only applies coupons admin explicitly marked `magic_coupon_enable=yes`; output `wp_kses_post`; no SSRF/POI/upload. |
@@ -32,19 +32,26 @@ No submission this round. One candidate was refuted by dynamic testing (engine3)
 
 **Root cause of refutation:** `cfs_contacts.ip` is **`varchar(16)`**. WP `$wpdb->insert` (strict) rejects the >16-char payload with *"the supplied value may be too long"* — nothing is stored. No script-executing HTML fits in 16 chars (`<script></script>`=17, `<img src=x onerror=`=19 before any handler body). The raw `getIP` value is stored **only** in this 16-char column; `url` is `esc_html`+`varchar(255)`, `fields` is `esc_html`+`text`. **Not exploitable.** The subagent's static read missed the column-length cap. Clean example of engine3 preventing an over-claim. Lab restored (plugin removed, no active plugins, no residual rows/files).
 
-## #2 ninja-signature-contract-forms-add-on — UNCONFIRMED POI candidate (not submitted)
+## #2 ninja-signature-contract-forms-add-on — REFUTED POI (engine3 dynamic, 2026-08-31)
 
-**Class:** PHP Object Injection (unconditional-qualifying). **Sinks (verified in source):** `includes/esig-nf-settings.php:668` `return unserialize($value[0])` and `:661` `unserialize($dataArray)`; `is_serialized()` (`:594` accepts `case 'O'`, `:623` `@unserialize($value)`) instantiates an `O:` payload during "validation" too. **Input path (static):** unauthenticated Ninja Forms submit → `esig_invite_document()` stores `serialize(get_post_meta($post_id))` as meta `esig_ninja_submission_value` → the `[esigninja field_id=N]` shortcode render → `ninja_submission()` → the field string `$value[0]` (attacker-controlled) reaches `unserialize`. Array field values are returned un-sanitized by `esig_esig_nfds_get`, and an `O:` string carries no HTML so it survives NF storage.
+**Class:** PHP Object Injection (unconditional-qualifying). **Sinks (verified in source):** `includes/esig-nf-settings.php:668` `return unserialize($value[0])` and `:661` `unserialize($dataArray)`; `is_serialized()` (`:594` accepts `case 'O'`, `:623` `@unserialize($value)`) instantiates an `O:` payload during "validation" too. **Input path (static):** unauthenticated Ninja Forms submit → `esig_invite_document()` stores `serialize(get_post_meta($post_id))` as meta `esig_ninja_submission_value` → the `[esigninja field_id=N]` shortcode render → `ninja_submission()` → the field string `$value[0]` (attacker-controlled) reaches `unserialize`. Array field values are returned un-sanitized by `esig_nfds_get`, and an `O:` string carries no HTML so it survives NF storage.
 
-**Why not confirmed / not submitted:** This is a *bridge add-on* — the vulnerable path only loads with **Ninja Forms + WP E-Signature core** installed and a form configured with the e-signature action plus a document embedding `[esigninja]`. Realizing impact beyond object instantiation needs a POP gadget in loaded classes. Confirming reachability requires that full 3-plugin stack (not built this round). No add-on-specific CVE found (the public Ninja Forms POI CVEs are in core, ≤3.6.10/≤3.11.1, different code). Recorded as a follow-up candidate; **do not submit until dynamically confirmed** in the lab with the dependency stack + a probe gadget.
+**Dynamic result (lab, 2026-08-31):** Built a minimal WP E-Signature core stub (mu-plugin providing `WP_E_Sig()` singleton + meta service backed by `$wpdb` — no `maybe_serialize`), deployed canary mu-plugin (`POI_Canary` with `__wakeup` → `update_option` marker), activated Ninja Forms 3.15.1 + addon 3.2.4, created NF form + textbox field, stored `O:10:"POI_Canary":0:{}` as field value, set up stub meta, and triggered `ESIG_NF_SETTING::genarate_all_value()`. **Canary did NOT fire.** Direct `unserialize('O:10:"POI_Canary":0:{}')` DID instantiate the object (test 1 passed), proving the canary class works.
+
+**Root cause of refutation:** WP's `update_post_meta()` calls `maybe_serialize()` which detects the `O:` payload as serialized data and wraps it: `serialize('O:10:...')` → `s:22:"O:10:..."`. The addon reads all meta via `get_post_meta($post_id)` **without a specific key**, which returns **raw DB values without `maybe_unserialize`** — the `s:22:` wrapper is preserved. When `esig_invite_document()` calls `serialize(get_post_meta($post_id))`, the field value enters the serialization chain already double-wrapped. Later, `genarate_all_value()` → `unserialize($dataArray)` peels the outer layer; the field value is still `s:22:"O:10:..."`. The addon's `is_serialized()` detects this as serialized, and `unserialize('s:22:...')` returns `'O:10:"POI_Canary":0:{}'` — a **string**, not an object. No object instantiation occurs. Verified empirically: `V0_FIRST=s` (starts with 's', not 'O'), `RESULT_TYPE=string`.
+
+**`C:` bypass also fails:** WP's `is_serialized` doesn't check for `C:` (custom Serializable), so `maybe_serialize` wouldn't wrap a `C:10:...` payload. But the addon's own `is_serialized` also lacks `case 'C'`, so the unserialize at line 668 is never reached. **Not exploitable.**
+
+**Code quality note:** The `unserialize()` calls on user-influenced data are real and dangerous. The defense is incidental (WP's `maybe_serialize` was not designed to prevent POI). A change in NF's submission storage (e.g., `$wpdb->insert` bypassing `maybe_serialize`) could make this exploitable. However, this is not a current vulnerability — the WP metadata API behavior is stable and well-established.
 
 ## Five-class coverage (round-level)
 - **SQLi:** candidates 0 confirmed — heavily hunted in seriously-simple-stats (#6, all `%d`/integer-only) and modula (#9, `%d`).
-- **RCE / POI / upload:** 1 POI **candidate** (ninja #2, unconfirmed, see above); no RCE/upload anywhere.
+- **RCE / POI / upload:** 1 POI **refuted** (ninja #2, `maybe_serialize` defense — see above); no RCE/upload anywhere.
 - **SSRF / file read / LFI:** candidates 0 — telegram (#4) outbound host not attacker-influenced; blacklist-updater (#8) fetch URL hardcoded.
 - **XSS (unauth/contributor):** 1 refuted (supsystic #7, varchar(16)); eventin (#3) contributor attribute-injection residual (bounded, core-dependent); no confirmed.
 - **BAC / IDOR:** candidates 0 — modula (#9) missing-cap but nonce-gated (not B-type); telegram authed-AJAX admin-only; fewc/magic-coupon ownership/server-side-derived.
 
 ## Notes
-- Round consumed ~1.06M subagent tokens (10 fan-out reads) + engine3 dynamic session on supsystic.
-- Two heavily-audited, current-version targets (supsystic 1.10.2, seriously-simple-stats 1.8.0) held up; the one live-looking XSS was killed by a schema constraint only dynamic testing surfaced.
+- Round consumed ~1.06M subagent tokens (10 fan-out reads) + engine3 dynamic sessions on supsystic and ninja-signature POI.
+- Two candidates refuted by engine3: supsystic XSS (varchar(16) column cap), ninja-signature POI (WP `maybe_serialize` defense). Both looked real in static analysis — engine3 prevented two over-claims.
+- ninja-signature POI required a stub mu-plugin for the premium WP E-Signature core dependency (unavailable on wordpress.org). The stub was built to match the real plugin's custom-table API (raw `$wpdb`, no `maybe_serialize`), but the defense is upstream in WP's `update_post_meta`.
