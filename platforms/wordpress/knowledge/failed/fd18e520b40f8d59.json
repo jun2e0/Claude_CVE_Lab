@@ -1,0 +1,50 @@
+{
+  "id": "fd18e520b40f8d59",
+  "target": "blocks-for-civicrm",
+  "version": "1.5.0",
+  "vuln_class": "xss",
+  "finding": "Contributor Stored XSS via unescaped block attribute value in render_callback",
+  "status": "NotConfirmed",
+  "verdict": "engine3_refuted",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/block_civicrm.php",
+  "line": 240,
+  "code": "$shortcode_atts.=' '.$key.'=\"'.$value.'\"';  // then :302 return '<div ...>'.$shortcode.'</div>' (unescaped)",
+  "source": "block attribute (mode/component/id/gid/cid/hijack/action) — free-form string per build/civicrm/block.json",
+  "sink": "echo (render_callback return, unescaped $shortcode)",
+  "guards": [
+    "wp_core_block_attribute_kses"
+  ],
+  "engines": [
+    "engine1_manual_subagent"
+  ],
+  "agreement": false,
+  "rationale": "Sink is genuinely unescaped ($value raw at :240, $shortcode raw at :302 — confirmed by direct frontend invocation returning live <script>). NOT exploitable across a privilege boundary: the only sub-admin role that can place the block (Contributor, edit_posts) cannot deliver a breakout payload because WordPress core block-attribute KSES strips block-attribute values containing '\"'/'<'/'>' on save for users without unfiltered_html. Payload persists only for unfiltered_html holders (Administrator/Editor single-site) = admin self-XSS, no boundary crossing (Patchstack/Wordfence/mVDP reject).",
+  "dynamic": {
+    "method": "engine3_wp_eval_file",
+    "wordpress": "7.0.1",
+    "sink_unescaped": true,
+    "contributor_benign_attr_survives": true,
+    "contributor_attr_injection_no_anglebrackets_stripped": true,
+    "contributor_script_payload_stripped": true,
+    "admin_unfiltered_html_payload_survives": true,
+    "result": "refuted_for_contributor_delivery",
+    "note": "Direct block_civicrm(['mode'=>'live\"><script>alert(document.cookie)</script>']) returned raw <script>; but wp_insert_post as contributor id56 stored '<!-- wp:blocks-for-civicrm/civicrm /-->' (attribute JSON stripped)."
+  },
+  "patch": "esc_attr( $value ) at inc/block_civicrm.php:240 (defense-in-depth; today relies solely on upstream core KSES)",
+  "rule_id": "manual.mvdp.block-attr-xss",
+  "wordpress": "7.0.1",
+  "first_seen": "2026-09-01T08:10:00+00:00",
+  "updated_at": "2026-09-01T08:10:00+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-01T08:10:00+00:00",
+      "engine": "engine3",
+      "verdict": "not_confirmed",
+      "evidence": "WP 7.0.1 core block-attribute KSES strips malicious block attribute JSON on contributor save (benign value survives, '\"'/'<'/'>' values stripped; admin unfiltered_html survives). Sink unescaped but not deliverable by any sub-admin role. Secondary lead (missing permission check on CiviCRM page_callback at :181-220) not statically confirmable without CiviCRM core."
+    }
+  ],
+  "manual_review": "mVDP round 20260901_074812. Sink real but core KSES gates payload delivery; admin-only self-XSS = not VDP-eligible. Vendor hardening note only."
+}
