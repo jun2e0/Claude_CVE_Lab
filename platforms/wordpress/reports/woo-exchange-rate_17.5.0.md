@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `woo-exchange-rate` v17.5.0
 
-- Generated: 2026-08-10 03:30:20Z
+- Generated: 2026-08-31 08:50:07Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `99ead172a69e11ef636514fdf694f543315bf43d05a6252969e1822ffc195d1f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
