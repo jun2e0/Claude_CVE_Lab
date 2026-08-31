@@ -4,9 +4,9 @@
   "version": "2.2.13",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:update_product_views",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "includes/campaigns/class-revenue-stock-scarcity.php",
   "line": 47,
@@ -25,9 +25,26 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler update_product_views_ajax() writes option/meta/user/post with NO authorization guard (no capability/ownership/login/nonce). Broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic (local Docker) + escalation/chain pass",
+      "evidence": "Dynamically confirmed: anonymous POST admin-ajax.php action=update_product_views&product_id=845&campaign_id=INJTEST_RT -> HTTP 200 {\"success\":true,\"data\":{\"new_count\":1}}, and get_post_meta(845,'INJTEST_RT_views_counter')=='1' (arbitrary-prefixed postmeta row created by an anonymous request).",
+      "escalation_attempted": "CHAIN (§I): primitive = unauth write of postmeta key `<attacker>_views_counter`=int on any WC product. (a) overwrite security-relevant meta (_capabilities/_price/_stock) -> NO: key always suffixed '_views_counter'; value is a forced integer increment, not attacker-set. (b) stored XSS/2nd-order -> NO: value read back only as integer in templates. Chain terminates at counter tampering + unbounded postmeta-row creation (storage/DB-bloat DoS); no sensitive sink reached.",
+      "cvss": 5.3,
+      "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "cve_due_diligence": "probably_new but adjacent (same WowRevenue CVE cluster as custom-coupons: CVE-2025-62070 subscriber-level <=1.2.13, CVE-2026-2001 <=2.1.3). This wp_ajax_nopriv_update_product_views endpoint is unauthenticated and live in 2.2.13; not named in either CVE. Dedup owed."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic (local Docker) + escalation/chain pass",
+    "evidence": "Dynamically confirmed: anonymous POST admin-ajax.php action=update_product_views&product_id=845&campaign_id=INJTEST_RT -> HTTP 200 {\"success\":true,\"data\":{\"new_count\":1}}, and get_post_meta(845,'INJTEST_RT_views_counter')=='1' (arbitrary-prefixed postmeta row created by an anonymous request).",
+    "escalation_attempted": "CHAIN (§I): primitive = unauth write of postmeta key `<attacker>_views_counter`=int on any WC product. (a) overwrite security-relevant meta (_capabilities/_price/_stock) -> NO: key always suffixed '_views_counter'; value is a forced integer increment, not attacker-set. (b) stored XSS/2nd-order -> NO: value read back only as integer in templates. Chain terminates at counter tampering + unbounded postmeta-row creation (storage/DB-bloat DoS); no sensitive sink reached.",
+    "cvss": 5.3,
+    "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+    "cve_due_diligence": "probably_new but adjacent (same WowRevenue CVE cluster as custom-coupons: CVE-2025-62070 subscriber-level <=1.2.13, CVE-2026-2001 <=2.1.3). This wp_ajax_nopriv_update_product_views endpoint is unauthenticated and live in 2.2.13; not named in either CVE. Dedup owed."
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -36,7 +53,32 @@
   "plugin_sha256": "7ec7bdb2132e112690dc8a63831c0c49501e0c8209daf19db3e331fe0566795b",
   "os": "Windows 11",
   "first_seen": "2026-08-30T23:35:02.007492+00:00",
-  "updated_at": "2026-08-30T23:35:02.007503+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-08-31T00:26:13.946188+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-31T00:24:58.476413+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Dynamically confirmed: anonymous POST admin-ajax.php action=update_product_views&product_id=845&campaign_id=INJTEST_RT -> HTTP 200 {\"success\":true,\"data\":{\"new_count\":1}}, and get_post_meta(845,'INJTEST_RT_views_counter')=='1' (arbitrary-prefixed postmeta row created by an anonymous request)."
+    },
+    {
+      "at": "2026-08-31T00:26:13.946191+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Same WowRevenue CVE cluster (CVE-2025-62070 <=1.2.13 Subscriber; CVE-2026-2001 <=2.1.3). wp_ajax_nopriv_update_product_views is unauthenticated and live in 2.2.13, not named in either CVE. Dedup owed."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T00:26:13.946177+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Same WowRevenue CVE cluster (CVE-2025-62070 <=1.2.13 Subscriber; CVE-2026-2001 <=2.1.3). wp_ajax_nopriv_update_product_views is unauthenticated and live in 2.2.13, not named in either CVE. Dedup owed.",
+    "candidates": []
+  }
 }

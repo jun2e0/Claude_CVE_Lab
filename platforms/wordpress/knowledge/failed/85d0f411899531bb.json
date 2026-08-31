@@ -1,0 +1,61 @@
+{
+  "id": "85d0f411899531bb",
+  "target": "accessibility",
+  "version": "1.0.10",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "trunk/accessibility.php",
+  "line": 251,
+  "code": "update_option('oc-accessibility-language', sanitize_text_field($_POST[\"ac_language\"]));",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/trunk/accessibility.php\n+++ b/trunk/accessibility.php\n@@ -251 +251 @@\n+            // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n             update_option('oc-accessibility-language', sanitize_text_field($_POST[\"ac_language\"]));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "66cc10d2f04fb7d08f10d0d7d5f9009be06d2c7b2e21f0a262463d40768f22ee",
+  "os": "Windows 11",
+  "first_seen": "2026-08-30T23:35:52.286881+00:00",
+  "updated_at": "2026-08-31T00:25:02.256656+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-31T00:25:02.256668+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Fan-out+verify (accessibility). OPTIONS_WRITE reachable only via accessibility_settings_page(), a menu-page callback registered add_menu_page(...,'manage_options',...); admin-gated, no low-priv path. FP."
+    }
+  ],
+  "manual_review": "Fan-out+verify (accessibility). OPTIONS_WRITE reachable only via accessibility_settings_page(), a menu-page callback registered add_menu_page(...,'manage_options',...); admin-gated, no low-priv path. FP."
+}

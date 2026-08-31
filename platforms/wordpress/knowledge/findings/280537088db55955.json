@@ -1,0 +1,81 @@
+{
+  "id": "280537088db55955",
+  "target": "wp-worthy",
+  "version": "1.7.5-698baaf",
+  "vuln_class": "broken_access_control",
+  "finding": "Subscriber+ Missing Authorization in reportMarkers (admin_post_wp-worthy-report-csv): no nonce, no capability, no userid filter -> any authenticated user exports ALL users' secret private VG WORT markers.",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "wp-worthy.php",
+  "line": 6125,
+  "code": "",
+  "source": "request",
+  "sink": "wpdb->get_results SELECT public,private FROM worthy_markers (no userid predicate) -> text/csv",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "fanout",
+    "adversarial-verify",
+    "engine3-dynamic"
+  ],
+  "agreement": "manual+dynamic",
+  "rationale": "Subscriber+ Missing Authorization in reportMarkers (admin_post_wp-worthy-report-csv): no nonce, no capability, no userid filter -> any authenticated user exports ALL users' secret private VG WORT markers.",
+  "diff": "",
+  "installs": 1000,
+  "cvss": 6.5,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+  "cwe": "CWE-862 Missing Authorization (+CWE-200,+CWE-352)",
+  "venue": "WPScan",
+  "precondition": "multi-user install (>=2 users own markers); the plugin's own multi-author VG WORT use case",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "method": "engine3 dynamic (local Docker) + escalation/chain pass",
+      "evidence": "Dynamically confirmed: Subscriber 'attacker' (owns 0 markers) GET admin-post.php?action=wp-worthy-report-csv&wp-worthy-report-unused=1 -> HTTP 200 text/csv containing user id 1's seeded secret private marker SECRETADMINPRIV00000000000000ZZ. Logged-out -> HTTP 400. Sibling export-csv -> 'Missing Nonce' fatal (nonce+userid-scoped), proving the omission.",
+      "escalation_attempted": "CHAIN (§I): primitive = subscriber reads every user's secret `private` markers. (a) escalate to write/integrity -> NO: reportMarkers is a read-only CSV export, no write primitive. (b) reach higher secrets (password hashes/API keys) -> NO: table holds only VG WORT markers. (c) the disclosed data IS the impact: private markers authenticate VG WORT royalty claims (readme: cannot be guessed). Chain terminates at confidentiality-only cross-user secret disclosure; no path to RCE/site-takeover. No-nonce also makes it CSRF-triggerable but that only re-triggers the same read."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "engine3 dynamic (local Docker) + escalation/chain pass",
+    "evidence": "Dynamically confirmed: Subscriber 'attacker' (owns 0 markers) GET admin-post.php?action=wp-worthy-report-csv&wp-worthy-report-unused=1 -> HTTP 200 text/csv containing user id 1's seeded secret private marker SECRETADMINPRIV00000000000000ZZ. Logged-out -> HTTP 400. Sibling export-csv -> 'Missing Nonce' fatal (nonce+userid-scoped), proving the omission.",
+    "escalation_attempted": "CHAIN (§I): primitive = subscriber reads every user's secret `private` markers. (a) escalate to write/integrity -> NO: reportMarkers is a read-only CSV export, no write primitive. (b) reach higher secrets (password hashes/API keys) -> NO: table holds only VG WORT markers. (c) the disclosed data IS the impact: private markers authenticate VG WORT royalty claims (readme: cannot be guessed). Chain terminates at confidentiality-only cross-user secret disclosure; no path to RCE/site-takeover. No-nonce also makes it CSRF-triggerable but that only re-triggers the same read."
+  },
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T00:26:13.919417+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Only prior wp-worthy advisory is CVE-2023-24417 (CSRF, <=1.6.5-6497609, fixed 1.7.0) - a DIFFERENT class. No Broken Access Control / Missing Authorization / Sensitive Data Exposure advisory exists for wp-worthy (WPScan, Patchstack, Wordfence, NVD checked 2026-08-31). Present in 1.7.5, not covered by the CSRF fix.",
+    "candidates": []
+  },
+  "patch": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "linux",
+  "first_seen": "2026-08-31T00:24:58.472522+00:00",
+  "updated_at": "2026-08-31T00:26:13.919436+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-08-31T00:24:58.472542+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Dynamically confirmed: Subscriber 'attacker' (owns 0 markers) GET admin-post.php?action=wp-worthy-report-csv&wp-worthy-report-unused=1 -> HTTP 200 text/csv containing user id 1's seeded secret private marker SECRETADMINPRIV00000000000000ZZ. Logged-out -> HTTP 400. Sibling export-csv -> 'Missing Nonce' fatal (nonce+userid-scoped), proving the omission."
+    },
+    {
+      "at": "2026-08-31T00:26:13.919439+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Only prior wp-worthy advisory is CVE-2023-24417 (CSRF, <=1.6.5-6497609, fixed 1.7.0) - a DIFFERENT class. No Broken Access Control / Missing Authorization / Sensitive Data Exposure advisory exists for wp-worthy (WPScan, Patchstack, Wordfence, NVD checked 2026-08-31). Present in 1.7.5, not covered by the CSRF fix."
+    }
+  ]
+}
