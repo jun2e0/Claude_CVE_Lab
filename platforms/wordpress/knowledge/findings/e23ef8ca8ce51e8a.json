@@ -1,0 +1,93 @@
+{
+  "id": "e23ef8ca8ce51e8a",
+  "target": "pandavideo",
+  "version": "1.5.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo $dashboard_buttons; (unescaped, HTML context)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/widgets/Player.php",
+  "line": 977,
+  "code": "# no escaping function used ...\n echo $dashboard_buttons;",
+  "source": "Elementor widget 'external_link' setting (author/contributor-submitted post meta)",
+  "sink": "echo $dashboard_buttons; (unescaped, HTML context)",
+  "guards": [
+    "reach:author/contributor (edit_posts, no unfiltered_html)",
+    "output:NO-ESCAPE",
+    "incomplete-fix of 1.5.0"
+  ],
+  "engines": [
+    "engine1-manual",
+    "subagent-vdp",
+    "engine5-versiondiff",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Authenticated (Author/Contributor+) Stored XSS via the Panda Video Elementor widget 'external_link' TEXT control. render() parses external_link; when it contains '<iframe' and a '<div' (not at offset 0) with show_dashboard_buttons on, $dashboard_buttons = substr(external_link, first '<div') = attacker raw HTML, the extracted iframe src must contain 'pandavideo.com' to enter the render block, and Player.php:977 does echo $dashboard_buttons with NO escaping. INCOMPLETE FIX: Patchstack lists a Contributor+ Stored XSS <=1.4.0 marked patched in 1.5.0; version_diff shows 1.5.0 wrapped sibling sinks (Player.php:892 $external_video->html in wp_kses_post, the JS-string dashboard echo in esc_js/entities) but left echo $dashboard_buttons (HTML context) raw. CWE-79.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "result": "confirmed",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, Elementor + pandavideo 1.5.0 active. Author user rt_author_ta (user_can unfiltered_html = NO). Created an Elementor page (#853, author-owned, published) with a panda-video widget whose external_link = '<iframe src=\"https://x.pandavideo.com\"></iframe><div><img src=x onerror=alert(document.domain)>PWNED_PV</div>' and show_dashboard_buttons=yes (set via _elementor_data). GET http://localhost:8080/rt-pv-xss/ (HTTP 200) rendered, unescaped inside the dashboard-buttons-container div: '<div><img src=x onerror=alert(document.domain)>PWNED_PV</div>'. Contrast: the sibling JS-string echo output the SAME value entity-encoded ('&lt;div&gt;...'), proving 1.5.0 escaped the sibling sink but left echo $dashboard_buttons (line 977) raw = incomplete fix. Stored XSS executes for any visitor."
+    },
+    {
+      "method": "chain",
+      "result": "attempted",
+      "detail": "Primitive: Author/Contributor+ stored XSS (incomplete-fix) executing for any page visitor, including admins. Chaining attempt (§I): script in an admin's session can perform admin actions (user creation, plugin install) = privilege escalation to admin, the standard stored-XSS-to-admin chain. The XSS itself is the confirmed primitive; escalation path noted."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3_dynamic",
+    "result": "confirmed",
+    "verdict": "confirmed",
+    "evidence": "Lab WP 7.0.1, Elementor + pandavideo 1.5.0 active. Author user rt_author_ta (user_can unfiltered_html = NO). Created an Elementor page (#853, author-owned, published) with a panda-video widget whose external_link = '<iframe src=\"https://x.pandavideo.com\"></iframe><div><img src=x onerror=alert(document.domain)>PWNED_PV</div>' and show_dashboard_buttons=yes (set via _elementor_data). GET http://localhost:8080/rt-pv-xss/ (HTTP 200) rendered, unescaped inside the dashboard-buttons-container div: '<div><img src=x onerror=alert(document.domain)>PWNED_PV</div>'. Contrast: the sibling JS-string echo output the SAME value entity-encoded ('&lt;div&gt;...'), proving 1.5.0 escaped the sibling sink but left echo $dashboard_buttons (line 977) raw = incomplete fix. Stored XSS executes for any visitor.",
+    "escalation_attempted": "Primitive: Author/Contributor+ stored XSS (incomplete-fix) executing for any page visitor, including admins. Chaining attempt (§I): script in an admin's session can perform admin actions (user creation, plugin install) = privilege escalation to admin, the standard stored-XSS-to-admin chain. The XSS itself is the confirmed primitive; escalation path noted."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual/vdp-stored-xss-incomplete-fix",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-31T01:16:22.928965+00:00",
+  "updated_at": "2026-08-31T01:20:43.430563+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-31T01:16:22.954588+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, Elementor + pandavideo 1.5.0 active. Author user rt_author_ta (user_can unfiltered_html = NO). Created an Elementor page (#853, author-owned, published) with a panda-video widget whose external_link = '<iframe src=\"https://x.pandavideo.com\"></iframe><div><img src=x onerror=alert(document.domain)>PWNED_PV</div>' and show_dashboard_buttons=yes (set via _elementor_data). GET http://localhost:8080/rt-pv-xss/ (HTTP 200) rendered, unescaped inside the dashboard-buttons-container div: '<div><img src=x onerror=alert(document.domain)>PWNED_PV</div>'. Contrast: the sibling JS-string echo output the SAME value entity-encoded ('&lt;div&gt;...'), proving 1.5.0 escaped the sibling sink but left echo $dashboard_buttons (line 977) raw = incomplete fix. Stored XSS executes for any visitor."
+    },
+    {
+      "at": "2026-08-31T01:20:43.430566+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "CVE-2024-5457 (Panda Video Contributor+ Stored XSS, <=1.4.0) was addressed in 1.5.0, but the fix is INCOMPLETE. version_diff 1.4.0->1.5.0: 1.5.0 wrapped sibling sinks (Player.php:892 $external_video->html in wp_kses_post, the JS-string dashboard echo in esc_js/entities) yet left `echo $dashboard_buttons` (Player.php:977, HTML context) raw. Dynamically confirmed still exploitable in 1.5.0 (see finding dynamic evidence)."
+    },
+    {
+      "at": "2026-08-31T01:20:43.485645+00:00",
+      "engine": "manual",
+      "verdict": "chain",
+      "evidence": "Primitive: Author/Contributor+ stored XSS (incomplete-fix) executing for any page visitor, including admins. Chaining at"
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T01:20:43.430551+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2024-5457",
+    "evidence": "CVE-2024-5457 (Panda Video Contributor+ Stored XSS, <=1.4.0) was addressed in 1.5.0, but the fix is INCOMPLETE. version_diff 1.4.0->1.5.0: 1.5.0 wrapped sibling sinks (Player.php:892 $external_video->html in wp_kses_post, the JS-string dashboard echo in esc_js/entities) yet left `echo $dashboard_buttons` (Player.php:977, HTML context) raw. Dynamically confirmed still exploitable in 1.5.0 (see finding dynamic evidence).",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2024-5457"
+}

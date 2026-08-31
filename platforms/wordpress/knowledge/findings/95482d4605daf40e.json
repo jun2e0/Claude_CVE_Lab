@@ -1,0 +1,97 @@
+{
+  "id": "95482d4605daf40e",
+  "target": "timeline-awesome",
+  "version": "1.0.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo wp_specialchars_decode($timeline['timeline_item_content'])",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "public/timeline-styles/timeline-vertical-1.php",
+  "line": 18,
+  "code": "<p class=\"timeline-text\"> <?php echo wp_specialchars_decode($timeline['timeline_item_content']); ?></p>",
+  "source": "Carbon Fields 'timeline_item_content' textarea (author-submitted post meta)",
+  "sink": "echo wp_specialchars_decode($timeline['timeline_item_content'])",
+  "guards": [
+    "reach:author (edit_posts, no unfiltered_html)",
+    "output:NO-ESCAPE"
+  ],
+  "engines": [
+    "engine1-manual",
+    "subagent-vdp",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Authenticated (Author/Contributor+) Stored XSS. The Carbon Fields 'timeline_items' complex field's 'timeline_item_content' textarea (timeline-awesome-post-type.php:71-84) is stored raw (Carbon Fields Textarea_Field applies no kses; update_post_meta does not kses), and all 7 frontend style templates echo it via wp_specialchars_decode() with NO output escaping (wp_specialchars_decode DECODES entities). single_template hook loads single-timeline-awesome.php -> public/timeline-styles/timeline-vertical-{1,2,3,7,9}.php + horizontal-{6,9}.php. An author (lacks unfiltered_html) can publish a timeline at /timelines/<slug> whose stored <img onerror>/<script> executes for every visitor and for admins. CWE-79.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "result": "confirmed",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, timeline-awesome 1.0.6 active. Created author user rt_author_ta (user_can unfiltered_html = NO). Published a 'timeline-awesome' post (#852) owned by that author; set timeline_style_choice=vertical-1 and timeline_items[0].timeline_item_content='<img src=x onerror=alert(document.domain)>PWNED_RT_TA' via the same no-kses Carbon Fields storage the save handler uses; read-back kept the payload raw. After wp rewrite flush, GET http://localhost:8080/timelines/rt-xss-timeline/ returned HTTP 200 whose HTML contains, unescaped: '<p class=\"timeline-text\"> <img src=x onerror=alert(document.domain)>PWNED_RT_TA</p>' (no HTML-encoding). Stored XSS executes for any viewer; injecting role is author (mid-priv, no unfiltered_html). Sink duplicated across vertical-1/2/3/7/9 + horizontal-6/9."
+    },
+    {
+      "method": "chain",
+      "result": "attempted",
+      "detail": "Primitive: Author/Contributor+ stored XSS executing in any viewer's browser, including an admin who views the timeline. Chaining attempt (§I): JS in an admin's authenticated context can drive admin-only actions (create admin user, install/activate a plugin) = privilege escalation to admin - the standard stored-XSS-to-admin chain. Not separately weaponized here (finding is a known duplicate), but the escalation path is real and noted."
+    }
+  ],
+  "dynamic": {
+    "method": "engine3_dynamic",
+    "result": "confirmed",
+    "verdict": "confirmed",
+    "evidence": "Lab WP 7.0.1, timeline-awesome 1.0.6 active. Created author user rt_author_ta (user_can unfiltered_html = NO). Published a 'timeline-awesome' post (#852) owned by that author; set timeline_style_choice=vertical-1 and timeline_items[0].timeline_item_content='<img src=x onerror=alert(document.domain)>PWNED_RT_TA' via the same no-kses Carbon Fields storage the save handler uses; read-back kept the payload raw. After wp rewrite flush, GET http://localhost:8080/timelines/rt-xss-timeline/ returned HTTP 200 whose HTML contains, unescaped: '<p class=\"timeline-text\"> <img src=x onerror=alert(document.domain)>PWNED_RT_TA</p>' (no HTML-encoding). Stored XSS executes for any viewer; injecting role is author (mid-priv, no unfiltered_html). Sink duplicated across vertical-1/2/3/7/9 + horizontal-6/9.",
+    "escalation_attempted": "Primitive: Author/Contributor+ stored XSS executing in any viewer's browser, including an admin who views the timeline. Chaining attempt (§I): JS in an admin's authenticated context can drive admin-only actions (create admin user, install/activate a plugin) = privilege escalation to admin - the standard stored-XSS-to-admin chain. Not separately weaponized here (finding is a known duplicate), but the escalation path is real and noted."
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "manual/vdp-stored-xss",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "",
+  "os": "Windows 11",
+  "first_seen": "2026-08-31T01:10:00.574767+00:00",
+  "updated_at": "2026-08-31T01:20:43.433202+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-08-31T01:10:00.610295+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Lab WP 7.0.1, timeline-awesome 1.0.6 active. Created author user rt_author_ta (user_can unfiltered_html = NO). Published a 'timeline-awesome' post (#852) owned by that author; set timeline_style_choice=vertical-1 and timeline_items[0].timeline_item_content='<img src=x onerror=alert(document.domain)>PWNED_RT_TA' via the same no-kses Carbon Fields storage the save handler uses; read-back kept the payload raw. After wp rewrite flush, GET http://localhost:8080/timelines/rt-xss-timeline/ returned HTTP 200 whose HTML contains, unescaped: '<p class=\"timeline-text\"> <img src=x onerror=alert(document.domain)>PWNED_RT_TA</p>' (no HTML-encoding). Stored XSS executes for any viewer; injecting role is author (mid-priv, no unfiltered_html). Sink duplicated across vertical-1/2/3/7/9 + horizontal-6/9."
+    },
+    {
+      "at": "2026-08-31T01:10:19.716636+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 1 CVE(s) for 'timeline-awesome' and none matches this defect's CWE. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    },
+    {
+      "at": "2026-08-31T01:20:43.433204+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Publicly disclosed: Patchstack DB per-plugin page lists 'Authenticated Stored XSS' for timeline-awesome (History Timeline) <=1.0.6 disclosed 2022-09-02 (still unpatched), and a WordPress.org support topic 'History Timeline 1.0.6 - Author+ Stored Cross-Site Scripting' documents the same Author+ stored XSS. Same slug+type+version -> duplicate; confirmed real but not new."
+    },
+    {
+      "at": "2026-08-31T01:20:43.459927+00:00",
+      "engine": "manual",
+      "verdict": "chain",
+      "evidence": "Primitive: Author/Contributor+ stored XSS executing in any viewer's browser, including an admin who views the timeline. "
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-08-31T01:20:43.433188+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "Patchstack-timeline-awesome-1.0.6-Author-Stored-XSS-2022-09-02",
+    "evidence": "Publicly disclosed: Patchstack DB per-plugin page lists 'Authenticated Stored XSS' for timeline-awesome (History Timeline) <=1.0.6 disclosed 2022-09-02 (still unpatched), and a WordPress.org support topic 'History Timeline 1.0.6 - Author+ Stored Cross-Site Scripting' documents the same Author+ stored XSS. Same slug+type+version -> duplicate; confirmed real but not new.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate Patchstack-timeline-awesome-1.0.6-Author-Stored-XSS-2022-09-02"
+}
