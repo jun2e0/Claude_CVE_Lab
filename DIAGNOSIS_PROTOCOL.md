@@ -368,6 +368,23 @@ python scripts/guard_sweep.py platforms/wordpress/plugins/<slug> --unauth-only
 - **알려진 사각:** (a) minified 1줄 PHP → `HANDLER-NOT-FOUND`(파서 미스이지 발견 아님), (b) 진입점 열거 범위가 ajax/REST/admin-post 뿐 — `init` 훅·숏코드는 손으로 교차확인(규칙 0-b), (c) 정적 콜백 `['Class','method']` 에서 첫 원소를 잡으면 전부 NOT-FOUND.
 - 옛 버전에 돌려 가드 수 변화를 보면 **불완전 패치(engine5 n-day) 증명**에도 쓸 수 있다.
 
+**⛔ G-10. 파일을 읽어도 그 내용이 *공격자에게* 돌아오지 않으면 "arbitrary file read" 가 아니다 (2026-08-31, 제출 후 리젝).**
+`wp-layouts 0.6.22` 의 `AGSLayoutsUploader::run()`([uploader.php:113](platforms/wordpress/plugins/wp-layouts/includes/uploader.php:113))은
+구독자가 traversal 로 `file_get_contents('.../wp-config.php')` 를 **실행하게** 만든다 — 여기까지만 보고 "구독자 임의 파일읽기(C:H, 6.5)"
+로 확정·제출했다가 기각됐다. **그런데 읽은 내용은 공격자 응답에 절대 안 담긴다:** `base64_encode` 되어
+`$apiData['response[data]']` 로 들어가 **벤더 서버(`ls.wplayouts.space`)에 `wp_remote_post` 로 나갈 뿐**([uploader.php:116·126](platforms/wordpress/plugins/wp-layouts/includes/uploader.php:116)),
+AJAX 회신([uploader.php:137-172](platforms/wordpress/plugins/wp-layouts/includes/uploader.php:137))은 벤더의 job-state/status/progress 만 돌려준다.
+게다가 **아웃바운드 자체가 토큰 게이트 뒤**라([api.php:42-53](platforms/wordpress/plugins/wp-layouts/includes/api.php:42), 없으면 `AGSLayoutsApiTokenException` → `{"error":"auth"}`),
+그 토큰은 **구독자가 설정할 수 없다**(설정/로그인 페이지가 `edit_posts` 요구 = Contributor+, [ags-layouts.php:212](platforms/wordpress/plugins/wp-layouts/ags-layouts.php:212)),
+있더라도 데이터는 **사이트 소유자의 벤더 계정** 아래로 업로드된다. → 공격자는 파일을 **회수할 수 없다**.
+**이건 §H-7b(SSRF: "본문이 호출자에게 돌아오느냐")의 파일읽기 버전이다.** file-read/LFI/download 를 확정하기 전에 **§I 처럼 read 지점을
+공격자까지 추적**하고 아래를 물어라:
+1. **읽은 내용이 어디로 가나?** ⓐ **HTTP 응답으로 공격자에게** 돌아오나(→ 진짜 file read), ⓑ **제3자 sink**(벤더 API·이메일·외부저장·로그)로 나가나(→ 공격자 미회수 = file read 아님), ⓒ **DB/옵션/메타에 저장만** 되나(→ 그걸 **다시 공격자 권한으로 읽는** 경로가 따로 있어야 회수 성립).
+2. **회수 경로에 게이트가 있나?** 토큰·계정·상위 권한이 필요하면 **주장한 권한(구독자)이 그 게이트를 스스로 넘는지** 확인. 못 넘으면 그 권한으로는 미회수다.
+3. ⓑ/ⓒ 로 판명되면 **`C:H` 를 쓰지 말 것** — 남는 것은 대개 **CWE-862 미인가 + 제3자 데이터 egress**(저임팩트, WPScan 행)이지 기밀성 임팩트가 아니다. (리포트 Limits 절에 "회수하려면 토큰+벤더계정 필요" 라고 *스스로 적었다면* 그건 곧 리젝 사유다 — 그 문장이 보이면 확정을 멈춰라.)
+> ℹ️ **살릴 여지:** `getToken()` 이 per-user 라 **Contributor+**(=`edit_posts`)면 설정페이지에서 *자기* 벤더 계정으로 로그인 →
+> 파일이 **본인 계정**으로 업로드되어 회수 가능 = 진짜 file read. 단 그건 구독자가 아니라 **Contributor+ · 공격자 벤더계정 보유 · 벤더 플랫폼에서 회수** 라는 **다른(좁은) 리포트**다. 권한을 올려 다시 주장할 거면 그렇게 프레이밍한다.
+
 ---
 
 ## H. ⭐ 미인증 고위험 클래스를 함께 사냥한다 (사용자 지시 2026-07-26)
@@ -541,7 +558,7 @@ engine0 의 echo 히트를 위에서부터 읽지 말고, **미인증 진입점�
 | **Privilege Escalation** (WF High Threat) | `->set_role` · `add_role` · `add_cap` · `update_user_meta(*,'wp_capabilities')` · `grant_super_admin` · `wp_insert_user(role=요청값)` | **Contributor 이상** 획득이어야 함(Patchstack). Subscriber 획득은 미달 |
 | **Arbitrary Options Update / Settings change** (WF High Threat) | `update_option($요청값, …)` — **옵션 이름까지 제어**되면 `users_can_register`+`default_role` 로 관리자 가입 | "WP 옵션/설정 + 사이트에 유의미한 영향". 플러그인 내부 플래그 토글은 약함 |
 | **Arbitrary File Deletion** | `unlink` · `wp_delete_file` · `$wp_filesystem->delete` · `rmdir` | **경로+확장자 완전제어**. `wp-config.php` 삭제면 사이트 장악 |
-| **Arbitrary File Download/Read** | `readfile`/`file_get_contents` + `Content-Disposition: attachment` | 같음(경로+확장자) |
+| **Arbitrary File Download/Read** | `readfile`/`file_get_contents` + `Content-Disposition: attachment` | 같음(경로+확장자) + ⛔ **읽은 내용이 공격자에게 돌아와야 함 — 제3자 sink(벤더 API 등)로 나가거나 저권한이 못 여는 토큰 뒤면 file read 아님(§G-10)** |
 | **Arbitrary Content Deletion** (WF in-scope) | `wp_delete_post/user/comment/term` · `$wpdb->delete` | 소유권 검사 없이 남의 콘텐츠를 지울 수 있어야 |
 | **Plugin/Theme Install or Activation** | `activate_plugin` · `Plugin_Upgrader` · `switch_theme` | 저권한/미인증 도달이면 RCE 체인의 머리 |
 | **XXE** | `simplexml_load_*` · `DOMDocument->loadXML` · `xml_parse` | 외부 엔티티 해석 + 파일 읽기 입증 |
