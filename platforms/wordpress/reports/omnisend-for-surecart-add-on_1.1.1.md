@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `omnisend-for-surecart-add-on` v1.1.1
 
-- Generated: 2026-08-27 11:11:55Z
+- Generated: 2026-08-31 22:31:58Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `52268e77013960b74c5e4c6ce3515e94667e57be9667358e5773060bc6b3fd06`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

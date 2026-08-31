@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `popular-products-block` v2.0.1
 
-- Generated: 2026-08-28 06:47:12Z
+- Generated: 2026-08-31 22:31:17Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2866767c54f977a2a0e56a60c33f6adba66db6ff22c7436072914bbb25800476`
