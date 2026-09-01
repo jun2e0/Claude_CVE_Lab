@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `geo-mashup` v1.13.21
 
-- Generated: 2026-08-27 04:12:01Z
+- Generated: 2026-09-01 22:55:26Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `02d6e65f68f552e5d8667258cd5ba27f003e4bb38e96f8ef928a051f239e6ae9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -14,6 +15,8 @@
 | 🟢 likely_true_positive_dataflow | 1 |
 | ⚪ needs_review | 1 |
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 8 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

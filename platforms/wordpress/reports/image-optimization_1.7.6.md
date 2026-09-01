@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `image-optimization` v1.7.6
 
-- Generated: 2026-07-22 11:46:14Z
+- Generated: 2026-09-01 22:52:48Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0375595878ec280a075d33dda55c9f6f8b69c5efa73ec8f92722d77b3b280ace`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +10,76 @@
 
 | Verdict | Count |
 |---|---|
+| 🔶 axis_review | 3 |
+| 🟣 authz_review | 1 |
+| 🟢 likely_true_positive_dataflow | 1 |
 | 🟣 authz_review | 1 |
 | ⚫ likely_false_positive | 1 |
 
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
+
 ## Findings (candidates / confirmed)
+
+### 🟢 OPTIONS_WRITE — `modules/oauth/classes/data.php:150` (medium confidence)
+
+- **Verdict:** likely_true_positive_dataflow
+- **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $state)]: taint reaches update_option
+
+**Suggested fix (diff):**
+
+```diff
+--- a/modules/oauth/classes/data.php
++++ b/modules/oauth/classes/data.php
+@@ -150 +150 @@
++// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()
+ return update_option( self::OPTION_ACTIVATION_STATE, $state );
+```
 
 ### 🟣 BROKEN_ACCESS_CONTROL — `modules/core/components/pointers.php:49` (medium confidence)
 
 - **Verdict:** authz_review
 - **Sink:** `authed-ajax:image_optimizer_pointer_dismissed`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
 - **Rationale (cross-verification):** Authenticated ajax dismiss_pointers() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `modules/oauth/classes/data.php:118` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `modules/oauth/classes/data.php:132` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 BROKEN_ACCESS_CONTROL — `modules/core/components/pointers.php:13` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `content / user write`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** reach:ANY-LOGGED-IN?, write:HIGH
+- **Axis:** `axes/nonce`
+- **Rationale (cross-verification):** axis nonce: handler dismiss_pointers is [ANY-LOGGED-IN? | HIGH] with guard=image-optimization-pointer-dismissed and no capability check
 
 **Suggested fix (diff):**
 
@@ -53,10 +114,10 @@ Round Summary
 
 Target:          image-optimization
 Version:         1.7.6
-Finding:         broken_access_control via authed-ajax:image_optimizer_pointer_dismissed
-Status:          authz_review
-Candidates:      1  FalsePositives(x-verified): 1
-Root Cause:      wp_ajax_image_optimizer_pointer_dismissed -> dismiss_pointers()
+Finding:         options_write via update_option
+Status:          likely_true_positive_dataflow
+Candidates:      5  FalsePositives(x-verified): 1
+Root Cause:      return update_option( self::OPTION_ACTIVATION_STATE, $state );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================
