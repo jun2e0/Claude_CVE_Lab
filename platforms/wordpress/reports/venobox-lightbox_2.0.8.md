@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `venobox-lightbox` v2.0.8
 
-- Generated: 2026-08-04 04:51:17Z
+- Generated: 2026-09-01 10:04:09Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `48b65f6e7b1f0cbb43bef989f2524b7f09a7b634f3ef5ab9f4a5b1f319176537`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
