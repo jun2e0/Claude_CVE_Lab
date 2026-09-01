@@ -1,0 +1,23 @@
+{
+  "id": "94ab7207b23ba69a",
+  "target": "icons-font-loader",
+  "version": "1.1.7",
+  "vuln_class": "arbitrary_file_upload",
+  "finding": "Zip uploader: init-hooked handler with NO capability check + incomplete PHP-extension blocklist (.phtml/.phar/.php7 bypass) — but nonce is admin-only-served so effectively admin-gated",
+  "status": "NotConfirmed",
+  "verdict": "gated_by_admin_only_nonce",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "init.php",
+  "line": 221,
+  "code": "add_action('init',[$this,'upload']); ... upload(){ if(!wp_verify_nonce($_POST['zip_upload_nonce'],'zip_upload_nonce')) return; /* NO current_user_can */ ... $uploader->upload($newData); }",
+  "source": "$_FILES['file'] zip on any request (init hook runs for all users incl. logged-out)",
+  "sink": "move_uploaded_file + unzip_file to uploads/icons-font/ (includes/class-zip-uploader.php:209,212)",
+  "guards": ["nonce zip_upload_nonce (created ONLY on the manage_options admin page, wp_nonce_field at init.php:209) - unforgeable + session-bound => only admins obtain a valid one"],
+  "rationale": "Two real weaknesses: (1) upload() is on the 'init' hook with NO current_user_can check - only a nonce gates it; (2) post-extraction PHP detection scan_dir() (class-zip-uploader.php:103) is an INCOMPLETE BLOCKLIST: `stripos($file,'.php') || in_array($ext,['php','htaccess'])` misses `.phtml` (no '.php' substring in 'x.phtml', ext 'phtml' not listed), `.phar`, `.php7`, etc. — which many Apache configs execute as PHP. HOWEVER not a privilege crossing: the `zip_upload_nonce` is created only via wp_nonce_field() on the tools.php submenu page gated by manage_options (init.php:272); WP nonces are unforgeable (need NONCE salt) and session/uid-bound, so a non-admin/anon attacker cannot obtain or forge a valid one. Residual real risk: an admin importing a THIRD-PARTY font zip that hides a .phtml shell would silently deploy a webshell to a web-accessible uploads dir (scan_dir passes .phtml as 'clean').",
+  "recommendation": "Add current_user_can('manage_options') to upload(); replace the PHP blocklist with an ALLOWLIST of font/style extensions (woff,woff2,ttf,otf,eot,svg,css,json); reject the whole zip if any non-allowed entry is present (before/independent of extension case).",
+  "wordpress": "7.0.1",
+  "manual_review": "mVDP round seed 13989. Aggressive RCE hunt. Genuine defense-in-depth weakness but admin-only-gated by the nonce; not a privilege-crossing RCE. Worth a vendor hardening note.",
+  "first_seen": "2026-09-01T00:00:00+00:00",
+  "updated_at": "2026-09-01T00:00:00+00:00"
+}
