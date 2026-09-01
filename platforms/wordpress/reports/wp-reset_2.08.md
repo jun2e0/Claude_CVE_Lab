@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-reset` v2.08
 
-- Generated: 2026-07-30 05:20:09Z
+- Generated: 2026-09-01 06:37:07Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b129ca5873ce1aa1714f38317963fb3f9d9c2b1119ccd5a511440dde0140adbc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
