@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `eduadmin-booking` v5.4.2
 
-- Generated: 2026-08-24 10:58:17Z
+- Generated: 2026-09-01 04:42:30Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `44cb7f61991ff24fba0b0116bde6f425760a728f635e7fc5f8aafcdf7f430d26`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,8 +11,10 @@
 | Verdict | Count |
 |---|---|
 | 🟠 likely_true_positive | 1 |
-| 🔶 axis_review | 9 |
-| ⚫ likely_false_positive | 26 |
+| 🔶 axis_review | 8 |
+| ⚫ likely_false_positive | 27 |
+
+> Knowledge base has 36 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
@@ -90,19 +93,6 @@
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
 - **Axis:** `axes/xss`
 - **Rationale (cross-verification):** axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=eduadmin-booking-form-javascript)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 XSS — `content/template/listTemplate/search-form.php:79` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
-- **Axis:** `axes/xss`
-- **Rationale (cross-verification):** axis xss: unescaped REFLECTED value rendered site-wide (reach=FRONTEND, key=None)
 
 **Suggested fix (diff):**
 
@@ -567,6 +557,19 @@
  		echo '<div class="eventShowMore"><a class="neutral-btn" href="javascript://" onclick="eduDetailView.ShowAllEvents(\'eduev' . esc_attr( $group_by_city ? '-' . $last_city : '' ) . '\', this);">' . esc_html_x( 'Show all events', 'frontend', 'eduadmin-booking' ) . '</a></div>';
 ```
 
+### ⚫ XSS — `content/template/listTemplate/search-form.php:79` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
+- **Axis:** `axes/xss`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis xss: unescaped REFLECTED value rendered site-wide (reach=FRONTEND, key=None)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -577,7 +580,7 @@ Target:          eduadmin-booking
 Version:         5.4.2
 Finding:         xss via echo
 Status:          likely_true_positive
-Candidates:      10  FalsePositives(x-verified): 26
+Candidates:      9  FalsePositives(x-verified): 27
 Root Cause:      echo "<link rel=\"canonical\" href=\"" . get_home_url() . $_SERVER['REQUEST_URI'
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate

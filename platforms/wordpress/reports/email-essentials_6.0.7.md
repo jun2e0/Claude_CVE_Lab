@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `email-essentials` v6.0.7
 
-- Generated: 2026-08-28 13:30:26Z
+- Generated: 2026-09-01 04:41:42Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `13221c79afb7dbfbf7c376c288c2595a6035da26e0479dd2855ea4932e02cc20`
@@ -12,7 +12,7 @@
 |---|---|
 | 🔵 inconclusive_authgated | 2 |
 
-> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 4 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
