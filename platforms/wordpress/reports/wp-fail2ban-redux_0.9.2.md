@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-fail2ban-redux` v0.9.2
 
-- Generated: 2026-08-04 12:57:02Z
+- Generated: 2026-09-01 23:26:38Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a4d472683b1e74788909ea77ff8d4da619f19cf40ff9a42f44920128146732d0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
