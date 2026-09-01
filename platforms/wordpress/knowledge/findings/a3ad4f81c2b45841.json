@@ -1,0 +1,52 @@
+{
+  "id": "a3ad4f81c2b45841",
+  "target": "elementor",
+  "version": "4.2.4",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "core/isolation/wordpress-adapter.php",
+  "line": 51,
+  "code": "update_option( $option_key, $option_value );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $option_key/$option_value)]: taint reaches update_option",
+  "diff": "--- a/core/isolation/wordpress-adapter.php\n+++ b/core/isolation/wordpress-adapter.php\n@@ -51 +51 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( $option_key, $option_value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $option_key/$option_value)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "eaff579f54079b72063c4ee67e607228eeb5d7eaff4cb13e889a262a1d3ca7a3",
+  "os": "Windows 10",
+  "first_seen": "2026-09-01T22:50:18.870843+00:00",
+  "updated_at": "2026-09-01T22:50:18.870843+00:00",
+  "attempts": 1,
+  "history": []
+}
