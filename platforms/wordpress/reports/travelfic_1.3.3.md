@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `travelfic` v1.3.3
 
-- Generated: 2026-08-28 06:50:53Z
+- Generated: 2026-09-01 06:05:50Z
 - Target type: theme
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6c9f55425c1844a960d928d5a3ca2e709bfba7d136edf09b420055a0354a3459`
@@ -11,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | 🔶 axis_review | 5 |
+
+> Knowledge base has 5 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
