@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wpshapere-lite` v1.4.1
 
-- Generated: 2026-08-27 01:14:14Z
+- Generated: 2026-09-01 05:24:12Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `52c07a55081620b0b1f3278b2764ffbab1e0c1bc0b76a8a4ffc2c3e2ba2cd6d7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +10,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🟢 likely_true_positive_dataflow | 1 |
-| 🔵 inconclusive_authgated | 1 |
+| ⚫ likely_false_positive | 2 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🟢 OPTIONS_WRITE — `includes/wpshapere.class.php:367` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** likely_true_positive_dataflow
+### ⚫ OPTIONS_WRITE — `includes/wpshapere.class.php:367` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `update_option`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $data)]: taint reaches update_option
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $data)]: taint reaches update_option
 
 **Suggested fix (diff):**
 
@@ -30,12 +32,12 @@
  update_option($option, $data);
 ```
 
-### 🔵 DESERIALIZE — `includes/wps-impexp.class.php:92` (medium confidence)
+### ⚫ DESERIALIZE — `includes/wps-impexp.class.php:92` (low confidence)
 
-- **Verdict:** inconclusive_authgated
+- **Verdict:** likely_false_positive
 - **Sink:** `unserialize`  |  **Severity hint:** high  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** nonce
 - **Semgrep rule:** `rules.rt-wp-object-injection-unserialize`
-- **Rationale (cross-verification):** 3 engines agree input reaches unserialize, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 3 engines agree input reaches unserialize, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -55,11 +57,11 @@ Round Summary
 
 Target:          wpshapere-lite
 Version:         1.4.1
-Finding:         options_write via update_option
-Status:          likely_true_positive_dataflow
-Candidates:      2  FalsePositives(x-verified): 0
-Root Cause:      update_option($option, $data);
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 2
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

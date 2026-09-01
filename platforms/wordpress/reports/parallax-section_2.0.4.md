@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `parallax-section` v2.0.4
 
-- Generated: 2026-08-18 02:23:02Z
+- Generated: 2026-09-01 05:22:28Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `903379263019f7736e0a18c0efa41d61aef284e8f46034be07eb8ecc4bab1e88`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

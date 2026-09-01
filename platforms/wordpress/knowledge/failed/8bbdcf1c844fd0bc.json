@@ -5,8 +5,8 @@
   "vuln_class": "sqli",
   "finding": "SQLI via wpdb->get_col",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "high",
   "file": "classes/PDb_submission/rest_api/db.php",
   "line": 129,
@@ -18,7 +18,7 @@
     "custom-df"
   ],
   "agreement": false,
-  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $role)]: taint reaches wpdb->get_col",
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $role)]: taint reaches wpdb->get_col",
   "diff": "--- a/classes/PDb_submission/rest_api/db.php\n+++ b/classes/PDb_submission/rest_api/db.php\n@@ -129 +129 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n return array_intersect( \\Participants_Db::db_field_list(), $wpdb->get_col( $sql ) );\n",
   "verification": [
     {
@@ -46,14 +46,19 @@
   "plugin_sha256": "8757f2c785c5dd5d757dd11afa3f0b6cd506482fc7d3df3792d2b05c83d2735d",
   "os": "Windows 10",
   "first_seen": "2026-08-04T01:06:57.185212+00:00",
-  "updated_at": "2026-08-04T01:17:37.314308+00:00",
-  "attempts": 1,
+  "updated_at": "2026-09-01T05:22:51.802607+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-08-04T01:17:37.314308+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "user_field_list builds the IN() list from group_modes($role), which returns HARDCODED mode strings via switch($role) (['public'] / +'private'/+'admin'); $role itself comes from user_plugin_role()=current_user_has_plugin_role() (capability), not user input; field names are array_intersect'd with real DB fields. No tainted value reaches the query. FP."
+    },
+    {
+      "at": "2026-09-01T05:22:51.802607+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "user_field_list builds the IN() list from group_modes($role), which returns HARDCODED mode strings via switch($role) (['public'] / +'private'/+'admin'); $role itself comes from user_plugin_role()=current_user_has_plugin_role() (capability), not user input; field names are array_intersect'd with real DB fields. No tainted value reaches the query. FP."

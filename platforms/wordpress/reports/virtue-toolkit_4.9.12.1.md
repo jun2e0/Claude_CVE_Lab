@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `virtue-toolkit` v4.9.12.1
 
-- Generated: 2026-07-24 03:18:39Z
+- Generated: 2026-09-01 05:24:34Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b580125ff49795dad145ed6dc11fbb037ec551a78becae873e18d9e12748190e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,7 +10,9 @@
 
 | Verdict | Count |
 |---|---|
-| ⚫ likely_false_positive | 6 |
+| ⚫ likely_false_positive | 7 |
+
+> Knowledge base has 6 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -109,6 +112,19 @@
  								<textarea name="comments" id="commentsText" rows="10" class="required requiredField"><?php if(isset($_POST['comments'])) { if(function_exists('stripslashes')) { echo esc_textarea(stripslashes($_POST['comments'])); } else { echo esc_textarea($_POST['comments']); } } ?></textarea>
 ```
 
+### ⚫ PHP_OBJECT_INJECTION — `cmb/includes/types/CMB2_Type_Taxonomy_Base.php:80` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** [precision:vendor] vendored third-party library ('cmb'), not plugin-authored attack surface. axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -119,7 +135,7 @@ Target:          virtue-toolkit
 Version:         4.9.12.1
 Finding:         none
 Status:          clean
-Candidates:      0  FalsePositives(x-verified): 6
+Candidates:      0  FalsePositives(x-verified): 7
 Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       no candidates; move on

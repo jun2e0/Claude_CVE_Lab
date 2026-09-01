@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `participants-database` v2.7.8.5
 
-- Generated: 2026-08-04 01:06:57Z
+- Generated: 2026-09-01 05:22:52Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8757f2c785c5dd5d757dd11afa3f0b6cd506482fc7d3df3792d2b05c83d2735d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,19 +10,86 @@
 
 | Verdict | Count |
 |---|---|
-| 🟠 likely_true_positive | 1 |
-| 🟡 likely_true_positive_semgrep | 1 |
-| 🟢 likely_true_positive_dataflow | 3 |
-| ⚫ likely_false_positive | 6 |
+| 🔶 axis_review | 5 |
+| ⚫ likely_false_positive | 11 |
+
+> Knowledge base has 11 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟠 FILE_UPLOAD — `classes/xnau_CSV_Import.php:84` (high confidence)
+### 🔶 SQL_INJECTION — `classes/PDb_Manage_List_Columns.php:103` (medium confidence)
 
-- **Verdict:** likely_true_positive
+- **Verdict:** axis_review
+- **Sink:** `$wpdb->query`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** cap:none
+- **Axis:** `axes/sqli`
+- **Rationale (cross-verification):** axis sqli: $sql reaches an unprepared query from SLASHED-REQUEST in UNQUOTED context - wp_magic_quotes does not cover this shape
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `classes/PDb_admin_list/record_list_cache.php:37` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from SLASHED-REQUEST reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `classes/PDb_fields/calculations.php:260` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `classes/PDb_Init.php:981` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 PHP_OBJECT_INJECTION — `classes/PDb_shortcodes/search_return_link.php:182` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+## Cross-verified false positives
+
+### ⚫ FILE_UPLOAD — `classes/xnau_CSV_Import.php:84` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `move_uploaded_file`  |  **Severity hint:** high  |  **Engines:** custom, custom-df, semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-file-upload`
-- **Rationale (cross-verification):** 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. 3 independent engines (custom, custom-df, semgrep) agree tainted input reaches move_uploaded_file with no sanitizer/guard on the path. Dataflow: FILE_UPLOAD candidate via dataflow [multi-hop]: taint reaches move_uploaded_file
 
 **Suggested fix (diff):**
 
@@ -33,12 +101,12 @@
          if (false !== move_uploaded_file($_FILES[PDb_CSV_Import::csv_field]['tmp_name'], $target_path)) {
 ```
 
-### 🟡 XSS — `classes/PDb_Shortcode.php:1253` (medium confidence)
+### ⚫ XSS — `classes/PDb_Shortcode.php:1253` (low confidence)
 
-- **Verdict:** likely_true_positive_semgrep
+- **Verdict:** likely_false_positive
 - **Sink:** `rt-wp-xss-echo`  |  **Severity hint:** WARNING  |  **Engines:** semgrep  |  **Guards:** none
 - **Semgrep rule:** `rules.rt-wp-xss-echo`
-- **Rationale (cross-verification):** Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
 
 **Suggested fix (diff):**
 
@@ -50,11 +118,11 @@
  printf(
 ```
 
-### 🟢 SQLI — `classes/PDb_submission/rest_api/db.php:129` (medium confidence)
+### ⚫ SQLI — `classes/PDb_submission/rest_api/db.php:129` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `wpdb->get_col`  |  **Severity hint:** high  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $role)]: taint reaches wpdb->get_col
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $role)]: taint reaches wpdb->get_col
 
 **Suggested fix (diff):**
 
@@ -66,11 +134,11 @@
  return array_intersect( \Participants_Db::db_field_list(), $wpdb->get_col( $sql ) );
 ```
 
-### 🟢 OPEN_REDIRECT — `participants-database.php:2546` (medium confidence)
+### ⚫ OPEN_REDIRECT — `participants-database.php:2546` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
 
 **Suggested fix (diff):**
 
@@ -82,11 +150,11 @@
  wp_redirect( add_query_arg( $query_args, $redirect ) );
 ```
 
-### 🟢 OPEN_REDIRECT — `participants-database.php:2794` (medium confidence)
+### ⚫ OPEN_REDIRECT — `participants-database.php:2794` (low confidence)
 
-- **Verdict:** likely_true_positive_dataflow
+- **Verdict:** likely_false_positive
 - **Sink:** `wp_redirect`  |  **Severity hint:** low  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect
 
 **Suggested fix (diff):**
 
@@ -97,8 +165,6 @@
 +// FIX: wp_safe_redirect( wp_validate_redirect( $redirect, home_url() ) )
  wp_redirect( $redirect );
 ```
-
-## Cross-verified false positives
 
 ### ⚫ XSS — `classes/PDb_Debug.php:252` (low confidence)
 
@@ -205,10 +271,10 @@ Round Summary
 
 Target:          participants-database
 Version:         2.7.8.5
-Finding:         file_upload via move_uploaded_file
-Status:          likely_true_positive
-Candidates:      5  FalsePositives(x-verified): 6
-Root Cause:      if (false !== move_uploaded_file($_FILES[PDb_CSV_Import::csv_field]['tmp_name'],
+Finding:         sql_injection via $wpdb->query
+Status:          axis_review
+Candidates:      5  FalsePositives(x-verified): 11
+Root Cause:      $wpdb->query( $sql );
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

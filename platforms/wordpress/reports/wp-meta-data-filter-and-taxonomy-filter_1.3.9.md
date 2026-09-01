@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-meta-data-filter-and-taxonomy-filter` v1.3.9
 
-- Generated: 2026-08-20 07:29:06Z
+- Generated: 2026-09-01 05:24:03Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `12d6b26697347bd515ad081ded235215475c7810dc187f3e05d97ba16057113a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,47 +10,14 @@
 
 | Verdict | Count |
 |---|---|
-| 🟡 likely_true_positive_semgrep | 1 |
-| 🔶 axis_review | 6 |
+| 🔶 axis_review | 1 |
 | 🟣 authz_review | 2 |
-| 🟢 likely_true_positive_dataflow | 1 |
 | 🟣 authz_review | 2 |
-| ⚫ likely_false_positive | 26 |
+| ⚫ likely_false_positive | 33 |
+
+> Knowledge base has 36 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
-
-### 🟡 SQLI — `ext/utilities.php:13` (medium confidence)
-
-- **Verdict:** likely_true_positive_semgrep
-- **Sink:** `rt-wp-sqli-wpdb`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
-- **Semgrep rule:** `rules.rt-wp-sqli-wpdb`
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
-
-**Suggested fix (diff):**
-
-```diff
---- a/ext/utilities.php
-+++ b/ext/utilities.php
-@@ -13 +13 @@
-+// FIX: $wpdb->prepare( "... WHERE col = %s", $posts )   /* never interpolate raw */
- $posts = $wpdb->get_results("SELECT ID from {$wpdb->posts} WHERE post_type='{$post_type}'");
-```
-
-### 🟢 XSS — `ext/marketing.php:180` (medium confidence)
-
-- **Verdict:** likely_true_positive_dataflow
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo
-
-**Suggested fix (diff):**
-
-```diff
---- a/ext/marketing.php
-+++ b/ext/marketing.php
-@@ -180 +180 @@
-+// FIX: esc_html( $post )   /* or esc_attr / wp_kses_post depending on context */
- echo '/' . get_post_meta($post->ID, 'mdf_link_seo_suffix', TRUE);
-```
 
 ### 🟣 BROKEN_ACCESS_CONTROL — `ext/mdf_posts_messenger/mdf_posts_messenger.php:50` (medium confidence)
 
@@ -68,71 +36,6 @@
 - **Verdict:** authz_review
 - **Sink:** `authed-ajax:mdf_posts_messenger_remove_subscr`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** logged_in, nonce
 - **Rationale (cross-verification):** Authenticated ajax mdf_remove_subscr() writes state with no capability/ownership check (guards=['logged_in', 'nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 SQL_INJECTION — `ext/utilities.php:13` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `$wpdb->query`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** cap:none
-- **Axis:** `axes/sqli`
-- **Rationale (cross-verification):** axis sqli: $posts reaches an unprepared query from REST-PARAM in UNQUOTED context - wp_magic_quotes does not cover this shape
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 XSS — `views/page/draw_back_page_items.php:498` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
-- **Axis:** `axes/xss`
-- **Rationale (cross-verification):** axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=None)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 XSS — `views/shortcode/post_features_panel.php:66` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
-- **Axis:** `axes/xss`
-- **Rationale (cross-verification):** axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=_from)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 XSS — `views/shortcode/post_features_panel.php:71` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
-- **Axis:** `axes/xss`
-- **Rationale (cross-verification):** axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=_to)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 XSS — `views/widgets/search.php:143` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
-- **Axis:** `axes/xss`
-- **Rationale (cross-verification):** axis xss: unescaped REFLECTED value rendered site-wide (reach=FRONTEND, key=None)
 
 **Suggested fix (diff):**
 
@@ -186,6 +89,23 @@
 @@ -365 +365 @@
 +// FIX: $wpdb->prepare( "... WHERE col = %s", $wpdb )   /* never interpolate raw */
  return $wpdb->get_row($sql);
+```
+
+### ⚫ SQLI — `ext/utilities.php:13` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `rt-wp-sqli-wpdb`  |  **Severity hint:** ERROR  |  **Engines:** semgrep  |  **Guards:** none
+- **Semgrep rule:** `rules.rt-wp-sqli-wpdb`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=no. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.
+
+**Suggested fix (diff):**
+
+```diff
+--- a/ext/utilities.php
++++ b/ext/utilities.php
+@@ -13 +13 @@
++// FIX: $wpdb->prepare( "... WHERE col = %s", $posts )   /* never interpolate raw */
+ $posts = $wpdb->get_results("SELECT ID from {$wpdb->posts} WHERE post_type='{$post_type}'");
 ```
 
 ### ⚫ SQLI — `index.php:1762` (low confidence)
@@ -252,6 +172,22 @@
 @@ -303 +303 @@
 +// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $data ) + allowlist
  @extract($data);
+```
+
+### ⚫ XSS — `ext/marketing.php:180` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo
+
+**Suggested fix (diff):**
+
+```diff
+--- a/ext/marketing.php
++++ b/ext/marketing.php
+@@ -180 +180 @@
++// FIX: esc_html( $post )   /* or esc_attr / wp_kses_post depending on context */
+ echo '/' . get_post_meta($post->ID, 'mdf_link_seo_suffix', TRUE);
 ```
 
 ### ⚫ SQLI — `index.php:917` (low confidence)
@@ -463,6 +399,19 @@
              <input type="hidden" name="mdf_tax_bool" value="<?php echo esc_html($mdf_tax_bool) ?>" />
 ```
 
+### ⚫ SQL_INJECTION — `ext/utilities.php:13` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `$wpdb->query`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** cap:none
+- **Axis:** `axes/sqli`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis sqli: $posts reaches an unprepared query from REST-PARAM in UNQUOTED context - wp_magic_quotes does not cover this shape
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ### ⚫ SQL_INJECTION — `index.php:917` (low confidence)
 
 - **Verdict:** likely_false_positive
@@ -515,12 +464,64 @@
 
 ```
 
+### ⚫ XSS — `views/page/draw_back_page_items.php:498` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
+- **Axis:** `axes/xss`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=None)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ XSS — `views/shortcode/post_features_panel.php:66` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
+- **Axis:** `axes/xss`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=_from)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ XSS — `views/shortcode/post_features_panel.php:71` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
+- **Axis:** `axes/xss`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis xss: unescaped STORED value rendered site-wide (reach=FRONTEND, key=_to)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ### ⚫ XSS — `index.php:475` (low confidence)
 
 - **Verdict:** likely_false_positive
 - **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
 - **Axis:** `axes/xss`
 - **Rationale (cross-verification):** [precision:dead_code] sink is inside a /* */ block comment (dead/deprecated code). axis xss: unescaped REFLECTED value rendered site-wide (reach=FRONTEND, key=None)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ XSS — `views/widgets/search.php:143` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `echo`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** render:site-wide
+- **Axis:** `axes/xss`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis xss: unescaped REFLECTED value rendered site-wide (reach=FRONTEND, key=None)
 
 **Suggested fix (diff):**
 
@@ -562,10 +563,10 @@ Round Summary
 
 Target:          wp-meta-data-filter-and-taxonomy-filter
 Version:         1.3.9
-Finding:         sqli via rt-wp-sqli-wpdb
-Status:          likely_true_positive_semgrep
-Candidates:      10  FalsePositives(x-verified): 26
-Root Cause:      $posts = $wpdb->get_results("SELECT ID from {$wpdb->posts} WHERE post_type='{$po
+Finding:         broken_access_control via authed-ajax:mdf_posts_messenger_add_subscr
+Status:          authz_review
+Candidates:      3  FalsePositives(x-verified): 33
+Root Cause:      wp_ajax_mdf_posts_messenger_add_subscr -> mdf_add_subscr()
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================

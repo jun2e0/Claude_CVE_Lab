@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `gutenify` v1.6.6
 
-- Generated: 2026-08-17 02:56:05Z
+- Generated: 2026-09-01 05:24:48Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `43390ab6e539f35e51b170d26f30ef02abc4c12555bdb98ed563361e476ce422`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | 🟠 likely_true_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
