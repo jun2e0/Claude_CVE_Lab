@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `delete-duplicate-posts` v5.1
 
-- Generated: 2026-08-17 06:25:23Z
+- Generated: 2026-09-01 06:17:55Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `46be9cf11cd9aadc461d582830f40f935e2917fd57bde44af3b08cc637ada944`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

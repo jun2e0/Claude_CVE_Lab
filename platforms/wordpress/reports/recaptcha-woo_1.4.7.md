@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `recaptcha-woo` v1.4.7
 
-- Generated: 2026-07-26 03:06:55Z
+- Generated: 2026-09-01 06:20:02Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `efc175ade6abf5e9b8569ce8dd862b7eeae4c26381b16c03312d84824d693b32`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
