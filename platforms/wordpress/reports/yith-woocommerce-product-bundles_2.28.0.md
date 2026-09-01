@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `yith-woocommerce-product-bundles` v2.28.0
 
-- Generated: 2026-08-17 06:57:06Z
+- Generated: 2026-09-01 04:28:10Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `655b5a1257dc2f217f2ffa158e6bca3f5bc048e1aa4fd67ac696f408e755698a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -13,10 +14,12 @@
 | 🟡 likely_true_positive_semgrep | 5 |
 | 🔶 axis_review | 6 |
 | 🟣 authz_review | 2 |
-| 🟢 likely_true_positive_dataflow | 2 |
+| 🟢 likely_true_positive_dataflow | 1 |
 | 🔵 inconclusive_authgated | 1 |
 | 🟣 authz_review | 2 |
-| ⚫ likely_false_positive | 2 |
+| ⚫ likely_false_positive | 3 |
+
+> Knowledge base has 19 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
@@ -120,22 +123,6 @@
 @@ -79 +79 @@
 +// FIX: esc_html( $product )   /* or esc_attr / wp_kses_post depending on context */
  <td class="column-price"><?php echo $product->get_price_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
-```
-
-### 🟢 RCE — `plugin-fw/includes/class-yit-metabox.php:449` (medium confidence)
-
-- **Verdict:** likely_true_positive_dataflow
-- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
-- **Rationale (cross-verification):** Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func
-
-**Suggested fix (diff):**
-
-```diff
---- a/plugin-fw/includes/class-yit-metabox.php
-+++ b/plugin-fw/includes/class-yit-metabox.php
-@@ -449 +449 @@
-+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $elements_value[ $key ] ) + allowlist
- $elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );
 ```
 
 ### 🟢 RCE — `plugin-fw/includes/class-yit-metabox.php:460` (medium confidence)
@@ -275,6 +262,22 @@
 
 ## Cross-verified false positives
 
+### ⚫ RCE — `plugin-fw/includes/class-yit-metabox.php:449` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `call_user_func`  |  **Severity hint:** critical  |  **Engines:** custom-df  |  **Guards:** none
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func
+
+**Suggested fix (diff):**
+
+```diff
+--- a/plugin-fw/includes/class-yit-metabox.php
++++ b/plugin-fw/includes/class-yit-metabox.php
+@@ -449 +449 @@
++// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $elements_value[ $key ] ) + allowlist
+ $elements_value[ $key ][ $element['id'] ] = call_user_func( $element['yith-sanitize-callback'], $elements_value[ $key ][ $element['id'] ] );
+```
+
 ### ⚫ LFI — `plugin-fw/includes/class-yit-ajax.php:137` (low confidence)
 
 - **Verdict:** likely_false_positive
@@ -317,7 +320,7 @@ Target:          yith-woocommerce-product-bundles
 Version:         2.28.0
 Finding:         xss via echo
 Status:          likely_true_positive
-Candidates:      17  FalsePositives(x-verified): 2
+Candidates:      16  FalsePositives(x-verified): 3
 Root Cause:      echo apply_filters( 'yith_wcpb_wc_dropdown_variation_attribute_options_html', $h
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate

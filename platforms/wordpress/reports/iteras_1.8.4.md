@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `iteras` v1.8.4
 
-- Generated: 2026-08-23 07:56:23Z
+- Generated: 2026-09-01 04:28:53Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7588e021d07cacadf39aad540c701b86aa3737aebf25ec1899a9549a470684bf`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

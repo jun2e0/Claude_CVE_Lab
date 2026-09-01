@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `cf7-sms-extension` v1.3.6.1
 
-- Generated: 2026-08-24 10:59:40Z
+- Generated: 2026-09-01 04:27:35Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `00c8e972b74e1512796a1968d5c2862f485cfec333732e152140e415cdb3a9b8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +12,8 @@
 |---|---|
 | 🔶 axis_review | 7 |
 | ⚫ likely_false_positive | 26 |
+
+> Knowledge base has 33 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

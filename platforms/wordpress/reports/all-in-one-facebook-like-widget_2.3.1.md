@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `all-in-one-facebook-like-widget` v2.3.1
 
-- Generated: 2026-08-30 22:49:56Z
+- Generated: 2026-09-01 04:29:00Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `adfc1ca8ae12da91759f2d886da626daebb6e12ce007e4dda27a49e58eeec465`

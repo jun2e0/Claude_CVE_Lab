@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `visibility-logic-elementor` v2.5.0
 
-- Generated: 2026-07-28 05:18:29Z
+- Generated: 2026-09-01 04:29:10Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `baf4690557f0ec6c9d76e6d7813ce3be35b418cb61a5751b87e43457bb0d15de`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
