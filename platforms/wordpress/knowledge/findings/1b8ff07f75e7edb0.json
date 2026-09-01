@@ -1,0 +1,43 @@
+{
+  "id": "1b8ff07f75e7edb0",
+  "target": "shared-files",
+  "version": "1.7.70",
+  "vuln_class": "broken_access_control",
+  "finding": "Unauthenticated password and role restriction bypass: download handler alter_the_query() only checks post_status=publish before readfile(), never validates _sf_password or _sf_roles meta. Password protection and role restrictions are UI-only gates (front-end card hides download URL but direct URL works without any check).",
+  "status": "Confirmed",
+  "verdict": "vulnerable",
+  "confidence": "high",
+  "severity_hint": "high",
+  "cvss": 7.5,
+  "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+  "cwe": "CWE-862",
+  "file": "admin/class-sf-admin-query.php",
+  "line": 67,
+  "code": "if ($post_status && $post_status != 'publish') { wp_die('...'); } /* NO _sf_password check, NO _sf_roles check */ ... readfile($filename);",
+  "source": "URL path /shared-files/<file_id>/<filename> - file_id is intval() sequential, filename is ignored",
+  "sink": "readfile($filename) at admin/class-sf-admin-query.php:244",
+  "guards": ["post_status !== 'publish' (line 67)", "realpath prefix check (line 103-105)"],
+  "missing_guards": ["_sf_password verification (password protection)", "_sf_roles intersection check (role-based access restriction)", "is_user_logged_in() for role-restricted files"],
+  "rationale": "The plugin's admin UI (admin/class-sf-admin-metadata.php:372-374) exposes a 'Password protection' field with text 'Define a password here to enable password protection' in all plans including free. The documentation page (admin/class-sf-admin-restrict-access.php:47) explicitly claims 'the plugin will locate the actual file on the server, check for password protection and access restrictions and serve it to the user.' This claim is FALSE: the download handler alter_the_query() never reads _sf_password or _sf_roles. The front-end card rendering (public/class-sf-public-helpers.php:156) uses password only to conditionally hide the download URL in the HTML card - a UI-only gate. Direct URL access bypasses this completely.",
+  "dynamic_confirmation": "WP 7.0.1, PHP 8.3.32, MySQL 8.0.46, shared-files 1.7.70. Created post ID 223 with _sf_password=SuperSecret123, _sf_roles=administrator, _sf_filename=test_secret.txt. Unauthenticated curl to /shared-files/223/anything.txt returned HTTP 200 with full 44-byte file content 'CONFIDENTIAL_DATA_12345_ACCESS_CONTROL_TEST'. URL filename parameter is completely ignored. Control test: non-existent file ID returns 404, draft files return wp_die error.",
+  "cve_diligence": {
+    "verdict": "probably_new",
+    "depth": "search",
+    "evidence": "Three prior CVEs: CVE-2024-32679 (<=1.7.16 BAC, patched 1.7.17), CVE-2024-43230 (<=1.7.28 Sensitive Data Exposure, patched 1.7.29), CVE-2025-15433 (<=1.7.58 Contributor+ Path Traversal). This finding is distinct: requires no authentication (vs Contributor+), uses legitimate file URLs (no traversal), and persists in 1.7.70 well past all prior patches. The download handler has never contained password or role validation code."
+  },
+  "venue": {
+    "patchstack_standard": "CONDITIONAL - bac type requires sensitive object reach",
+    "patchstack_mvdp": "IN - shared-files is mVDP registered",
+    "wordfence": "OUT - installs 4,000 < 50,000",
+    "wpscan": "IN"
+  },
+  "chaining": {
+    "conclusion": "No escalation attempted - the vulnerability is already unauthenticated with CVSS 7.5. The file content depends on what the administrator uploaded, which could include sensitive documents, credentials, or backup files. The sequential file IDs (intval) make enumeration trivial.",
+    "attempted": true
+  },
+  "poc_path": "poc/wp_shared-files_1.7.70_unauth-password-role-bypass/",
+  "wordpress": "7.0.1",
+  "manual_review": "mVDP round seed 10312. 12th round of mVDP mode. First confirmed finding after 11 rounds of clean results. Identified during aggressive deep-read of download handler - the password/role protection is entirely client-side.",
+  "first_seen": "2026-09-01T00:00:00+00:00",
+  "updated_at": "2026-09-01T00:00:00+00:00"
+}
