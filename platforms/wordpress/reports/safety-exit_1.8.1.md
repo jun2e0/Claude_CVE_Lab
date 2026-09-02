@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `safety-exit` v1.8.1
 
-- Generated: 2026-08-11 05:21:18Z
+- Generated: 2026-09-02 06:08:56Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `601d095b899d0583d14c509c7dbfec374a746c993dfe4df8851dcc97ef5caafe`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
