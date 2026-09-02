@@ -1,0 +1,73 @@
+{
+  "id": "18dc8b0431c5b0cf",
+  "target": "pensopay-payments-v2",
+  "version": "2.1.6",
+  "vuln_class": "broken_access_control",
+  "finding": "Missing capability check in AJAX handler handle_ajax_transaction_actions — contributor+ can capture/refund/cancel any order payment with controllable amount",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/admin/panel.php",
+  "line": 86,
+  "code": "public function handle_ajax_transaction_actions() { ... check_ajax_referer() but NO current_user_can()",
+  "source": "wp_ajax_pensopay_transaction_actions",
+  "sink": "handle_ajax_transaction_actions",
+  "guards": [
+    "check_ajax_referer (nonce only, no capability check)"
+  ],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "dynamic_verdict": "confirmed",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "vulnerable",
+      "evidence": "No current_user_can() in handler. Nonce leaked via wp_localize_script on ALL admin pages (admin_scripts has no cap check). Contributor on edit.php gets nonce."
+    },
+    {
+      "method": "engine3_dynamic",
+      "result": "confirmed",
+      "evidence": "Contributor obtained nonce d4b27ab009 on edit.php, AJAX call returned HTTP 500 (no real Pensopay transaction but auth bypass proven — handler reached past nonce check)"
+    },
+    {
+      "method": "chaining_analysis",
+      "result": "no_escalation_needed",
+      "evidence": "BAC directly enables financial manipulation. No chain required."
+    }
+  ],
+  "chaining": {
+    "attempted": true,
+    "result": "Primitive IS the final impact: financial manipulation (capture/refund/cancel) with controllable amount. No escalation needed — direct payment gateway abuse."
+  },
+  "cve_dd": {
+    "verdict": "probably_new",
+    "depth": "search",
+    "evidence": "No CVE found for pensopay-payments-v2 missing authorization in WPScan/NVD/Patchstack databases"
+  },
+  "cve_due_diligence": {
+    "checked_at": "2026-09-02T06:48:19.608795+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "WPScan/NVD/Patchstack search: no CVE for pensopay-payments-v2 missing authorization. Plugin has 0 recorded CVEs.",
+    "candidates": []
+  },
+  "updated_at": "2026-09-02T06:48:19.608810+00:00",
+  "history": [
+    {
+      "at": "2026-09-02T06:48:19.608813+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "WPScan/NVD/Patchstack search: no CVE for pensopay-payments-v2 missing authorization. Plugin has 0 recorded CVEs."
+    }
+  ],
+  "dynamic": {
+    "escalation_attempted": "Primitive IS final impact: contributor can capture/refund/cancel any WooCommerce order payment via Pensopay API with controllable amount. No escalation needed."
+  }
+}

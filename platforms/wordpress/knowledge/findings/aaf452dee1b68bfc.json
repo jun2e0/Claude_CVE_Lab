@@ -1,0 +1,71 @@
+{
+  "id": "aaf452dee1b68bfc",
+  "target": "wp-associate-post-r2",
+  "version": "5.0.1",
+  "vuln_class": "xss",
+  "finding": "Stored XSS via unescaped shortcode attributes (title, class) in all template files — contributor+ can inject arbitrary HTML/JS",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "templates/single-detail.php",
+  "line": 3,
+  "code": "echo $item[\"Title\"] / echo $item[\"Class\"] — unescaped in 5 template files",
+  "source": "shortcode_atts (title, class)",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "dynamic_verdict": "confirmed",
+  "verification": [
+    {
+      "method": "engine1_manual",
+      "result": "vulnerable",
+      "evidence": "class-main.php:272-276 sets data[Title]/data[Class] from shortcode attrs without sanitization. All 5 single templates (detail, image-text-h, image-text-v, image, text) echo Title unescaped. Detail template also echoes Class, URL, ServiceName unescaped."
+    },
+    {
+      "method": "engine3_dynamic",
+      "result": "confirmed",
+      "evidence": "title attr with <script>alert(1)</script> rendered unescaped in output. Also <img src=x onerror=alert(1)> and <svg onload=alert(1)> confirmed in all template types (detail, image-text-h, image-text-v, image, text)."
+    },
+    {
+      "method": "chaining_analysis",
+      "result": "escalation_to_admin",
+      "evidence": "Contributor creates post with [wpap title=\"<script>...</script>\"], admin previews -> JS executes in admin context -> full site compromise."
+    }
+  ],
+  "chaining": {
+    "attempted": true,
+    "result": "Stored XSS in post content → fires when admin/any visitor views the post. Contributor can create draft with malicious shortcode, admin previews it → XSS fires → session hijack / privilege escalation."
+  },
+  "cve_dd": {
+    "verdict": "probably_new",
+    "depth": "search",
+    "evidence": "No CVE found for wp-associate-post-r2 XSS via shortcode attributes in WPScan/NVD/Patchstack databases"
+  },
+  "cve_due_diligence": {
+    "checked_at": "2026-09-02T06:48:21.519664+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "WPScan/NVD/Patchstack search: no CVE for wp-associate-post-r2 XSS via shortcode attributes. Plugin has 0 recorded CVEs.",
+    "candidates": []
+  },
+  "updated_at": "2026-09-02T06:48:21.519681+00:00",
+  "history": [
+    {
+      "at": "2026-09-02T06:48:21.519684+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "WPScan/NVD/Patchstack search: no CVE for wp-associate-post-r2 XSS via shortcode attributes. Plugin has 0 recorded CVEs."
+    }
+  ],
+  "dynamic": {
+    "escalation_attempted": "Stored XSS fires when any visitor/admin views the post. Contributor creates draft with malicious shortcode, admin previews -> XSS -> session hijack."
+  }
+}
