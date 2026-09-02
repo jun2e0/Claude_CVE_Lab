@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `ecommerce-shipping-dashboard-by-ups-for-woocommerce` v1.0.7
 
-- Generated: 2026-07-27 11:12:31Z
+- Generated: 2026-09-02 23:34:19Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `369ab06822bcbbe9a7966166f46812381897b5cb43281703cf57b223d2186089`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

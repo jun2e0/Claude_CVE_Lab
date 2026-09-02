@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `filterable-portfolio` v1.6.6
 
-- Generated: 2026-07-29 01:28:26Z
+- Generated: 2026-09-02 23:34:56Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a310e3c4d4f4b17be1cbf8ec33392aa5acc210103b74b01a42b7c650e04b6b72`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
