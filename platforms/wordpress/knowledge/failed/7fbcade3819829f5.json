@@ -1,0 +1,53 @@
+{
+  "id": "7fbcade3819829f5",
+  "target": "wp-google-places-review-slider",
+  "version": "18.7",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "admin/class-wp-google-reviews-admin.php",
+  "line": 1769,
+  "code": "$data = wp_remote_get( $url );",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[precision:hardcoded_ssrf] request/redirect target is a hardcoded literal/constant host (not user-controlled). 2 independent engines (custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/admin/class-wp-google-reviews-admin.php\n+++ b/admin/class-wp-google-reviews-admin.php\n@@ -1769 +1769 @@\n+// FIX: wp_http_validate_url( $data ) + host allowlist before the request\n $data = wp_remote_get( $url );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9c43228c3804c8831d7a052c117694eec2df94fb31992fd7e90b56dbd0b68997",
+  "os": "Windows 10",
+  "first_seen": "2026-09-02T22:33:06.207857+00:00",
+  "updated_at": "2026-09-02T22:33:06.207857+00:00",
+  "attempts": 1,
+  "history": []
+}

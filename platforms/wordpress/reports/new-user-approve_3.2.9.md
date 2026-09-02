@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `new-user-approve` v3.2.9
 
-- Generated: 2026-09-01 05:37:15Z
+- Generated: 2026-09-02 22:33:37Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d3542ec462aaa789be3c65b5eda988b92d8ec100364f3a611405fc00c46ae65c`
@@ -15,7 +15,7 @@
 | 🟢 likely_true_positive_dataflow | 3 |
 | ⚫ likely_false_positive | 30 |
 
-> Knowledge base has 6 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 56 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

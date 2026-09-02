@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `travelfic` v1.3.3
 
-- Generated: 2026-09-01 06:05:50Z
+- Generated: 2026-09-02 22:36:59Z
 - Target type: theme
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6c9f55425c1844a960d928d5a3ca2e709bfba7d136edf09b420055a0354a3459`

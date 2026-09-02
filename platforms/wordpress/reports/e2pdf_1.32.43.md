@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `e2pdf` v1.32.43
 
-- Generated: 2026-09-01 06:19:54Z
+- Generated: 2026-09-02 22:36:00Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f908778a058e51b4a6c6a26387a577c299c7b5f4b33d0370cfd0bcdfe0b1dc45`

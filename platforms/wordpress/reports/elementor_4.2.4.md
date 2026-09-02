@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `elementor` v4.2.4
 
-- Generated: 2026-09-02 04:03:42Z
+- Generated: 2026-09-02 22:32:30Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `eaff579f54079b72063c4ee67e607228eeb5d7eaff4cb13e889a262a1d3ca7a3`

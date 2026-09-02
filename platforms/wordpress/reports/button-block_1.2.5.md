@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `button-block` v1.2.5
 
-- Generated: 2026-08-11 01:00:51Z
+- Generated: 2026-09-02 22:37:16Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `94162ede7644a1d4adc53d37145a30b9d3f8ee4d565dae63d44a45edd106acfa`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

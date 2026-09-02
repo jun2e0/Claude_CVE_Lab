@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `publishpress-checklists` v2.29.0
 
-- Generated: 2026-08-18 05:23:34Z
+- Generated: 2026-09-02 22:36:22Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `590ca4853f8c0c00de2a5e9609af3470c5175aec8a8343331e1a398a2e65df85`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
