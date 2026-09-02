@@ -1,0 +1,94 @@
+{
+ "target": "yith-woocommerce-tab-manager",
+ "version": "2.15.0",
+ "vuln_class": "xss",
+ "finding": "Author+ Stored XSS via custom tab content (_ywtm_text_tab)",
+ "file": "templates/woocommerce/single-product/tabs/default.php",
+ "line": 12,
+ "sink": "echo do_shortcode",
+ "source": "$_POST[yit_metaboxes][_ywtm_text_tab]",
+ "severity_hint": "medium",
+ "cvss": "6.4",
+ "cvss_vector": "AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+ "privilege": "author",
+ "code": "<div class=\"tab-editor-container ywtm_content_tab\"> <?php echo do_shortcode( $default ); ?></div>",
+ "guards": [],
+ "engines": [
+  "engine1_manual",
+  "engine3_dynamic"
+ ],
+ "rationale": "Tab content field ywtm_text_tab (ywtm-modal-editor, tab-metabox.php:49-52) has no yith-sanitize-callback, so class-yit-metabox.php:462 stores it raw; frontend.php:99 -> default.php:12 echoes it via do_shortcode with no esc/kses. CPT capability_type=post (no map_meta_cap) => Author (publish_posts, NO unfiltered_html) can publish a global tab that renders site-wide.",
+ "dynamic": {
+  "verdict": "confirmed",
+  "method": "engine3_http_author_save+wc_tab_render",
+  "evidence": "Author (ywtm_xss_author, unfiltered_html=false) saved global tab via real metabox HTTP POST; meta _ywtm_text_tab stored raw '<img src=x onerror=alert(...)>'; woocommerce_output_product_data_tabs() output contains the payload UNESCAPED (verified via helper render). poc.py PASS.",
+  "payload": "<img src=x onerror=alert('YWTM_XSS_a1b2c3')>"
+ },
+ "cve": {
+  "status": "probably_new",
+  "note": "Only disclosed XSS is CVE-2024-35698 (<=1.35.0, Editor+, via settings, fixed 1.35.1). This is 2.15.0, Author+, tab-content vector. Patchstack/Wordfence/WPScan show 0 XSS for 2.x. Not a duplicate."
+ },
+ "venue": "Patchstack mVDP + WPScan",
+ "installs": 4000,
+ "poc": "poc/wp_yith-woocommerce-tab-manager_2.15.0_stored-xss",
+ "id": "3da938f8cfa85044",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "dynamic_verdict": "confirmed",
+ "confidence": "high",
+ "created_at": "2026-09-02T10:12:41.128772+00:00",
+ "updated_at": "2026-09-02T10:14:34.423451+00:00",
+ "verification": [
+  {
+   "verdict": "confirmed",
+   "method": "engine3_http_author_save+wc_tab_render",
+   "evidence": "Author (ywtm_xss_author, unfiltered_html=false) saved global tab via real metabox HTTP POST; meta _ywtm_text_tab stored raw '<img src=x onerror=alert(...)>'; woocommerce_output_product_data_tabs() output contains the payload UNESCAPED (verified via helper render). poc.py PASS.",
+   "payload": "<img src=x onerror=alert('YWTM_XSS_a1b2c3')>"
+  },
+  {
+   "method": "engine3_chain_escalation",
+   "escalation_attempted": true,
+   "result": "conditional",
+   "conclusion": "Stored XSS executes for every visitor of any product page (global tab). Chain: admin browses shop front-end while logged in -> attacker JS runs in admin session -> create admin user / install plugin -> RCE. Standard stored-XSS->admin-takeover chain; escalation to admin is CONDITIONAL on an admin viewing an affected page (inherent to stored XSS), so not claimed as unconditional RCE. No unfiltered_html needed by the attacker.",
+   "at": "2026-09-02T10:14:34.423451+00:00"
+  }
+ ],
+ "history": [
+  {
+   "at": "2026-09-02T10:12:41.128772+00:00",
+   "engine": "engine1_manual+engine3_dynamic",
+   "verdict": "confirmed",
+   "evidence": "Author (ywtm_xss_author, unfiltered_html=false) saved global tab via real metabox HTTP POST; meta _ywtm_text_tab stored raw '<img src=x onerror=alert(...)>'; woocommerce_output_product_data_tabs() output contains the payload UNESCAPED (verified via helper render). poc.py PASS."
+  },
+  {
+   "at": "2026-09-02T10:14:17.470138+00:00",
+   "engine": "engine6-cve",
+   "verdict": "new",
+   "evidence": "All 4 venue DBs checked 2026-09-02: only disclosed XSS is CVE-2024-35698 (<=1.35.0, Editor+, via settings, fixed 1.35.1). Target is latest 2.15.0 (2.x rewrite), Author+, tab-content vector (_ywtm_text_tab, class-yit-metabox.php:462 -> default.php:12). Patchstack lists 0 active vulns for 2.x. Distinct vector/version/privilege."
+  },
+  {
+   "at": "2026-09-02T10:14:34.423451+00:00",
+   "engine": "chain",
+   "verdict": "conditional",
+   "evidence": "Stored XSS executes for every visitor of any product page (global tab). Chain: admin browses shop front-end while logged in -> attacker JS runs in admin session -> create admin user / install plugin -> RCE. Standard stored-XSS->admin-takeover chain; escalation to admin is CONDITIONAL on an admin viewing an affected page (inherent to stored XSS), so not claimed as unconditional RCE. No unfiltered_html needed by the attacker."
+  }
+ ],
+ "cve_due_diligence": {
+  "checked_at": "2026-09-02T10:14:17.470138+00:00",
+  "sources": [
+   "nvd"
+  ],
+  "verdict": "new",
+  "depth": "source",
+  "cve": "",
+  "evidence": "All 4 venue DBs checked 2026-09-02: only disclosed XSS is CVE-2024-35698 (<=1.35.0, Editor+, via settings, fixed 1.35.1). Target is latest 2.15.0 (2.x rewrite), Author+, tab-content vector (_ywtm_text_tab, class-yit-metabox.php:462 -> default.php:12). Patchstack lists 0 active vulns for 2.x. Distinct vector/version/privilege.",
+  "candidates": []
+ },
+ "chaining": {
+  "method": "engine3_chain_escalation",
+  "escalation_attempted": true,
+  "result": "conditional",
+  "conclusion": "Stored XSS executes for every visitor of any product page (global tab). Chain: admin browses shop front-end while logged in -> attacker JS runs in admin session -> create admin user / install plugin -> RCE. Standard stored-XSS->admin-takeover chain; escalation to admin is CONDITIONAL on an admin viewing an affected page (inherent to stored XSS), so not claimed as unconditional RCE. No unfiltered_html needed by the attacker.",
+  "at": "2026-09-02T10:14:34.423451+00:00"
+ }
+}

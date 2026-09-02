@@ -1,0 +1,97 @@
+{
+ "target": "mapsvg-lite-interactive-vector-maps",
+ "version": "8.15.0",
+ "vuln_class": "ssrf",
+ "finding": "Contributor+ SSRF via import-csv-url (csvUrl -> wp_remote_get)",
+ "file": "php/Core/CollectionController.php",
+ "line": 756,
+ "sink": "wp_remote_get",
+ "source": "$request[csvUrl]",
+ "severity_hint": "medium",
+ "cvss": "5.4",
+ "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N",
+ "privilege": "contributor",
+ "code": "$httpResponse = wp_remote_get($csvUrl, ['timeout' => 30, 'user-agent' => 'MapSVG/' . MAPSVG_VERSION]);",
+ "guards": [
+  "edit_posts"
+ ],
+ "engines": [
+  "engine1_manual",
+  "engine3_dynamic"
+ ],
+ "rationale": "REST routes /collection/<name>/import-csv-url and /import-csv are gated by current_user_can('edit_posts') (Contributor+). csvUrl passes only esc_url_raw (no internal-host/port block) into wp_remote_get. Fetch precedes collection validation, so any Contributor triggers it.",
+ "dynamic": {
+  "verdict": "confirmed",
+  "method": "engine3_http_contributor+internal_log",
+  "evidence": "Contributor (ssrf_contrib) POST to import-csv-url with csvUrl=http://internal-secret/secret.json; internal-only nginx log recorded 'GET /secret.json 200 MapSVG/8.15.0' - server fetched a host unreachable from the host machine. Blind SSRF confirmed.",
+  "payload": "csvUrl=http://internal-secret/secret.json"
+ },
+ "cve": {
+  "status": "duplicate",
+  "cve": "CVE-2026-82852",
+  "note": "CVE-2026-82852 = Unauthenticated SSRF in MapSVG <=8.15.0 (Patchstack, published 2026-08-31, CVSS 5.4). Same plugin, same version, same class. This Contributor+ import-csv variant is subsumed/duplicate (and is higher-privilege than the already-public unauth SSRF). NOT submitted."
+ },
+ "venue": "Patchstack mVDP/WPScan (but DUPLICATE - not submitted)",
+ "installs": 1000,
+ "id": "32793244da8bbc23",
+ "status": "Confirmed",
+ "verdict": "confirmed",
+ "dynamic_verdict": "confirmed",
+ "confidence": "high",
+ "created_at": "2026-09-02T10:12:41.128772+00:00",
+ "updated_at": "2026-09-02T10:14:34.423451+00:00",
+ "verification": [
+  {
+   "verdict": "confirmed",
+   "method": "engine3_http_contributor+internal_log",
+   "evidence": "Contributor (ssrf_contrib) POST to import-csv-url with csvUrl=http://internal-secret/secret.json; internal-only nginx log recorded 'GET /secret.json 200 MapSVG/8.15.0' - server fetched a host unreachable from the host machine. Blind SSRF confirmed.",
+   "payload": "csvUrl=http://internal-secret/secret.json"
+  },
+  {
+   "method": "engine3_chain_escalation",
+   "escalation_attempted": true,
+   "result": "blind_only",
+   "conclusion": "importCsvFromUrl returns a job/error status, not the fetched body, so the SSRF is BLIND (server-side fetch of attacker-chosen internal URLs: internal services, cloud metadata). Response-body reflection would require a valid collection + the preflight path; not pursued because the finding is a DUPLICATE of CVE-2026-82852 and not being submitted. No unconditional RCE from the SSRF alone.",
+   "at": "2026-09-02T10:14:34.423451+00:00"
+  }
+ ],
+ "history": [
+  {
+   "at": "2026-09-02T10:12:41.128772+00:00",
+   "engine": "engine1_manual+engine3_dynamic",
+   "verdict": "confirmed",
+   "evidence": "Contributor (ssrf_contrib) POST to import-csv-url with csvUrl=http://internal-secret/secret.json; internal-only nginx log recorded 'GET /secret.json 200 MapSVG/8.15.0' - server fetched a host unreachable from the host machine. Blind SSRF confirmed."
+  },
+  {
+   "at": "2026-09-02T10:14:17.224121+00:00",
+   "engine": "engine6-cve",
+   "verdict": "duplicate",
+   "evidence": "CVE-2026-82852 = Unauthenticated SSRF in MapSVG <=8.15.0 (Patchstack, published 2026-08-31, CVSS 5.4). Same plugin/version/class; our Contributor+ import-csv-url variant is subsumed (higher privilege than the public unauth SSRF)."
+  },
+  {
+   "at": "2026-09-02T10:14:34.423451+00:00",
+   "engine": "chain",
+   "verdict": "blind_only",
+   "evidence": "importCsvFromUrl returns a job/error status, not the fetched body, so the SSRF is BLIND (server-side fetch of attacker-chosen internal URLs: internal services, cloud metadata). Response-body reflection would require a valid collection + the preflight path; not pursued because the finding is a DUPLICATE of CVE-2026-82852 and not being submitted. No unconditional RCE from the SSRF alone."
+  }
+ ],
+ "cve_due_diligence": {
+  "checked_at": "2026-09-02T10:14:17.224121+00:00",
+  "sources": [
+   "nvd"
+  ],
+  "verdict": "duplicate",
+  "depth": "source",
+  "cve": "CVE-2026-82852",
+  "evidence": "CVE-2026-82852 = Unauthenticated SSRF in MapSVG <=8.15.0 (Patchstack, published 2026-08-31, CVSS 5.4). Same plugin/version/class; our Contributor+ import-csv-url variant is subsumed (higher privilege than the public unauth SSRF).",
+  "candidates": []
+ },
+ "cve_relationship": "duplicate CVE-2026-82852",
+ "chaining": {
+  "method": "engine3_chain_escalation",
+  "escalation_attempted": true,
+  "result": "blind_only",
+  "conclusion": "importCsvFromUrl returns a job/error status, not the fetched body, so the SSRF is BLIND (server-side fetch of attacker-chosen internal URLs: internal services, cloud metadata). Response-body reflection would require a valid collection + the preflight path; not pursued because the finding is a DUPLICATE of CVE-2026-82852 and not being submitted. No unconditional RCE from the SSRF alone.",
+  "at": "2026-09-02T10:14:34.423451+00:00"
+ }
+}
