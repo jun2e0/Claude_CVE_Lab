@@ -1,0 +1,52 @@
+{
+  "id": "44f86319a6fadefa",
+  "target": "restropress",
+  "version": "3.4.4",
+  "vuln_class": "lfi",
+  "finding": "LFI via include/require",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/admin/home/class-rpress-onboarding.php",
+  "line": 2026,
+  "code": "return 'You are parsing an uploaded file for RestroPress online ordering. FIRST decide whether the file actually is a restaurant food or drink menu (a list of dishes or drinks, usually with prices and/or sections). Return only valid JSON using this shape: {\"is_menu\":true,\"document_type\":\"menu\",\"document_note\":\"\",\"categories\":[{\"name\":\"Category\",\"items\":[{\"name\":\"Item\",\"description\":\"\",\"price\":\"0.00\",\"variants\":[{\"name\":\"Small\",\"price\":\"0.00\"}],\"modifiers\":[{\"name\":\"Choose sauce\",\"type\":\"single\",\"options\":[{\"name\":\"Hot\",\"price\":\"0.00\"}]}],\"dietary\":[\"veg\"],\"confidence\":0.94,\"warnings\":[]}]}],\"warnings\":[]}. If the file is NOT a restaurant menu, set \"is_menu\" to false, set \"document_type\" to a short lowercase label for what it actually looks like (for example \"receipt\", \"invoice\", \"flyer\", \"leaflet\", \"letter\", \"article\", \"photo\", or \"unknown document\"), put a one-sentence explanation in \"document_note\", and return \"categories\":[]. Use currency ' . $currency . '. Preserve real categories. Treat sizes as variants. Treat toppings, add-ons, spice levels, and required choices as modifiers. ' . $desc_rule . 'If unsure, include a warning and lower confidence. Never invent prices. File content: ' . $text;",
+  "source": "",
+  "sink": "include/require",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. LFI candidate via dataflow [interprocedural (param $text)]: taint reaches include/require",
+  "diff": "--- a/includes/admin/home/class-rpress-onboarding.php\n+++ b/includes/admin/home/class-rpress-onboarding.php\n@@ -2026 +2026 @@\n+// FIX: use an allowlist; validate_file($currency) and restrict to a known base dir\n return 'You are parsing an uploaded file for RestroPress online ordering. FIRST decide whether the file actually is a restaurant food or drink menu (a list of dishes or drinks, usually with prices and/or sections). Return only valid JSON using this shape: {\"is_menu\":true,\"document_type\":\"menu\",\"document_note\":\"\",\"categories\":[{\"name\":\"Category\",\"items\":[{\"name\":\"Item\",\"description\":\"\",\"price\":\"0.00\",\"variants\":[{\"name\":\"Small\",\"price\":\"0.00\"}],\"modifiers\":[{\"name\":\"Choose sauce\",\"type\":\"single\",\"options\":[{\"name\":\"Hot\",\"price\":\"0.00\"}]}],\"dietary\":[\"veg\"],\"confidence\":0.94,\"warnings\":[]}]}],\"warnings\":[]}. If the file is NOT a restaurant menu, set \"is_menu\" to false, set \"document_type\" to a short lowercase label for what it actually looks like (for example \"receipt\", \"invoice\", \"flyer\", \"leaflet\", \"letter\", \"article\", \"photo\", or \"unknown document\"), put a one-sentence explanation in \"document_note\", and return \"categories\":[]. Use currency ' . $currency . '. Preserve real categories. Treat sizes as variants. Treat toppings, add-ons, spice levels, and required choices as modifiers. ' . $desc_rule . 'If unsure, include a warning and lower confidence. Never invent prices. File content: ' . $text;\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $text)]: taint reaches include/require"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ce401af078309007c349d9dcc9c739c20d93b89073ccf2e3c8071a75fc0599e2",
+  "os": "Windows 11",
+  "first_seen": "2026-09-02T06:12:28.990182+00:00",
+  "updated_at": "2026-09-02T06:12:28.990191+00:00",
+  "attempts": 1,
+  "history": []
+}
