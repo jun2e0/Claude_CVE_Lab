@@ -4,9 +4,9 @@
   "version": "6.4",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via privilege / auth / code",
-  "status": "Candidate",
-  "verdict": "axis_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "specia-companion.php",
   "line": 176,
@@ -28,9 +28,28 @@
       "method": "engine7_axes",
       "result": "hit",
       "detail": "axis nonce: handler activate_theme is [ANY-LOGGED-IN? | CRITICAL] with guard=my-special-string and no capability check"
+    },
+    {
+      "verdict": "confirmed",
+      "method": "escalation+chain (engine3 remote HTTP PoC, subscriber missing-authz theme switch)",
+      "evidence": "Subscriber (id195) logged in, harvested nonce for 'my-special-string' from /wp-admin/profile.php (localized on EVERY admin page via admin_enqueue_scripts, no page/cap restriction, specia-companion.php:61,81). POST action=specia-companion-activate-theme&security=<nonce>&specia_current_theme=twentytwentyfour -> switch_theme() ran with NO current_user_can (specia-companion.php:174-180); active theme switched specia->twentytwentyfour (template & stylesheet options changed). No-nonce control -> HTTP 403 body -1 (check_ajax_referer is the ONLY gate). Confirmed still exploitable in current v6.4.",
+      "escalation_attempted": "DoS: switched to nonexistent slug 'nonexistent-evil-theme-xyz' -> front-end HTTP200 empty body (site-wide WSOD), options persisted => availability A:H (raises impact above plain defacement I:L). RCE REJECTED: subscriber cannot install/upload themes; switch limited to already-installed slugs. One-shot nuance: after switching off 'specia' the line-15 get_template()==='specia' guard makes the whole plugin inert, so the AJAX handler self-disables until an admin re-activates the Specia theme.",
+      "cve": "DUPLICATE of CVE-2025-32212 (Specia Companion <= 6.4 Broken Access Control, Subscriber, CVSS 6.5, researcher Aiden, published 2025-04-07, Patchstack; STILL UNPATCHED in 6.4). Same activate_theme() missing-authz handler -> not novel. NOT submitted.",
+      "venue": "WPScan-tier if novel (Wordfence OUT <50k + DoS excluded; Patchstack dos-condition met but bac-condition not). Moot: duplicate.",
+      "cvss": "6.5 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:H (defacement-only floor 4.3)",
+      "lab": "WP core twentytwentyfive->specia active, specia-companion 6.4, WooCommerce deactivated, subscriber id195"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "escalation+chain (engine3 remote HTTP PoC, subscriber missing-authz theme switch)",
+    "evidence": "Subscriber (id195) logged in, harvested nonce for 'my-special-string' from /wp-admin/profile.php (localized on EVERY admin page via admin_enqueue_scripts, no page/cap restriction, specia-companion.php:61,81). POST action=specia-companion-activate-theme&security=<nonce>&specia_current_theme=twentytwentyfour -> switch_theme() ran with NO current_user_can (specia-companion.php:174-180); active theme switched specia->twentytwentyfour (template & stylesheet options changed). No-nonce control -> HTTP 403 body -1 (check_ajax_referer is the ONLY gate). Confirmed still exploitable in current v6.4.",
+    "escalation_attempted": "DoS: switched to nonexistent slug 'nonexistent-evil-theme-xyz' -> front-end HTTP200 empty body (site-wide WSOD), options persisted => availability A:H (raises impact above plain defacement I:L). RCE REJECTED: subscriber cannot install/upload themes; switch limited to already-installed slugs. One-shot nuance: after switching off 'specia' the line-15 get_template()==='specia' guard makes the whole plugin inert, so the AJAX handler self-disables until an admin re-activates the Specia theme.",
+    "cve": "DUPLICATE of CVE-2025-32212 (Specia Companion <= 6.4 Broken Access Control, Subscriber, CVSS 6.5, researcher Aiden, published 2025-04-07, Patchstack; STILL UNPATCHED in 6.4). Same activate_theme() missing-authz handler -> not novel. NOT submitted.",
+    "venue": "WPScan-tier if novel (Wordfence OUT <50k + DoS excluded; Patchstack dos-condition met but bac-condition not). Moot: duplicate.",
+    "cvss": "6.5 AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:L/A:H (defacement-only floor 4.3)",
+    "lab": "WP core twentytwentyfive->specia active, specia-companion 6.4, WooCommerce deactivated, subscriber id195"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "axes/nonce",
   "wordpress": "7.0.1",
@@ -39,7 +58,33 @@
   "plugin_sha256": "7bb3913066f82e029bf7163431bc8749911f2b37513bc45cf1307bac9caa99e0",
   "os": "Windows 11",
   "first_seen": "2026-09-02T01:13:51.491874+00:00",
-  "updated_at": "2026-09-02T01:13:51.491884+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-09-02T01:44:06.444415+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-02T01:42:18.183519+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber (id195) logged in, harvested nonce for 'my-special-string' from /wp-admin/profile.php (localized on EVERY admin page via admin_enqueue_scripts, no page/cap restriction, specia-companion.php:61,81). POST action=specia-companion-activate-theme&security=<nonce>&specia_current_theme=twentytwentyfour -> switch_theme() ran with NO current_user_can (specia-companion.php:174-180); active theme switched specia->twentytwentyfour (template & stylesheet options changed). No-nonce control -> HTTP 403 body -1 (check_ajax_referer is the ONLY gate). Confirmed still exploitable in current v6.4."
+    },
+    {
+      "at": "2026-09-02T01:44:06.444418+00:00",
+      "engine": "engine6-cve",
+      "verdict": "duplicate",
+      "evidence": "Patchstack per-plugin advisory (fetched 2026-09-02): CVE-2025-32212 Specia Companion <= 6.4 Broken Access Control, Subscriber, CVSS 6.5, researcher Aiden, published 2025-04-07, UNPATCHED. Matches the sole missing-authz handler in this tiny plugin: activate_theme() wp_ajax handler (specia-companion.php:174) guarded only by check_ajax_referer with no current_user_can -> switch_theme() (line 180). Dynamically re-confirmed still exploitable in current v6.4 (subscriber id195 switched theme specia->twentytwentyfour). Same vuln = duplicate; not submitted."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-02T01:44:06.444401+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "duplicate",
+    "depth": "source",
+    "cve": "CVE-2025-32212",
+    "evidence": "Patchstack per-plugin advisory (fetched 2026-09-02): CVE-2025-32212 Specia Companion <= 6.4 Broken Access Control, Subscriber, CVSS 6.5, researcher Aiden, published 2025-04-07, UNPATCHED. Matches the sole missing-authz handler in this tiny plugin: activate_theme() wp_ajax handler (specia-companion.php:174) guarded only by check_ajax_referer with no current_user_can -> switch_theme() (line 180). Dynamically re-confirmed still exploitable in current v6.4 (subscriber id195 switched theme specia->twentytwentyfour). Same vuln = duplicate; not submitted.",
+    "candidates": []
+  },
+  "cve_relationship": "duplicate CVE-2025-32212"
 }
