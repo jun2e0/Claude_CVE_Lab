@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `easy-image-gallery` v1.5.5
 
-- Generated: 2026-08-03 06:25:50Z
+- Generated: 2026-09-02 05:53:18Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `382467c229fb9e6386f344e8ac3901b43dc036131297345714750f9ef27e6687`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
