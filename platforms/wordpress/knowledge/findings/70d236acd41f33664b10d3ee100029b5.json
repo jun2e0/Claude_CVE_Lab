@@ -1,0 +1,70 @@
+{
+  "target": "woo-payment-gateway",
+  "version": "3.2.84",
+  "vuln_class": "broken_access_control",
+  "finding": "IDOR: Subscriber can view/cancel/change-payment-method on any Braintree subscription",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/subscriptions/wcs-braintree-functions.php",
+  "line": 961,
+  "code": "function wcs_braintree_view_subscription_template( $id ) { $subscription = wc_get_order( $id ); /* NO ownership check */ }",
+  "source": "woocommerce_account_view-subscription_endpoint",
+  "sink": "wc_get_order",
+  "guards": [],
+  "engines": [
+    "engine1_manual",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "3 IDOR paths: (1) view-subscription endpoint calls wc_get_order(id) without ownership check—subscriber sees admin billing info+payment (HTTP 200 confirmed). (2) cancel-subscription uses wp_verify_nonce without action (defaults to -1)—subscriber nonce reusable for any sub ID, no current_user_can or ownership check. (3) change-payment-method nonce action is fixed string, no ownership on POST subscription param. WC core current_user_can(view_order) returns DENY but plugin bypasses it entirely.",
+  "dynamic": {
+    "method": "wp eval-file + HTTP curl",
+    "result": "confirmed",
+    "detail": "Subscriber (ID=120) accessed admin (ID=1) subscription via wc_get_order—returned billing_email, billing_name, total, bt_subscription_id. HTTP test: GET /account/view-subscription/897/ returned HTTP 200 with title Subscription #897. Nonce reuse: subscriber wp_create_nonce(-1) validates for any subscription.",
+    "escalation_attempted": true,
+    "escalation_result": "B-type BAC: subscriber reaches sensitive data (billing PII, payment method, Braintree sub ID). Cancel path enables subscription cancellation (DoS). Change-payment enables payment method hijack. Each is final impact—no further chaining needed."
+  },
+  "cve_dd": {
+    "method": "quick",
+    "result": "probably_new",
+    "detail": "Only known CVE is CVE-2025-12903 (3DS vaulted_nonce REST API endpoint, unauthenticated token exposure, patched in 3.2.79). Different code path (REST API /3ds/ vs subscription endpoints), different vuln type (unauthenticated API vs authenticated IDOR), different impact (payment nonce vs subscription PII+cancellation). Subscription IDOR in view/cancel/change-payment-method is NOT covered by any existing CVE. Still present in 3.2.84 (latest).",
+    "searched": [
+      "NVD",
+      "WPScan",
+      "Patchstack",
+      "Rapid7",
+      "vulnerability.circl.lu"
+    ]
+  },
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b9eb6782de32d084c1dc432d71a34d6de99f0af66da8ffba036c150f501886d3",
+  "os": "Windows 11",
+  "first_seen": "2026-09-02T09:32:20.711978+00:00",
+  "updated_at": "2026-09-02T09:36:27.799454+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-02T09:36:27.799457+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "CVE-2025-63015 is for woo-payment-gateway-paysera (different plugin slug). CVE-2025-12903 is for wc-braintree/v1/3ds/vaulted_nonce REST API endpoint (unauthenticated token exposure, patched 3.2.79). My finding is subscription IDOR in wcs_braintree_view_subscription_template/cancel_subscription_action/change_payment_method — completely different code path (WC account endpoints vs REST API), different vuln type (authenticated IDOR vs unauthenticated API), different impact (subscription PII+cancellation vs payment nonce). Still present in latest 3.2.84."
+    }
+  ],
+  "id": "70d236acd41f33664b10d3ee100029b5",
+  "fingerprint": "70d236acd41f33664b10d3ee100029b5",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-02T09:36:27.799438+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "CVE-2025-63015 is for woo-payment-gateway-paysera (different plugin slug). CVE-2025-12903 is for wc-braintree/v1/3ds/vaulted_nonce REST API endpoint (unauthenticated token exposure, patched 3.2.79). My finding is subscription IDOR in wcs_braintree_view_subscription_template/cancel_subscription_action/change_payment_method — completely different code path (WC account endpoints vs REST API), different vuln type (authenticated IDOR vs unauthenticated API), different impact (subscription PII+cancellation vs payment nonce). Still present in latest 3.2.84.",
+    "candidates": []
+  }
+}
