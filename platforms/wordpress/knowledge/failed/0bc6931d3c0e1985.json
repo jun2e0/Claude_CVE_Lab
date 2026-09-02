@@ -1,0 +1,67 @@
+{
+  "id": "0bc6931d3c0e1985",
+  "target": "wp-stateless",
+  "version": "4.4.1",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "lib/classes/class-ajax.php",
+  "line": 71,
+  "code": "$response = call_user_func_array(array($this, 'action_' . $action), array($_REQUEST));",
+  "source": "$_REQUEST",
+  "sink": "call_user_func",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches call_user_func, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/classes/class-ajax.php\n+++ b/lib/classes/class-ajax.php\n@@ -71 +71 @@\n+            // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $response ) + allowlist\n             $response = call_user_func_array(array($this, 'action_' . $action), array($_REQUEST));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3cfeb47b92a0a1daf8c471b5f0686d11d5e3bcc8d852bfa21cefeced526ef071",
+  "os": "Windows 11",
+  "first_seen": "2026-09-01T23:25:19.122699+00:00",
+  "updated_at": "2026-09-02T00:43:32.544357+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-02T00:43:32.544392+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: AJAX handler gated by check_ajax_referer + current_user_can('manage_options'). Auth-gated RCE candidate."
+    }
+  ],
+  "manual_review": "FP: AJAX handler gated by check_ajax_referer + current_user_can('manage_options'). Auth-gated RCE candidate."
+}
