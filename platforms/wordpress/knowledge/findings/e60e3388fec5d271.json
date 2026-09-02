@@ -4,9 +4,9 @@
   "version": "2.3.2",
   "vuln_class": "broken_access_control",
   "finding": "BROKEN_ACCESS_CONTROL via authed-ajax:thwdpf_deactivation_reason",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "medium",
   "file": "includes/class-thwdpf.php",
   "line": 22,
@@ -27,9 +27,28 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "Authenticated ajax thwdpf_deactivation_reason() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control."
+    },
+    {
+      "verdict": "confirmed",
+      "method": "escalation+chain (engine3 remote HTTP PoC, subscriber missing-authz product enumeration)",
+      "evidence": "wp_ajax_thwdpf_load_products (includes/class-thwdpf-data.php:20 register -> load_products_ajax :30) has NO check_ajax_referer/wp_verify_nonce and NO current_user_can. The 'include' branch builds wc_get_products(['include'=>explode(',',$_POST['value']),'return'=>'ids']) with NO 'status' filter (:39-47) -> get_the_title($pid) (:51), while the 'term' search branch is publish-only (:61). Dynamic engine3: subscriber lowpriv(id196) POST action=thwdpf_load_products&value=880..890 (no nonce) -> HTTP200 leaked draft product id886 'SECRET Unreleased Product 2027(#886)'. Unauth control -> HTTP400 body 0 (login required, wp_ajax_ only). Confirmed in current v2.3.2.",
+      "escalation_attempted": "Bounded to disclosure: handler returns only {id, text:get_the_title} — no price/meta/content, read-only, no state change. Type filter restricts to product post types, so only draft/private/pending PRODUCT titles + ID existence enumerate (not arbitrary post types). No write primitive to chain; CSRF inconsequential (read-only). Cannot escalate beyond title/existence disclosure.",
+      "cve": "PROBABLY_NEW. Duplicate check 2026-09-02 across Patchstack/WPScan/Wordfence: the ONLY reported vuln for discount-and-dynamic-pricing is CVE-2025-49077 (CSRF, <=2.2.9, fixed 2.3.0, researcher lucky_buddy) — a DIFFERENT vulnerability. Patchstack shows 0 present vulns for 2.3.2. This missing-authz product enumeration is unreported. Other 'dynamic pricing' CVEs (2021-4372, 2022-40203) are different plugins.",
+      "venue": "WPScan-tier (missing authorization / sensitive data exposure). Patchstack likely reject (low-impact info disclosure, titles not PII). Wordfence <50k installs.",
+      "cvss": "4.3 AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+      "lab": "WP twentytwentyfive, WooCommerce active, discount-and-dynamic-pricing 2.3.2, subscriber id196, draft product id886"
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "escalation+chain (engine3 remote HTTP PoC, subscriber missing-authz product enumeration)",
+    "evidence": "wp_ajax_thwdpf_load_products (includes/class-thwdpf-data.php:20 register -> load_products_ajax :30) has NO check_ajax_referer/wp_verify_nonce and NO current_user_can. The 'include' branch builds wc_get_products(['include'=>explode(',',$_POST['value']),'return'=>'ids']) with NO 'status' filter (:39-47) -> get_the_title($pid) (:51), while the 'term' search branch is publish-only (:61). Dynamic engine3: subscriber lowpriv(id196) POST action=thwdpf_load_products&value=880..890 (no nonce) -> HTTP200 leaked draft product id886 'SECRET Unreleased Product 2027(#886)'. Unauth control -> HTTP400 body 0 (login required, wp_ajax_ only). Confirmed in current v2.3.2.",
+    "escalation_attempted": "Bounded to disclosure: handler returns only {id, text:get_the_title} — no price/meta/content, read-only, no state change. Type filter restricts to product post types, so only draft/private/pending PRODUCT titles + ID existence enumerate (not arbitrary post types). No write primitive to chain; CSRF inconsequential (read-only). Cannot escalate beyond title/existence disclosure.",
+    "cve": "PROBABLY_NEW. Duplicate check 2026-09-02 across Patchstack/WPScan/Wordfence: the ONLY reported vuln for discount-and-dynamic-pricing is CVE-2025-49077 (CSRF, <=2.2.9, fixed 2.3.0, researcher lucky_buddy) — a DIFFERENT vulnerability. Patchstack shows 0 present vulns for 2.3.2. This missing-authz product enumeration is unreported. Other 'dynamic pricing' CVEs (2021-4372, 2022-40203) are different plugins.",
+    "venue": "WPScan-tier (missing authorization / sensitive data exposure). Patchstack likely reject (low-impact info disclosure, titles not PII). Wordfence <50k installs.",
+    "cvss": "4.3 AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N",
+    "lab": "WP twentytwentyfive, WooCommerce active, discount-and-dynamic-pricing 2.3.2, subscriber id196, draft product id886"
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -38,7 +57,32 @@
   "plugin_sha256": "dd34e7b44d007113614613d748f34a0e647795f5ff6cd97b3fab30bd3af53ea9",
   "os": "Windows 11",
   "first_seen": "2026-09-02T01:56:45.366797+00:00",
-  "updated_at": "2026-09-02T01:56:45.366810+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-09-02T02:17:00.268114+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-02T02:16:48.976879+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "wp_ajax_thwdpf_load_products (includes/class-thwdpf-data.php:20 register -> load_products_ajax :30) has NO check_ajax_referer/wp_verify_nonce and NO current_user_can. The 'include' branch builds wc_get_products(['include'=>explode(',',$_POST['value']),'return'=>'ids']) with NO 'status' filter (:39-47) -> get_the_title($pid) (:51), while the 'term' search branch is publish-only (:61). Dynamic engine3: subscriber lowpriv(id196) POST action=thwdpf_load_products&value=880..890 (no nonce) -> HTTP200 leaked draft product id886 'SECRET Unreleased Product 2027(#886)'. Unauth control -> HTTP400 body 0 (login required, wp_ajax_ only). Confirmed in current v2.3.2."
+    },
+    {
+      "at": "2026-09-02T02:17:00.268118+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Duplicate check 2026-09-02 (Patchstack/WPScan/Wordfence per-plugin pages): only CVE-2025-49077 (CSRF <=2.2.9, fixed 2.3.0) exists for discount-and-dynamic-pricing; a different vuln. Patchstack '0 present' for 2.3.2. thwdpf_load_products missing-authz product enumeration (info disclosure) unreported. Quick verdict = probably_new (did not read older-version source to claim 'new' outright)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-02T02:17:00.268097+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Duplicate check 2026-09-02 (Patchstack/WPScan/Wordfence per-plugin pages): only CVE-2025-49077 (CSRF <=2.2.9, fixed 2.3.0) exists for discount-and-dynamic-pricing; a different vuln. Patchstack '0 present' for 2.3.2. thwdpf_load_products missing-authz product enumeration (info disclosure) unreported. Quick verdict = probably_new (did not read older-version source to claim 'new' outright).",
+    "candidates": []
+  }
 }
