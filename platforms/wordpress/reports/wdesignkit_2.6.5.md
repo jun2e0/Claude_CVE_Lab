@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wdesignkit` v2.6.5
 
-- Generated: 2026-09-01 22:55:04Z
+- Generated: 2026-09-02 04:07:26Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2b659c6dde500d3242195c253781c1c718f58373e73b93ca8b02f627add9111d`
@@ -17,7 +17,7 @@
 | ⚪ needs_review | 3 |
 | ⚫ likely_false_positive | 4 |
 
-> Knowledge base has 22 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 43 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

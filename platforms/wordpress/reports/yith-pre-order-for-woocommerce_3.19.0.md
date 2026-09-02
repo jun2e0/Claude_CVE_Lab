@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `yith-pre-order-for-woocommerce` v3.19.0
 
-- Generated: 2026-09-01 22:52:11Z
+- Generated: 2026-09-02 04:05:13Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `771b48e8dd65ed67d5392962d06629e84a8b528b10f5bc435f906709313ba428`
@@ -18,7 +18,7 @@
 | 🟣 authz_review | 2 |
 | ⚫ likely_false_positive | 1 |
 
-> Knowledge base has 13 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 26 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

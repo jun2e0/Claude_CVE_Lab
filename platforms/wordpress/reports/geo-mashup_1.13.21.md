@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `geo-mashup` v1.13.21
 
-- Generated: 2026-09-01 22:55:26Z
+- Generated: 2026-09-02 04:07:41Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `02d6e65f68f552e5d8667258cd5ba27f003e4bb38e96f8ef928a051f239e6ae9`

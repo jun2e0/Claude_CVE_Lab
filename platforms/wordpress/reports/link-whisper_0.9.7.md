@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `link-whisper` v0.9.7
 
-- Generated: 2026-09-01 22:51:38Z
+- Generated: 2026-09-02 04:04:53Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b4ab6160de9e18c8c6fc80f60e6ab8ccd03b0e2eda0badcdc83555361e3713cc`
@@ -20,7 +20,7 @@
 | ⚪ needs_review | 24 |
 | ⚫ likely_false_positive | 53 |
 
-> Knowledge base has 85 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 338 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

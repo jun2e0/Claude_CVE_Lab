@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `yith-woocommerce-tab-manager` v2.15.0
 
-- Generated: 2026-09-01 22:48:05Z
+- Generated: 2026-09-02 04:01:41Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `aa351f5c6bf2456633c50f0c7d6fec3c1815bc4054a35c82bb27dc9f0a7ce31b`
@@ -18,7 +18,7 @@
 | 🟣 authz_review | 2 |
 | ⚫ likely_false_positive | 1 |
 
-> Knowledge base has 16 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 32 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

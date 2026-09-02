@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `smart-blocks` v2.8
 
-- Generated: 2026-09-01 22:54:30Z
+- Generated: 2026-09-02 04:07:00Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `46ab05bcede27fdf19e2c735e66c097ced15f3c058c399500f646065f0834a04`

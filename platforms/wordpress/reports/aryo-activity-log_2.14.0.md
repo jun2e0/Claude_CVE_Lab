@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `aryo-activity-log` v2.14.0
 
-- Generated: 2026-09-01 22:52:24Z
+- Generated: 2026-09-02 04:05:21Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9faf0ac8a177486f759bcfa7ca34cb0161229775db41635936029f9c90662368`
@@ -13,7 +13,7 @@
 | 🟣 authz_review | 1 |
 | 🟣 authz_review | 1 |
 
-> Knowledge base has 7 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 8 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

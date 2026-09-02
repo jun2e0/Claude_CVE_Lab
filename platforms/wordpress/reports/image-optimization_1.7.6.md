@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `image-optimization` v1.7.6
 
-- Generated: 2026-09-01 22:52:48Z
+- Generated: 2026-09-02 04:05:39Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0375595878ec280a075d33dda55c9f6f8b69c5efa73ec8f92722d77b3b280ace`
@@ -16,7 +16,7 @@
 | 🟣 authz_review | 1 |
 | ⚫ likely_false_positive | 1 |
 
-> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 6 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

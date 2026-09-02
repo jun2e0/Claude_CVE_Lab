@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `mapsvg-lite-interactive-vector-maps` v8.15.0
 
-- Generated: 2026-09-01 22:54:12Z
+- Generated: 2026-09-02 04:06:48Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3b2a55c4a53aa4d800a2e0812149e340fc73ce9d737dc167f2883b0ac164abbb`
@@ -12,7 +12,7 @@
 |---|---|
 | ⚫ likely_false_positive | 10 |
 
-> Knowledge base has 10 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 14 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
