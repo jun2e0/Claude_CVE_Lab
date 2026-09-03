@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `bnfw` v1.9.9.2
 
-- Generated: 2026-08-10 04:59:42Z
+- Generated: 2026-09-03 04:58:42Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6b597a60709638889398878fe6c8316ac1ac15441f2748d813461d59f8697637`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -13,6 +14,8 @@
 | 🔶 axis_review | 2 |
 | ⚪ needs_review | 1 |
 | ⚫ likely_false_positive | 20 |
+
+> Knowledge base has 26 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

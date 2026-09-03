@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `flexible-wishlist` v1.2.43
 
-- Generated: 2026-08-21 04:20:03Z
+- Generated: 2026-09-03 04:57:18Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ea401cd8c07a5fa3f50d540e362d545364ec3a49580d52891b4b213ca49cc4c8`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
