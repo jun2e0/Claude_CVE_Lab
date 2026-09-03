@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `ninja-signature-contract-forms-add-on` v3.2.4
 
-- Generated: 2026-08-30 22:48:18Z
+- Generated: 2026-09-03 22:25:46Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ed214b591425007e6846252b03a2621bbdd30473492b95b9b5f46d149138244f`
