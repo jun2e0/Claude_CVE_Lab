@@ -1,0 +1,59 @@
+{
+  "id": "f63cad92c0e5e3b9",
+  "target": "fluent-smtp",
+  "version": "2.3.1",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via loose_secret_compare",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "app/Hooks/Handlers/AdminMenuHandler.php",
+  "line": 41,
+  "code": "if ($token && $token == Arr::get($settings, 'slack.token')) {",
+  "source": "",
+  "sink": "loose_secret_compare",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches loose_secret_compare, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/app/Hooks/Handlers/AdminMenuHandler.php\n+++ b/app/Hooks/Handlers/AdminMenuHandler.php\n@@ -41 +41 @@\n+                    // FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n                     if ($token && $token == Arr::get($settings, 'slack.token')) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches loose_secret_compare"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d1c769683346c9a60bad559bda4d372c69d0d33e9911c990d5916a1be62ec636",
+  "os": "Windows 10",
+  "first_seen": "2026-09-03T22:54:15.570433+00:00",
+  "updated_at": "2026-09-03T22:54:15.570433+00:00",
+  "attempts": 1,
+  "history": []
+}

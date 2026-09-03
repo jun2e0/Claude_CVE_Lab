@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `seriously-simple-stats` v1.8.0
 
-- Generated: 2026-08-30 22:49:03Z
+- Generated: 2026-09-03 22:54:23Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0ba6846b3d5e0ffa554112f0e30bb15a700429083bbf5eb74ff5894caa301369`

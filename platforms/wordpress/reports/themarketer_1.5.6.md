@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `themarketer` v1.5.6
 
-- Generated: 2026-09-01 05:23:10Z
+- Generated: 2026-09-03 22:53:23Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `89e675d4aee9f137385c5c3787201a18ef29b4b42f258a6e6779ec1a020070c3`
