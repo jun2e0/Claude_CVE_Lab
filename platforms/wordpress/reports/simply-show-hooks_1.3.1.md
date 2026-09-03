@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `simply-show-hooks` v1.3.1
 
-- Generated: 2026-07-27 05:19:16Z
+- Generated: 2026-09-03 07:54:49Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `bedf01aa6cfc84ea1afd2d85a004e187fd0731c85c9d3f609d84592038c5004f`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
