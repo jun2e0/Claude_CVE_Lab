@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-event-solution` v4.1.23
 
-- Generated: 2026-08-28 13:34:01Z
+- Generated: 2026-09-03 09:58:49Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fef1efaa7f81139ee4da014e74e163601eb3400c23ab67884f08b1f176289199`
@@ -18,7 +18,7 @@
 | 🟣 authz_review | 2 |
 | ⚫ likely_false_positive | 2 |
 
-> Knowledge base has 4 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 29 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
@@ -135,11 +135,11 @@
  update_option(self::$settings_key, $all_settings);
 ```
 
-### 🟣 BROKEN_ACCESS_CONTROL — `utils/notice.php:24` (medium confidence)
+### 🟣 BROKEN_ACCESS_CONTROL — `core/event/DependencyControls.php:23` (medium confidence)
 
 - **Verdict:** authz_review
-- **Sink:** `authed-ajax:etn_notices`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** none
-- **Rationale (cross-verification):** Authenticated ajax dismiss() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+- **Sink:** `unauth-ajax:etn_event_ajax_get_data`  |  **Severity hint:** high  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** unauth-ajax handler etn_event_ajax_get_data() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['etn_event_ajax'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).
 
 **Suggested fix (diff):**
 
@@ -147,11 +147,11 @@
 
 ```
 
-### 🟣 BROKEN_ACCESS_CONTROL — `core/event/DependencyControls.php:23` (medium confidence)
+### 🟣 BROKEN_ACCESS_CONTROL — `utils/notice.php:24` (medium confidence)
 
 - **Verdict:** authz_review
-- **Sink:** `unauth-ajax:etn_event_ajax_get_data`  |  **Severity hint:** high  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** unauth-ajax handler etn_event_ajax_get_data() reads/renders post content or meta guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['etn_event_ajax'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).
+- **Sink:** `authed-ajax:etn_notices`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** none
+- **Rationale (cross-verification):** Authenticated ajax dismiss() writes state with no capability/ownership check (guards=none); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
 
 **Suggested fix (diff):**
 

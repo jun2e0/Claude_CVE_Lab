@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `new-user-approve` v3.2.9
 
-- Generated: 2026-09-02 22:33:37Z
+- Generated: 2026-09-03 09:59:35Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d3542ec462aaa789be3c65b5eda988b92d8ec100364f3a611405fc00c46ae65c`
