@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `image-hover-effects-visual-composer-extension` v5.0
 
-- Generated: 2026-08-04 02:19:57Z
+- Generated: 2026-09-03 07:57:36Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `6cefd8207a96e1c8da5e61d0f8890e9c1dc1ccb9a5a687fde169369600c3cd86`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
