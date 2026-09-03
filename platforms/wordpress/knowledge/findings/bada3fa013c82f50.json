@@ -1,0 +1,57 @@
+{
+  "id": "bada3fa013c82f50",
+  "target": "wp-event-solution",
+  "version": "4.1.23",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via sideload_image() -> download_url($url)  via POST /wp-json/eventin/v2/events/import (event_logo/event_banner)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/event/EventImporter.php",
+  "line": 330,
+  "code": "$tmp = download_url( $url );  // $url = esc_url_raw($row[event_logo]) from imported CSV/JSON; no wp_safe_remote/host validation",
+  "source": "",
+  "sink": "sideload_image() -> download_url($url)  via POST /wp-json/eventin/v2/events/import (event_logo/event_banner)",
+  "guards": [
+    "permission_callback=etn_manage_event (Contributor+)"
+  ],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Contributor-level SSRF. POST /wp-json/eventin/v2/events/import (permission_callback import_permissions_check = current_user_can('etn_manage_event'), a cap mapped to contributor/author/editor/seller by PermissionManager) imports a CSV/JSON whose event_logo/event_banner URL (only esc_url_raw'd, which permits 127.0.0.1/169.254.169.254) flows to EventImporter::sideload_image() -> download_url() (core wp_remote_get, NOT the SSRF-safe wp_safe_remote_get the plugin uses elsewhere with explicit // SSRF comments). Dynamically confirmed: contributor (id70, etn_manage_event=YES) POST -> REST 200 'Successfully imported event' and pre_http_request logged OUTBOUND http://169.254.169.254/latest/meta-data/iam/security-credentials/. Mostly blind (response streamed to temp, media_handle_sideload mime-rejects non-images), but reaches internal services/cloud metadata; partial exfil possible when an internal response sniffs as image. DEDUP: distinct from the <4.1.21 Contributor+ SSRF (that was core/Integrations/Webhook/MailMint.php, fixed with wp_safe_remote_post in 4.1.21) and from the <=4.0.37 unauth SSRF (sideload_image did not exist in 4.0.37/4.0.38). sideload download_url unchanged through 4.1.23 = unpatched in latest. Venue: Patchstack mVDP IN + WPScan IN.",
+  "diff": "- $tmp = download_url( $url );\n+ // reject private/link-local hosts before fetch\n+ $host = parse_url($url, PHP_URL_HOST);\n+ if ( ! $url || ! wp_http_validate_url($url) ) { return false; }\n+ add_filter('http_request_args', fn($a)=>($a['reject_unsafe_urls']=true) ? $a : $a);\n+ $tmp = download_url( $url );",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "evidence": "REST rest_do_request as contributor(id70) -> 200 'Successfully imported event'; pre_http_request logged OUTBOUND http://169.254.169.254/latest/meta-data/iam/security-credentials/. Version diff: MailMint(<4.1.21) and unauth(<=4.0.37) SSRFs are different sinks; sideload download_url unpatched in 4.1.23.",
+      "engine": "dynamic-rest-dispatch"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "REST rest_do_request as contributor(id70) -> 200 'Successfully imported event'; pre_http_request logged OUTBOUND http://169.254.169.254/latest/meta-data/iam/security-credentials/. Version diff: MailMint(<4.1.21) and unauth(<=4.0.37) SSRFs are different sinks; sideload download_url unpatched in 4.1.23.",
+    "engine": "dynamic-rest-dispatch"
+  },
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-03T14:08:06.538377+00:00",
+  "updated_at": "2026-09-03T14:08:06.563410+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-03T14:08:06.563410+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "REST rest_do_request as contributor(id70) -> 200 'Successfully imported event'; pre_http_request logged OUTBOUND http://169.254.169.254/latest/meta-data/iam/security-credentials/. Version diff: MailMint(<4.1.21) and unauth(<=4.0.37) SSRFs are different sinks; sideload download_url unpatched in 4.1.23."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}
