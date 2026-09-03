@@ -204,7 +204,8 @@ def wf_threshold(vtype: str) -> tuple[int, str]:
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
-           met: set[str], zero_day: bool, mvdp_in: bool = False, vector: str = "") -> dict:
+           met: set[str], zero_day: bool, mvdp_in: bool = False, vector: str = "",
+           precondition: str = "none") -> dict:
     ps: list[str] = []
     wf: list[str] = []
     ps_verdict = wf_verdict = "IN"
@@ -304,6 +305,22 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             mvdp_verdict = "OUT"
             mv.append(f"`{slug}` 는 mVDP 등록 프로그램이지만 '{vtype}' 는 측정가능한 보안 임팩트가 "
                       f"없어 mVDP 도 제외")
+        elif vtype in PS_SSRF and not ("ssrf_impact" in met or "cia_impact" in met):
+            # ⛔ blind SSRF 는 mVDP 도 거부한다 (2026-09-04 실측: e2pdf <=1.32.43 SSRF 리젝 —
+            # "The fetched response never reaches the attacker, so this is a blind server-side request
+            #  forgery, which the program does not accept"). mVDP 가 SSRF 를 '측정가능한 보안 임팩트'
+            # 조건으로 받는다는 말의 실제 의미는 **응답이 공격자에게 돌아오거나(non-blind, 내부 응답 읽기)
+            # 상위 임팩트로 체이닝**될 때뿐이다. 응답이 안 돌아오는 blind SSRF 는 confidentiality 임팩트가
+            # 없어 mVDP 하한 미달. (또 e2pdf 는 관리자가 PDF image 요소를 free-text 필드에 바인딩해야만
+            # 트리거됨 → 아래 --precondition admin-config 게이트도 함께 걸린다.)
+            mvdp_verdict = "CONDITIONAL"
+            mv.append(f"`{slug}` 는 mVDP 등록이지만 '{vtype}' → **CONDITIONAL**. mVDP 가 SSRF 를 받는 것은 "
+                      f"**non-blind**(응답이 공격자에게 도달=내부 응답 읽기) 또는 상위 임팩트 체이닝일 때뿐이다. "
+                      f"응답이 공격자에게 안 돌아오는 **blind SSRF 는 mVDP 도 거부**한다 (2026-09-04 e2pdf 실측: "
+                      f"'blind server-side request forgery, which the program does not accept').")
+            mv.append("→ (a) 응답 본문/헤더/에러가 공격자에게 반사되어 내부 리소스를 실제로 *읽을* 수 있음을, "
+                      "또는 (b) SSRF→credential/파일 도달·SSRF→RCE 등 상위 임팩트 체이닝을 코드로 실증한 뒤 "
+                      "--met ssrf_impact (또는 cia_impact) 로 재실행. 실증 못 하면 blind → 제출 금지.")
         elif vtype in MVDP_ARBITRARINESS_GATED and not (
                 "conditions" in met or vtype in met or _cond_key(vtype) in met):
             # mVDP 는 파일연산 임의성(경로+확장자) 요건을 면제하지 않는다 (범위외 원문 "File operations" 섹션).
@@ -378,6 +395,25 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         wf.append("(5) 'Common False Positive Reports' 에 해당하지 않는지 확인 — "
                   "nonce 규칙은 유효한 nonce 가 해당 action 을 보호하고 그 nonce 가 "
                   "저권한 사용자에게 노출되지 않을 때만 거부")
+
+    # ---------------- 전역 게이트: 관리자 사전설정(non-default config) 의존 ----------------
+    # ⛔ 트리거에 관리자가 non-default 설정을 해 놓아야 하는 결함은 '공격자 단독으로 도달 불가' → 자격 미달.
+    # 2026-09-04 e2pdf SSRF 리젝: "reaching it at all requires an administrator to have bound a PDF image
+    # element to a free-text field that anonymous visitors fill in." 기본 설정에서 미인증(또는 저권한)
+    # 공격자가 스스로 트리거할 수 있어야 한다 (Patchstack zero-day 도 'default settings' 를 요구).
+    if precondition == "admin-config":
+        note = ("전역 게이트 — 이 결함은 **관리자가 non-default 설정을 해 두어야만** 트리거된다 "
+                "(2026-09-04 e2pdf 실측 사유). 공격자 단독 도달이 아니므로 자격 미달로 본다. → "
+                "기본 설정에서 저권한/미인증 공격자가 스스로 트리거하는 경로를 코드로 보이면 "
+                "--precondition none 으로 재실행; 못 보이면 어느 프로그램에도 제출하지 말 것.")
+        for _vd, _lst in ((ps_verdict, ps), (mvdp_verdict, mv), (wf_verdict, wf)):
+            _lst.append("(P) " + note)
+        if ps_verdict == "IN":
+            ps_verdict = "CONDITIONAL"
+        if mvdp_verdict == "IN":
+            mvdp_verdict = "CONDITIONAL"
+        if wf_verdict == "IN":
+            wf_verdict = "CONDITIONAL"
 
     return {"patchstack": (ps_verdict, ps), "patchstack_mvdp": (mvdp_verdict, mv),
             "wordfence": (wf_verdict, wf)}
@@ -486,6 +522,9 @@ def main() -> int:
                     help="comma-separated condition keys you have VERIFIED by reading the code")
     ap.add_argument("--zero-day", action="store_true",
                     help="claim Patchstack's guideline 22.4 path (full site compromise)")
+    ap.add_argument("--precondition", default="none", choices=["none", "admin-config"],
+                    help="admin-config = 트리거에 관리자의 non-default 설정이 필요함 (공격자 단독 도달 불가). "
+                         "설정하면 모든 venue 를 CONDITIONAL 로 떨군다 (2026-09-04 e2pdf 리젝 사유)")
     ap.add_argument("--list-types", action="store_true")
     a = ap.parse_args()
 
@@ -545,7 +584,8 @@ def main() -> int:
 
     mvdp_in = mvdp.in_scope(a.slug)
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
-                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in, a.vector)
+                 {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in, a.vector,
+                 a.precondition)
     print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res, kind))
     return 0
 

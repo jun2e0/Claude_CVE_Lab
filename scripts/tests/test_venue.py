@@ -30,9 +30,10 @@ fails = 0
 
 
 def check(name, slug, vtype, priv, cvss, installs, want_ps, want_wf, met=(), zero_day=False,
-          mvdp_in=False, want_mvdp=None, vector=""):
+          mvdp_in=False, want_mvdp=None, vector="", precondition="none"):
     global fails
-    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day, mvdp_in, vector)
+    res = venue.decide(slug, vtype, priv, cvss, installs, set(met), zero_day, mvdp_in, vector,
+                       precondition)
     ps = res["patchstack"][0]
     wf = res["wordfence"][0]
     mv = res["patchstack_mvdp"][0]
@@ -107,8 +108,14 @@ check("CVSS 3.9 is a Wordfence common false positive unless leveraged higher",
 print("\n--- Patchstack mVDP scope (2026-08-21): registered software opens an mVDP route ---")
 check("in-scope + contributor stored-XSS: standard OUT but mVDP IN",
       "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT", mvdp_in=True, want_mvdp="IN")
-check("in-scope + SSRF: standard OUT but mVDP IN (mVDP-only type)",
-      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT", mvdp_in=True, want_mvdp="IN")
+check("in-scope + SSRF WITHOUT impact proof: blind -> mVDP CONDITIONAL (2026-09-04 e2pdf reject)",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT", mvdp_in=True, want_mvdp="CONDITIONAL")
+check("in-scope + SSRF WITH --met ssrf_impact (non-blind/chained): mVDP IN",
+      "x", "ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT",
+      met=["ssrf_impact"], mvdp_in=True, want_mvdp="IN")
+check("in-scope + blind-ssrf: mVDP CONDITIONAL (response never reaches attacker)",
+      "x", "blind-ssrf", "unauthenticated", 7.2, 200_000, "OUT", "OUT",
+      mvdp_in=True, want_mvdp="CONDITIONAL")
 check("in-scope + open-redirect: no measurable impact -> mVDP OUT too",
       "x", "open-redirect", "unauthenticated", 4.3, 200_000, "OUT", "OUT", mvdp_in=True, want_mvdp="OUT")
 check("NOT in scope + contributor stored-XSS: no mVDP route at all (N/A)",
@@ -132,6 +139,18 @@ check("creatorlms-type: same finding WITHOUT the --met assertion is CONDITIONAL"
 check("NEGATIVE: mVDP + file-download WITH the condition met stays IN (gate doesn't over-correct)",
       "x", "file-download", "unauthenticated", 7.5, 4_000, "IN", "OUT",
       met=["path-and-extension"], mvdp_in=True, want_mvdp="IN")
+
+print("\n--- admin-config precondition gate (2026-09-04: e2pdf reachable only after admin binds a field) ---")
+# A finding that only triggers after an administrator has set up a non-default configuration is not
+# attacker-reachable on default settings -> every otherwise-IN venue drops to CONDITIONAL.
+check("SQLi that is otherwise IN drops to CONDITIONAL when it needs admin-config to reach",
+      "x", "sqli", "unauthenticated", 8.2, 200_000, "CONDITIONAL", "CONDITIONAL",
+      precondition="admin-config")
+check("NEGATIVE: same SQLi with precondition=none is unaffected (default reachable)",
+      "x", "sqli", "unauthenticated", 8.2, 200_000, "IN", "IN", precondition="none")
+check("admin-config also downgrades an mVDP-IN finding",
+      "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT",
+      mvdp_in=True, want_mvdp="CONDITIONAL", precondition="admin-config")
 
 print("\n--- AC:H is an outright Patchstack reject, checkable only from --vector ---")
 check("AC:H sinks an otherwise-in SQLi at Patchstack (standard AND mVDP)",
