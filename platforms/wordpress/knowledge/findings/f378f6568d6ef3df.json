@@ -1,0 +1,55 @@
+{
+  "id": "f378f6568d6ef3df",
+  "target": "new-user-approve",
+  "version": "3.2.9",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via REST nua-zapier/v1/user-approved -> user_data() (api_key type-juggling)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/zapier/includes/class-restroutes.php",
+  "line": 266,
+  "code": "if ( null === $api_key ) {...} if ( $api_key !== $this->api_key() ) {...}  // api_key()=get_option(nua_api_key)=false on default; {\"api_key\":false} JSON bypasses",
+  "source": "",
+  "sink": "REST nua-zapier/v1/user-approved -> user_data() (api_key type-juggling)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated PII disclosure via Zapier REST api_key PHP type-juggling. 6 routes (permission_callback __return_true) authenticate with strict `$api_key !== get_option('nua_api_key')`; on a default (Zapier-unconfigured) install the option is boolean false, so a JSON body {\"api_key\":false} yields false!==false=false and bypasses auth, leaking every user's user_login/user_nicename/user_email/status. BYPASS of the CVE-2025-12770 fix (3.1.0 changed loose == to strict === but added no type/configured-key guard); still exploitable on latest 3.2.9. Read-only (confidentiality only); mobile write routes use a separate string device token that false does not bypass. Venue: WPScan (Patchstack CIA-floor out at CVSS 5.3, Wordfence installs<50k). Dynamically confirmed in lab: 200 + victim emails vs 401 for a wrong string key.",
+  "diff": "- if ( $api_key !== $this->api_key() ) {\n+ $stored = $this->api_key();\n+ if ( ! is_string($stored) || '' === $stored || ! is_string($api_key) || ! hash_equals($stored,$api_key) ) {",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "evidence": "poc.py: {\"api_key\":false} -> HTTP 200 + user_email leaked on /user-approved and /user-denied; wrong string key -> refusal (no data). Patch diff 3.0.9(loose)->3.1.0(strict) confirms fix bypass.",
+      "engine": "dynamic-http"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "poc.py: {\"api_key\":false} -> HTTP 200 + user_email leaked on /user-approved and /user-denied; wrong string key -> refusal (no data). Patch diff 3.0.9(loose)->3.1.0(strict) confirms fix bypass.",
+    "engine": "dynamic-http"
+  },
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-03T13:58:24.340434+00:00",
+  "updated_at": "2026-09-03T13:58:24.359681+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-03T13:58:24.359681+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "poc.py: {\"api_key\":false} -> HTTP 200 + user_email leaked on /user-approved and /user-denied; wrong string key -> refusal (no data). Patch diff 3.0.9(loose)->3.1.0(strict) confirms fix bypass."
+    }
+  ],
+  "dynamic_verdict": "confirmed"
+}
