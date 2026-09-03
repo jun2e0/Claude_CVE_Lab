@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `shinystat-analytics` v1.0.17
 
-- Generated: 2026-08-17 08:54:49Z
+- Generated: 2026-09-03 07:49:09Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7b7c486c3517d064af0cb53231b3d7470b9a0021b1719d6f47f659e5397dd6d7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

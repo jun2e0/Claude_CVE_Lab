@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `erp-pdf-invoice` v1.2.1
 
-- Generated: 2026-08-11 01:01:12Z
+- Generated: 2026-09-03 07:49:31Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `83f5306f124250570f3dc669855a1b40a1a462bcb3518be6d14a732d36be8047`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
