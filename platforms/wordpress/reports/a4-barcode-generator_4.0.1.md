@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `a4-barcode-generator` v4.0.1
 
-- Generated: 2026-08-28 07:20:55Z
+- Generated: 2026-09-03 22:55:38Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1bd19ea0ffa9028bdffb8047c0039ff1160356f3b887bac026c26ab0954ea45e`
@@ -10,49 +10,9 @@
 
 | Verdict | Count |
 |---|---|
-| 🔶 axis_review | 3 |
-| ⚫ likely_false_positive | 1 |
+| ⚫ likely_false_positive | 4 |
 
-## Findings (candidates / confirmed)
-
-### 🔶 PHP_OBJECT_INJECTION — `src/Classes/Integrations/WooCommerce/BarcodeField.php:44` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
-- **Axis:** `axes/poi`
-- **Rationale (cross-verification):** axis poi: WRITER from SLASHED-REQUEST reaches a maybe_unserialize store (key=None, guard=NO-CAP)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 PHP_OBJECT_INJECTION — `src/Classes/Integrations/WooCommerce/BarcodeField.php:65` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
-- **Axis:** `axes/poi`
-- **Rationale (cross-verification):** axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
-
-**Suggested fix (diff):**
-
-```diff
-
-```
-
-### 🔶 RCE — `src/Classes/functions.php:196` (medium confidence)
-
-- **Verdict:** axis_review
-- **Sink:** `callable injection`  |  **Severity hint:** critical  |  **Engines:** axes  |  **Guards:** sev:HIGH
-- **Axis:** `axes/rce`
-- **Rationale (cross-verification):** axis rce: callable injection (HIGH) reached from SLASHED-REQUEST in uslp_a4bRecursiveSanitizeTextField - no allowlist and no capability check
-
-**Suggested fix (diff):**
-
-```diff
-
-```
+> Knowledge base has 4 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
@@ -72,6 +32,45 @@
          $requestBody = file_get_contents("php://input");
 ```
 
+### ⚫ PHP_OBJECT_INJECTION — `src/Classes/Integrations/WooCommerce/BarcodeField.php:44` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis poi: WRITER from SLASHED-REQUEST reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ PHP_OBJECT_INJECTION — `src/Classes/Integrations/WooCommerce/BarcodeField.php:65` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `WRITER`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** guard:NO-CAP
+- **Axis:** `axes/poi`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis poi: WRITER from STORED(2nd-order) reaches a maybe_unserialize store (key=None, guard=NO-CAP)
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### ⚫ RCE — `src/Classes/functions.php:196` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `callable injection`  |  **Severity hint:** critical  |  **Engines:** axes  |  **Guards:** sev:HIGH
+- **Axis:** `axes/rce`
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis rce: callable injection (HIGH) reached from SLASHED-REQUEST in uslp_a4bRecursiveSanitizeTextField - no allowlist and no capability check
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -80,11 +79,11 @@ Round Summary
 
 Target:          a4-barcode-generator
 Version:         4.0.1
-Finding:         php_object_injection via WRITER
-Status:          axis_review
-Candidates:      3  FalsePositives(x-verified): 1
-Root Cause:      update_post_meta($postId, $customFieldName, $usbsBarcodeField);
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 4
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```
