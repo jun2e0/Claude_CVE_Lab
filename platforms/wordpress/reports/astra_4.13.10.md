@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `astra` v4.13.10
 
-- Generated: 2026-08-28 06:45:36Z
+- Generated: 2026-09-06 04:08:56Z
 - Target type: theme
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `49f3561e6b5f28d5758788850cbbc464b74247ed55b2ba6d97ba7cf4df22fe92`
@@ -11,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | 🔶 axis_review | 13 |
+
+> Knowledge base has 14 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

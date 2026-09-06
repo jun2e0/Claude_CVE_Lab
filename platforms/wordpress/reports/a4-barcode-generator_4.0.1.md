@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `a4-barcode-generator` v4.0.1
 
-- Generated: 2026-09-03 22:55:38Z
+- Generated: 2026-09-06 04:07:42Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1bd19ea0ffa9028bdffb8047c0039ff1160356f3b887bac026c26ab0954ea45e`

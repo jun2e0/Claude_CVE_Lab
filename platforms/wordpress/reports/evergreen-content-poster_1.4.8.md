@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `evergreen-content-poster` v1.4.8
 
-- Generated: 2026-08-21 05:45:11Z
+- Generated: 2026-09-06 04:07:10Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9a59ddbd25d9c660c7bbb336e98f932de4c8484d56c7bf099d69524cfc6631a0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +10,17 @@
 
 | Verdict | Count |
 |---|---|
-| 🔶 axis_review | 1 |
-| 🔵 inconclusive_authgated | 1 |
+| ⚫ likely_false_positive | 2 |
 
-## Findings (candidates / confirmed)
+> Knowledge base has 3 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
-### 🔵 XSS — `admin/class-evergreen_content_poster-content-library.php:276` (medium confidence)
+## Cross-verified false positives
 
-- **Verdict:** inconclusive_authgated
+### ⚫ XSS — `admin/class-evergreen_content_poster-content-library.php:276` (low confidence)
+
+- **Verdict:** likely_false_positive
 - **Sink:** `print_r`  |  **Severity hint:** medium  |  **Engines:** custom, custom-df  |  **Guards:** capability, nonce
-- **Rationale (cross-verification):** [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches print_r, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. [authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches print_r, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.
 
 **Suggested fix (diff):**
 
@@ -30,12 +32,12 @@
              error_log('POST data: ' . print_r($_POST, true));
 ```
 
-### 🔶 SQL_INJECTION — `admin/class-evergreen_content_poster-content-library.php:978` (medium confidence)
+### ⚫ SQL_INJECTION — `admin/class-evergreen_content_poster-content-library.php:978` (low confidence)
 
-- **Verdict:** axis_review
+- **Verdict:** likely_false_positive
 - **Sink:** `$wpdb->query`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** cap:CAP
 - **Axis:** `axes/sqli`
-- **Rationale (cross-verification):** axis sqli: $allCategories reaches an unprepared query from STORED(2nd-order) in UNQUOTED context - wp_magic_quotes does not cover this shape
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. axis sqli: $allCategories reaches an unprepared query from STORED(2nd-order) in UNQUOTED context - wp_magic_quotes does not cover this shape
 
 **Suggested fix (diff):**
 
@@ -51,11 +53,11 @@ Round Summary
 
 Target:          evergreen-content-poster
 Version:         1.4.8
-Finding:         xss via print_r
-Status:          inconclusive_authgated
-Candidates:      2  FalsePositives(x-verified): 0
-Root Cause:      error_log('POST data: ' . print_r($_POST, true));
+Finding:         none
+Status:          clean
+Candidates:      0  FalsePositives(x-verified): 2
+Root Cause:      -
 Knowledge:       findings/ + failed/ shards updated
-Next Step:       dynamic PoC on top candidate
+Next Step:       no candidates; move on
 ======================================
 ```

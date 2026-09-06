@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `table-for-divi` v1.4.0
 
-- Generated: 2026-08-05 23:08:03Z
+- Generated: 2026-09-06 04:07:17Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `1cebea929f22aca28ccb91f1b5bd61c1fc436626a26f41d79a52870ba23a1bba`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +12,8 @@
 |---|---|
 | 🟣 authz_review | 1 |
 | 🟣 authz_review | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
