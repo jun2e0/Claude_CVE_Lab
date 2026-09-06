@@ -22,3 +22,7 @@
 - lab cleaned to baseline (revisionary removed, 0 active).
 - re-running 5 subagents: wc-product-table-lite, mail-mint, a4-barcode, evergreen, table-for-divi.
 - reconciliation TODO: UNREAD candidates -> mark_manual_fp per subagent dispositions after all reviews in.
+
+## table-for-divi v1.4.0
+- CANDIDATE (not confirmed): Contributor+ Stored XSS via TFDT_Module_Row render() 7 unescaped fields; et_sanitized_previously=Divi no-op. DYNAMIC BLOCKED (no Divi premium in lab). privilege boundary unverified -> no PoC/submit.
+- Candidate2 CSRF tfdt_dismiss_review_notification: fixed value dismissed, below CIA floor. hardening note only.
