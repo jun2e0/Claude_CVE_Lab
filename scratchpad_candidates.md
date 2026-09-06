@@ -26,3 +26,6 @@
 ## table-for-divi v1.4.0
 - CANDIDATE (not confirmed): Contributor+ Stored XSS via TFDT_Module_Row render() 7 unescaped fields; et_sanitized_previously=Divi no-op. DYNAMIC BLOCKED (no Divi premium in lab). privilege boundary unverified -> no PoC/submit.
 - Candidate2 CSRF tfdt_dismiss_review_notification: fixed value dismissed, below CIA floor. hardening note only.
+
+## a4-barcode-generator v4.0.1
+- CLEAN. getPostIdByField SQLi DISPROVEN (prepare/WP_Query). no nopriv, all authed nonce+cap+prepared. type-A BAC subscriber profile-create below floor. no-finding.
