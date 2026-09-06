@@ -34,3 +34,9 @@
 - #1 CANDIDATE: CSRF -> Buffer OAuth token overwrite. run() bootstrap (class-evergreen_content_poster.php:396/400) reads $_REQUEST[ba_response] on EVERY request (unhooked bootstrap :556), save_token no-nonce; save_token gated manage_options -> admin-targeted CSRF -> integration hijack/DoS. CSRF primitive dynamically confirmable (admin GET ?ba_response=X -> ecp_buffer_token=X). takeover impact needs Buffer infra (cannot fully lab-prove).
 - #2 CSRF forced disconnect (low). #3 unauth option write twitter_connector.php:75 (preconditioned Buffer+Twitter connected, not echoed, low).
 - SSRF/SQLi/XSS/RCE/POI/upload/privesc: read, none (outbound hosts hardcoded).
+
+## wc-product-table-lite v5.6.7
+- unauth_critical wcpt_ajax REFUTED (bounded: []<> stripped + shortcode_parse_atts consumes quotes).
+- #1 wcpt_get_terms/wcpt_get_attribute_terms (main.php:5459/8191) subscriber+ NO nonce/cap -> taxonomy enumeration. LOW (enumeration, below mVDP CIA floor).
+- #2 save_global_settings missing cap but nonce-gated (subscriber cannot get wcpt nonce). #4 search.php SQL admin-config only. #5 stored XSS needs shop_manager meta write. SSRF/LFI/options-write=FP.
+- no submittable finding.
