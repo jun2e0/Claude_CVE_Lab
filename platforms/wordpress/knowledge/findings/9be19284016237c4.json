@@ -1,0 +1,90 @@
+{
+  "cwe": "CWE-639",
+  "id": "9be19284016237c4",
+  "target": "revisionary",
+  "version": "4.0.2",
+  "vuln_class": "idor",
+  "finding": "IDOR via get-revision-diffs else-branch getRevisionUIDiff (no read_post on compare[] ids)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/history_rvy.php",
+  "line": 506,
+  "code": "foreach ( wp_unslash($_REQUEST['compare']) as $compare_key ) { list($from,$to)=explode(':',$compare_key); $return[]=array('fields'=>$this->getRevisionUIDiff($post,$from,$to)); }",
+  "source": "$_REQUEST['compare'][] (post ids)",
+  "sink": "get-revision-diffs else-branch getRevisionUIDiff (no read_post on compare[] ids)",
+  "guards": [],
+  "engines": [
+    "engine1-manual",
+    "engine3-dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Authenticated (Subscriber+) IDOR / sensitive information disclosure. actAjaxRevisionDiffs() (registered admin/history_rvy.php:26 on wp_ajax_get-revision-diffs pri 1, overriding core's capability-checked handler) checks current_user_can('read_post',$post->ID) only on attacker-chosen $_REQUEST[post_id]. The else-branch (:506, introduced by the 3.9.0 refactor; 3.8.0 hard-returned) iterates $_REQUEST['compare'][] 'from:to' and calls getRevisionUIDiff($post,$from,$to) which get_post()s the attacker-supplied ids and renders post_title/content/excerpt via wp_text_diff with NO read_post/edit_post check. No nonce -> also CSRF-able. Distinct from the <=3.5.15 CVE (workflow branch, fixed 3.5.16 and still fixed): this is a 3.9.0 regression via a different path, present through latest 4.0.2. Not in Patchstack/WPScan/Wordfence/NVD for 3.9.0+ (dup-checked 2026-09-06).",
+  "diff": "--- a/admin/history_rvy.php\n+++ b/admin/history_rvy.php\n@@ else-branch of actAjaxRevisionDiffs (introduced 3.9.0) @@\n         } else {\n             $revisions = wp_get_post_revisions( $post->ID, array( 'check_enabled' => false ) );\n             if ( ! $revisions ) { wp_send_json_error(); }\n             $return = array();\n             foreach ( wp_unslash($_REQUEST['compare']) as $compare_key ) {\n                 list( $from, $to ) = explode( ':', $compare_key );\n+                // FIX: authorize each compared id before rendering its content:\n+                foreach ( array($from, $to) as $cid ) {\n+                    if ( $cid && ! current_user_can('read_post', (int)$cid) && ! current_user_can('edit_post', (int)$cid) ) {\n+                        continue 2;\n+                    }\n+                }\n                 $return[] = array('id'=>$compare_key, 'fields'=>$this->getRevisionUIDiff($post,$from,$to));\n             }\n         }\n",
+  "verification": [
+    {
+      "verdict": "confirmed",
+      "engine": "engine3-dynamic",
+      "evidence": "Subscriber 'lowpriv' (user71, no rights on private post 268) POSTed action=get-revision-diffs&post_id=269&revision=269&compare[]=0:268 to admin-ajax.php: HTTP 200 success:true, JSON leaked private post 268 title 'SECRET_TITLE_RVY' and content 'TOPSECRET_MARKER_9f3a2b'. Logged-out=400/'0'; subscriber normal read of p=268=HTTP404 hidden. Leak limited to post_title/content/excerpt. CVSS 6.5 AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N.",
+      "at": "2026-09-06T07:50:54.688255Z"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "chain-analysis",
+      "escalation_attempted": "Chained the disclosure primitive toward higher impact and did NOT escalate: (1) write/state-change - none possible, the handler only renders read-only wp_text_diff output, no update/insert path; (2) broader read - getRevisionUIDiff renders only wp_post_revision_fields (post_title/post_content/post_excerpt); post meta, user rows, options and password hashes are NOT reachable through this sink; (3) auth bypass - the leaked fields are body text, not tokens, unless an admin stored a secret in a draft (out of scope, not inherent). Ceiling: confidentiality-only disclosure of every post's title/content/excerpt regardless of status/author. No privilege gain.",
+      "evidence": "read-primitive; ceiling = arbitrary post title/content/excerpt disclosure; no write/privesc reachable from this sink.",
+      "at": "2026-09-06T07:55:44.963214Z"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "chain-analysis",
+    "escalation_attempted": "Chained the disclosure primitive toward higher impact and did NOT escalate: (1) write/state-change - none possible, the handler only renders read-only wp_text_diff output, no update/insert path; (2) broader read - getRevisionUIDiff renders only wp_post_revision_fields (post_title/post_content/post_excerpt); post meta, user rows, options and password hashes are NOT reachable through this sink; (3) auth bypass - the leaked fields are body text, not tokens, unless an admin stored a secret in a draft (out of scope, not inherent). Ceiling: confidentiality-only disclosure of every post's title/content/excerpt regardless of status/author. No privilege gain.",
+    "evidence": "read-primitive; ceiling = arbitrary post title/content/excerpt disclosure; no write/privesc reachable from this sink.",
+    "at": "2026-09-06T07:55:44.963214Z"
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-06T07:50:54.689256+00:00",
+  "updated_at": "2026-09-06T07:57:04.890328+00:00",
+  "attempts": 3,
+  "history": [
+    {
+      "at": "2026-09-06T07:50:54.710857+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber 'lowpriv' (user71, no rights on private post 268) POSTed action=get-revision-diffs&post_id=269&revision=269&compare[]=0:268 to admin-ajax.php: HTTP 200 success:true, JSON leaked private post 268 title 'SECRET_TITLE_RVY' and content 'TOPSECRET_MARKER_9f3a2b'. Logged-out=400/'0'; subscriber normal read of p=268=HTTP404 hidden. Leak limited to post_title/content/excerpt. CVSS 6.5 AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N."
+    },
+    {
+      "at": "2026-09-06T07:55:44.963214+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "read-primitive; ceiling = arbitrary post title/content/excerpt disclosure; no write/privesc reachable from this sink."
+    },
+    {
+      "at": "2026-09-06T07:57:04.890328+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Regression/incomplete-fix of CVE-2024-11154 (revisionary <=3.5.15, actAjaxRevisionDiffs, Subscriber+ sensitive info exposure, CWE-862, fixed 3.5.16). Read SVN tags: 3.5.15/3.5.16 hard-return when !rvy_in_revision_workflow (no else-branch); the 3.5.16 fix added read_post/edit_post to the WORKFLOW branch only. The vulnerable else-branch compare-loop (history_rvy.php:506, getRevisionUIDiff on uncontrolled compare[] ids) was introduced by the 3.9.0 refactor (3.8.0 safe) and persists in latest 4.0.2 - a DIFFERENT code path, so not a duplicate. Dup-checked 2026-09-06 across Patchstack (info-disclosure only <=3.5.15), WPScan (<3.5.16), Wordfence (<=3.5.15), NVD; no info-disclosure/IDOR entry covers 3.9.0+."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-06T07:57:04.890328+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2024-11154",
+    "evidence": "Regression/incomplete-fix of CVE-2024-11154 (revisionary <=3.5.15, actAjaxRevisionDiffs, Subscriber+ sensitive info exposure, CWE-862, fixed 3.5.16). Read SVN tags: 3.5.15/3.5.16 hard-return when !rvy_in_revision_workflow (no else-branch); the 3.5.16 fix added read_post/edit_post to the WORKFLOW branch only. The vulnerable else-branch compare-loop (history_rvy.php:506, getRevisionUIDiff on uncontrolled compare[] ids) was introduced by the 3.9.0 refactor (3.8.0 safe) and persists in latest 4.0.2 - a DIFFERENT code path, so not a duplicate. Dup-checked 2026-09-06 across Patchstack (info-disclosure only <=3.5.15), WPScan (<3.5.16), Wordfence (<=3.5.15), NVD; no info-disclosure/IDOR entry covers 3.9.0+.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2024-11154"
+}

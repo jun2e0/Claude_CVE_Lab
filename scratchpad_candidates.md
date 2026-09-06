@@ -9,3 +9,16 @@
 
 ## wp-crontrol v1.21.2
 - CLEAN. RCE eval triple-gated (edit_files+nonce+HMAC integrity). no CSRF->RCE. xss FP (esc_html). no-finding.
+
+## revisionary v4.0.2 *** CONFIRMED ***
+- BAC/IDOR: subscriber -> arbitrary post/revision content disclosure via wp_ajax get-revision-diffs (admin/history_rvy.php:427 actAjaxRevisionDiffs). read_post checked only on post_id(attacker public post); else-branch iterates $_REQUEST[compare][] -> getRevisionUIDiff($post,$from,$to) does get_post($to) with NO cap check -> renders title/content/excerpt via wp_text_diff. No nonce (CSRF-able).
+- DYNAMIC PROVED: user71 subscriber leaked private post268 title+content. payload action=get-revision-diffs&post_id=269&revision=269&compare[]=0:268. status200 success:true.
+- fields limited to post_title/content/excerpt (wp_post_revision_fields). ceiling=confidentiality of ALL posts regardless status/author.
+- privesc branch properly gated (approve/publish/submit/restore cap+nonce; rvy_apply_revision preserves author/status/type). NO privesc.
+- TODO: CVE dup-check (Patchstack/Wordfence/WPScan/NVD), venue.py, PoC, chaining gate conclusion.
+
+### STATUS 
+- CONFIRMED: revisionary 4.0.2 IDOR (id 9be19284016237c4). KB=Confirmed, chain+CVE-DD recorded (incomplete_fix of CVE-2024-11154). PoC pkg poc/wp_revisionary_4.0.2_idor lint-clean. venue: PS+mVDP+WPScan IN, WF out(installs).
+- lab cleaned to baseline (revisionary removed, 0 active).
+- re-running 5 subagents: wc-product-table-lite, mail-mint, a4-barcode, evergreen, table-for-divi.
+- reconciliation TODO: UNREAD candidates -> mark_manual_fp per subagent dispositions after all reviews in.
