@@ -6,3 +6,6 @@
 
 ## astra v4.13.10 (theme)
 - CLEAN. 13 recon candidates all FP. zero nopriv handlers, uniform nonce+cap. POI = theme-owned maybe_unserialize. no dynamic. no-finding.
+
+## wp-crontrol v1.21.2
+- CLEAN. RCE eval triple-gated (edit_files+nonce+HMAC integrity). no CSRF->RCE. xss FP (esc_html). no-finding.
