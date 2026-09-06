@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `product-assembly-cost` v3.7
 
-- Generated: 2026-08-22 09:16:41Z
+- Generated: 2026-09-06 22:35:00Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2ccc1861dab54d1a5740a2ed858458aed1c206998178eacf42498be2993fdc19`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -10,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | 🟢 likely_true_positive_dataflow | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

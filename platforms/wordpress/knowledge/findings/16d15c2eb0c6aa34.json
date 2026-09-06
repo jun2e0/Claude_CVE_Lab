@@ -1,0 +1,59 @@
+{
+  "id": "16d15c2eb0c6aa34",
+  "target": "restrict-user-access",
+  "version": "2.8.1",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "lib/wp-content-aware-engine/core.php",
+  "line": 775,
+  "code": "if ($_POST['id'] && wp_delete_post(intval($_POST['id']), true) === false) {",
+  "source": "$_POST",
+  "sink": "wp_delete_post",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_delete_post, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/wp-content-aware-engine/core.php\n+++ b/lib/wp-content-aware-engine/core.php\n@@ -775 +775 @@\n+                // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n                 if ($_POST['id'] && wp_delete_post(intval($_POST['id']), true) === false) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dbdf68650acafa8fd1e7d5013806b1514f0a3f016e6b24a2d62da27682154a26",
+  "os": "Windows 10",
+  "first_seen": "2026-09-06T22:34:53.223164+00:00",
+  "updated_at": "2026-09-06T22:34:53.223164+00:00",
+  "attempts": 1,
+  "history": []
+}
