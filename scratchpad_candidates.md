@@ -40,3 +40,22 @@
 - #1 wcpt_get_terms/wcpt_get_attribute_terms (main.php:5459/8191) subscriber+ NO nonce/cap -> taxonomy enumeration. LOW (enumeration, below mVDP CIA floor).
 - #2 save_global_settings missing cap but nonce-gated (subscriber cannot get wcpt nonce). #4 search.php SQL admin-config only. #5 stored XSS needs shop_manager meta write. SSRF/LFI/options-write=FP.
 - no submittable finding.
+
+## mail-mint v1.31.1
+- unauth contact-token IDOR (md5 email) ALREADY PATCHED in tree (ships 1.31.2 fix code; is_legacy_link_token rejects). dup/patched.
+- #1 ConnectorController unauth dynamic dispatch (ConnectorRoute.php:60 __return_true) design flaw but benign today (LearnDash get() public courses only). hardening.
+- FormPreview.php:297 reflected CSS-context only (wp_strip_all_tags, no JS). HomeScreen banner dismiss negligible. axis candidates all FP. CSV import no-ext-check but admin-gated.
+- no submittable finding.
+
+### YITH STATUS
+- CONFIRMED: yith-woocommerce-product-bundles 2.29.0 unauth quantity tampering (id 8d8735b0937849fe).
+- KB=Confirmed, chain attempted (ceiling at cart qty, no escalation), CVE dup-check=not_duplicate.
+- PoC pkg poc/wp_yith-woocommerce-product-bundles_2.29.0_unauth-quantity-tampering lint-clean (0 errors).
+- venue: WPScan IN only. Patchstack OUT (price-manipulation = mVDP-only, CIA floor). Wordfence OUT (biz-logic + installs).
+
+### ROUND SUMMARY
+- revisionary 4.0.2 IDOR: CONFIRMED (subscriber+ arbitrary post content disclosure). venue: PS+mVDP+WPScan IN, WF OUT.
+- yith-woocommerce-product-bundles 2.29.0: CONFIRMED (unauth quantity tampering). venue: WPScan only.
+- table-for-divi 1.4.0: CANDIDATE (contributor+ stored XSS, Divi dependency blocks dynamic). no PoC.
+- evergreen-content-poster 1.4.8: CANDIDATE (CSRF -> Buffer OAuth token overwrite, low priority). no PoC.
+- remaining 6 targets: no submittable finding (astra, wp-crontrol, a4-barcode, wc-product-table-lite, mail-mint, revisionary covered above).
