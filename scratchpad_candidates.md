@@ -29,3 +29,8 @@
 
 ## a4-barcode-generator v4.0.1
 - CLEAN. getPostIdByField SQLi DISPROVEN (prepare/WP_Query). no nopriv, all authed nonce+cap+prepared. type-A BAC subscriber profile-create below floor. no-finding.
+
+## evergreen-content-poster v1.4.8
+- #1 CANDIDATE: CSRF -> Buffer OAuth token overwrite. run() bootstrap (class-evergreen_content_poster.php:396/400) reads $_REQUEST[ba_response] on EVERY request (unhooked bootstrap :556), save_token no-nonce; save_token gated manage_options -> admin-targeted CSRF -> integration hijack/DoS. CSRF primitive dynamically confirmable (admin GET ?ba_response=X -> ecp_buffer_token=X). takeover impact needs Buffer infra (cannot fully lab-prove).
+- #2 CSRF forced disconnect (low). #3 unauth option write twitter_connector.php:75 (preconditioned Buffer+Twitter connected, not echoed, low).
+- SSRF/SQLi/XSS/RCE/POI/upload/privesc: read, none (outbound hosts hardcoded).
