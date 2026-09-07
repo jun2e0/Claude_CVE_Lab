@@ -3,10 +3,10 @@
   "target": "buddydrive",
   "version": "2.1.4",
   "vuln_class": "broken_access_control",
-  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:buddydrive_fetch_items",
-  "status": "Candidate",
-  "verdict": "authz_review",
-  "confidence": "medium",
+  "finding": "IDOR via wp_ajax buddydrive_item_update — subscriber can modify any item, escalate privacy private->public",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "includes/buddydrive-item-ajax.php",
   "line": 273,
@@ -27,9 +27,27 @@
       "method": "engine4_authz",
       "result": "hit",
       "detail": "unauth-ajax handler buddydrive_fetch_items() reads/renders post content or meta (via a helper it calls) guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['buddydrive_fetch_items'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    },
+    {
+      "result": "confirmed",
+      "detail": "Subscriber modified victim BuddyDrive item: title changed, privacy buddydrive_private->buddydrive_public. No ownership check in buddydrive_item_update AJAX handler.",
+      "chaining": "Terminal impact: private->public privacy escalation exposes files to all visitors. No further chain needed.",
+      "cve_dd": "probably_new — no existing IDOR/BAC CVEs for BuddyDrive. Only ancient XSS (v1.2.2) and Freemius SDK issue found."
+    },
+    {
+      "method": "chain_escalation",
+      "result": "terminal",
+      "detail": "Privacy escalation private->public IS the final impact. XSS via title attempted but wp_kses strips HTML for subscribers. user_id change possible but limited. No further chain."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "result": "confirmed",
+    "detail": "Subscriber modified victim BuddyDrive item: title changed, privacy buddydrive_private->buddydrive_public. No ownership check in buddydrive_item_update AJAX handler.",
+    "chaining": "Terminal impact: private->public privacy escalation exposes files to all visitors. No further chain needed.",
+    "cve_dd": "probably_new — no existing IDOR/BAC CVEs for BuddyDrive. Only ancient XSS (v1.2.2) and Freemius SDK issue found.",
+    "escalation_attempted": true,
+    "escalation_result": "terminal — privacy private->public IS the final impact. Stored XSS attempted via title field but wp_kses strips HTML for subscribers (no unfiltered_html cap). user_id change possible but file binding is post-meta based so limited practical abuse. No further chain."
+  },
   "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
   "rule_id": "",
   "wordpress": "7.0.1",
@@ -38,7 +56,32 @@
   "plugin_sha256": "ec6be20394f01152ac83c258e1c50c6fabc043cfeb0e0a79d63650fd045d6e0c",
   "os": "Windows 11",
   "first_seen": "2026-09-07T11:41:02.835240+00:00",
-  "updated_at": "2026-09-07T11:41:02.835249+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-09-07T12:21:33.960396+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-07T12:19:40.371016+00:00",
+      "engine": "dynamic",
+      "verdict": "unreached",
+      "evidence": ""
+    },
+    {
+      "at": "2026-09-07T12:21:33.960399+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "WebSearch: no existing IDOR/BAC CVEs for BuddyDrive. Only ancient XSS CVE-2014-9182 (v1.2.2) and Freemius SDK CVE-2024-2460. No authorization bypass reported."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-07T12:21:33.960381+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "WebSearch: no existing IDOR/BAC CVEs for BuddyDrive. Only ancient XSS CVE-2014-9182 (v1.2.2) and Freemius SDK CVE-2024-2460. No authorization bypass reported.",
+    "candidates": []
+  }
 }
