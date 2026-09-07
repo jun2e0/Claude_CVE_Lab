@@ -1,0 +1,53 @@
+{
+  "id": "4048640eea9dec8c",
+  "target": "gravitec-net-web-push-notifications",
+  "version": "2.9.19",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/class-gravitecnet-admin.php",
+  "line": 667,
+  "code": "$wpdb->delete($wpdb->prefix . \"gravitecnet_abandoned_cart\", array('regID' => sanitize_text_field($_COOKIE['gravitecnet_regID'])), array('%s') );",
+  "source": "$_COOKIE",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wpdb_delete with no sanitizer/guard on the path. Dataflow: CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete",
+  "diff": "--- a/admin/class-gravitecnet-admin.php\n+++ b/admin/class-gravitecnet-admin.php\n@@ -667 +667 @@\n+\t\t\t// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n \t\t\t$wpdb->delete($wpdb->prefix . \"gravitecnet_abandoned_cart\", array('regID' => sanitize_text_field($_COOKIE['gravitecnet_regID'])), array('%s') );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f812477284c59fcc5b29472108157de18d4cc411fa5421ab417fbf51bc0c9f48",
+  "os": "Windows 11",
+  "first_seen": "2026-09-07T13:59:34.237405+00:00",
+  "updated_at": "2026-09-07T13:59:34.237419+00:00",
+  "attempts": 1,
+  "history": []
+}
