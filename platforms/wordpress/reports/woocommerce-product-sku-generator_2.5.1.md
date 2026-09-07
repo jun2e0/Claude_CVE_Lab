@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `woocommerce-product-sku-generator` v2.5.1
 
-- Generated: 2026-08-11 01:00:43Z
+- Generated: 2026-09-07 11:39:47Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `03ee606048547d207dc5a3913b707c28ff7552496332e876788f75e6c3510e69`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
