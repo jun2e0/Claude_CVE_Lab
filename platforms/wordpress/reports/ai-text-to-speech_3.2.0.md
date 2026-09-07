@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `ai-text-to-speech` v3.2.0
 
-- Generated: 2026-08-23 23:11:18Z
+- Generated: 2026-09-07 06:15:48Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `edddb40dd192ea62aaf363096ce7844ae86860970e1506e8fd54fee284c594b9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +12,8 @@
 |---|---|
 | 🟢 likely_true_positive_dataflow | 3 |
 | ⚫ likely_false_positive | 29 |
+
+> Knowledge base has 32 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

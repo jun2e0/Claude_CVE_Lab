@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wpcomplete` v2.9.5.7
 
-- Generated: 2026-09-06 04:09:42Z
+- Generated: 2026-09-07 06:18:07Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dd3a915e18e2e42362b877208c9818f423a223851330b5e774bf70454c49f6d3`
@@ -17,7 +17,7 @@
 | ⚪ needs_review | 1 |
 | ⚫ likely_false_positive | 8 |
 
-> Knowledge base has 18 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 41 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
