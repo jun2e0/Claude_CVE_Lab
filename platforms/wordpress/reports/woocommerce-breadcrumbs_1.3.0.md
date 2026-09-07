@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `woocommerce-breadcrumbs` v1.3.0
 
-- Generated: 2026-07-29 00:03:33Z
+- Generated: 2026-09-07 13:25:48Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `773a11df9739b1b00ee2184b98ddd1b4e59d12c19d30d405480132625680419c`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

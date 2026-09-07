@@ -1,0 +1,52 @@
+{
+  "id": "6db5e2716fe56115",
+  "target": "wp-safe-mode",
+  "version": "1.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "wp-safe-mode-admin.php",
+  "line": 582,
+  "code": "update_site_option('wp_safe_mode_settings', $settings);",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $enable)]: taint reaches update_site_option",
+  "diff": "--- a/wp-safe-mode-admin.php\n+++ b/wp-safe-mode-admin.php\n@@ -582 +582 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_site_option('wp_safe_mode_settings', $settings);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $enable)]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b2018acaf1ae96d48af6bb016805996c8fbdbf2b4515bc9bb1766043f85305de",
+  "os": "Windows 11",
+  "first_seen": "2026-09-07T13:25:11.615595+00:00",
+  "updated_at": "2026-09-07T13:25:11.615609+00:00",
+  "attempts": 1,
+  "history": []
+}
