@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `hydra-booking` v1.2.5
 
-- Generated: 2026-09-07 06:18:36Z
+- Generated: 2026-09-08 22:35:08Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5be129de32fb97209a76f50ee7d6b2321c6994fe2534c1f04a6457fc739138e1`
@@ -19,7 +19,7 @@
 | ⚪ needs_review | 1 |
 | ⚫ likely_false_positive | 59 |
 
-> Knowledge base has 74 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 166 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
