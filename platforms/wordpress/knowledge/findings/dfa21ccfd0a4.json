@@ -1,0 +1,47 @@
+{
+  "id": "dfa21ccfd0a4",
+  "slug": "hydra-booking",
+  "version": "1.2.5",
+  "type": "broken_access_control",
+  "subtype": "idor",
+  "cwe": "CWE-639",
+  "cvss": 6.5,
+  "file": "admin/Controller/MeetingController.php",
+  "line": 1697,
+  "sink": "getHostById",
+  "entry": "rest_api",
+  "auth": "custom",
+  "auth_detail": "tfhb_host role (self-registerable via signup form)",
+  "route": "/wp-json/hydra-booking/v1/meetings/single-host-availability/<id>",
+  "detail": "IDOR: authenticated host (tfhb_host) reads any other host PII via REST route — missing ownership check on getTheHostAvailabilityData(). Six sibling handlers in same release have the check (HostsController.php:1153); this one is an omission. Leaked fields: first_name, last_name, email, phone_number, about, others_information. IDs are sequential (1..N enumerable).",
+  "root_cause": "permission_callback = tfhb_manage_integrations_permission is a bare capability check. No ownership check (user_id == get_current_user_id()) unlike sibling handlers.",
+  "impact_bound": "READ-only GET primitive. PII only (name/email/phone/notes) — not password hashes or auth tokens. Does not escalate to write/RCE.",
+  "chain_conclusion": "Read-only GET primitive, PII only, no escalation to write/RCE. Chaining attempted: no further escalation found.",
+  "venue": "Patchstack mVDP IN + WPScan IN. Patchstack standard OUT (custom role + PII-only IDOR). Wordfence OUT (installs < 50k).",
+  "verdict": "confirmed",
+  "dynamic": {
+    "status": "confirmed",
+    "date": "2026-09-08",
+    "method": "helper.php button + poc.py HTTP PoC",
+    "result": "logged_out=401, self=200+Alice_email, cross=200+Bob_email+phone — IDOR confirmed by cross-actor delta (protocol E-2)"
+  },
+  "cve_check": {
+    "status": "probably_new",
+    "date": "2026-09-09",
+    "method": "quick (NVD + Patchstack + Wordfence + WPScan web search)",
+    "known_cves_checked": [
+      "CVE-2026-42675 (unauthenticated BAC ≤1.1.41 — different: unauthenticated, different endpoint, fixed in 1.1.42)",
+      "CVE-2025-7689 (privilege escalation ≤1.1.32 — different type)",
+      "CVE-2025-68027 (unauthenticated privesc < 1.1.33 — different)",
+      "CVE-2025-49378 (SQLi ≤1.1.10 — different type)",
+      "CVE-2025-49323 (SQLi ≤1.1.10 — different type)",
+      "CVE-2025-12787 (booking cancellation ≤1.1.27 — different)",
+      "CVE-2025-12788 (payment bypass ≤1.1.27 — different)",
+      "Stored XSS via first_name ≤1.2.2 — different type/endpoint"
+    ],
+    "conclusion": "No existing CVE matches the specific REST endpoint /meetings/single-host-availability/<id> IDOR in v1.2.5. All known CVEs target different endpoints/types and are in older versions. Probably new."
+  },
+  "discovered_by": "manual_code_review",
+  "discovered_date": "2026-09-08",
+  "poc_package": "poc/wp_hydra-booking_1.2.5_idor/"
+}

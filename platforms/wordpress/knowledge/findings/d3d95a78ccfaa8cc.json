@@ -1,0 +1,45 @@
+{
+  "id": "d3d95a78ccfaa8cc",
+  "slug": "wp-dummy-content-generator",
+  "version": "4.0.0",
+  "type": "broken_access_control",
+  "subtype": "execution_after_redirect",
+  "cwe": "CWE-698",
+  "cvss": 6.5,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+  "file": "includes/functions-users.php",
+  "line": 95,
+  "sink": "wp_delete_user",
+  "entry": "admin_post",
+  "auth": "subscriber",
+  "auth_detail": "Any authenticated user (subscriber+) via admin_post hook — fires from wp-admin/admin-post.php for any logged-in user, not just admins",
+  "route": "admin_post_wp_dummy_content_generator_deleteusers",
+  "detail": "Patch bypass of <=3.4.6 CVE. The v4.0.0 fix added current_user_can('manage_options') check but missing exit/die after wp_redirect() on auth failure. PHP continues executing past the redirect header, reaching wp_delete_user() for all dummy-tagged users. Same pattern in functions-products.php:148-155 (delete products) and functions-thumbnails.php:48-55 (delete thumbnails). functions-posts.php:249-259 is correctly fixed with exit after redirect.",
+  "root_cause": "Missing exit/die after wp_redirect() in authorization failure branch. wp_redirect() only sends HTTP Location header — it does not terminate script execution. Classic Execution After Redirect (EAR) vulnerability.",
+  "impact_bound": "Delete all users tagged with wp_dummy_content_generator_user meta. Also delete all products (functions-products.php) and thumbnails (functions-thumbnails.php) via same EAR pattern. Write/Delete primitive only — no read, no admin escalation.",
+  "chain_conclusion": "Subscriber can delete dummy users, products, and thumbnails via EAR. No escalation to admin — the deletion is the impact ceiling. 3 of 4 admin_post handlers are vulnerable (the 4th, functions-posts.php, has exit after redirect).",
+  "venue": "Patchstack mVDP IN + WPScan IN. Patchstack standard CONDITIONAL (bac needs sensitive-object). Wordfence OUT (installs 6,000 < 50,000).",
+  "verdict": "confirmed",
+  "dynamic": {
+    "status": "confirmed",
+    "date": "2026-09-09",
+    "method": "functional PoC (_wpdcg_poc3.php) — subscriber triggers deleteusers, 3 dummy users deleted",
+    "result": "subscriber user executes admin_post handler, wp_redirect fires but execution continues, wp_delete_user called for all 3 dummy users — confirmed by user count before/after"
+  },
+  "cve_check": {
+    "status": "probably_new",
+    "date": "2026-09-09",
+    "method": "quick (NVD + Patchstack + Wordfence + WPScan web search)",
+    "known_cves_checked": [
+      "Patchstack: Arbitrary User Deletion ≤3.4.6 (fixed in 4.0.0 — different root cause: original was CWE-862 missing authorization entirely, our finding is CWE-698 EAR in the fix itself)",
+      "Patchstack: BAC ≤3.1.2 (fixed in 3.1.3 — older version)",
+      "Wordfence: Missing Authorization ≤3.1.2 (same as above)",
+      "Wordfence: CSRF ≤2.3.0 (different type)",
+      "Patchstack: Arbitrary Code Execution ≤3.2.1 (different type)"
+    ],
+    "conclusion": "The ≤3.4.6 Arbitrary User Deletion CVE was supposedly fixed in v4.0.0. However, the fix is incomplete — it added current_user_can() check but missing exit/die after wp_redirect(), making the check ineffective. This is a patch bypass with a different root cause (CWE-698 EAR vs CWE-862 missing auth). Reportable as new finding."
+  },
+  "discovered_by": "manual_code_review",
+  "discovered_date": "2026-09-09",
+  "poc_package": "poc/wp_wp-dummy-content-generator_4.0.0_subscriber-ear-user-deletion/"
+}

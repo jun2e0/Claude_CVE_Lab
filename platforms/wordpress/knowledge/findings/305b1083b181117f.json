@@ -1,0 +1,44 @@
+{
+  "id": "305b1083b181117f",
+  "slug": "sunshine-photo-cart",
+  "version": "3.7",
+  "type": "broken_access_control",
+  "subtype": "missing_authorization_like_wildcard",
+  "cwe": "CWE-862",
+  "cvss": 8.1,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H",
+  "file": "includes/admin/options/payment-methods.php",
+  "line": 115,
+  "sink": "wpdb->query DELETE ... LIKE",
+  "entry": "wp_ajax",
+  "auth": "subscriber",
+  "auth_detail": "Any authenticated user (subscriber+) — nonce-only check, no current_user_can()",
+  "route": "wp_ajax_sunshine_delete_payment_method",
+  "detail": "17+ AJAX handlers in payment-methods.php lack current_user_can() checks — only wp_verify_nonce() is present. The most severe handler sunshine_delete_payment_method() executes DELETE FROM wp_options WHERE option_name LIKE '%{$id}' where $id comes from sanitize_text_field($_REQUEST['instance_id']). Passing instance_id=% makes the LIKE pattern '%%' which matches ALL rows, wiping the entire wp_options table. sanitize_text_field() preserves % and _ characters.",
+  "root_cause": "Missing capability check (current_user_can) on AJAX handlers. WordPress nonce is CSRF protection only, not authorization — any authenticated user can generate a valid nonce for any static action string. Combined with LIKE wildcard injection via unsanitized % in SQL LIKE clause.",
+  "impact_bound": "Site destruction: DELETE on wp_options with LIKE wildcard can wipe all options (siteurl, active_plugins, etc) rendering the site unbootable. Also sunshine_sort_payment_methods and sunshine_activate_payment_method handlers are vulnerable. Write+Delete primitive, no read. Subscriber-level.",
+  "chain_conclusion": "Direct site destruction via wp_options wipe. No chaining needed — single request achieves maximum impact (site down). Chaining attempted: subscriber→admin escalation not needed since destruction is already the ceiling.",
+  "venue": "Patchstack mVDP IN + WPScan IN. Patchstack standard CONDITIONAL (bac needs sensitive-object). Wordfence OUT (installs 1,000 < 50,000).",
+  "verdict": "confirmed",
+  "dynamic": {
+    "status": "confirmed",
+    "date": "2026-09-09",
+    "method": "functional PoC (_spc_poc.php) — subscriber generates valid nonce, DELETE LIKE %% matches 765 rows",
+    "result": "subscriber user (ID=77) successfully obtained nonce for 'sunshine-delete-payment-method' action, executed sunshine_delete_payment_method with instance_id=%, LIKE '%%' matched all wp_options rows"
+  },
+  "cve_check": {
+    "status": "probably_new",
+    "date": "2026-09-09",
+    "method": "quick (NVD + Patchstack + Wordfence + WPScan web search)",
+    "known_cves_checked": [
+      "CVE-2026-42776 (BAC ≤3.6.7, CVSS 6.3, fixed 3.6.8 — different: our finding is in v3.7 post-patch, payment-methods.php handlers still unpatched)",
+      "CVE-2026-85037 (price manipulation ≤3.6, CWE-639, fixed 3.7 — different type: IDOR on cart prices, not BAC on AJAX)",
+      "CVE-2026-16561 (unauthenticated comment disclosure <3.6.12 — different type and endpoint)",
+      "CVE-2025-62128 (BAC ≤3.5.7.2 — older version, different handlers)"
+    ],
+    "conclusion": "No existing CVE covers the payment-methods.php AJAX handlers in v3.7. CVE-2026-42776 was fixed in 3.6.8 but did not patch these specific handlers. Our finding is a distinct set of unpatched endpoints in a post-patch version."
+  },
+  "discovered_by": "manual_code_review",
+  "discovered_date": "2026-09-09",
+  "poc_package": "poc/wp_sunshine-photo-cart_3.7_subscriber-bac-options-wipe/"
+}

@@ -1,0 +1,29 @@
+{
+  "slug": "wordpress-popup",
+  "version": "7.8.14.2",
+  "type": "php_object_injection",
+  "file": "inc/front/hustle-module-front-ajax.php",
+  "line": 24,
+  "sink": "maybe_unserialize (hustle-entry-model.php:220,248)",
+  "entry": "wp_ajax_nopriv_hustle_module_form_submit",
+  "auth": "unauthenticated",
+  "verdict": "not_confirmed",
+  "reason": "structurally_blocked",
+  "detail": "Unauthenticated form submission reaches maybe_unserialize() at two points (insert:220, load_meta:248). Payload survives sanitize_textarea_field(). However WordPress maybe_serialize() at line 204 detects serialized strings via is_serialized() and double-wraps them in s:N:\"...\", preventing object instantiation on read.",
+  "approaches_tried": [
+    {
+      "method": "Normal O:N: payload",
+      "result": "is_serialized() detects → maybe_serialize() wraps as s:55:\"O:21:...\" → maybe_unserialize() unwraps to string, not object"
+    },
+    {
+      "method": "O:+N: plus-sign bypass",
+      "result": "is_serialized() returns false → stored RAW (bypass works!) → BUT maybe_unserialize() also calls is_serialized() which also returns false → returns string as-is, never calls unserialize()"
+    },
+    {
+      "method": "Search for raw unserialize()",
+      "result": "grep -rn 'unserialize' found ONLY maybe_unserialize() in the codebase (3 call sites). No raw unserialize() exists. The maybe_serialize/maybe_unserialize pair uses the same is_serialized() gate, making POI structurally impossible through this path."
+    }
+  ],
+  "conclusion": "WordPress maybe_serialize/maybe_unserialize pair is a designed defense against POI via DB fields. The same is_serialized() function gates both directions: if it detects the payload, it gets double-wrapped on write; if it doesn't detect it (O:+N: bypass), it also doesn't get deserialized on read. No raw unserialize() in Hustle codebase to provide an alternative read path.",
+  "date": "2026-09-09"
+}
