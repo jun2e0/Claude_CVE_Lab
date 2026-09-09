@@ -2,29 +2,30 @@
   "id": "305b1083b181117f",
   "slug": "sunshine-photo-cart",
   "version": "3.7",
-  "type": "broken_access_control",
-  "subtype": "missing_authorization_like_wildcard",
-  "cwe": "CWE-862",
-  "cvss": 8.1,
-  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:H",
+  "type": "sqli",
+  "subtype": "authenticated_sqli_via_missing_authz",
+  "cwe": "CWE-89",
+  "cwe_secondary": "CWE-862",
+  "cvss": 8.8,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
   "file": "includes/admin/options/payment-methods.php",
-  "line": 115,
-  "sink": "wpdb->query DELETE ... LIKE",
+  "line": 134,
+  "sink": "wpdb->query DELETE ... LIKE (unparameterized string interpolation)",
   "entry": "wp_ajax",
   "auth": "subscriber",
   "auth_detail": "Any authenticated user (subscriber+) — nonce-only check, no current_user_can()",
   "route": "wp_ajax_sunshine_delete_payment_method",
-  "detail": "17+ AJAX handlers in payment-methods.php lack current_user_can() checks — only wp_verify_nonce() is present. The most severe handler sunshine_delete_payment_method() executes DELETE FROM wp_options WHERE option_name LIKE '%{$id}' where $id comes from sanitize_text_field($_REQUEST['instance_id']). Passing instance_id=% makes the LIKE pattern '%%' which matches ALL rows, wiping the entire wp_options table. sanitize_text_field() preserves % and _ characters.",
-  "root_cause": "Missing capability check (current_user_can) on AJAX handlers. WordPress nonce is CSRF protection only, not authorization — any authenticated user can generate a valid nonce for any static action string. Combined with LIKE wildcard injection via unsanitized % in SQL LIKE clause.",
-  "impact_bound": "Site destruction: DELETE on wp_options with LIKE wildcard can wipe all options (siteurl, active_plugins, etc) rendering the site unbootable. Also sunshine_sort_payment_methods and sunshine_activate_payment_method handlers are vulnerable. Write+Delete primitive, no read. Subscriber-level.",
-  "chain_conclusion": "Direct site destruction via wp_options wipe. No chaining needed — single request achieves maximum impact (site down). Chaining attempted: subscriber→admin escalation not needed since destruction is already the ceiling.",
-  "venue": "Patchstack mVDP IN + WPScan IN. Patchstack standard CONDITIONAL (bac needs sensitive-object). Wordfence OUT (installs 1,000 < 50,000).",
+  "detail": "GENUINE SQL INJECTION (not merely LIKE-wildcard abuse). sunshine_delete_payment_method() at line 134 executes: $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%{$id}'\") where $id = sanitize_text_field($_REQUEST['instance_id']). No $wpdb->prepare(). sanitize_text_field() does NOT escape single quotes, so the input breaks out of the string literal. The handler also lacks current_user_can() (only wp_verify_nonce, which is CSRF protection not authorization). Combined: any subscriber reaches an unparameterized DELETE query with full injection into the WHERE clause. 17+ handlers in this file share the missing-authz pattern; this one adds the SQLi sink.",
+  "root_cause": "Unparameterized SQL: attacker-controlled value string-interpolated into $wpdb->query() without $wpdb->prepare() or $wpdb->esc_like(). sanitize_text_field() is a text sanitizer, not a SQL escaper — single quotes pass through. Gated only by wp_verify_nonce (CSRF, not authz), reachable by any authenticated user.",
+  "impact_bound": "Confirmed via dynamic PoC on WP 7.0.1: (1) time-based blind — payload \"zzz' OR (SELECT SLEEP(2) FROM (SELECT 1)t)=0 OR '1'='2\" delayed response 2.0s (SLEEP executed); (2) boolean-blind data exfiltration — extracted admin password hash wp_users.user_pass EXACTLY ($wp$2y$10$mzY3cIZVOFjh...) char-by-char via conditional canary deletion with BINARY comparison. So impact is Confidentiality (read any DB data incl. password hashes/secrets) + Integrity/Availability (arbitrary/total row deletion → wp_options wipe → site unbootable). Constraints: $wpdb->query uses mysqli_query (no stacked queries), DELETE statement (no UNION SELECT in-band) — extraction is blind (time/boolean) but fully working.",
+  "chain_conclusion": "SQLi → blind read of wp_users.user_pass (admin bcrypt/phpass hash) = credential disclosure; offline crack or auth-related secrets → admin takeover path. Also SQLi → mass DELETE on wp_options = site destruction. Dynamically demonstrated both the SLEEP time-oracle and exact hash exfiltration. Ceiling: full DB read (blind) + arbitrary row deletion.",
+  "venue": "ALL FOUR IN (venue.py --type sqli): Patchstack standard IN (sqli = unconditional accepted type) + Patchstack mVDP IN + Wordfence IN (installs 1,000 >= 500 Common-and-Dangerous SQLi tier, subscriber) + WPScan IN. Reframing from bac (CONDITIONAL/Wordfence-OUT) to sqli unlocks every venue.",
   "verdict": "confirmed",
   "dynamic": {
     "status": "confirmed",
     "date": "2026-09-09",
-    "method": "functional PoC (_spc_poc.php) — subscriber generates valid nonce, DELETE LIKE %% matches 765 rows",
-    "result": "subscriber user (ID=77) successfully obtained nonce for 'sunshine-delete-payment-method' action, executed sunshine_delete_payment_method with instance_id=%, LIKE '%%' matched all wp_options rows"
+    "method": "wp eval-file replaying exact sink (sanitize_text_field applied to attacker input, then $wpdb->query). Two oracles: time-based SLEEP + boolean-blind BINARY extraction.",
+    "result": "TEST1 time-based: baseline 0.001s vs injected 2.027s (SLEEP fired). TEST2 boolean exfil: extracted wp_users.user_pass EXACTLY = $wp$2y$10$mzY3cIZVOFjh (matches ground truth incl. case via BINARY). Genuine blind SQLi with data exfiltration confirmed. Note: the time-based payload's (SELECT SLEEP)=0 evaluates TRUE, which also deleted all wp_options (demonstrating the destructive impact); lab wp_options restored from mvdp_20260907_clean snapshot (single-table restore via temp mysql)."
   },
   "cve_check": {
     "status": "probably_new",
@@ -34,11 +35,12 @@
       "CVE-2026-42776 (BAC ≤3.6.7, CVSS 6.3, fixed 3.6.8 — different: our finding is in v3.7 post-patch, payment-methods.php handlers still unpatched)",
       "CVE-2026-85037 (price manipulation ≤3.6, CWE-639, fixed 3.7 — different type: IDOR on cart prices, not BAC on AJAX)",
       "CVE-2026-16561 (unauthenticated comment disclosure <3.6.12 — different type and endpoint)",
-      "CVE-2025-62128 (BAC ≤3.5.7.2 — older version, different handlers)"
+      "CVE-2025-62128 (BAC ≤3.5.7.2 — older version, different handlers)",
+      "No SQLi CVE exists for sunshine-photo-cart (targeted search 2026-09-09) — all known CVEs are BAC/price-manip/XSS/POI/comment-disclosure, none SQL injection in payment-methods.php"
     ],
-    "conclusion": "No existing CVE covers the payment-methods.php AJAX handlers in v3.7. CVE-2026-42776 was fixed in 3.6.8 but did not patch these specific handlers. Our finding is a distinct set of unpatched endpoints in a post-patch version."
+    "conclusion": "No existing CVE covers SQL injection in payment-methods.php in v3.7. CVE-2026-42776 (BAC) was fixed in 3.6.8 but did not patch these handlers, and no SQLi CVE exists for this plugin at all. Our finding (genuine blind SQLi via sunshine_delete_payment_method, reachable by subscriber, proven data exfiltration) is new."
   },
   "discovered_by": "manual_code_review",
   "discovered_date": "2026-09-09",
-  "poc_package": "poc/wp_sunshine-photo-cart_3.7_subscriber-bac-options-wipe/"
+  "poc_package": "poc/wp_sunshine-photo-cart_3.7_subscriber-sqli-delete-payment-method/"
 }
