@@ -1,0 +1,67 @@
+{
+  "id": "9604808ed54bf08e",
+  "target": "sprout-invoices",
+  "version": "20.8.17",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "controllers/admin/Settings_API.php",
+  "line": 440,
+  "code": "update_option( 'si_gtag_option', sanitize_text_field( wp_unslash( $_POST['data']['gtag_option'] ) ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/controllers/admin/Settings_API.php\n+++ b/controllers/admin/Settings_API.php\n@@ -440 +440 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'si_gtag_option', sanitize_text_field( wp_unslash( $_POST['data']['gtag_option'] ) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2dd6690788fa84c16937733fd79340214abad93f4829b6d935276c2767e404a1",
+  "os": "Windows 10",
+  "first_seen": "2026-09-09T22:38:31.034191+00:00",
+  "updated_at": "2026-09-10T03:41:52.236557+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-10T03:41:52.236557+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review (mVDP round 20260910): POI axis FP (no request unserialize; only maybe_unserialize on trusted post-meta); other BAC/sweep candidates are capability- or doc-access-hash gated. Real Subscriber BAC si_delete_fee tracked as confirmed da89d743ce6e88a5."
+    }
+  ],
+  "manual_review": "Manual review (mVDP round 20260910): POI axis FP (no request unserialize; only maybe_unserialize on trusted post-meta); other BAC/sweep candidates are capability- or doc-access-hash gated. Real Subscriber BAC si_delete_fee tracked as confirmed da89d743ce6e88a5."
+}

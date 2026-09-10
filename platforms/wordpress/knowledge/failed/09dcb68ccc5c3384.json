@@ -1,0 +1,60 @@
+{
+  "id": "09dcb68ccc5c3384",
+  "target": "sprout-invoices",
+  "version": "20.8.17",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "bundles/Addons.php",
+  "line": 292,
+  "code": "update_option( self::PROGRESS_TRACKER, $addon_key );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $addon_key)]: taint reaches update_option",
+  "diff": "--- a/bundles/Addons.php\n+++ b/bundles/Addons.php\n@@ -292 +292 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( self::PROGRESS_TRACKER, $addon_key );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $addon_key)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2dd6690788fa84c16937733fd79340214abad93f4829b6d935276c2767e404a1",
+  "os": "Windows 10",
+  "first_seen": "2026-09-09T22:38:30.986311+00:00",
+  "updated_at": "2026-09-10T03:41:49.274752+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-10T03:41:49.274752+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review (mVDP round 20260910): POI axis FP (no request unserialize; only maybe_unserialize on trusted post-meta); other BAC/sweep candidates are capability- or doc-access-hash gated. Real Subscriber BAC si_delete_fee tracked as confirmed da89d743ce6e88a5."
+    }
+  ],
+  "manual_review": "Manual review (mVDP round 20260910): POI axis FP (no request unserialize; only maybe_unserialize on trusted post-meta); other BAC/sweep candidates are capability- or doc-access-hash gated. Real Subscriber BAC si_delete_fee tracked as confirmed da89d743ce6e88a5."
+}

@@ -1,0 +1,65 @@
+{
+  "id": "39ee39a864ffcf01",
+  "target": "wp-user-manager",
+  "version": "2.9.18",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/updates/WPUM_EDD_SL_Plugin_Updater.php",
+  "line": 539,
+  "code": "$version_info->sections = maybe_unserialize( $version_info->sections );",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/updates/WPUM_EDD_SL_Plugin_Updater.php\n+++ b/includes/updates/WPUM_EDD_SL_Plugin_Updater.php\n@@ -539 +539 @@\n+// FIX: json_decode($version_info) OR unserialize($version_info, ['allowed_classes' => false])\n $version_info->sections = maybe_unserialize( $version_info->sections );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": null,
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6f1cc6192f1d2be51faa8d6f93f6a98ec4b8ecde17dc6638ac9b27010f58fccc",
+  "os": "Windows 11",
+  "first_seen": "2026-07-22T08:56:21.333308+00:00",
+  "updated_at": "2026-09-10T03:41:50.270393+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-09T22:40:18.922898+00:00",
+      "verdict": "likely_true_positive_semgrep",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-09-10T03:41:50.270393+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Manual review (mVDP round 20260910, hardened v2.9.18): role sink allowlist-validated, all POI allowed_classes=>false, all $wpdb prepared, uploads MIME-allowlisted; authbypass/nonce/poi axis hits resolve to present-and-correct guards. Not exploitable."
+    }
+  ],
+  "manual_review": "Manual review (mVDP round 20260910, hardened v2.9.18): role sink allowlist-validated, all POI allowed_classes=>false, all $wpdb prepared, uploads MIME-allowlisted; authbypass/nonce/poi axis hits resolve to present-and-correct guards. Not exploitable."
+}
