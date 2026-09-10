@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `variation-swatches-woo` v1.0.14
 
-- Generated: 2026-09-01 06:20:47Z
+- Generated: 2026-09-10 04:48:13Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `eea7f15d3c3276b8f383bf3b60d16f978275c7bd12e1682180e1511de2f58776`
@@ -11,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | 🟠 likely_true_positive | 4 |
+
+> Knowledge base has 4 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

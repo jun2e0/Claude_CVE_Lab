@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-user-frontend` v4.3.11
 
-- Generated: 2026-09-03 22:29:10Z
+- Generated: 2026-09-10 04:49:07Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `688055e5a55860095451050dad4e91a9f3dd9a1864b219376a360ae356263afb`
@@ -17,7 +17,7 @@
 | ⚪ needs_review | 3 |
 | ⚫ likely_false_positive | 4 |
 
-> Knowledge base has 7 prior record(s) for this plugin (consulted to avoid repeat false positives).
+> Knowledge base has 42 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
