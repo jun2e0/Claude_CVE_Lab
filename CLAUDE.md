@@ -125,6 +125,50 @@ python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed
 - ⚠ **자격은 여전히 venue 판단이다.** mVDP 등록이라도 `venue.py` 가 `Patchstack mVDP — OUT`(측정가능한
   임팩트 없는 저영향 타입: open-redirect·clickjacking·enumeration 등)을 낼 수 있다 — 그 줄을 그대로 따른다.
 
+**⭐⭐ 워디펜스 모드 — Wordfence 버그바운티 스코프 안에서만 사냥한다 (사용자 지시 2026-09-12).**
+> "설치수 25~10000 플러그인 워디펜스 모드로 진단해줘 라고 하면 저 스코프에서만 찾게끔. 나는 Standard
+>  Researchers 여서 저기 심각한 취약점들 말고는 다 5만 설치수 이상이여야 하는거 참고."
+
+**트리거 문구는 `"워디펜스 모드"`(또는 `"wordfence모드"`/`"wf모드"`)다. 파이프라인은 VDP 모드와 동일**
+— **대상 10개를 서브에이전트로 팬아웃 정독**(`--count 10`, 문구 자체가 멀티에이전트 옵트인) · 동적확정 ·
+체이닝 게이트 · CVE 실사 · PoC · 랩 정리. **VDP 모드와 다른 것은 딱 넷:**
+
+1. **밴드 질문 규칙은 그대로다 (기본·VDP 와 동일 — mVDP 예외 아님).** 대상은 wordpress.org 디렉터리에서
+   밴드로 뽑으므로 **범위가 없으면 먼저 묻는다**: *"진단할 활성 설치수 범위를 알려주세요."* `pick_targets`
+   가 `--wordfence` + 밴드 없으면 계속 에러로 거부한다.
+2. **사냥 조준선을 Wordfence 수용 클래스로 재조준한다 — 밴드×티어로 가중.** `pick_targets --wordfence` 가
+   **스코프 크로스헤어**를 출력하니 **라운드 리포트에 그대로 옮긴다**(커버리지 규율 5번). Standard 티어
+   기준으로 밴드 안에서 무엇이 실제로 접수되는지:
+   - **High Threat (설치수 ≥25):** 임의 PHP 파일 업로드/읽기·PHP 삭제·임의 옵션 변경·RCE·관리자 인증우회·
+     관리자 권한상승. (25~999 는 wp.org 등재 필요 → 우리는 wp.org 에서 받으니 자동 충족.)
+   - **Common & Dangerous (설치수 ≥500):** Stored XSS · SQL Injection.
+   - **그 외 전부 (Standard 티어 = 설치수 5만↑):** reflected XSS·비-PHP 파일연산·LFI/RFI·traversal·
+     비관리자 권한상승/인증우회·민감정보노출·gadget 있는 POI·백도어. ⇒ **5만 미만 밴드에선 이 클래스들이
+     아무 가치가 없다** — 사용자가 짚은 핵심이다. 예: 밴드가 25~10000 이면 High Threat + (≥500 구간의)
+     Stored XSS/SQLi 만 접수 가능하고 나머지는 전부 스코프 밖.
+   - ⛔ **항상 스코프 밖(설치수 무관):** SSRF(전 형태) · CSRF · Missing Authorization · IDOR · Open Redirect ·
+     모든 DoS · 비즈니스 로직(결제/가격/주문 조작) · gadget 없는 POI · API 키 · 기본 정보노출 · 제한적 업로드 ·
+     clickjacking. **이게 §H 기본 사냥과의 가장 큰 차이다** — 그 클래스들은 이 프로젝트가 평소 WPScan/
+     Patchstack 로 제출하는 성과지만 **Wordfence 엔 못 낸다.** 워디펜스 모드에서는 후순위로 내리고, 그것만
+     보고 라운드를 닫지 않는다(자격은 여전히 venue 판단 — 확정건을 버리진 않는다).
+   - **권한:** 미인증 / Subscriber / Customer 만. Contributor·Author = 중간권한 = 제외. Administrator·
+     Editor·Shop Manager = PR:H = 제외.
+3. **스코프 밖 벤더를 선정에서 뺀다:** Automattic·Yoast·Google·Facebook·SiteGround·WordPress core.
+   `pick_targets` 가 author profile 로 걸러 `# wordfence: dropped N ...` 를 출력하고, `venue.py` 도 같은
+   벤더를 `Wordfence — OUT` 으로 백스톱한다.
+4. **신선도 필터 없음.** Wordfence 는 플러그인 방치 기간과 무관하게 CVE 를 발급하므로 `--vdp`(3년 게이트)를
+   **붙이지 않는다**(Patchstack VDP/mVDP 와 다른 점).
+
+```bash
+# 워디펜스 모드 선정 (밴드는 사용자가 준 값을 그대로; Standard 티어가 기본)
+python scripts/pick_targets.py --count 10 --min <사용자값> --max <사용자값> --random --seed <N> --auto --wordfence
+```
+- ⭐ **티어는 `--wf-tier` 로 바뀐다.** 기본은 `standard`(그 외 클래스 하한 5만 — 현재 사용자 티어).
+  Resourceful 이면 `--wf-tier resourceful`(1만), 1337 이면 `--wf-tier 1337`(500). High Threat(≥25)·
+  Common&Dangerous(≥500)는 티어와 무관하다. `venue.py` 도 같은 `--wf-tier` 를 받아 제출 게이트에 적용한다.
+- ⭐ PoC 를 만들면 `venue.py --slug <slug> --type <타입> --privilege <역할> --cvss <점수> --wf-tier <티어>`
+  로 `Wordfence — IN/OUT` 판정을 받는다(설치수·벤더 자동 조회). 회귀 테스트 `scripts/tests/test_wordfence.py`.
+
 **⭐ PoC 를 만들면 `venue.py` 로 제출처 헤더를 생성해 `submit.md` 맨 위에 붙인다 (2026-08-05).**
 ```bash
 python scripts/venue.py --slug <slug> --type <타입> --privilege <역할> --cvss <점수>
@@ -359,12 +403,13 @@ python scripts/version_diff.py <slug> [--prev X] [--category missing_authz|injec
 |---|---|---|
 | `round <날짜_시각> (...)` | 라운드 결과 (기본/VDP) | `round 20260819_091647 (band 1k-100k, seed 61137, VDP mode): 10 targets, 2 confirmed` |
 | `mVDP round <날짜> (...)` | mVDP 라운드 결과 | `mVDP round 20260823 (seed 74209, mVDP mode): 9 targets, 1 confirmed` |
+| `Wordfence round <날짜> (...)` | 워디펜스 라운드 결과 | `Wordfence round 20260912 (band 25-10000, seed 4242, wordfence mode, standard tier): 10 targets, 1 confirmed` |
 | `<slug> <ver>:` | 개별 플러그인 확정/승격 | `dashboard-notes 1.0.3: promote CSRF-to-Stored-XSS to CONFIRMED` |
 | `docs:` | 프로토콜·문서 변경 | `docs: condense 4 protocol files (-298 lines)` |
 | `toolkit:` | 스크립트·엔진 변경 | `toolkit: add ssrf axis to engine 7` |
 | `auto-sync:` | Stop 훅 자동 커밋 (건드리지 않는다) | `auto-sync: 2026-08-24T13:10:22` |
 
-- `round`/`mVDP round` 뒤에 **seed·모드·대상수·확정수**를 괄호로 붙인다 — `git log --grep="^round"` 으로 라운드만 뽑을 수 있다.
+- `round`/`mVDP round`/`Wordfence round` 뒤에 **seed·모드·대상수·확정수**(워디펜스는 `--wf-tier` 도)를 괄호로 붙인다 — `git log --grep="round"` 으로 라운드만 뽑을 수 있다.
 - 기존 `check_poc.py:`, `venue:`, `CLAUDE.md:` 같은 파일명 prefix 는 `toolkit:` 또는 `docs:` 로 통일한다.
 
 ---

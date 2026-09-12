@@ -47,7 +47,7 @@ try:
 except Exception:
     pass
 
-from rt import wporg, mvdp  # noqa: E402
+from rt import wporg, mvdp, wordfence  # noqa: E402
 
 # --------------------------------------------------------------------------- Patchstack mVDP
 # When the target slug is a registered Patchstack managed-VDP program (mvdp.in_scope), several reports
@@ -116,9 +116,12 @@ WF_HIGH_THREAT = {           # >= 25 installs
     "arbitrary-options-update", "rce", "authbypass-admin", "privesc-admin",
 }
 WF_COMMON_DANGEROUS = {"stored-xss", "sqli"}          # >= 500 installs
-WF_ALL_REMAINING = 50_000                             # standard researcher
-WF_TIER_NOTE = ("Resourceful researcher 티어 >=10,000, 1337 티어 >=500 — "
-                "해당 티어라면 이 줄을 다시 읽을 것")
+# The "all-other" floor depends on the researcher TIER (single source of truth: rt/wordfence.py).
+# Default = standard (the user's tier, 2026-09-12); --wf-tier can lower it. Kept as a module alias
+# for the standard value so external references / the --list-types label stay stable.
+WF_ALL_REMAINING = wordfence.WF_TIERS["standard"]     # standard researcher
+WF_TIER_NOTE = ("기본은 standard 티어(>=50,000). Resourceful >=10,000, 1337 >=500 — "
+                "티어가 바뀌었으면 --wf-tier 로 지정하고 이 줄을 다시 읽을 것")
 
 # Wordfence "Vulnerabilities Considered Out of Scope", by type.
 WF_OUT = {
@@ -194,18 +197,23 @@ ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
                    | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
 
 
-def wf_threshold(vtype: str) -> tuple[int, str]:
-    """The install floor Wordfence applies to THIS type, and why."""
+def wf_threshold(vtype: str, tier: str = "standard") -> tuple[int, str]:
+    """The install floor Wordfence applies to THIS type, and why.
+
+    High Threat (>=25) and Common & Dangerous (>=500) do not depend on tier; only the all-other
+    bucket does (standard 50k / resourceful 10k / 1337 500 — rt/wordfence.WF_TIERS).
+    """
     if vtype in WF_HIGH_THREAT:
-        return 25, "High Threat 티어"
+        return wordfence.HIGH_THREAT_FLOOR, "High Threat 티어"
     if vtype in WF_COMMON_DANGEROUS:
-        return 500, "Common and Dangerous 티어"
-    return WF_ALL_REMAINING, "All Remaining In-Scope 티어"
+        return wordfence.COMMON_DANGEROUS_FLOOR, "Common and Dangerous 티어"
+    return wordfence.tier_floor(tier), f"All Remaining In-Scope 티어 ({tier})"
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
            met: set[str], zero_day: bool, mvdp_in: bool = False, vector: str = "",
-           precondition: str = "none") -> dict:
+           precondition: str = "none", wf_tier: str = "standard",
+           wf_oos_vendor: str | None = None) -> dict:
     ps: list[str] = []
     wf: list[str] = []
     ps_verdict = wf_verdict = "IN"
@@ -364,9 +372,16 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
             mv.append("제출 요건은 표준과 동일: 최신 버전 · 원격 HTTP PoC · 영어 · 측정가능한 임팩트")
 
     # ---------------- Wordfence ----------------
-    floor, tier = wf_threshold(vtype)
-    if installs < floor:
+    # Vendor gate first — an out-of-scope vendor (Automattic/Yoast/Google/Facebook/SiteGround, and
+    # WordPress core) is OUT no matter the type, tier, or severity.
+    if wf_oos_vendor:
         wf_verdict = "OUT"
+        wf.append(f"(0) 벤더 '{wf_oos_vendor}' 는 Wordfence 스코프에서 제외 — "
+                  f"Automattic·Yoast·Google·Facebook·SiteGround·WordPress core 는 각자의 프로그램으로.")
+    floor, tier = wf_threshold(vtype, wf_tier)
+    if installs < floor:
+        if wf_verdict != "OUT":
+            wf_verdict = "OUT"
         wf.append(f"(1) 설치수 {installs:,} < {floor:,} ({tier} 기준). {WF_TIER_NOTE}.")
     else:
         wf.append(f"(1) 설치수 {installs:,} >= {floor:,} ({tier}) → 통과")
@@ -525,6 +540,10 @@ def main() -> int:
     ap.add_argument("--precondition", default="none", choices=["none", "admin-config"],
                     help="admin-config = 트리거에 관리자의 non-default 설정이 필요함 (공격자 단독 도달 불가). "
                          "설정하면 모든 venue 를 CONDITIONAL 로 떨군다 (2026-09-04 e2pdf 리젝 사유)")
+    ap.add_argument("--wf-tier", default="standard", choices=["standard", "resourceful", "1337"],
+                    help="Wordfence 리서처 티어 — 'All Other' 타입의 설치수 하한을 정한다 "
+                         "(standard 50,000 / resourceful 10,000 / 1337 500). 기본 standard "
+                         "(사용자 티어, 2026-09-12). High Threat(>=25)·Common&Dangerous(>=500)는 티어 무관.")
     ap.add_argument("--list-types", action="store_true")
     a = ap.parse_args()
 
@@ -556,12 +575,15 @@ def main() -> int:
     installs = a.installs
     last_updated = a.last_updated
     kind = "plugin"
+    author_profile = author_html = ""
     if installs < 0 or not last_updated:
         try:
             # get_target_info tries the plugin API, then the themes API — so a theme slug
             # (e.g. an mVDP-scope theme like `astra`) resolves its install count/freshness too.
             info = wporg.get_target_info(a.slug)
             kind = info.kind
+            author_profile = info.author_profile
+            author_html = info.author
             if installs < 0:
                 installs = info.active_installs
             if not last_updated:
@@ -583,9 +605,10 @@ def main() -> int:
               f"WPScan/CVE 로 경로를 바꿀 것.\n")
 
     mvdp_in = mvdp.in_scope(a.slug)
+    oos_vendor = wordfence.is_oos_vendor(author_profile, author_html)
     res = decide(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs,
                  {x.strip() for x in a.met.split(",") if x.strip()}, a.zero_day, mvdp_in, a.vector,
-                 a.precondition)
+                 a.precondition, a.wf_tier, oos_vendor)
     print(render(a.slug, a.vtype, a.privilege.lower(), a.cvss, installs, res, kind))
     return 0
 

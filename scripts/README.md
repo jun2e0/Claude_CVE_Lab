@@ -225,6 +225,28 @@ python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed
   (리포트 헤더 `Target type:`, 라운드 요약에 `(theme)` 표시, `venue.py` 는 `get_target_info` 로 테마 설치수/
   신선도도 조회). 플러그인 경로는 그대로다. 회귀 테스트: `python scripts/tests/test_theme_fallback.py`
 
+### `--wordfence` — Wordfence 스코프 안에서만 사냥 (`워디펜스 모드`, 2026-09-12)
+
+```bash
+# 밴드는 여전히 사용자가 준다 (mVDP 와 달리 밴드 필수 — 없으면 에러). Standard 티어가 기본.
+python scripts/pick_targets.py --count 10 --min <사용자값> --max <사용자값> --random --seed <N> --auto --wordfence
+# 티어가 다르면 --wf-tier (standard 50,000 / resourceful 10,000 / 1337 500)
+python scripts/pick_targets.py --count 10 --min <사용자값> --max <사용자값> --random --seed <N> --auto --wordfence --wf-tier resourceful
+```
+대상 출처·인테이크(`--auto`/`--band-scan`)·이미-스캔 제외는 기본 모드와 같다. `--wordfence` 가 더하는 것:
+- **스코프 크로스헤어를 stderr 로 출력**한다 — 이 밴드×티어에서 어떤 취약점 클래스가 실제 접수되는지
+  (High Threat ≥25 / Common&Dangerous ≥500 / 그 외 티어 하한). **라운드 리포트에 그대로 옮긴다.**
+  단일 진실 소스는 `rt/wordfence.py`(`scope_crosshair`/`render_crosshair`), `venue.py` 가 같은 상수를 쓴다.
+- **스코프 밖 벤더 제외:** Automattic·Yoast·Google·Facebook·SiteGround (author profile slug 로 매칭).
+  `# wordfence: dropped N out-of-scope-vendor plugin(s) ...` 를 출력한다. 리스팅에 author 정보가 없는
+  오래된 캐시면 필터가 못 도니 `--refresh` 하라고 경고한다(규칙 0-b: 조용히 통과시키지 않는다).
+- **신선도 필터를 켜지 않는다** — Wordfence 는 방치 기간과 무관하게 CVE 를 발급한다(Patchstack VDP 와 다름).
+  `--vdp` 는 붙이지 않는다.
+- **밴드 질문 하드룰은 그대로다** — `--wordfence` 는 mVDP 의 밴드-옵셔널 예외를 물려받지 않는다. 밴드가
+  빠지면 다른 모드처럼 에러로 거부한다.
+- venue 연동: `venue.py --wf-tier <티어>` 가 타입별 설치수 하한(High Threat 25 / Common&Dangerous 500 /
+  그 외 티어 하한)과 벤더 게이트를 제출 판정에 적용한다. 회귀 테스트: `python scripts/tests/test_wordfence.py`
+
 ## 라운드 마감·협업 보조 도구
 
 ```bash

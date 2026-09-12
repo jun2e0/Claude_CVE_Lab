@@ -21,7 +21,8 @@ SUITES = ["test_dataflow", "test_bac", "test_versiondiff", "test_precision", "te
           "test_triage", "test_kb", "test_kb_cache", "test_cvecheck", "test_chain_gate",
           "test_band_scan", "test_agent_file_quarantine", "test_axes", "test_axes_walk",
           "test_roundfiles", "test_guard_sweep_blindspots", "test_docs", "test_venue",
-          "test_precision_fps", "test_freshness", "test_theme_fallback"]
+          "test_precision_fps", "test_freshness", "test_theme_fallback", "test_mvdp",
+          "test_wordfence"]
 
 
 def main() -> int:

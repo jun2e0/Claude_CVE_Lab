@@ -433,7 +433,7 @@ AJAX 회신([uploader.php:137-172](platforms/wordpress/plugins/wp-layouts/includ
 
 - **BAC 가 절반 이상** — A형(로그인+저임팩트) 강등 후에도 B형이 주력. 정독 예산을 VDP 클래스에 더 써도 BAC B형은 계속 최다.
 - **XSS 후보 4,463건 vs 확정 26건**(0.6%) — 잡음 대비 신호가 극히 낮다. `triage.py` 가 per-candidate 0.75 로 낮게 둔 이유.
-- 이 표는 `python -c "..."` 로 KB 를 세서 만든다(스크립트 아님 — 필요하면 `scripts/kb_stats.py` 로 도구화).
+- 이 표는 `python -c "..."` 로 KB 를 세서 만든다(스크립트 아님 — 필요하면 `scripts/` 아래 `kb_stats.py` 로 도구화).
 
 ### H-0. 툴킷에 반영된 것 (2026-07-26)
 
@@ -734,6 +734,38 @@ bash 가 큰따옴표 안의 `\$` 를 **`$` 로 바꿔서** 넘기고, GNU grep 
   등록부만 보고 "가드 있음"이라 적지 말 것.
 - 회귀 테스트: `python scripts/tests/test_guard_sweep_blindspots.py` — 위 두 케이스가 **반드시 잡혀야
   한다**는 것과, 진짜 `current_user_can` 콜백은 **open 으로 오분류되면 안 된다**는 것을 함께 검사한다.
+
+### H-8. ⭐⭐ 워디펜스 모드 — 사냥 조준선을 Wordfence 스코프로 재조준한다 (사용자 지시 2026-09-12)
+
+세션이 `"워디펜스 모드"`(또는 `"wordfence모드"`/`"wf모드"`)라고 하면, 위 §H·§H-7 의 조준선을 **Wordfence 가
+실제로 접수하는 클래스로 좁힌다.** Wordfence 스코프는 WPScan/Patchstack 과 다르고, **설치수 하한이 타입 +
+리서처 티어에 따라 달라진다.** 파이프라인은 VDP 모드와 같다(대상 10개 서브에이전트 팬아웃). 단일 진실 소스는
+`scripts/rt/wordfence.py`(`scope_crosshair`/`is_oos_vendor`); `pick_targets --wordfence` 가 크로스헤어를
+출력하고 `venue.py --wf-tier` 가 같은 상수로 제출 게이트를 건다. 캐노니컬 스코프 원문은 [[POC_FORMAT.md]] §3-3 ④.
+
+**밴드×티어로 무엇이 접수되나 (사용자는 Standard 티어 — 2026-09-12):**
+
+| 버킷 | 설치수 하한 | 클래스 |
+|---|---|---|
+| **High Threat** | **≥25** (티어 무관) | 임의 PHP 업로드/읽기 · PHP 삭제 · 임의 옵션 변경 · RCE · 관리자 인증우회 · 관리자 권한상승 |
+| **Common & Dangerous** | **≥500** (티어 무관) | Stored XSS · SQL Injection |
+| **그 외 In-Scope** | **티어 하한** (Standard ≥50,000 / Resourceful ≥10,000 / 1337 ≥500) | reflected XSS · 비-PHP 파일연산 · LFI/RFI/traversal · 비관리자 권한상승/인증우회 · 민감정보노출 · gadget 있는 POI · 백도어 |
+
+- ⭐ **핵심(사용자 강조):** Standard 티어라 **그 외 클래스는 설치수 5만↑에서만 접수된다.** 밴드 상한이 5만 미만이면
+  그 라운드에서 접수 가능한 것은 **High Threat + (≥500 구간의) Stored XSS/SQLi 뿐**이다. 25~999 는 wp.org 등재가
+  조건이지만 우리는 wp.org 에서 받으니 자동 충족.
+- ⛔ **설치수 무관 항상 스코프 밖:** SSRF(전 형태 — `wp_safe_remote_*`/`wp_http_validate_url` 쓰면 취약점 자체
+  부정) · CSRF · Missing Authorization · IDOR · Open Redirect · 모든 DoS · **비즈니스 로직(결제/가격/주문 조작)** ·
+  gadget 없는 POI · API 키 · 기본 정보노출 · 제한적 업로드 · clickjacking. **이게 §H-7 과의 결정적 차이다** —
+  그 절은 SSRF·주문조작·첨부유출을 **WPScan/Patchstack 조준선**으로 올리지만, **Wordfence 엔 못 낸다.** 워디펜스
+  모드에선 이 클래스들을 후순위로 내린다. **단, 확정건은 그대로 기록·보고한다** — 자격은 venue 판단이지 취약점
+  판정이 아니다(§H-7 의 정정 그대로). 다른 제출처(WPScan)로는 살아 있다.
+- **권한:** 미인증 / Subscriber / Customer 만 접수. Contributor·Author = 중간권한 = 제외, Administrator·Editor·
+  Shop Manager = PR:H = 제외 (`venue.py` 가 강제).
+- **벤더 제외:** Automattic · Yoast · Google · Facebook · SiteGround · WordPress core — `pick_targets` 가 선정에서
+  빼고 `venue.py` 가 백스톱한다.
+- **신선도 필터 없음:** Wordfence 는 방치 기간과 무관하게 CVE 를 발급한다 → `--vdp`(3년) 안 붙인다.
+- 라운드 요약에 **크로스헤어 줄을 그대로 옮긴다**(커버리지 규율 5번). 회귀 테스트: `python scripts/tests/test_wordfence.py`.
 
 ---
 

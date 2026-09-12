@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-create-multiple-posts-pages` v2.0.4
 
-- Generated: 2026-08-18 07:41:09Z
+- Generated: 2026-09-07 14:28:57Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8dfe8afd33ac98dcbd681591fc3ed6f7501e6fd8d81063b1c777bb59061f5c06`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

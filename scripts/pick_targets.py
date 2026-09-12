@@ -62,7 +62,7 @@ try:
 except Exception:
     pass
 
-from rt import wporg, kb, config  # noqa: E402
+from rt import wporg, kb, config, wordfence  # noqa: E402
 
 # Categories historically rich in WordPress plugin vulnerabilities.
 CATEGORIES = [
@@ -202,7 +202,8 @@ def updated_since_our_scan(plugins: list[dict], mn: int, mx: int) -> list[dict]:
             continue
         seen.add(slug)
         out.append({"slug": slug, "installs": installs, "name": p.get("name", "")[:40],
-                    "updated": upstream, "cat": f"rescan:{reason}"})
+                    "updated": upstream, "author_profile": p.get("author_profile", ""),
+                    "cat": f"rescan:{reason}"})
     return out
 
 
@@ -215,6 +216,7 @@ def _consider(p: dict, cat: str, seen: dict, skip: set, mn: int, mx: int) -> Non
         seen[slug] = {"slug": slug, "installs": installs,
                       "name": p.get("name", "")[:40],
                       "updated": p.get("last_updated", "")[:10],
+                      "author_profile": p.get("author_profile", ""),
                       "cat": cat}
 
 
@@ -334,7 +336,8 @@ def fetch_directory(browse: str, pages: int, ttl_hours: float,
 
     cp.parent.mkdir(parents=True, exist_ok=True)
     slim = [{"slug": p.get("slug", ""), "active_installs": p.get("active_installs", 0),
-             "name": p.get("name", "")[:60], "last_updated": p.get("last_updated", "")}
+             "name": p.get("name", "")[:60], "last_updated": p.get("last_updated", ""),
+             "author_profile": p.get("author_profile", "")}
             for p in plugins]
     cp.write_text(json.dumps({"fetched_at": time.time(), "browse": browse, "pages": pages,
                               "per_page": per_page, "stop_below": stop_below,
@@ -426,6 +429,21 @@ def main() -> int:
                          "of mVDP targets is that in-scope software accepts contributor-level XSS / "
                          "IDOR / SSRF etc. as mVDP submissions - venue.py detects membership. "
                          "Refresh the list with: python scripts/refresh_mvdp_scope.py")
+    ap.add_argument("--wordfence", action="store_true",
+                    help="Wordfence-mode marker ('wordfence모드'). Same wordpress.org intake and the "
+                         "SAME band-question rule as the base/VDP modes (the band is still the USER's "
+                         "call - the mVDP band-optional exception does NOT apply). It (1) drops "
+                         "out-of-scope Wordfence vendors (Automattic/Yoast/Google/Facebook/SiteGround) "
+                         "from the pool, (2) prints the Wordfence scope crosshair - which vuln classes "
+                         "are in scope at this band+tier - to copy into the round report, and (3) does "
+                         "NOT apply a freshness filter (Wordfence assigns CVEs regardless of plugin "
+                         "age). Pair with --count 10 for the VDP-style fan-out. venue.py applies the "
+                         "matching submit gate (--wf-tier).")
+    ap.add_argument("--wf-tier", default="standard", choices=["standard", "resourceful", "1337"],
+                    help="Wordfence researcher tier for the crosshair's 'All Other' floor "
+                         "(standard 50,000 / resourceful 10,000 / 1337 500). Default standard "
+                         "(the user's tier, 2026-09-12). High Threat (>=25) and Common & Dangerous "
+                         "(>=500) do not depend on tier.")
     args = ap.parse_args()
 
     # --vdp implies the 3-year freshness filter unless the caller set an explicit age.
@@ -555,6 +573,29 @@ def main() -> int:
               f"{len(topup)} whose upstream code changed since we last looked "
               f"(reason is in each row's tag)", file=sys.stderr)
         pool += topup
+
+    # Wordfence mode: print the scope crosshair (which classes are in scope at this band+tier -
+    # copy it into the round report, coverage discipline #5) and drop out-of-scope vendors from the
+    # pool. Applied AFTER top-up so top-up rows are filtered too. Vendor detection needs author info
+    # in the listing; a listing served from an old cache (pre-author_profile) can't be filtered, so
+    # that case is announced rather than silently passing an out-of-scope vendor through (rule 0-b).
+    if args.wordfence:
+        print(wordfence.render_crosshair(args.min, args.max, args.wf_tier), file=sys.stderr)
+        had_author = any(r.get("author_profile") for r in pool)
+        kept, dropped = [], []
+        for r in pool:
+            vendor = wordfence.is_oos_vendor(r.get("author_profile", ""))
+            (dropped if vendor else kept).append((r, vendor))
+        pool = [r for r, _ in kept]
+        if dropped:
+            names = ", ".join(sorted({v for _, v in dropped}))
+            print(f"# wordfence: dropped {len(dropped)} out-of-scope-vendor plugin(s) from the pool "
+                  f"({names})", file=sys.stderr)
+        elif pool and not had_author:
+            print("# wordfence: ⚠ this listing carries no author info (old cache) so the vendor "
+                  "filter could not run — pass --refresh to refetch with author profiles",
+                  file=sys.stderr)
+
     if args.random:
         if args.seed is not None:
             random.seed(args.seed)

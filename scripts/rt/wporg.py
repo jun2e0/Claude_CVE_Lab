@@ -47,6 +47,9 @@ class PluginInfo:
     requires_php: str
     active_installs: int
     last_updated: str
+    # wordpress.org author profile URL (…/profiles.wordpress.org/<slug>/). Used by the Wordfence
+    # out-of-scope vendor gate (rt/wordfence.is_oos_vendor); the plugins API returns it directly.
+    author_profile: str = ""
     # "plugin" or "theme". Themes are selected as targets by the mVDP scope list
     # (e.g. `astra`); the plugin API 404s on them, so metadata is fetched from the
     # themes API and tagged here so the download path and reports stay uniform.
@@ -67,6 +70,7 @@ class PluginInfo:
             requires_php=d.get("requires_php", ""),
             active_installs=int(d.get("active_installs", 0) or 0),
             last_updated=d.get("last_updated", ""),
+            author_profile=d.get("author_profile", "") or "",
         )
 
 
@@ -119,6 +123,11 @@ def get_theme_info(slug: str) -> PluginInfo:
         requires_php=data.get("requires_php", "") or "",
         active_installs=int(data.get("active_installs", 0) or 0),
         last_updated=data.get("last_updated", "") or "",
+        # themes API returns author as an object whose 'profile' holds the profiles.wordpress.org URL;
+        # fall back to a top-level author_profile if present.
+        author_profile=(((data.get("author") or {}).get("profile", "")
+                         if isinstance(data.get("author"), dict) else "")
+                        or data.get("author_profile", "") or ""),
         kind="theme",
     )
 
