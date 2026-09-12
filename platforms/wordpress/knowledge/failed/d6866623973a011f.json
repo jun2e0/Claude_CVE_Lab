@@ -1,0 +1,61 @@
+{
+  "id": "d6866623973a011f",
+  "target": "ni-woocommerce-sales-report",
+  "version": "4.2.0",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "include/ni-top-product-report.php",
+  "line": 26,
+  "code": "if ($product_type == $key) echo 'nav-tab-active';",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches echo with no sanitizer/guard on the path. Dataflow: XSS candidate via dataflow [multi-hop]: taint reaches echo",
+  "diff": "--- a/include/ni-top-product-report.php\n+++ b/include/ni-top-product-report.php\n@@ -26 +26 @@\n+    // FIX: esc_html( $product_type )   /* or esc_attr / wp_kses_post depending on context */\n     if ($product_type == $key) echo 'nav-tab-active';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [multi-hop]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a0b8a27393ff53cfc44f56449dce145ad38c908a1593249358662836526818f3",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T09:14:04.981674+00:00",
+  "updated_at": "2026-09-12T09:27:42.500373+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-12T09:27:42.500386+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP / out-of-band: Stored/Reflected XSS is OUT of Wordfence scope at <500 installs for this band; and the flagged sinks are checkout/admin settings-form fields rendered with esc_html/esc_attr (or wp_strip_all_tags for CSS) reachable only on a manage_woocommerce/manage_options admin page (not low-priv injectable). engine1 subagent verified."
+    }
+  ],
+  "manual_review": "FP / out-of-band: Stored/Reflected XSS is OUT of Wordfence scope at <500 installs for this band; and the flagged sinks are checkout/admin settings-form fields rendered with esc_html/esc_attr (or wp_strip_all_tags for CSS) reachable only on a manage_woocommerce/manage_options admin page (not low-priv injectable). engine1 subagent verified."
+}
