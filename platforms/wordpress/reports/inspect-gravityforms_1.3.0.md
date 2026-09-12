@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `inspect-gravityforms` v1.3.0
 
-- Generated: 2026-07-29 23:15:05Z
+- Generated: 2026-09-12 11:20:40Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `224c145a50e510a97021cccac4a024d2c0f16c5c9595acde54cacbaab450c6ce`
+- Plugin SHA256: `17e199179bd3e77187ad9b9d32afdb72ddfa5afa51fff680950c42fd4d11da87`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
