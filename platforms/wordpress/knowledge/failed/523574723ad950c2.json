@@ -1,0 +1,61 @@
+{
+  "id": "523574723ad950c2",
+  "target": "infility-global",
+  "version": "2.16.05",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "include/InfilityGlobalErrorRecord.php",
+  "line": 414,
+  "code": "$file_content = file_get_contents( $file );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 independent engines (custom-df, semgrep) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/include/InfilityGlobalErrorRecord.php\n+++ b/include/InfilityGlobalErrorRecord.php\n@@ -414 +414 @@\n+// FIX: use an allowlist; validate_file($file_content) and restrict to a known base dir\n $file_content = file_get_contents( $file );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32edaabd78b3c2e599325cafafcfada7f0346892bd58f187ef06698ba0390fec",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T11:28:58.881015+00:00",
+  "updated_at": "2026-09-12T12:18:16.103570+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-12T12:18:16.103583+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP: include/require/file_get_contents use fixed plugin/ABSPATH paths or resolvePath-confined theme paths, or the flagged line is an absint/ID-array (not a path); reachable sinks are edit_pages/admin/WC-API gated. LFI/traversal is also OUT of Wordfence scope at <50k. engine1 subagent verified."
+    }
+  ],
+  "manual_review": "FP: include/require/file_get_contents use fixed plugin/ABSPATH paths or resolvePath-confined theme paths, or the flagged line is an absint/ID-array (not a path); reachable sinks are edit_pages/admin/WC-API gated. LFI/traversal is also OUT of Wordfence scope at <50k. engine1 subagent verified."
+}

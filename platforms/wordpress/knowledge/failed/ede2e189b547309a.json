@@ -1,0 +1,61 @@
+{
+  "id": "ede2e189b547309a",
+  "target": "infility-global",
+  "version": "2.16.05",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "infility_global.php",
+  "line": 683,
+  "code": "call_user_func(['action', $p_do_action], $_POST);",
+  "source": "$_POST",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/infility_global.php\n+++ b/infility_global.php\n@@ -683 +683 @@\n+\t\t\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $p_do_action ) + allowlist\n \t\t\t\t\tcall_user_func(['action', $p_do_action], $_POST);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32edaabd78b3c2e599325cafafcfada7f0346892bd58f187ef06698ba0390fec",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T11:28:59.020461+00:00",
+  "updated_at": "2026-09-12T12:18:16.326803+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-12T12:18:16.326819+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP (RCE): dynamic dispatch ($obj->$do_action / call_user_func) resolves only to the class's own benign fixed methods (no attacker-controlled callable), is gated by the DB-secret api_key (empty => reject), or writes var_export()-escaped data; no eval/exec/system/preg_replace-e/unserialize-of-request reaches code execution. engine1 subagent verified."
+    }
+  ],
+  "manual_review": "FP (RCE): dynamic dispatch ($obj->$do_action / call_user_func) resolves only to the class's own benign fixed methods (no attacker-controlled callable), is gated by the DB-secret api_key (empty => reject), or writes var_export()-escaped data; no eval/exec/system/preg_replace-e/unserialize-of-request reaches code execution. engine1 subagent verified."
+}

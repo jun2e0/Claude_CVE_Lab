@@ -1,0 +1,64 @@
+{
+  "id": "254c5441c3182e62",
+  "target": "review-widgets-for-opentable",
+  "version": "14.1.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "tabs/my-reviews.php",
+  "line": 72,
+  "code": "update_option($pluginManagerInstance->get_option_name('review-download-inprogress'), sanitize_text_field(wp_unslash($_POST['review_download_request'])), false);",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/tabs/my-reviews.php\n+++ b/tabs/my-reviews.php\n@@ -72 +72 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option($pluginManagerInstance->get_option_name('review-download-inprogress'), sanitize_text_field(wp_unslash($_POST['review_download_request'])), false);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "96d8b16d30c193e50083041e26ddf6e594f19a9e67eb2fbc4397e17c412cd6ff",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T11:25:12.630030+00:00",
+  "updated_at": "2026-09-12T12:18:15.031066+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-12T12:18:15.031092+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP for arbitrary-options-update: fixed/prefixed literal option NAME (never request-controlled), value sanitized; writers are admin/nonce or WC-API-key gated, or write site-independent junk-prefixed keys. engine1 subagent verified."
+    }
+  ],
+  "manual_review": "FP for arbitrary-options-update: fixed/prefixed literal option NAME (never request-controlled), value sanitized; writers are admin/nonce or WC-API-key gated, or write site-independent junk-prefixed keys. engine1 subagent verified."
+}

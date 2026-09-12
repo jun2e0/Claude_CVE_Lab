@@ -1,0 +1,112 @@
+{
+  "id": "336b5893f4499c4c",
+  "target": "infility-global",
+  "version": "2.16.05",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_auth_cookie($admins[0]->ID)  // first-administrator session issued to an unauthenticated visitor",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "infility_global.php",
+  "line": 635,
+  "code": "$admins = get_users(array('role'=>'administrator')); $user_id = $admins[0]->ID; wp_set_current_user($user_id,$loginusername); wp_set_auth_cookie($user_id); wp_redirect(admin_url());",
+  "source": "manual-diagnosis",
+  "sink": "wp_set_auth_cookie($admins[0]->ID)  // first-administrator session issued to an unauthenticated visitor",
+  "guards": [
+    "NONE local. api_login_check() is hooked on 'init' (unauthenticated). The only gate is a remote boolean ret==1 from os.infility.cn; str::curl sends only TOKEN_TYPE+TOKEN with NO site identifier/secret, verifies no response signature, and TLS peer verify is left at libcurl default (on). If the vendor email matches no local user the code logs the visitor in as the FIRST administrator."
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Authentication Bypass to Admin. GET /?LOGIN_TYPE=infility_oa&login_token=<token> reaches api_login_check() on the unauthenticated 'init' hook (infility_global.php:596). It POSTs the attacker token to https://os.infility.cn/ (no site binding, no response signature check) and, if the vendor returns ret==1, reads the returned email; when that email is NOT a local user it falls back to get_users(role=administrator)[0] and calls wp_set_auth_cookie() for that first administrator (infility_global.php:628-641), then redirects to wp-admin. There is NO local capability/ownership/site check. Latest version 2.16.05; no CVE exists for this path (known infility CVEs are SQLi/XSS: CVE-2025-15268, CVE-2026-7842, CVE-2026-8685, CVE-2025-47652).",
+  "diff": "api_login_check(): bind the OA token to THIS site (send a site secret/registered site id and verify it in the response), verify a signature over the vendor response, and REMOVE the first-administrator fallback entirely (never authenticate a request whose OA email does not map to an existing, explicitly-linked local user). Gate the whole flow behind a nonce + an admin-initiated linking step.",
+  "verification": [
+    {
+      "method": "dynamic+escalation (local vendor MOCK; no third-party contact)",
+      "verdict": "confirmed",
+      "evidence": "Lab (WP + infility-global 2.16.05). os.infility.cn pinned to 127.0.0.1 with a self-signed cert trusted in the container CA; a local TLS server returned {ret:1,msg:{email:'rt-attacker@evil.test'}} (an email with no local user). Unauthenticated `curl 'http://localhost:8080/?LOGIN_TYPE=infility_oa&login_token=RT_FAKE_ATTACKER_TOKEN'` (no cookies) returned HTTP 302 -> Location /wp-admin/ and Set-Cookie wordpress_logged_in_...=admin|... . Re-using that cookie, GET /wp-admin/ returned HTTP 200 with the full administrator dashboard (Dashboard, adminmenu, Howdy, Log Out, plugins.php). Confirms the plugin issues a FIRST-ADMINISTRATOR session to an unauthenticated caller purely on a ret==1 vendor response, with zero local authorization."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "unauth LOGIN_TYPE=infility_oa -> first-admin auth cookie -> full wp-admin access (local vendor mock).",
+      "escalation_attempted": "IMPACT IS ALREADY MAXIMAL: unauthenticated -> first-administrator session -> full site takeover (dynamically shown). No higher tier to reach. HONESTY / OPEN PRECONDITION (NOT closed): the local grant is confirmed, but full real-world exploitability depends on whether an external attacker can obtain an OA token that the REAL os.infility.cn validates with ret==1 for an email not on the victim site. That was NOT tested (third-party infrastructure, out of scope). Weight toward exploitable: the request carries NO site identifier/secret, so os.infility.cn validates tokens site-independently -> if Infility OA accounts are self-serviceable, any OA token would grant admin on ANY install. Weight against: if OA tokens are only issued to the site's own linked owner, an external attacker cannot trigger it.",
+      "cvss": "9.8 if an attacker-obtainable OA token yields ret==1 (AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H); gated by the untested OA-token precondition"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "unauth LOGIN_TYPE=infility_oa -> first-admin auth cookie -> full wp-admin access (local vendor mock).",
+    "escalation_attempted": "IMPACT IS ALREADY MAXIMAL: unauthenticated -> first-administrator session -> full site takeover (dynamically shown). No higher tier to reach. HONESTY / OPEN PRECONDITION (NOT closed): the local grant is confirmed, but full real-world exploitability depends on whether an external attacker can obtain an OA token that the REAL os.infility.cn validates with ret==1 for an email not on the victim site. That was NOT tested (third-party infrastructure, out of scope). Weight toward exploitable: the request carries NO site identifier/secret, so os.infility.cn validates tokens site-independently -> if Infility OA accounts are self-serviceable, any OA token would grant admin on ANY install. Weight against: if OA tokens are only issued to the site's own linked owner, an external attacker cannot trigger it.",
+    "cvss": "9.8 if an attacker-obtainable OA token yields ret==1 (AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H); gated by the untested OA-token precondition"
+  },
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-12T12:13:13.793182+00:00",
+  "updated_at": "2026-09-12T12:13:43.612033+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-12T12:13:18.665577+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "unauth LOGIN_TYPE=infility_oa -> first-admin auth cookie -> full wp-admin access (local vendor mock)."
+    },
+    {
+      "at": "2026-09-12T12:13:43.612036+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 15 CVE(s) for 'infility-global' and none matches this defect's CWE; 8 weaker candidate(s): CVE-2026-10734, CVE-2025-15268, CVE-2025-68864, CVE-2025-68865. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-12T12:13:43.612019+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "QUICK CHECK (search only, source NOT read). NVD knows 15 CVE(s) for 'infility-global' and none matches this defect's CWE; 8 weaker candidate(s): CVE-2026-10734, CVE-2025-15268, CVE-2025-68864, CVE-2025-68865. NOTE: zero/no-match is a WEAK negative — public advisories rarely name the vulnerable function, so this does not prove novelty. Verify before submitting.",
+    "candidates": [
+      {
+        "cve": "CVE-2026-10734",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-15268",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-68864",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-68865",
+        "why": [
+          "both unauthenticated"
+        ]
+      },
+      {
+        "cve": "CVE-2025-47652",
+        "why": [
+          "both unauthenticated"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "id": "c1265b11a1cf70b5",
+  "target": "gptranslate",
+  "version": "2.34.6",
+  "vuln_class": "xss",
+  "finding": "XSS via preg_replace($pattern, $translatedText, $segment)  // stored translation rendered into page HTML with no escaping",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "serverside-translations.php",
+  "line": 608,
+  "code": "$segment = preg_replace($pattern, $translatedText, $segment);  // $translatedText = attacker-stored value from gptranslate table; identical bug at :612 and str_ireplace at :2236/:2244",
+  "source": "manual-diagnosis",
+  "sink": "preg_replace($pattern, $translatedText, $segment)  // stored translation rendered into page HTML with no escaping",
+  "guards": [
+    "gptranslate_public_permission: X-GPTranslate-Key==gptranslate_api_secret (hash_equals) + wp_rest nonce for write tasks -- BOTH bypassed: the secret AND a uid-0 wp_rest nonce are printed verbatim into every public frontend page (gptranslate.php:2163-2165, enqueue_frontend_scripts on wp_enqueue_scripts); storetranslations is NOT in the admin-gated task list"
+  ],
+  "engines": [
+    "manual",
+    "dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated Stored XSS. An anonymous attacker scrapes gptApiKey (=gptranslate_api_secret) and gptRestNonce (a uid-0 wp_rest nonce) from any public page, then POSTs task=storetranslations to /wp-json/gptranslate/v1/request with an arbitrary {original:HTML} map. storetranslations is not capability-gated (only syncTranslation is), so the row is INSERTed with published=1 and the raw value is kept unsanitized (gptranslate.php:3913-4047). When server-side translation mode is enabled (serverside_translations=1, admin opt-in; method 'regex'/'strireplace' are vulnerable, 'domdocument' is safe), any visitor loading the matching translated URL triggers the ob_start rewrite which runs preg_replace($pattern,$translatedText,$segment) (serverside-translations.php:608/612) and echoes $translatedText into the page HTML with no esc_html/esc_attr/wp_kses -> stored XSS for every visitor. PRECONDITION: serverside_translations=1 (non-default); the default client-side render path uses textContent and is safe.",
+  "diff": "serverside-translations.php: escape stored translated values before injecting into HTML (e.g. treat them as text, or wp_kses_post allowlist); gptranslate.php storetranslations: require manage_options (like syncTranslation) and/or sanitize the stored map; do NOT expose gptranslate_api_secret in the public frontend script.",
+  "verification": [
+    {
+      "method": "dynamic+escalation",
+      "verdict": "confirmed",
+      "evidence": "Lab (WP+gptranslate 2.34.6, serverside_translations=1): (1) unauth `curl http://localhost:8080/` returns gptApiKey=<secret> and gptRestNonce=<uid-0 nonce> in the inline script. (2) unauth POST storetranslations with those headers + translations={\"RT Research Target\":\"<img src=x onerror=alert(/RT_XSS_PROOF/)>\"} returned {\"result\":true}; DB row id=1 [en->fr] published=1 stored the raw payload. (3) unauth GET /fr/ returned HTTP 200 with the raw <img src=x onerror=alert(/RT_XSS_PROOF/)> rendered UNESCAPED in body context (0 escaped variants)."
+    },
+    {
+      "verdict": "confirmed",
+      "evidence": "unauth storetranslations write + unescaped render on /fr/ reproduced in lab (see verification).",
+      "escalation_attempted": "ESCALATION: the injected JS runs in the browser of EVERY visitor to the targeted translated URL, including an administrator/editor who previews or views that translated page -> attacker script executes in their authenticated session -> cookie/nonce theft -> admin-account / full-site takeover (unauth Stored XSS -> admin compromise). Floor impact (always, given serverside mode): persistent unauth HTML/JS injection affecting all visitors of the attacked translated URL. Secondary sink: with SEOPress active the same stored value is substituted into <title>/meta (multilang-routing.php:1132/1204). No higher tier than full takeover to reach. The only gating is the admin-set serverside_translations=1 (and vulnerable method regex/strireplace).",
+      "cvss": "6.1 floor (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N, stored XSS); up to admin-session takeover when an admin views the page"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "unauth storetranslations write + unescaped render on /fr/ reproduced in lab (see verification).",
+    "escalation_attempted": "ESCALATION: the injected JS runs in the browser of EVERY visitor to the targeted translated URL, including an administrator/editor who previews or views that translated page -> attacker script executes in their authenticated session -> cookie/nonce theft -> admin-account / full-site takeover (unauth Stored XSS -> admin compromise). Floor impact (always, given serverside mode): persistent unauth HTML/JS injection affecting all visitors of the attacked translated URL. Secondary sink: with SEOPress active the same stored value is substituted into <title>/meta (multilang-routing.php:1132/1204). No higher tier than full takeover to reach. The only gating is the admin-set serverside_translations=1 (and vulnerable method regex/strireplace).",
+    "cvss": "6.1 floor (AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N, stored XSS); up to admin-session takeover when an admin views the page"
+  },
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-12T12:03:33.660659+00:00",
+  "updated_at": "2026-09-12T12:07:15.827456+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-12T12:03:36.150246+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "unauth storetranslations write + unescaped render on /fr/ reproduced in lab (see verification)."
+    },
+    {
+      "at": "2026-09-12T12:07:15.827460+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "CVE-2026-9109 (unauth stored XSS via /wp-json/gptranslate/v1/request storetranslations) marked fixed in 2.32. Read 2.34.6 readme.txt changelog (2.32 entry, lines 390-393): the fix hardened the translation EDITOR (safe DOM APIs), escaped admin-page JSON (JSON_HEX_TAG), replaced the predictable sha256(siteurl) secret with a random DB secret, and added a wp_rest nonce to REST writes. It did NOT (a) stop printing the now-random secret + a uid-0 wp_rest nonce into every PUBLIC frontend page (gptranslate.php:2163-2165), (b) add a capability check to storetranslations (adminTasks=['syncTranslation'] only), or (c) escape the SERVER-SIDE translation render path (serverside-translations.php:608/612 preg_replace + :2236/:2244 str_ireplace). Dynamically reproduced on latest 2.34.6: unauth scrape of public secret+nonce -> unauth POST storetranslations {result:true}, row published=1 -> GET /fr/ renders raw <img onerror> unescaped. Incomplete fix; server-side render path remains an unauthenticated stored XSS. (Wordfence CONDITIONAL: the remaining surface requires serverside_translations=1, an admin opt-in; the original CVE's client-side path was default-config.)"
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-12T12:07:15.827414+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-9109",
+    "evidence": "CVE-2026-9109 (unauth stored XSS via /wp-json/gptranslate/v1/request storetranslations) marked fixed in 2.32. Read 2.34.6 readme.txt changelog (2.32 entry, lines 390-393): the fix hardened the translation EDITOR (safe DOM APIs), escaped admin-page JSON (JSON_HEX_TAG), replaced the predictable sha256(siteurl) secret with a random DB secret, and added a wp_rest nonce to REST writes. It did NOT (a) stop printing the now-random secret + a uid-0 wp_rest nonce into every PUBLIC frontend page (gptranslate.php:2163-2165), (b) add a capability check to storetranslations (adminTasks=['syncTranslation'] only), or (c) escape the SERVER-SIDE translation render path (serverside-translations.php:608/612 preg_replace + :2236/:2244 str_ireplace). Dynamically reproduced on latest 2.34.6: unauth scrape of public secret+nonce -> unauth POST storetranslations {result:true}, row published=1 -> GET /fr/ renders raw <img onerror> unescaped. Incomplete fix; server-side render path remains an unauthenticated stored XSS. (Wordfence CONDITIONAL: the remaining surface requires serverside_translations=1, an admin opt-in; the original CVE's client-side path was default-config.)",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-9109"
+}

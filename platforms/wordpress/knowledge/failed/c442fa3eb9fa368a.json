@@ -1,0 +1,61 @@
+{
+  "id": "c442fa3eb9fa368a",
+  "target": "infility-global",
+  "version": "2.16.05",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "widgets/infility-import-data/include/infility-import-site.php",
+  "line": 185,
+  "code": "$list_row = $wpdb->get_row($sql,ARRAY_A);",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches wpdb->get_row with no sanitizer/guard on the path. Dataflow: SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_row",
+  "diff": "--- a/widgets/infility-import-data/include/infility-import-site.php\n+++ b/widgets/infility-import-data/include/infility-import-site.php\n@@ -185 +185 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $list_row )   /* never interpolate raw */\n $list_row = $wpdb->get_row($sql,ARRAY_A);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [multi-hop]: taint reaches wpdb->get_row"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "32edaabd78b3c2e599325cafafcfada7f0346892bd58f187ef06698ba0390fec",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T11:28:59.371708+00:00",
+  "updated_at": "2026-09-12T12:18:16.256272+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-12T12:18:16.256286+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "FP (SQLi): queries use $wpdb->prepare/%d-%s placeholders or int-cast ID arrays; the reachable report-class concatenations require manage_woocommerce (admin) and are out-of-band at <500. engine1 subagent verified."
+    }
+  ],
+  "manual_review": "FP (SQLi): queries use $wpdb->prepare/%d-%s placeholders or int-cast ID arrays; the reachable report-class concatenations require manage_woocommerce (admin) and are out-of-band at <500. engine1 subagent verified."
+}
