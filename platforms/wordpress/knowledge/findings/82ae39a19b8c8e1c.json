@@ -1,0 +1,57 @@
+{
+  "id": "82ae39a19b8c8e1c",
+  "target": "wpc-role-based-shipping-methods",
+  "version": "1.0.9",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/wpc-core/class-wpc-kit.php",
+  "line": 52,
+  "code": "activate_plugin( sanitize_text_field( wp_unslash( $_GET['plugin'] ?? '' ) ), '', false, true );",
+  "source": "$_GET",
+  "sink": "activate_plugin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches activate_plugin, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/wpc-core/class-wpc-kit.php\n+++ b/includes/wpc-core/class-wpc-kit.php\n@@ -52 +52 @@\n+                // FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n                 activate_plugin( sanitize_text_field( wp_unslash( $_GET['plugin'] ?? '' ) ), '', false, true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin"
+    }
+  ],
+  "dynamic": {},
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b60109b8aeee28b8bb965574d2dc64100bd6df9aaca4fd2feaf48e97feecab06",
+  "os": "Windows 11",
+  "first_seen": "2026-09-12T11:29:40.843040+00:00",
+  "updated_at": "2026-09-12T11:29:40.843054+00:00",
+  "attempts": 1,
+  "history": []
+}
