@@ -1,0 +1,90 @@
+{
+  "id": "da89d743ce6e88a5",
+  "target": "sprout-invoices",
+  "version": "20.8.17",
+  "vuln_class": "broken_access_control",
+  "finding": "Subscriber-level BAC/IDOR: maybe_delete_fee (wp_ajax_si_delete_fee) deletes any fee from any invoice/estimate; guarded only by the shared front-end nonce SI_Controller::NONCE, no current_user_can/ownership check",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "cvss": "6.5 (AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N); floor 4.3 (I:L deletion-only), 7.1 (C:L remaining-fee echo)",
+  "file": "controllers/fees/Fees.php",
+  "line": 71,
+  "code": "public static function maybe_delete_fee() { ... wp_verify_nonce($nonce, SI_Controller::NONCE); $doc = si_get_doc_object($_REQUEST['doc_id']); $doc->remove_fee($_REQUEST['fee_id']); }",
+  "source": "$_REQUEST['doc_id'] / $_REQUEST['fee_id'] (admin-ajax)",
+  "sink": "SI_Invoice::remove_fee -> set_fees (post meta write) + reset_totals",
+  "guards": [
+    "wp_verify_nonce(SI_Controller::NONCE) only - shared nonce localised to every logged-in user via si_js_object.security (_Controller.php:208)"
+  ],
+  "engines": [
+    "engine1_manual_subagent"
+  ],
+  "agreement": true,
+  "entry": "authed",
+  "privilege": "subscriber",
+  "rationale": "maybe_delete_fee (Fees.php:71, wp_ajax_si_delete_fee) has no current_user_can() and no per-document ownership check. Its only guard is wp_verify_nonce against SI_Controller::NONCE, the shared front-end nonce created for every logged-in user in _Controller.php:208 and readable from a Subscriber's own /wp-admin/ dashboard (si_js_object.security). Every sibling state-changing handler (maybe_change_status, maybe_delete_record, maybe_update_private_note, maybe_create_user/client) enforces a capability or per-document access-hash; CVE-2026-57418 patched the sibling maybe_send_notification in 20.8.14, so this is a missed handler, not intended design.",
+  "patch": "if ( ! current_user_can( 'edit_post', $doc_id ) ) { wp_send_json_error(...); }  before si_get_doc_object()->remove_fee()",
+  "verification": [
+    {
+      "method": "engine3_dynamic",
+      "result": "confirmed",
+      "detail": "WP 7.0.1, only sprout-invoices 20.8.17 active. Subscriber rt_attacker (user_can(edit_post,287)=false) scraped si_js_object.security from its own /wp-admin/ and POSTed action=si_delete_fee doc_id=287 fee_id=fee_victim_1 -> HTTP 200 {\"success\":true,\"data\":[]}; post 287 (admin-owned) get_fees() went {fee_victim_1:...} -> []. Baseline bogus action and logged-out both HTTP 400. Nonce was scraped, never forged (protocol G-11/I-2)."
+    },
+    {
+      "method": "engine1_escalation_chain",
+      "result": "documented",
+      "detail": "I-1 re-read: enumerated all wp_ajax_ (non-nopriv) handlers; maybe_delete_fee is the ONLY one guarded by the shared nonce alone (all siblings have cap/hash). No larger sibling to chain. I-2b enumeration: doc_id is a sequential post ID -> every invoice/estimate on the site reachable (mass financial-total tampering). Escalation ceiling: integrity-only (delete existing fee lines; cannot add/modify amounts - no unguarded add/modify handler), plus C:L from response echoing the victim doc's remaining fees. No path to RCE/SQLi/privilege gain. Score stays 6.5, not higher."
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "evidence": "Subscriber deleted fee_victim_1 from admin-owned invoice post 287; get_fees() {fee_victim_1:...} -> []; attacker user_can(edit_post,287)=false; nonce scraped from subscriber /wp-admin/, HTTP 200 success vs 400 baseline/logged-out.",
+    "escalation_attempted": "I-1: enumerated every authed wp_ajax_ handler - maybe_delete_fee is the sole handler gated by the shared nonce only; all siblings (change_status/delete_record/update_private_note/create_user) enforce capability or doc access-hash, so no larger sibling exists to chain into. I-2b: doc_id is a sequential post ID -> tampering generalises to ALL invoices/estimates site-wide via enumeration. Ceiling reached: integrity-only - attacker can DELETE existing fee lines but cannot add fees or set arbitrary amounts (no unguarded add/modify handler), and cannot reach RCE/SQLi/privilege escalation; response echo of remaining fees adds only C:L. Result: severity stays 6.5 (not raised).",
+    "wp": "7.0.1",
+    "php": "8"
+  },
+  "dynamic_verdict": "confirmed",
+  "cve": {
+    "conclusion": "probably_new",
+    "detail": "Dup-checked all 4 venue DBs (NVD, Patchstack, Wordfence, WPScan). No fee-deletion / si_delete_fee report exists. Nearest: CVE-2026-57418 (sprout-invoices <=20.8.13 BAC, Subscriber, fixed 20.8.14) is a DIFFERENT handler - the tagged 20.8.14 controllers/fees/Fees.php::maybe_delete_fee still has only the nonce check (no capability), proving the fix did not cover it. This finding is live in the latest 20.8.17."
+  },
+  "venue": "Patchstack (mVDP) + WPScan",
+  "installs": "1000+",
+  "mvdp": true,
+  "poc": "poc/wp_sprout-invoices_20.8.17_bac/",
+  "wordpress": "7.0.1",
+  "php": "8",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "90866433dd6497bdd5ac684077ec7779ead7d8830c12c8f6ada8f43bbb430183",
+  "os": "Windows 11",
+  "first_seen": "2026-09-10T03:37:49.158976+00:00",
+  "updated_at": "2026-09-10T03:39:19.068709+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-10T03:37:49.158976+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Subscriber deleted fee from admin invoice 287; get_fees []; edit_post cap false."
+    },
+    {
+      "at": "2026-09-10T03:39:19.068709+00:00",
+      "engine": "engine6-cve",
+      "verdict": "incomplete_fix",
+      "evidence": "Dup-checked NVD/Patchstack/Wordfence/WPScan: no fee-deletion/si_delete_fee report. CVE-2026-57418 (<=20.8.13 BAC, fixed 20.8.14) is a different handler; tagged 20.8.14 controllers/fees/Fees.php::maybe_delete_fee still has only wp_verify_nonce (no current_user_can), so the shared-nonce fix campaign missed this handler. Live in latest 20.8.17."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-09-10T03:39:19.068709+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "incomplete_fix",
+    "depth": "source",
+    "cve": "CVE-2026-57418",
+    "evidence": "Dup-checked NVD/Patchstack/Wordfence/WPScan: no fee-deletion/si_delete_fee report. CVE-2026-57418 (<=20.8.13 BAC, fixed 20.8.14) is a different handler; tagged 20.8.14 controllers/fees/Fees.php::maybe_delete_fee still has only wp_verify_nonce (no current_user_can), so the shared-nonce fix campaign missed this handler. Live in latest 20.8.17.",
+    "candidates": []
+  },
+  "cve_relationship": "incomplete-fix CVE-2026-57418"
+}

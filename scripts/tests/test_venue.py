@@ -152,6 +152,19 @@ check("admin-config also downgrades an mVDP-IN finding",
       "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT",
       mvdp_in=True, want_mvdp="CONDITIONAL", precondition="admin-config")
 
+print("\n--- nonce-gated precondition gate (2026-09-09: sunshine-photo-cart 'Step 2 not a valid step') ---")
+# A low-priv claim whose reachability depends on a nonce the role can't actually obtain is not
+# reachable -> every otherwise-IN venue drops to CONDITIONAL until the emission point is proven (§G-11).
+check("subscriber SQLi that is otherwise IN drops to CONDITIONAL under nonce-gated",
+      "x", "sqli", "subscriber", 8.8, 1_000, "CONDITIONAL", "CONDITIONAL",
+      vector="AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", precondition="nonce-gated")
+check("NEGATIVE: same subscriber SQLi with precondition=none is unaffected (reachability proven)",
+      "x", "sqli", "subscriber", 8.8, 1_000, "IN", "IN",
+      vector="AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H", precondition="none")
+check("nonce-gated also downgrades an mVDP-IN finding",
+      "x", "stored-xss", "contributor", 6.4, 4_000, "OUT", "OUT",
+      mvdp_in=True, want_mvdp="CONDITIONAL", precondition="nonce-gated")
+
 print("\n--- AC:H is an outright Patchstack reject, checkable only from --vector ---")
 check("AC:H sinks an otherwise-in SQLi at Patchstack (standard AND mVDP)",
       "x", "sqli", "unauthenticated", 7.5, 200_000, "OUT", "IN",
@@ -178,6 +191,6 @@ check("NEGATIVE: one CIA at High (C:H/I:N/A:N) is NOT minor -> unaffected",
 check("NEGATIVE: no --vector means the floor can't be judged -> unchanged (IN)",
       "x", "sqli", "unauthenticated", 5.3, 200_000, "IN", "IN")
 
-total = 34
+total = 44
 print("\n%d/%d cases pass" % (total - fails, total))
 sys.exit(1 if fails else 0)

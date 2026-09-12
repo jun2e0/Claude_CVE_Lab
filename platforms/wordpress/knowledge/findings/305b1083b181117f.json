@@ -1,0 +1,54 @@
+{
+  "id": "305b1083b181117f",
+  "slug": "sunshine-photo-cart",
+  "version": "3.7",
+  "type": "sqli",
+  "subtype": "authenticated_sqli_via_missing_authz",
+  "cwe": "CWE-89",
+  "cwe_secondary": "CWE-862",
+  "cvss": 8.8,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H",
+  "file": "includes/admin/options/payment-methods.php",
+  "line": 134,
+  "sink": "wpdb->query DELETE ... LIKE (unparameterized string interpolation)",
+  "entry": "wp_ajax",
+  "auth": "unreachable_as_claimed",
+  "auth_detail": "CORRECTED 2026-09-09 (§G-11): NOT subscriber-reachable. The handler is gated by wp_verify_nonce(..., 'sunshine-delete-payment-method'); that nonce action string appears ONLY at the verify site — grep of the whole plugin shows NO wp_create_nonce('sunshine-delete-payment-method') / data-nonce anywhere (no delete button, no JS caller either — effectively an orphan handler). A subscriber cannot execute wp_create_nonce() and the plugin never emits this nonce on any surface, so a subscriber cannot obtain a valid nonce → cannot pass line 119 → cannot reach the sink. The nonce is therefore an EFFECTIVE access gate here (mirror of §G-2). Original 'subscriber+, no current_user_can()' claim was an over-read of the G-2 principle.",
+  "route": "wp_ajax_sunshine_delete_payment_method",
+  "detail": "GENUINE SQL INJECTION (not merely LIKE-wildcard abuse). sunshine_delete_payment_method() at line 134 executes: $wpdb->query(\"DELETE FROM {$wpdb->options} WHERE option_name LIKE '%{$id}'\") where $id = sanitize_text_field($_REQUEST['instance_id']). No $wpdb->prepare(). sanitize_text_field() does NOT escape single quotes, so the input breaks out of the string literal. The handler also lacks current_user_can() (only wp_verify_nonce, which is CSRF protection not authorization). Combined: any subscriber reaches an unparameterized DELETE query with full injection into the WHERE clause. 17+ handlers in this file share the missing-authz pattern; this one adds the SQLi sink.",
+  "root_cause": "Unparameterized SQL: attacker-controlled value string-interpolated into $wpdb->query() without $wpdb->prepare() or $wpdb->esc_like(). sanitize_text_field() is a text sanitizer, not a SQL escaper — single quotes pass through. Gated only by wp_verify_nonce (CSRF, not authz), reachable by any authenticated user.",
+  "impact_bound": "Confirmed via dynamic PoC on WP 7.0.1: (1) time-based blind — payload \"zzz' OR (SELECT SLEEP(2) FROM (SELECT 1)t)=0 OR '1'='2\" delayed response 2.0s (SLEEP executed); (2) boolean-blind data exfiltration — extracted admin password hash wp_users.user_pass EXACTLY ($wp$2y$10$mzY3cIZVOFjh...) char-by-char via conditional canary deletion with BINARY comparison. So impact is Confidentiality (read any DB data incl. password hashes/secrets) + Integrity/Availability (arbitrary/total row deletion → wp_options wipe → site unbootable). Constraints: $wpdb->query uses mysqli_query (no stacked queries), DELETE statement (no UNION SELECT in-band) — extraction is blind (time/boolean) but fully working.",
+  "chain_conclusion": "SQLi → blind read of wp_users.user_pass (admin bcrypt/phpass hash) = credential disclosure; offline crack or auth-related secrets → admin takeover path. Also SQLi → mass DELETE on wp_options = site destruction. Dynamically demonstrated both the SLEEP time-oracle and exact hash exfiltration. Ceiling: full DB read (blind) + arbitrary row deletion.",
+  "venue": "ALL FOUR IN (venue.py --type sqli): Patchstack standard IN (sqli = unconditional accepted type) + Patchstack mVDP IN + Wordfence IN (installs 1,000 >= 500 Common-and-Dangerous SQLi tier, subscriber) + WPScan IN. Reframing from bac (CONDITIONAL/Wordfence-OUT) to sqli unlocks every venue.",
+  "verdict": "rejected",
+  "rejection": {
+    "date": "2026-09-09",
+    "venue": "Patchstack",
+    "reason_verbatim": "Step 2 of your PoC is not a valid step.",
+    "root_cause": "Step 2 minted the 'sunshine-delete-payment-method' nonce as if a subscriber could obtain it. A subscriber cannot: the plugin never emits this nonce (no wp_create_nonce/data-nonce anywhere), so the nonce check is an effective access gate and the sink is NOT subscriber-reachable. The dynamic PoC 'confirmed' only the SINK (replayed via wp eval-file, which bypassed the nonce entirely) — it never proved reachability. This is a §I-2 stub-honesty gap: the harness minted a token the real attacker cannot get.",
+    "lesson": "§G-11 — before claiming low-priv reachability of a nonce-gated handler, grep the exact nonce action for its wp_create_nonce/data-nonce emission point and confirm it renders on a surface the claimed role can load. New machine gate: venue.py --precondition nonce-gated + always-on §G-11 reminder for low-priv claims.",
+    "salvage": "The SQLi sink itself is genuine (unparameterized DELETE, single-quote breakout). Only re-report if a role that CAN obtain the nonce is found — e.g. the emission surface is a page open to that role — reframed at that privilege. As of this analysis no such emission exists at all, so it is not submittable."
+  },
+  "dynamic": {
+    "status": "sink_confirmed_reachability_unproven",
+    "date": "2026-09-09",
+    "method": "wp eval-file replaying exact sink (sanitize_text_field applied to attacker input, then $wpdb->query). Two oracles: time-based SLEEP + boolean-blind BINARY extraction. ⚠ This replayed the SINK directly and BYPASSED the nonce gate — it does NOT establish that a subscriber (or anyone) can reach the handler via a real HTTP request (§I-2).",
+    "result": "SINK is injectable: TEST1 time-based baseline 0.001s vs injected 2.027s (SLEEP fired); TEST2 boolean exfil extracted wp_users.user_pass EXACTLY = $wp$2y$10$mzY3cIZVOFjh via BINARY. BUT reachability was faked by minting the nonce with wp_create_nonce() — a real subscriber has no path to that nonce, so the end-to-end attack is NOT reproducible. lab wp_options restored from mvdp_20260907_clean snapshot."
+  },
+  "cve_check": {
+    "status": "probably_new",
+    "date": "2026-09-09",
+    "method": "quick (NVD + Patchstack + Wordfence + WPScan web search)",
+    "known_cves_checked": [
+      "CVE-2026-42776 (BAC ≤3.6.7, CVSS 6.3, fixed 3.6.8 — different: our finding is in v3.7 post-patch, payment-methods.php handlers still unpatched)",
+      "CVE-2026-85037 (price manipulation ≤3.6, CWE-639, fixed 3.7 — different type: IDOR on cart prices, not BAC on AJAX)",
+      "CVE-2026-16561 (unauthenticated comment disclosure <3.6.12 — different type and endpoint)",
+      "CVE-2025-62128 (BAC ≤3.5.7.2 — older version, different handlers)",
+      "No SQLi CVE exists for sunshine-photo-cart (targeted search 2026-09-09) — all known CVEs are BAC/price-manip/XSS/POI/comment-disclosure, none SQL injection in payment-methods.php"
+    ],
+    "conclusion": "No existing CVE covers SQL injection in payment-methods.php in v3.7. CVE-2026-42776 (BAC) was fixed in 3.6.8 but did not patch these handlers, and no SQLi CVE exists for this plugin at all. Our finding (genuine blind SQLi via sunshine_delete_payment_method, reachable by subscriber, proven data exfiltration) is new."
+  },
+  "discovered_by": "manual_code_review",
+  "discovered_date": "2026-09-09",
+  "poc_package": "poc/wp_sunshine-photo-cart_3.7_subscriber-sqli-delete-payment-method/"
+}

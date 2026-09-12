@@ -1,0 +1,42 @@
+{
+  "id": "5a343a3242603f5d",
+  "slug": "powerpack-lite-for-elementor",
+  "version": "3.0.2",
+  "type": "ssrf",
+  "subtype": "non-blind_csv_url",
+  "cwe": "CWE-918",
+  "cvss": 5.4,
+  "cvss_vector": "AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N",
+  "file": "modules/charts/widgets/charts.php",
+  "line": 2418,
+  "sink": "wp_remote_get",
+  "entry": "elementor_widget_render",
+  "auth": "contributor",
+  "auth_detail": "Contributor+ (can create/edit Elementor posts with Charts widget)",
+  "route": "Elementor Charts widget render — csv_source=file with user-controlled csv_url",
+  "detail": "Charts widget allows setting CSV data source URL. Validation is only substr($csv_url, -4) === '.csv' — bypassed with '?x.csv' appended to any URL. wp_remote_get($csv_url, ['sslverify' => false]) fires with TLS verification disabled. Response body is parsed as CSV and populates chart labels, making this non-blind SSRF (response data is reflected to the attacker via chart rendering).",
+  "root_cause": "Insufficient URL validation — only checks file extension suffix, not scheme/host. No SSRF protection (wp_safe_remote_get not used, no URL allowlist). sslverify disabled allows connecting to self-signed internal services.",
+  "impact_bound": "Non-blind SSRF: response body visible in chart labels. Can read internal HTTP services, cloud metadata (169.254.169.254), scan internal ports. Limited by CSV parsing — binary responses won't render cleanly. Contributor-level access required.",
+  "chain_conclusion": "SSRF → internal service read → potential credential theft (cloud metadata). Chain not dynamically verified. If cloud metadata is accessible, escalation to RCE via stolen credentials is theoretically possible but environment-dependent.",
+  "venue": "WPScan IN. Patchstack mVDP CONDITIONAL (SSRF needs non-blind proof or upper-impact chain). Wordfence OUT (contributor mid-level + SSRF excluded).",
+  "verdict": "likely_vuln",
+  "dynamic": {
+    "status": "not_tested",
+    "date": "2026-09-09",
+    "method": "code review only — dynamic verification deferred (lab had different plugin active)",
+    "result": "Static analysis confirms vulnerable code path. Dynamic confirmation needed: install plugin, create Charts widget with controlled URL, verify wp_remote_get fires and response appears in chart."
+  },
+  "cve_check": {
+    "status": "probably_new",
+    "date": "2026-09-09",
+    "method": "quick (web search)",
+    "known_cves_checked": [
+      "Stored XSS ≤2.9.4 via cursor_url (different type)",
+      "Stored XSS <2.9.5 (different type)",
+      "CVE-2021-24263 Contributor+ Stored XSS <2.3.2 (different type)"
+    ],
+    "conclusion": "No SSRF CVE found for powerpack-lite-for-elementor. All known CVEs are XSS type. SSRF in Charts widget would be new."
+  },
+  "discovered_by": "manual_code_review",
+  "discovered_date": "2026-09-09"
+}

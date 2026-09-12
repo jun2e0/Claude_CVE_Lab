@@ -385,6 +385,32 @@ AJAX 회신([uploader.php:137-172](platforms/wordpress/plugins/wp-layouts/includ
 > ℹ️ **살릴 여지:** `getToken()` 이 per-user 라 **Contributor+**(=`edit_posts`)면 설정페이지에서 *자기* 벤더 계정으로 로그인 →
 > 파일이 **본인 계정**으로 업로드되어 회수 가능 = 진짜 file read. 단 그건 구독자가 아니라 **Contributor+ · 공격자 벤더계정 보유 · 벤더 플랫폼에서 회수** 라는 **다른(좁은) 리포트**다. 권한을 올려 다시 주장할 거면 그렇게 프레이밍한다.
 
+**⛔ G-11. nonce 가 그 역할에게 발급 안 되면 nonce 가 곧 게이트다 — 저권한 도달을 주장하지 말 것 (2026-09-09, 제출 후 리젝).**
+G-2/G-2a 의 **거울상**이다. G-2 는 "nonce 가 *공개/프론트*에 발급되면 인가가 아니다"였는데, 그 역(逆)도 규칙이다:
+**핸들러가 `wp_verify_nonce(..., '<action>')` 만으로 지키는데 그 `<action>` nonce 가 주장한 역할에게 발급되는
+경로가 없으면, nonce 는 (권한체크가 아님에도) *사실상* 그 역할에 대한 접근장벽으로 작동한다.** nonce 는
+`wp_create_nonce()` 실행으로만 나오고 저권한 사용자는 임의 PHP 를 못 돌리므로, 플러그인이 그 nonce 를
+**저권한자가 로드할 수 있는 화면에 출력하지 않으면 저권한자는 line 을 통과할 수 없다.**
+- 사례: `sunshine-photo-cart 3.7` `sunshine_delete_payment_method`([payment-methods.php:116](platforms/wordpress/plugins/sunshine-photo-cart/includes/admin/options/payment-methods.php:116))
+  는 `current_user_can()` 없이 `LIKE '%{$id}'` 에 `sanitize_text_field($_REQUEST['instance_id'])` 를 그대로
+  꽂는 **진짜 SQLi sink** 다. "nonce 는 CSRF 토큰이지 권한이 아니다(G-2)"만 보고 **"구독자 SQLi, CVSS 8.8"로
+  확정·제출 → 기각**("Step 2 of your PoC is not a valid step"). 이유: `grep -rn "sunshine-delete-payment-method"`
+  결과가 **검증부 1곳뿐** — 이 nonce action 을 `wp_create_nonce` 로 **발급하는 코드가 플러그인 어디에도 없다**
+  (삭제 버튼·JS 호출조차 없는 사실상 orphan 핸들러). 구독자는 그 nonce 를 얻을 방법이 없어 도달 불가였다.
+- **판정 절차(저권한=Subscriber/Contributor/Author 주장 시 필수):** sink 를 지키는 nonce action 을 발견하면
+  **그 문자열을 `grep -rn "wp_create_nonce('<action>')\|data-nonce\|add_render_attribute\|wp_json_encode.*nonce"`
+  로 발급 지점을 찾는다.** ⓐ **발급 지점이 없다** → 그 역할(그리고 대개 누구도) 도달 불가 → 취약점 아님/제출 금지.
+  ⓑ **발급 화면이 `current_user_can(상위권한)` 로 게이트**(예: `admin.php?page=...` 가 `sunshine_manage_options`/
+  `manage_options` 요구, §G-5) → 그 상위 권한자만 도달 → 주장 역할을 **그 권한으로 올려** 다시 프레이밍하거나 포기.
+  ⓒ **발급 화면이 주장 역할에게 열려 있다**(프론트 `wp_enqueue_scripts`·저권한 admin 페이지·공개 HTML) → 그때만
+  저권한 도달이 성립(=G-2 의 원래 시나리오). **셋 중 어디인지 코드로 못 짚으면 저권한 도달을 주장하지 않는다.**
+- ⛔ **§I-2 스텁 정직성과 직결:** 동적검증(engine3)에서 `wp_create_nonce('<action>')` 를 **직접 실행해** nonce 를
+  만들어 넣으면, 실제 저권한 공격자가 못 하는 동작을 하네스가 대신해 준 것 → **스텁이 진짜보다 관대**해져 없는
+  도달성을 "확정"한다. nonce 는 **공격자가 실제 요청으로 받아올 수 있는 경로**에서만 얻어 PoC 에 쓴다.
+- **기계 게이트:** `venue.py` 가 강제한다 — 저권한(subscriber/contributor/author/customer) 주장이면 헤더에
+  §G-11 필수확인 줄이 **항상** 뜨고, 도달이 nonce 통과에 달렸으면 `--precondition nonce-gated` 로 모든 venue 를
+  **CONDITIONAL** 로 떨군다(발급 지점을 코드로 확인한 뒤 `--precondition none` 으로 해제).
+
 ---
 
 ## H. ⭐ 미인증 고위험 클래스를 함께 사냥한다 (사용자 지시 2026-07-26)

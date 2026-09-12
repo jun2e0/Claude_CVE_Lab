@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-dummy-content-generator` v4.0.0
 
-- Generated: 2026-08-23 10:15:50Z
+- Generated: 2026-09-08 22:34:40Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `178b5caf976ba6e19763ec51747a4c3a490bb78a05311d3be7313e8ebea95f3a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -11,6 +12,8 @@
 |---|---|
 | 🔶 axis_review | 6 |
 | ⚪ needs_review | 6 |
+
+> Knowledge base has 6 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

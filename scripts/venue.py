@@ -430,6 +430,29 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         if wf_verdict == "IN":
             wf_verdict = "CONDITIONAL"
 
+    # ⛔ 저권한 도달이 '플러그인 nonce 통과'에 달려 있는데 그 nonce 가 주장 역할에게 실제 발급되는지 미확인.
+    # nonce 는 권한체크가 아니라 CSRF 토큰이므로, 그 역할이 nonce 를 손에 넣을 경로가 없으면 nonce 자체가
+    # 곧 게이트다 → 저권한 도달 불성립. 2026-09-09 sunshine-photo-cart SQLi 리젝: 'Step 2 not a valid step'
+    # — 구독자가 `sunshine-delete-payment-method` nonce 를 얻을 경로가 코드 어디에도 없었다 (plugin 이 그
+    # nonce 를 어떤 화면에도 wp_create_nonce 로 출력하지 않음). §G-11.
+    if precondition == "nonce-gated":
+        note = ("전역 게이트 — 이 결함의 저권한 도달이 **플러그인 nonce 통과에 달려 있다**. nonce 는 "
+                "권한체크가 아니라 CSRF 토큰이라, 주장한 역할이 그것을 **실제로 발급받을 수 있어야** 도달이 "
+                "성립한다 (2026-09-09 sunshine-photo-cart SQLi 리젝: 'Step 2 not a valid step' — 구독자가 "
+                "`<action>` nonce 를 얻을 경로가 없었다). → `grep -rn \"wp_create_nonce('<action>')\\|data-nonce\" "
+                "<plugin>` 로 그 nonce 가 **주장 역할이 로드할 수 있는 화면에 출력**되는지 확인하고(그 화면이 "
+                "`current_user_can` 으로 상위 권한을 요구하면 도달 불가), 확인되면 --precondition none 으로 "
+                "재실행; 어디에도 출력되지 않거나 상위권한 화면에서만 나오면 제출하지 말 것. ⛔ 동적검증에서 "
+                "`wp_create_nonce()` 로 nonce 를 직접 만들어 넣지 말 것 — 실제 공격자가 못 하는 동작이다(§I-2 스텁 정직성).")
+        for _vd, _lst in ((ps_verdict, ps), (mvdp_verdict, mv), (wf_verdict, wf)):
+            _lst.append("(P) " + note)
+        if ps_verdict == "IN":
+            ps_verdict = "CONDITIONAL"
+        if mvdp_verdict == "IN":
+            mvdp_verdict = "CONDITIONAL"
+        if wf_verdict == "IN":
+            wf_verdict = "CONDITIONAL"
+
     return {"patchstack": (ps_verdict, ps), "patchstack_mvdp": (mvdp_verdict, mv),
             "wordfence": (wf_verdict, wf)}
 
@@ -497,6 +520,20 @@ def render(slug: str, vtype: str, priv: str, cvss: float, installs: int, res: di
     L.append("> - **WPScan — IN.** 수용 타입 목록도 설치수 문턱도 없다. "
              "단 Editor+ 는 **멀티사이트에서 악용 가능해야** 접수된다.")
     L.append(">")
+    # ⛔ 저권한(로그인) 주장이면 nonce 도달성을 항상 되묻는다 (2026-09-09 sunshine-photo-cart SQLi 리젝:
+    #   'Step 2 not a valid step' — 구독자가 핸들러 nonce 를 얻을 경로가 없었는데 '도달 가능'으로 과대주장).
+    _plow = (priv or "").lower()
+    if (any(r in _plow for r in ("subscriber", "구독자", "contributor", "기여자",
+                                 "author", "글쓴이", "customer", "고객"))
+            and "unauth" not in _plow and "미인증" not in _plow):
+        L.append("> ⛔ **저권한 주장 필수확인 (§G-11):** 이 역할의 도달이 **nonce 통과에 달려 있다면**, 그 정확한 "
+                 "nonce action 문자열이 **이 역할이 로드할 수 있는 화면**에 `wp_create_nonce`/`data-nonce` 로 "
+                 "출력되는지 `grep` 으로 확인했나? 출력 지점이 없거나 상위권한(`current_user_can`) 화면에서만 나오면 "
+                 "nonce 가 곧 게이트 → 이 역할로는 **도달 불가**다. 확실치 않으면 `--precondition nonce-gated` 로 "
+                 "재실행해 CONDITIONAL 로 묶는다. ⛔ 동적검증에서 `wp_create_nonce()` 로 nonce 를 직접 만들어 넣지 "
+                 "말 것 — 실제 공격자가 못 하는 동작이다(§I-2). (2026-09-09 sunshine-photo-cart SQLi 'Step 2 not a "
+                 "valid step' 리젝.)")
+        L.append(">")
     # ⛔ 제출 전 필수 중복검사 (2026-08-24: builderius SSRF 가 duplicate 로 리젝됨 — 당시 dup-check 는
     #   NVD 만 조회해서 Patchstack DB 에 이미 있던 중복을 못 걸렀다). NVD-only 로는 부족하다: 최근
     #   Patchstack/Wordfence 리포트는 CVE 발급 전이라 NVD 에 없다 → 반드시 venue DB 를 직접 확인한다.
@@ -537,9 +574,12 @@ def main() -> int:
                     help="comma-separated condition keys you have VERIFIED by reading the code")
     ap.add_argument("--zero-day", action="store_true",
                     help="claim Patchstack's guideline 22.4 path (full site compromise)")
-    ap.add_argument("--precondition", default="none", choices=["none", "admin-config"],
+    ap.add_argument("--precondition", default="none",
+                    choices=["none", "admin-config", "nonce-gated"],
                     help="admin-config = 트리거에 관리자의 non-default 설정이 필요함 (공격자 단독 도달 불가). "
-                         "설정하면 모든 venue 를 CONDITIONAL 로 떨군다 (2026-09-04 e2pdf 리젝 사유)")
+                         "nonce-gated = 저권한 도달이 플러그인 nonce 통과에 달려 있음 (그 nonce 가 주장 역할에게 "
+                         "실제 발급되는지 미확인). 둘 다 설정하면 모든 venue 를 CONDITIONAL 로 떨군다 "
+                         "(admin-config: 2026-09-04 e2pdf / nonce-gated: 2026-09-09 sunshine-photo-cart 리젝 사유)")
     ap.add_argument("--wf-tier", default="standard", choices=["standard", "resourceful", "1337"],
                     help="Wordfence 리서처 티어 — 'All Other' 타입의 설치수 하한을 정한다 "
                          "(standard 50,000 / resourceful 10,000 / 1337 500). 기본 standard "

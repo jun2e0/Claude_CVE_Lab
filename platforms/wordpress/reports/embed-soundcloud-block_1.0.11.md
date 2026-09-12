@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `embed-soundcloud-block` v1.0.11
 
-- Generated: 2026-08-28 13:30:35Z
+- Generated: 2026-09-09 22:38:38Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `bad29bbef2cbb7205100426573a1d53d03fc624d1f6d2d8cf9d65fef31818e6f`
