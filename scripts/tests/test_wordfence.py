@@ -67,6 +67,9 @@ def main() -> int:
     txt = wf.render_crosshair(25, 10_000, "standard")
     check("render mentions SSRF as always-out", "SSRF" in txt, True)
     check("render mentions the vendor exclusion", "Automattic" in txt, True)
+    # the hunt-only-in-scope focus directive (user directive 2026-09-12) must be carried
+    check("render carries the FOCUS directive (hunt only in-scope, skip WPScan-only)",
+          "FOCUS" in txt and "WPScan-only" in txt, True)
 
     # ---- out-of-scope vendor detection -----------------------------------------------------
     print("\nvendor gate (match the wordpress.org profile slug, not a display name)")

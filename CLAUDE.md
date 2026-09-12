@@ -136,21 +136,31 @@ python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed
 1. **밴드 질문 규칙은 그대로다 (기본·VDP 와 동일 — mVDP 예외 아님).** 대상은 wordpress.org 디렉터리에서
    밴드로 뽑으므로 **범위가 없으면 먼저 묻는다**: *"진단할 활성 설치수 범위를 알려주세요."* `pick_targets`
    가 `--wordfence` + 밴드 없으면 계속 에러로 거부한다.
-2. **사냥 조준선을 Wordfence 수용 클래스로 재조준한다 — 밴드×티어로 가중.** `pick_targets --wordfence` 가
-   **스코프 크로스헤어**를 출력하니 **라운드 리포트에 그대로 옮긴다**(커버리지 규율 5번). Standard 티어
-   기준으로 밴드 안에서 무엇이 실제로 접수되는지:
+2. **오로지 Wordfence 수용 클래스만 사냥한다 — WPScan 전용 건은 아예 안 찾는다 (사용자 지시 2026-09-12).**
+   > "워디펜스 모드는 오로지 vdp모드니까 wpscan에 낼만한거는 아예 안찾았으면 좋겠어. 그걸 차라리 vdp범위에
+   >  해당하는 부분에 더 집중해줘."
+
+   서브에이전트 팬아웃 프롬프트는 **크로스헤어에서 ✔ 인 버킷의 클래스만** 정독하게 하고, ✘(항상 스코프 밖
+   + 이 밴드에서 티어 하한 미달)인 것은 **찾지 않는다.** 남는 정독 예산은 전부 ✔ 클래스(= VDP 범위의
+   고가치 타입: SQLi·RCE·PHP 파일 업로드/읽기·권한상승/인증우회·site-wide XSS·gadget POI 등)에 몰아
+   **더 깊이 판다.** `pick_targets --wordfence` 가 **스코프 크로스헤어**를 출력하니 **라운드 리포트에 그대로
+   옮긴다**(커버리지 규율 5번). Standard 티어 기준으로 밴드 안에서 무엇이 실제로 접수되는지:
    - **High Threat (설치수 ≥25):** 임의 PHP 파일 업로드/읽기·PHP 삭제·임의 옵션 변경·RCE·관리자 인증우회·
      관리자 권한상승. (25~999 는 wp.org 등재 필요 → 우리는 wp.org 에서 받으니 자동 충족.)
    - **Common & Dangerous (설치수 ≥500):** Stored XSS · SQL Injection.
    - **그 외 전부 (Standard 티어 = 설치수 5만↑):** reflected XSS·비-PHP 파일연산·LFI/RFI·traversal·
      비관리자 권한상승/인증우회·민감정보노출·gadget 있는 POI·백도어. ⇒ **5만 미만 밴드에선 이 클래스들이
      아무 가치가 없다** — 사용자가 짚은 핵심이다. 예: 밴드가 25~10000 이면 High Threat + (≥500 구간의)
-     Stored XSS/SQLi 만 접수 가능하고 나머지는 전부 스코프 밖.
-   - ⛔ **항상 스코프 밖(설치수 무관):** SSRF(전 형태) · CSRF · Missing Authorization · IDOR · Open Redirect ·
-     모든 DoS · 비즈니스 로직(결제/가격/주문 조작) · gadget 없는 POI · API 키 · 기본 정보노출 · 제한적 업로드 ·
-     clickjacking. **이게 §H 기본 사냥과의 가장 큰 차이다** — 그 클래스들은 이 프로젝트가 평소 WPScan/
-     Patchstack 로 제출하는 성과지만 **Wordfence 엔 못 낸다.** 워디펜스 모드에서는 후순위로 내리고, 그것만
-     보고 라운드를 닫지 않는다(자격은 여전히 venue 판단 — 확정건을 버리진 않는다).
+     Stored XSS/SQLi 만 접수 가능하고 나머지는 전부 스코프 밖. **그 밴드에선 이 타입들도 사냥하지 않는다**
+     (WPScan 전용이므로).
+   - ⛔ **항상 스코프 밖(설치수 무관) = WPScan 전용, 워디펜스 모드에선 안 찾는다:** SSRF(전 형태) · CSRF ·
+     Missing Authorization · IDOR · Open Redirect · 모든 DoS · 비즈니스 로직(결제/가격/주문 조작) · gadget 없는
+     POI · API 키 · 기본 정보노출 · 제한적 업로드 · clickjacking. 평소엔 이 프로젝트가 WPScan/Patchstack 로
+     제출하는 성과지만, 워디펜스 모드는 **WPScan 에 낼 건 아예 사냥하지 않고** 그 예산을 위 ✔ 클래스에 몰아
+     더 깊이 판다. **이건 §H-7 의 "가중치지 필터 아님" 규칙과 다른, 이 모드 한정 하드 규칙이다** (§H-7·기본·
+     VDP·mVDP 모드에는 그대로 적용 — 거기선 WPScan-전용도 계속 찾고 제출한다). 단, ✔ 클래스를 정독하다
+     **우연히** 확정한 WPScan-전용 건을 조작해 없는 것으로 만들진 않는다(정직성) — 다만 그것을 **찾으러 가거나**
+     그것 때문에 **라운드를 열어두지 않는다.**
    - **권한:** 미인증 / Subscriber / Customer 만. Contributor·Author = 중간권한 = 제외. Administrator·
      Editor·Shop Manager = PR:H = 제외.
 3. **스코프 밖 벤더를 선정에서 뺀다:** Automattic·Yoast·Google·Facebook·SiteGround·WordPress core.

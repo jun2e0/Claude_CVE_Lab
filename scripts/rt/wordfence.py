@@ -190,12 +190,14 @@ def render_crosshair(mn: int, mx: int, tier: str = DEFAULT_TIER) -> str:
     L.append(f"#   [All other in-scope  >= {ar['floor']:,} ({tier})]  {_fmt_band(ar['subband'], mn, mx)}")
     L.append("#       " + " · ".join(ar["classes"].values()))
     if ar["subband"] is None:
-        L.append(f"#       -> raise the band to >= {floor:,} (or your tier) to hunt these; "
-                 f"below it they earn nothing on Wordfence.")
+        L.append(f"#       -> below the {floor:,} floor these are WPScan-only here; do NOT hunt them "
+                 f"in Wordfence mode. Raise the band to >= {floor:,} (or your tier) for them.")
 
-    L.append("#   [ALWAYS OUT — any installs]  do NOT hunt these for a Wordfence submission "
-             "(big departure from §H default):")
+    L.append("#   [ALWAYS OUT — any installs, WPScan-only]  do NOT hunt these in Wordfence mode:")
     L.append("#       " + " · ".join(ALWAYS_OUT.values()))
+    L.append("#   [FOCUS — user directive 2026-09-12]  Wordfence mode hunts ONLY the ✔ buckets above. "
+             "Do NOT spend any reading budget on ✘ (WPScan-only) classes — pour it into the ✔ classes "
+             "(the VDP-scope high-value types) and go deeper there instead.")
     L.append("#   [Privilege]  only unauthenticated / Subscriber / Customer. "
              "Contributor & Author = mid-level = OUT. Administrator / Editor / Shop Manager = PR:H = OUT.")
     L.append("#   [Vendors OUT]  Automattic · Yoast · Google · Facebook · SiteGround · WordPress core "

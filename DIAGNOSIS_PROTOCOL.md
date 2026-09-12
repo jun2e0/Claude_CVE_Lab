@@ -738,8 +738,9 @@ bash 가 큰따옴표 안의 `\$` 를 **`$` 로 바꿔서** 넘기고, GNU grep 
 ### H-8. ⭐⭐ 워디펜스 모드 — 사냥 조준선을 Wordfence 스코프로 재조준한다 (사용자 지시 2026-09-12)
 
 세션이 `"워디펜스 모드"`(또는 `"wordfence모드"`/`"wf모드"`)라고 하면, 위 §H·§H-7 의 조준선을 **Wordfence 가
-실제로 접수하는 클래스로 좁힌다.** Wordfence 스코프는 WPScan/Patchstack 과 다르고, **설치수 하한이 타입 +
-리서처 티어에 따라 달라진다.** 파이프라인은 VDP 모드와 같다(대상 10개 서브에이전트 팬아웃). 단일 진실 소스는
+실제로 접수하는 클래스로 좁히고, 그 클래스만 사냥한다 — WPScan 에나 낼 건 아예 찾지 않고(아래 ⛔) 그 예산을
+VDP 범위의 고가치 타입에 더 쓴다 (사용자 지시 2026-09-12).** Wordfence 스코프는 WPScan/Patchstack 과 다르고,
+**설치수 하한이 타입 + 리서처 티어에 따라 달라진다.** 파이프라인은 VDP 모드와 같다(대상 10개 서브에이전트 팬아웃). 단일 진실 소스는
 `scripts/rt/wordfence.py`(`scope_crosshair`/`is_oos_vendor`); `pick_targets --wordfence` 가 크로스헤어를
 출력하고 `venue.py --wf-tier` 가 같은 상수로 제출 게이트를 건다. 캐노니컬 스코프 원문은 [[POC_FORMAT.md]] §3-3 ④.
 
@@ -754,12 +755,16 @@ bash 가 큰따옴표 안의 `\$` 를 **`$` 로 바꿔서** 넘기고, GNU grep 
 - ⭐ **핵심(사용자 강조):** Standard 티어라 **그 외 클래스는 설치수 5만↑에서만 접수된다.** 밴드 상한이 5만 미만이면
   그 라운드에서 접수 가능한 것은 **High Threat + (≥500 구간의) Stored XSS/SQLi 뿐**이다. 25~999 는 wp.org 등재가
   조건이지만 우리는 wp.org 에서 받으니 자동 충족.
-- ⛔ **설치수 무관 항상 스코프 밖:** SSRF(전 형태 — `wp_safe_remote_*`/`wp_http_validate_url` 쓰면 취약점 자체
-  부정) · CSRF · Missing Authorization · IDOR · Open Redirect · 모든 DoS · **비즈니스 로직(결제/가격/주문 조작)** ·
-  gadget 없는 POI · API 키 · 기본 정보노출 · 제한적 업로드 · clickjacking. **이게 §H-7 과의 결정적 차이다** —
-  그 절은 SSRF·주문조작·첨부유출을 **WPScan/Patchstack 조준선**으로 올리지만, **Wordfence 엔 못 낸다.** 워디펜스
-  모드에선 이 클래스들을 후순위로 내린다. **단, 확정건은 그대로 기록·보고한다** — 자격은 venue 판단이지 취약점
-  판정이 아니다(§H-7 의 정정 그대로). 다른 제출처(WPScan)로는 살아 있다.
+- ⛔ **WPScan 전용은 아예 사냥하지 않는다 — 예산을 ✔ 클래스로 돌린다 (사용자 지시 2026-09-12).** 설치수 무관
+  항상 스코프 밖: SSRF(전 형태 — `wp_safe_remote_*`/`wp_http_validate_url` 쓰면 취약점 자체 부정) · CSRF ·
+  Missing Authorization · IDOR · Open Redirect · 모든 DoS · **비즈니스 로직(결제/가격/주문 조작)** · gadget 없는
+  POI · API 키 · 기본 정보노출 · 제한적 업로드 · clickjacking. **여기에 더해, 이 밴드에서 티어 하한 미달인
+  in-scope 타입(위 표 3행이 ✘ 인 경우)도 WPScan 전용이므로 함께 뺀다.** 서브에이전트 팬아웃 프롬프트는 이
+  클래스들을 **찾지 않게** 하고, 남는 정독 예산을 전부 위 ✔ 버킷(= VDP 범위의 고가치 타입)에 몰아 더 깊이
+  판다. **이건 §H-7 의 "가중치지 필터 아님" 규칙과 다른, 워디펜스 모드 한정 하드 규칙이다** — §H-7·기본·VDP·
+  mVDP 모드에선 그 절 그대로 WPScan-전용도 계속 찾고 WPScan/Patchstack 로 제출한다. **정직성 예외:** ✔ 클래스를
+  읽다 **우연히** 확정한 WPScan-전용 건을 조작해 없는 것으로 만들지는 않는다 — 다만 그것을 찾으러 가거나 그것
+  때문에 라운드를 열어두지 않는다.
 - **권한:** 미인증 / Subscriber / Customer 만 접수. Contributor·Author = 중간권한 = 제외, Administrator·Editor·
   Shop Manager = PR:H = 제외 (`venue.py` 가 강제).
 - **벤더 제외:** Automattic · Yoast · Google · Facebook · SiteGround · WordPress core — `pick_targets` 가 선정에서

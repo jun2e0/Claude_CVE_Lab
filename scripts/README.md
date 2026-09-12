@@ -237,6 +237,9 @@ python scripts/pick_targets.py --count 10 --min <사용자값> --max <사용자�
 - **스코프 크로스헤어를 stderr 로 출력**한다 — 이 밴드×티어에서 어떤 취약점 클래스가 실제 접수되는지
   (High Threat ≥25 / Common&Dangerous ≥500 / 그 외 티어 하한). **라운드 리포트에 그대로 옮긴다.**
   단일 진실 소스는 `rt/wordfence.py`(`scope_crosshair`/`render_crosshair`), `venue.py` 가 같은 상수를 쓴다.
+- **✔ 버킷 클래스만 사냥한다 (사용자 지시 2026-09-12).** WPScan 전용(SSRF·CSRF·IDOR·비즈니스로직·open-redirect
+  등, 그리고 이 밴드에서 티어 하한 미달이라 WPScan 밖에 못 내는 in-scope 타입)은 **찾지 않고**, 그 정독 예산을
+  ✔ 클래스(VDP 범위 고가치 타입)에 몰아 더 깊이 판다. 크로스헤어에 `[FOCUS ...]` 줄로 찍힌다. §H-8 참조.
 - **스코프 밖 벤더 제외:** Automattic·Yoast·Google·Facebook·SiteGround (author profile slug 로 매칭).
   `# wordfence: dropped N out-of-scope-vendor plugin(s) ...` 를 출력한다. 리스팅에 author 정보가 없는
   오래된 캐시면 필터가 못 도니 `--refresh` 하라고 경고한다(규칙 0-b: 조용히 통과시키지 않는다).
