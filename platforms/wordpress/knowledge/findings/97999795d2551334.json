@@ -1,0 +1,52 @@
+{
+  "id": "97999795d2551334",
+  "target": "mollie-payments-for-woocommerce",
+  "version": "8.1.10",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "lib/payment-gateway/src/PaymentGateway.php",
+  "line": 293,
+  "code": "return call_user_func($field['sanitize_callback'], $value);",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/lib/payment-gateway/src/PaymentGateway.php\n+++ b/lib/payment-gateway/src/PaymentGateway.php\n@@ -293 +293 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $field['sanitize_callback'] ) + allowlist\n return call_user_func($field['sanitize_callback'], $value);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "dd67004ca36fd5b60b35284fdb16ed4db8b45a5b26b1c8867d613d8d1267cb91",
+  "os": "Windows 10",
+  "first_seen": "2026-09-13T08:06:41.675062+00:00",
+  "updated_at": "2026-09-13T08:06:41.675062+00:00",
+  "attempts": 1,
+  "history": []
+}
