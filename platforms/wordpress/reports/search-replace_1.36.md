@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `search-replace` v1.36
 
-- Generated: 2026-08-12 01:38:37Z
+- Generated: 2026-09-13 08:31:57Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `e4bda53616d45460ce2cf71ffad75ae22580c1c320351e64c074d52688aff473`
+- Plugin SHA256: `0c26796e148321b70d3aea306426444e461bea9df3cdfeeeee5252d57cfffe8a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

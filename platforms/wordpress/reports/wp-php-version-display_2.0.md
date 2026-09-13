@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-php-version-display` v2.0
 
-- Generated: 2026-08-30 02:05:24Z
+- Generated: 2026-09-13 08:31:37Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `89cfe025b08e0412991229969aa9d0573109610e074dbdd43e1b0f7178f9d471`
