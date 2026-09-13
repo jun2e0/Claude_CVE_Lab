@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `the-preloader` v2.0.2
 
-- Generated: 2026-07-24 05:39:11Z
+- Generated: 2026-09-13 22:38:52Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `0d9f43d369df4241312625258a513798ac953024f86387430323efb5beac7ffe`
+- Plugin SHA256: `391774ed33d4e06eb65363c28395ddcf375c7742de856766f03b6504570aa2c5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
