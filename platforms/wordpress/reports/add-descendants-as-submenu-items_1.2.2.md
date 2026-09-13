@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `add-descendants-as-submenu-items` v1.2.2
 
-- Generated: 2026-08-19 01:51:32Z
+- Generated: 2026-09-13 03:16:49Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ffd28121d600e826d9701cfc6147a2f3170238585727ca45af13bc618e56dcf4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

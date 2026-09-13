@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `learnpress-wishlist` v4.1.1
 
-- Generated: 2026-08-12 04:10:56Z
+- Generated: 2026-09-13 03:17:31Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `68373f0c1fe5e7af03b3e9b7d6d5c189aff32741c1a5a05748529470e64fa2ea`
+- Plugin SHA256: `1f2e6d1fa7e2a013848407cde523b88c9b452c40bed9b2927b313e1eebd160bb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

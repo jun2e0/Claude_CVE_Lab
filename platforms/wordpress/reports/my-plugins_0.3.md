@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `my-plugins` v0.3
 
-- Generated: 2026-08-12 00:35:42Z
+- Generated: 2026-09-13 03:17:38Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5722d0fc286373be43974d5f4f4fc9aed6b4b7c8676399fb71af861898f02991`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
