@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `easy-logo-link-change` v1.0.1
 
-- Generated: 2026-08-18 02:30:58Z
+- Generated: 2026-09-13 22:38:05Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `164886cc0f8f5ab66cb2349a5f6f57a455559bc036e0221dbb742fbc2326012a`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
