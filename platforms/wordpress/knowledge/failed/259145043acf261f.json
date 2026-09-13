@@ -1,0 +1,53 @@
+{
+  "id": "259145043acf261f",
+  "target": "wordfence",
+  "version": "9.0.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "lib/wfUtils.php",
+  "line": 567,
+  "code": "$data = file_get_contents('php://input'); //Available if the encoding type is not multipart/form-data; it can only be read once prior to PHP 5.6 so we save it in $HTTP_RAW_POST_DATA for WP Core and others",
+  "source": "file_get_contents('php://input",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/lib/wfUtils.php\n+++ b/lib/wfUtils.php\n@@ -567 +567 @@\n+\t\t\t\t// FIX: use an allowlist; validate_file($data) and restrict to a known base dir\n \t\t\t\t$data = file_get_contents('php://input'); //Available if the encoding type is not multipart/form-data; it can only be read once prior to PHP 5.6 so we save it in $HTTP_RAW_POST_DATA for WP Core and others\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bb3a25ddafacc41490671fee45cbe0c638e53ca3fe71d5b4f7964dbd5e841ebf",
+  "os": "Windows 10",
+  "first_seen": "2026-09-13T02:50:07.418468+00:00",
+  "updated_at": "2026-09-13T02:50:07.418468+00:00",
+  "attempts": 1,
+  "history": []
+}
