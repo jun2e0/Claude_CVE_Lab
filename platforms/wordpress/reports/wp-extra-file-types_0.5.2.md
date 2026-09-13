@@ -1,7 +1,8 @@
 # Vulnerability Scan Report — `wp-extra-file-types` v0.5.2
 
-- Generated: 2026-08-02 04:41:21Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
+- Generated: 2026-09-13 07:49:21Z
+- Target type: plugin
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `43ac4515e8a621315659dcc0fcc4688103bf10d8fedab051acddf8414999c5f9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 

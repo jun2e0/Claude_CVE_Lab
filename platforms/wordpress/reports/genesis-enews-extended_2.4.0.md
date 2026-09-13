@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `genesis-enews-extended` v2.4.0
 
-- Generated: 2026-07-24 00:17:31Z
+- Generated: 2026-09-13 07:49:13Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `737a517fd8a2cb3a4f57c3864d1c7898fb608e542b456c32f366edd2145e2f1e`
+- Plugin SHA256: `428487b1e882a8e19286c8514fac99d5cc4d0f902a33e57cc4948ae07682edff`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
