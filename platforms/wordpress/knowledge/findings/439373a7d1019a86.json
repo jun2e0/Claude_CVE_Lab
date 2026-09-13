@@ -1,0 +1,53 @@
+{
+  "id": "439373a7d1019a86",
+  "target": "real-cookie-banner",
+  "version": "5.3.0",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/rest/Scanner.php",
+  "line": 246,
+  "code": "$result = \\wp_remote_get($url, ['redirection' => 0, 'cookies' => $requestArguments['cookies'], 'headers' => $requestArguments['headers'], 'timeout' => $requestArguments['timeout'], 'sslverify' => $requestArguments['sslverify']]);",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/inc/rest/Scanner.php\n+++ b/inc/rest/Scanner.php\n@@ -246 +246 @@\n+            // FIX: wp_http_validate_url( $result ) + host allowlist before the request\n             $result = \\wp_remote_get($url, ['redirection' => 0, 'cookies' => $requestArguments['cookies'], 'headers' => $requestArguments['headers'], 'timeout' => $requestArguments['timeout'], 'sslverify' => $requestArguments['sslverify']]);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "028e1505d82837b3b5a7db4e4efe00433324183e6fccaf3a898aef1db49dd11e",
+  "os": "Windows 10",
+  "first_seen": "2026-09-13T09:40:18.672670+00:00",
+  "updated_at": "2026-09-13T09:40:18.672670+00:00",
+  "attempts": 1,
+  "history": []
+}
