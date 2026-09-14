@@ -1,0 +1,52 @@
+{
+  "id": "4884dd2503bf0258",
+  "target": "mw-wp-form-recaptcha",
+  "version": "1.0.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "mw-wp-form-recaptcha.php",
+  "line": 45,
+  "code": "<p><input type=\"checkbox\" name=\"mw-wp-form-recaptcha-centering\" <?php checked( get_option( 'mw-wp-form-recaptcha-centering' ), 1 ); ?> value=\"1\"> <?php echo __( 'Centering reCAPTCHA', 'mw-wp-form-recaptcha' ); ?></p>",
+  "source": "",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. XSS candidate via dataflow [second-order stored->read]: taint reaches echo",
+  "diff": "--- a/mw-wp-form-recaptcha.php\n+++ b/mw-wp-form-recaptcha.php\n@@ -45 +45 @@\n+// FIX: esc_html( $input )   /* or esc_attr / wp_kses_post depending on context */\n <p><input type=\"checkbox\" name=\"mw-wp-form-recaptcha-centering\" <?php checked( get_option( 'mw-wp-form-recaptcha-centering' ), 1 ); ?> value=\"1\"> <?php echo __( 'Centering reCAPTCHA', 'mw-wp-form-recaptcha' ); ?></p>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e92a3ec99830c9d432543f2739d222f4696882c2cf9d55ca85cb46ff2fb6d97f",
+  "os": "Windows 10",
+  "first_seen": "2026-09-14T04:06:19.167526+00:00",
+  "updated_at": "2026-09-14T04:06:19.167526+00:00",
+  "attempts": 1,
+  "history": []
+}

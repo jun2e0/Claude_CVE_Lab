@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `mobile-contact-bar` v3.0.5
 
-- Generated: 2026-08-12 04:12:32Z
+- Generated: 2026-09-14 04:07:01Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ffb8f45a0e16b7d658e4c0913e5261b2cd79c534ab6c98fdee7c4674816d211b`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

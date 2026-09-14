@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `siteboosterseo` v2.0.0
 
-- Generated: 2026-09-07 12:36:50Z
+- Generated: 2026-09-14 04:06:42Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `ee8bf007031ba9349c1700459c498193139c755ee1064a6ce2b49387fea12841`
