@@ -5,8 +5,8 @@
   "vuln_class": "lfi",
   "finding": "LFI via readfile",
   "status": "FalsePositive",
-  "verdict": "manual_false_positive",
-  "confidence": "high",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
   "severity_hint": "high",
   "file": "cache/file-based-page-cache-functions.php",
   "line": 924,
@@ -19,7 +19,7 @@
     "semgrep"
   ],
   "agreement": true,
-  "rationale": "2 independent engines (custom-df, semgrep) agree tainted input reaches readfile with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches readfile",
+  "rationale": "Previously determined false positive in KB; suppressed on re-scan. 2 independent engines (custom-df, semgrep) agree tainted input reaches readfile with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches readfile",
   "diff": "--- a/cache/file-based-page-cache-functions.php\n+++ b/cache/file-based-page-cache-functions.php\n@@ -924 +924 @@\n+// FIX: use an allowlist; validate_file($path) and restrict to a known base dir\n readfile($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- If we use `get_contents` we need to echo it, it will result in not escaped error\n",
   "verification": [
     {
@@ -47,14 +47,19 @@
   "plugin_sha256": "1ee905beca4bdfce99557a932d3440f2e59f36393d1f29eba54811a359c4292b",
   "os": "Windows 11",
   "first_seen": "2026-07-31T11:48:34.035924+00:00",
-  "updated_at": "2026-07-31T12:04:55.035356+00:00",
-  "attempts": 1,
+  "updated_at": "2026-09-13T23:37:18.784856+00:00",
+  "attempts": 2,
   "history": [
     {
       "at": "2026-07-31T12:04:55.035369+00:00",
       "engine": "manual",
       "verdict": "false_positive",
       "evidence": "wp-optimize 4.6.1. All 11 candidates are in cache/file-based-page-cache-functions.php, which is the advanced-cache.php drop-in - it runs on every front-end request, so 'unauthenticated' is true and the only question is whether the request can steer the path. It cannot: the cache path is derived from the current URL through wpo_get_url_path() -> wpo_normalize_url_path() (:2105), which rawurldecode()s in a loop until the string is stable (max 5 passes) and only THEN replaces './' and '../' with '-'. Decoding before stripping is the correct order, so %2e%2e%2f and double-encoded variants are normalised first; and because the replacement character is '-', a single global pass cannot reconstruct a traversal sequence. The readfile() at :924 serves the cache entry the caller's own URL maps to."
+    },
+    {
+      "at": "2026-09-13T23:37:18.784856+00:00",
+      "verdict": "likely_false_positive",
+      "confidence": "low"
     }
   ],
   "manual_review": "wp-optimize 4.6.1. All 11 candidates are in cache/file-based-page-cache-functions.php, which is the advanced-cache.php drop-in - it runs on every front-end request, so 'unauthenticated' is true and the only question is whether the request can steer the path. It cannot: the cache path is derived from the current URL through wpo_get_url_path() -> wpo_normalize_url_path() (:2105), which rawurldecode()s in a loop until the string is stable (max 5 passes) and only THEN replaces './' and '../' with '-'. Decoding before stripping is the correct order, so %2e%2e%2f and double-encoded variants are normalised first; and because the replacement character is '-', a single global pass cannot reconstruct a traversal sequence. The readfile() at :924 serves the cache entry the caller's own URL maps to."
