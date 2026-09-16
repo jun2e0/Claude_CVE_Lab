@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `social-sharing-block` v1.4.0
 
-- Generated: 2026-09-15 10:21:17Z
+- Generated: 2026-09-16 04:15:40Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `650177940a35f2207fdd85634653b89a3cffb3f0c04064af4faa1850dc651aa8`
