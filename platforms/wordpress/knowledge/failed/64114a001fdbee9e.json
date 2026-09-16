@@ -1,0 +1,67 @@
+{
+  "id": "64114a001fdbee9e",
+  "target": "dropdown-multisite-selector",
+  "version": "1.0.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "functions/ajax.php",
+  "line": 104,
+  "code": "if ( ! update_option( 'dms_sorting', $sorting ) ) {",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches update_option, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/functions/ajax.php\n+++ b/functions/ajax.php\n@@ -104 +104 @@\n+\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\tif ( ! update_option( 'dms_sorting', $sorting ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ace80643356b6420863fab6c5782319205019deb967905c9736973258cdae902",
+  "os": "Windows 11",
+  "first_seen": "2026-09-16T04:14:06.952463+00:00",
+  "updated_at": "2026-09-16T04:28:50.665555+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-16T04:28:50.665567+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Wordfence round 20260916c (band 100-10000, seed 47189, standard tier, FULL 10-agent fan-out wf_72185b5c-c01): manually reviewed CLEAN (WF privilege/scope gate). functions/ajax.php dms_ajax_update_fields — every update_option uses a HARDCODED name (dms_*); handler gated by check_ajax_referer + current_user_can('manage_options'). No attacker-controlled option NAME, not low-priv."
+    }
+  ],
+  "manual_review": "Wordfence round 20260916c (band 100-10000, seed 47189, standard tier, FULL 10-agent fan-out wf_72185b5c-c01): manually reviewed CLEAN (WF privilege/scope gate). functions/ajax.php dms_ajax_update_fields — every update_option uses a HARDCODED name (dms_*); handler gated by check_ajax_referer + current_user_can('manage_options'). No attacker-controlled option NAME, not low-priv."
+}
