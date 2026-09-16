@@ -770,17 +770,23 @@ VDP 범위의 고가치 타입에 더 쓴다 (사용자 지시 2026-09-12).** Wo
 `scripts/rt/wordfence.py`(`scope_crosshair`/`is_oos_vendor`); `pick_targets --wordfence` 가 크로스헤어를
 출력하고 `venue.py --wf-tier` 가 같은 상수로 제출 게이트를 건다. 캐노니컬 스코프 원문은 [[POC_FORMAT.md]] §3-3 ④.
 
-**밴드×티어로 무엇이 접수되나 (사용자는 Standard 티어 — 2026-09-12):**
+**⛔⛔ 심각도(=설치수 하한)는 (클래스 × 권한) 두 축이다 (사용자 정정 2026-09-16).** Wordfence 의 Critical/High
+예시 목록은 **같은 고임팩트 클래스라도 미인증이면 Critical(≥25), Subscriber/Customer 면 High(≥500)** 로 갈린다.
+클래스만으로 하한을 정하면 안 된다 — 2026-09-16 라운드에서 SQLi·Stored XSS 를 flat ≥500 으로 잡아 **<500 대상의
+미인증 SQLi/Stored XSS 를 잘못 스코프 밖으로 떨궜다.** 단일 진실 소스: `rt/wordfence.severity_floor(vtype, priv, tier)`.
 
-| 버킷 | 설치수 하한 | 클래스 |
-|---|---|---|
-| **High Threat** | **≥25** (티어 무관) | 임의 PHP 업로드/읽기 · PHP 삭제 · 임의 옵션 변경 · RCE · 관리자 인증우회 · 관리자 권한상승 |
-| **Common & Dangerous** | **≥500** (티어 무관) | Stored XSS · SQL Injection |
-| **그 외 In-Scope** | **티어 하한** (Standard ≥50,000 / Resourceful ≥10,000 / 1337 ≥500) | reflected XSS · 비-PHP 파일연산 · LFI/RFI/traversal · 비관리자 권한상승/인증우회 · 민감정보노출 · gadget 있는 POI · 백도어 |
+**밴드×권한×티어로 무엇이 접수되나 (사용자는 Standard 티어):**
 
-- ⭐ **핵심(사용자 강조):** Standard 티어라 **그 외 클래스는 설치수 5만↑에서만 접수된다.** 밴드 상한이 5만 미만이면
-  그 라운드에서 접수 가능한 것은 **High Threat + (≥500 구간의) Stored XSS/SQLi 뿐**이다. 25~999 는 wp.org 등재가
-  조건이지만 우리는 wp.org 에서 받으니 자동 충족.
+| 심각도 | 설치수 하한 | 권한 | 클래스 |
+|---|---|---|---|
+| **Critical** | **≥25** (티어 무관) | **미인증** | RCE · 업로드→RCE · **임의 파일 읽기/삭제**(파일종류 무관) · 임의 옵션 변경 · 권한상승 · **SQLi** · **Stored XSS** · Missing-Auth→치명적 데이터 · 관리자 인증우회 |
+| **High** | **≥500** (티어 무관) | **Subscriber/Customer** | 같은 고임팩트 클래스의 저권한 버전 — RCE · 업로드→RCE · 파일 삭제/읽기 · **관리자 권한상승** · **SQLi** · **Stored XSS** · Missing-Auth→치명적 데이터 |
+| **그 외 (저심각도)** | **티어 하한** (Standard ≥50,000 / Resourceful ≥10,000 / 1337 ≥500) | 무관 | reflected XSS · 비-PHP/제한 업로드 · RCE·임의읽기로 안 잇는 LFI/RFI/traversal · **비관리자(authenticated) 권한상승/인증우회** · 민감정보노출 · gadget 있는 POI · 백도어 |
+
+- ⭐ **핵심:** `<500` 밴드에서 스코프 밖은 **같은 클래스의 "저권한(구독자/고객) 버전"과 저심각도 클래스뿐**이다 —
+  **미인증 SQLi·미인증 Stored XSS·미인증 임의 파일 읽기/삭제·미인증 권한상승·Missing-Auth→치명적 데이터는
+  Critical(≥25)로 여전히 IN.** (예전 서술 "밴드가 25~10000 이면 Stored XSS/SQLi 는 ≥500 구간만" 은 **틀렸다** —
+  그건 저권한 버전에만 맞고, 미인증 버전은 밴드 전체에서 IN 이다.) 25~999 는 wp.org 등재 조건이지만 자동 충족.
 - ⛔ **WPScan 전용은 아예 사냥하지 않는다 — 예산을 ✔ 클래스로 돌린다 (사용자 지시 2026-09-12).** 설치수 무관
   항상 스코프 밖: SSRF(전 형태 — `wp_safe_remote_*`/`wp_http_validate_url` 쓰면 취약점 자체 부정) · CSRF ·
   Missing Authorization · IDOR · Open Redirect · 모든 DoS · **비즈니스 로직(결제/가격/주문 조작)** · gadget 없는

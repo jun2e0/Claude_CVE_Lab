@@ -194,20 +194,21 @@ PS_OUT = {
 }
 
 ALL_TYPES = sorted(set(PS_ACCEPTED) | set(PS_OUT) | set(WF_OUT) | WF_HIGH_THREAT
-                   | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"})
+                   | WF_COMMON_DANGEROUS | {"authbypass-admin", "privesc-admin"}
+                   | set(wordfence.IMPACT_CLASSES) | set(wordfence.CRITICAL_UNCONDITIONAL))
 
 
-def wf_threshold(vtype: str, tier: str = "standard") -> tuple[int, str]:
-    """The install floor Wordfence applies to THIS type, and why.
+def wf_threshold(vtype: str, priv: str = "unauthenticated",
+                 tier: str = "standard") -> tuple[int, str]:
+    """The install floor Wordfence applies to (THIS type × THIS privilege), and why.
 
-    High Threat (>=25) and Common & Dangerous (>=500) do not depend on tier; only the all-other
-    bucket does (standard 50k / resourceful 10k / 1337 500 — rt/wordfence.WF_TIERS).
+    ⛔ Severity — and the floor — is a function of class AND privilege: the same high-impact class
+    (SQLi, Stored XSS, Arbitrary File Read/Deletion, Privilege Escalation, Missing-Auth-to-critical)
+    is Critical (>=25) when UNAUTHENTICATED and High (>=500) when Subscriber/Customer. Only the
+    lower-severity "all-other" bucket depends on the researcher TIER (standard 50k / resourceful 10k
+    / 1337 500). Single source of truth: rt/wordfence.severity_floor.
     """
-    if vtype in WF_HIGH_THREAT:
-        return wordfence.HIGH_THREAT_FLOOR, "High Threat 티어"
-    if vtype in WF_COMMON_DANGEROUS:
-        return wordfence.COMMON_DANGEROUS_FLOOR, "Common and Dangerous 티어"
-    return wordfence.tier_floor(tier), f"All Remaining In-Scope 티어 ({tier})"
+    return wordfence.severity_floor(vtype, priv, tier)
 
 
 def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
@@ -378,7 +379,7 @@ def decide(slug: str, vtype: str, priv: str, cvss: float, installs: int,
         wf_verdict = "OUT"
         wf.append(f"(0) 벤더 '{wf_oos_vendor}' 는 Wordfence 스코프에서 제외 — "
                   f"Automattic·Yoast·Google·Facebook·SiteGround·WordPress core 는 각자의 프로그램으로.")
-    floor, tier = wf_threshold(vtype, wf_tier)
+    floor, tier = wf_threshold(vtype, priv, wf_tier)
     if installs < floor:
         if wf_verdict != "OUT":
             wf_verdict = "OUT"
@@ -597,13 +598,14 @@ def main() -> int:
                 tags.append("PS-zeroday/mVDP-only")
             elif t in PS_OUT:
                 tags.append("PS-reject")
-            if t in WF_HIGH_THREAT:
-                tags.append("WF>=25")
-            if t in WF_COMMON_DANGEROUS:
-                tags.append("WF>=500")
             if t in WF_OUT:
                 tags.append("WF-reject")
-            print(f"  {t:<22} {', '.join(tags) or 'WF>=50000'}")
+            elif t in wordfence.CRITICAL_UNCONDITIONAL:
+                tags.append("WF Critical>=25")
+            elif t in wordfence.IMPACT_CLASSES:
+                # severity = class × privilege: Critical (>=25) unauth, High (>=500) sub/customer
+                tags.append("WF unauth>=25 / sub-cust>=500")
+            print(f"  {t:<22} {', '.join(tags) or 'WF all-other>=50000 (tier)'}")
         print("\n* = accepted only if an extra condition holds; venue.py will say which.")
         return 0
 

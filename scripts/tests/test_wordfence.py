@@ -44,17 +44,17 @@ def main() -> int:
     # ---- scope_crosshair: the band-vs-tier interaction the user flagged --------------------
     print("\ncrosshair — band 25-10,000 @ standard (the user's example)")
     c = wf.scope_crosshair(25, 10_000, "standard")
-    check("High Threat covers the whole band (floor 25 = band min)",
-          c["high_threat"]["subband"], (25, 10_000))
-    check("Common & Dangerous only the >=500 slice",
-          c["common_dangerous"]["subband"], (500, 10_000))
+    check("Critical (unauthenticated) covers the whole band (floor 25 = band min)",
+          c["critical"]["subband"], (25, 10_000))
+    check("High (Subscriber/Customer) only the >=500 slice",
+          c["high"]["subband"], (500, 10_000))
     check("All-other is OUT for this band (standard floor 50k > 10k)",
           c["all_remaining"]["subband"], None)
 
     print("\ncrosshair — band 50,000-2,000,000 @ standard (everything in scope)")
     c2 = wf.scope_crosshair(50_000, 2_000_000, "standard")
-    check("High Threat whole band", c2["high_threat"]["subband"], (50_000, 2_000_000))
-    check("Common & Dangerous whole band", c2["common_dangerous"]["subband"], (50_000, 2_000_000))
+    check("Critical whole band", c2["critical"]["subband"], (50_000, 2_000_000))
+    check("High whole band", c2["high"]["subband"], (50_000, 2_000_000))
     check("All-other now in scope (>=50k)", c2["all_remaining"]["subband"], (50_000, 2_000_000))
 
     print("\ncrosshair — tier changes the all-other floor (band 20,000-30,000)")
@@ -70,6 +70,11 @@ def main() -> int:
     # the hunt-only-in-scope focus directive (user directive 2026-09-12) must be carried
     check("render carries the FOCUS directive (hunt only in-scope, skip WPScan-only)",
           "FOCUS" in txt and "WPScan-only" in txt, True)
+    # the (class × privilege) split the user relayed 2026-09-16 must be visible in the crosshair
+    check("render shows the privilege split (Critical = UNAUTHENTICATED, High = Subscriber/Customer)",
+          "UNAUTHENTICATED" in txt and "Subscriber/Customer" in txt, True)
+    check("render lists unauth SQLi & Stored XSS as Critical (>=25, not >=500)",
+          "SQL Injection" in txt and "Stored Cross-Site Scripting" in txt, True)
 
     # ---- out-of-scope vendor detection -----------------------------------------------------
     print("\nvendor gate (match the wordpress.org profile slug, not a display name)")
@@ -101,8 +106,8 @@ def main() -> int:
           wfv("content-deletion", "subscriber", 4.3, 6_000, "1337"), "IN")
     check("content-deletion @ 6,000 still OUT at resourceful (floor 10k)",
           wfv("content-deletion", "subscriber", 4.3, 6_000, "resourceful"), "OUT")
-    # High Threat is tier-independent.
-    check("RCE @ 30 is IN regardless of tier (High Threat >=25)",
+    # Unauthenticated high-impact is Critical (>=25) regardless of tier.
+    check("RCE @ 30 unauth is IN regardless of tier (Critical >=25)",
           wfv("rce", "unauthenticated", 9.8, 30, "standard"), "IN")
     # vendor gate overrides an otherwise-IN finding.
     check("SQLi @ 200k unauth is IN by default",
@@ -110,13 +115,32 @@ def main() -> int:
     check("same SQLi is OUT when the vendor is out of scope",
           wfv("sqli", "unauthenticated", 8.8, 200_000, oos="Automattic"), "OUT")
 
-    # wf_threshold returns the tier-driven floor for all-other types.
-    check("wf_threshold(content-deletion, 1337) floor is 500",
-          venue.wf_threshold("content-deletion", "1337")[0], 500)
-    check("wf_threshold(sqli) is 500 (Common & Dangerous, tier-independent)",
-          venue.wf_threshold("sqli")[0], 500)
-    check("wf_threshold(rce) is 25 (High Threat, tier-independent)",
-          venue.wf_threshold("rce")[0], 25)
+    # ---- the exact 2026-09-16 bug: severity = class × PRIVILEGE ----------------------------
+    print("\nprivilege split — unauth SQLi/Stored XSS are Critical (>=25), not flat >=500")
+    check("unauth SQLi @ 100 installs is IN (Critical >=25 — was wrongly OUT before the fix)",
+          wfv("sqli", "unauthenticated", 8.8, 100, "standard"), "IN")
+    check("unauth Stored XSS @ 100 installs is IN (Critical >=25)",
+          wfv("stored-xss", "unauthenticated", 6.1, 100, "standard"), "IN")
+    check("unauth Arbitrary File Read @ 100 is IN (any file, Critical >=25 — no PHP qualifier)",
+          wfv("arbitrary-file-read", "unauthenticated", 7.5, 100, "standard"), "IN")
+    check("Subscriber SQLi @ 100 installs is OUT (High needs >=500)",
+          wfv("sqli", "subscriber", 8.8, 100, "standard"), "OUT")
+    check("Subscriber SQLi @ 600 installs is IN (High >=500)",
+          wfv("sqli", "subscriber", 8.8, 600, "standard"), "IN")
+
+    # wf_threshold is now (type × privilege). All-other types still ride the tier floor.
+    check("wf_threshold(content-deletion, subscriber, 1337) floor is 500 (all-other, tier floor)",
+          venue.wf_threshold("content-deletion", "subscriber", "1337")[0], 500)
+    check("wf_threshold(sqli, unauthenticated) is 25 (Critical — the 2026-09-16 fix)",
+          venue.wf_threshold("sqli", "unauthenticated")[0], 25)
+    check("wf_threshold(sqli, subscriber) is 500 (High)",
+          venue.wf_threshold("sqli", "subscriber")[0], 500)
+    check("wf_threshold(stored-xss, unauthenticated) is 25 (Critical)",
+          venue.wf_threshold("stored-xss", "unauthenticated")[0], 25)
+    check("wf_threshold(rce, unauthenticated) is 25 (Critical)",
+          venue.wf_threshold("rce", "unauthenticated")[0], 25)
+    check("wf_threshold(authbypass-admin) is 25 (Critical, unconditional)",
+          venue.wf_threshold("authbypass-admin")[0], 25)
 
     # ---- pick_targets --wordfence keeps the band-question hard rule (offline, argparse) -----
     print("\npick_targets --wordfence still REQUIRES a band (mVDP exception must NOT leak here)")

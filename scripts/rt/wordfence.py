@@ -34,45 +34,97 @@ WF_TIERS = {
 }
 DEFAULT_TIER = "standard"
 
-HIGH_THREAT_FLOOR = 25       # 25-999 must be wordpress.org-listed — auto-satisfied (we download from wp.org)
-COMMON_DANGEROUS_FLOOR = 500  # 500-999 must be wp.org-listed; premium excluded < 1,000 — also auto-satisfied
+# --------------------------------------------------------------------------- severity floors
+# ⛔ Wordfence severity — and therefore the install floor — is a function of (vuln CLASS × attacker
+# PRIVILEGE), NOT of the class alone. The user relayed Wordfence's own Critical/High example lists
+# (2026-09-16): the SAME class is Critical (>=25) when reachable UNAUTHENTICATED and High (>=500)
+# when it needs a Subscriber/Customer login. Modelling SQLi/Stored XSS (and file read/delete,
+# privesc, missing-auth-to-critical-data) as a flat >=500 "Common & Dangerous" bucket was the bug
+# that made the 2026-09-16 round drop UNAUTHENTICATED SQLi/Stored XSS out of scope for the 100-499
+# install sub-band. severity_floor() below is the single source of truth; venue.wf_threshold and the
+# crosshair both go through it.
+CRITICAL_FLOOR = 25          # Critical-severity vulns (the unauthenticated high-impact list). 25-999
+                             # must be wordpress.org-listed — auto-satisfied (we download from wp.org).
+HIGH_FLOOR = 500             # High-severity vulns (the Subscriber/Customer high-impact list). 500-999
+                             # must be wp.org-listed; premium excluded < 1,000 — also auto-satisfied.
+# Back-compat aliases (venue.py imports these names).
+HIGH_THREAT_FLOOR = CRITICAL_FLOOR
+COMMON_DANGEROUS_FLOOR = HIGH_FLOOR
 
-# --------------------------------------------------------------------------- class buckets
-# Keys align with venue.py's canonical types where one exists, so the crosshair and the submit gate
-# speak the same language. Labels are Wordfence's own wording.
-
-# High Threat Vulnerabilities — in scope at >= 25 installs for unauth / low-level attackers.
-HIGH_THREAT = {
-    "arbitrary-php-upload": "Arbitrary PHP File Upload",
-    "arbitrary-php-read": "Arbitrary PHP File Read",
-    "arbitrary-php-delete": "Arbitrary PHP File Deletion",
-    "arbitrary-options-update": "Arbitrary Options Update",
+# The high-impact vulnerability FAMILY. Each of these is Critical (floor 25) when reachable
+# UNAUTHENTICATED and High (floor 500) when reachable by Subscriber/Customer. Keys align with
+# venue.py's canonical types so the crosshair and the submit gate speak the same language.
+IMPACT_CLASSES = {
     "rce": "Remote Code Execution",
-    "authbypass-admin": "Authentication Bypass to Admin",
-    "privesc-admin": "Privilege Escalation to Admin",
-}
-
-# Common and Dangerous Vulnerabilities — in scope at >= 500 installs.
-COMMON_DANGEROUS = {
-    "stored-xss": "Stored Cross-Site Scripting",
+    "arbitrary-php-upload": "Arbitrary File Upload to RCE",
+    "file-upload-rce": "Arbitrary File Upload to RCE",
+    "arbitrary-php-read": "Arbitrary File Read",
+    "arbitrary-file-read": "Arbitrary File Read",
+    "file-download": "Arbitrary File Read",
+    "arbitrary-php-delete": "Arbitrary File Deletion",
+    "arbitrary-file-delete": "Arbitrary File Deletion",
+    "file-delete": "Arbitrary File Deletion",
+    "arbitrary-options-update": "Arbitrary Options Update",
     "sqli": "SQL Injection",
+    "stored-xss": "Stored Cross-Site Scripting",
+    "privesc": "Privilege Escalation",
+    "privesc-admin": "Privilege Escalation to Admin",
+    "missing-auth-critical": "Missing Authorization to Critical Data Alteration/Read",
+    "bac-critical": "Missing Authorization to Critical Data Alteration/Read",
 }
+# Authentication Bypass to Admin is Critical by definition (unauth -> admin). Floor 25, no priv split.
+CRITICAL_UNCONDITIONAL = {"authbypass-admin": "Authentication Bypass to Admin"}
 
-# All Other in-scope types — need the TIER floor (standard 50k / resourceful 10k / 1337 500).
-# This is Wordfence's "Explicitly In-Scope" list minus the two tiers above.
+# Ordered display labels that mirror Wordfence's own Critical / High example lists (the two lists the
+# user relayed). severity_floor() is the machine logic; these are the human-readable crosshair rows.
+# Keep them in sync with IMPACT_CLASSES + CRITICAL_UNCONDITIONAL (test_wordfence locks the floors).
+_CRITICAL_DISPLAY = [
+    "Remote Code Execution", "Arbitrary File Upload to RCE", "Arbitrary File Read",
+    "Arbitrary File Deletion", "Arbitrary Options Update", "Privilege Escalation",
+    "SQL Injection", "Stored Cross-Site Scripting",
+    "Missing Authorization to Critical Data Alteration/Read", "Authentication Bypass to Admin",
+]
+_HIGH_DISPLAY = [
+    "Remote Code Execution", "Arbitrary File Upload to RCE", "Arbitrary File Deletion",
+    "Arbitrary File Read", "Privilege Escalation to Admin", "SQL Injection",
+    "Stored Cross-Site Scripting", "Missing Authorization to Critical Data Alteration/Read",
+]
+
+# Lower-severity but still in-scope types — need the researcher TIER floor (standard 50k / resourceful
+# 10k / 1337 500). Wordfence's "Explicitly In-Scope" list minus the Critical/High family above.
 ALL_REMAINING = {
     "reflected-xss": "Reflected XSS (JS executes, no nonce)",
     "content-deletion": "Arbitrary Content Deletion",
-    "file-upload": "Arbitrary (non-PHP) File Upload",
-    "file-download": "Arbitrary File Download / Read",
-    "file-delete": "Arbitrary File Deletion",
-    "lfi": "LFI / RFI / Directory Traversal",
-    "privesc-nonadmin": "Privilege Escalation to Non-Admin",
+    "file-upload": "Arbitrary (non-PHP) / limited File Upload",
+    "lfi": "LFI / RFI / Directory Traversal (not reaching RCE or arbitrary file read)",
+    "privesc-nonadmin": "Privilege Escalation to Non-Admin (authenticated)",
     "authbypass-nonadmin": "Authentication Bypass to Non-Admin",
     "info-disclosure": "Sensitive Information Disclosure",
     "poi": "PHP Object Injection (WITH a usable gadget in the software)",
     "backdoor": "Intentional backdoor accessible by threat actors",
 }
+
+
+def severity_floor(vtype: str, privilege: str = "unauthenticated",
+                   tier: str = "standard") -> tuple[int, str]:
+    """Install floor Wordfence applies to (class, privilege), and a label. Single source of truth.
+
+    Critical (unauth high-impact class, or Auth-Bypass-to-Admin) -> 25.
+    High (Subscriber/Customer high-impact class)                 -> 500.
+    Everything else in-scope                                     -> tier floor (standard 50k).
+    """
+    priv = (privilege or "").lower()
+    if vtype in CRITICAL_UNCONDITIONAL:
+        return CRITICAL_FLOOR, "Critical (Auth Bypass to Admin)"
+    if vtype in IMPACT_CLASSES:
+        if priv == "unauthenticated":
+            return CRITICAL_FLOOR, "Critical (unauthenticated high-impact)"
+        if priv in ("subscriber", "customer"):
+            return HIGH_FLOOR, "High (Subscriber/Customer high-impact)"
+        # Contributor/Author (mid) and admin/editor/shop_manager (PR:H) are rejected by the
+        # privilege gate in venue.decide, not by the floor; treat as High so the gate excludes them.
+        return HIGH_FLOOR, "High (authenticated high-impact)"
+    return tier_floor(tier), f"All Remaining In-Scope ({tier})"
 
 # Explicitly OUT of scope for Wordfence at ANY install count / tier. Keys align with venue.WF_OUT
 # plus the "Explicitly Out of Scope Vulnerabilities" list the user relayed 2026-09-12. Hunting these
@@ -152,10 +204,13 @@ def scope_crosshair(mn: int, mx: int, tier: str = DEFAULT_TIER) -> dict:
         "tier": tier,
         "tier_floor": floor,
         "band": (mn, mx),
-        "high_threat": {"floor": HIGH_THREAT_FLOOR, "classes": HIGH_THREAT,
-                        "subband": _subband(mn, mx, HIGH_THREAT_FLOOR)},
-        "common_dangerous": {"floor": COMMON_DANGEROUS_FLOOR, "classes": COMMON_DANGEROUS,
-                             "subband": _subband(mn, mx, COMMON_DANGEROUS_FLOOR)},
+        # Critical = the UNAUTHENTICATED high-impact list (floor 25).
+        "critical": {"floor": CRITICAL_FLOOR, "classes": _CRITICAL_DISPLAY,
+                     "subband": _subband(mn, mx, CRITICAL_FLOOR)},
+        # High = the Subscriber/Customer high-impact list (floor 500).
+        "high": {"floor": HIGH_FLOOR, "classes": _HIGH_DISPLAY,
+                 "subband": _subband(mn, mx, HIGH_FLOOR)},
+        # Everything else in-scope needs the researcher TIER floor.
         "all_remaining": {"floor": floor, "classes": ALL_REMAINING,
                           "subband": _subband(mn, mx, floor)},
         "always_out": ALWAYS_OUT,
@@ -177,14 +232,16 @@ def render_crosshair(mn: int, mx: int, tier: str = DEFAULT_TIER) -> str:
     floor = c["tier_floor"]
     L = [f"# Wordfence scope crosshair — {tier} tier (all-other floor {floor:,}), "
          f"band {mn:,}–{mx:,}:"]
+    L.append("#   ⛔ severity = class × PRIVILEGE: the SAME class is Critical (>=25) when "
+             "UNAUTHENTICATED and High (>=500) when Subscriber/Customer.")
 
-    ht = c["high_threat"]
-    L.append(f"#   [High Threat  >= {ht['floor']}]  {_fmt_band(ht['subband'], mn, mx)}")
-    L.append("#       " + " · ".join(ht["classes"].values()))
+    cr = c["critical"]
+    L.append(f"#   [Critical  >= {cr['floor']}  |  UNAUTHENTICATED]  {_fmt_band(cr['subband'], mn, mx)}")
+    L.append("#       Unauthenticated: " + " · ".join(cr["classes"]))
 
-    cd = c["common_dangerous"]
-    L.append(f"#   [Common&Dangerous  >= {cd['floor']}]  {_fmt_band(cd['subband'], mn, mx)}")
-    L.append("#       " + " · ".join(cd["classes"].values()))
+    hi = c["high"]
+    L.append(f"#   [High  >= {hi['floor']}  |  Subscriber/Customer]  {_fmt_band(hi['subband'], mn, mx)}")
+    L.append("#       Subscriber/Customer: " + " · ".join(hi["classes"]))
 
     ar = c["all_remaining"]
     L.append(f"#   [All other in-scope  >= {ar['floor']:,} ({tier})]  {_fmt_band(ar['subband'], mn, mx)}")

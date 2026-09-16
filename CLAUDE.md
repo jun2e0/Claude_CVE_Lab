@@ -164,14 +164,22 @@ python scripts/pick_targets.py --count 10 --min 1000 --max 10000 --random --seed
    고가치 타입: SQLi·RCE·PHP 파일 업로드/읽기·권한상승/인증우회·site-wide XSS·gadget POI 등)에 몰아
    **더 깊이 판다.** `pick_targets --wordfence` 가 **스코프 크로스헤어**를 출력하니 **라운드 리포트에 그대로
    옮긴다**(커버리지 규율 5번). Standard 티어 기준으로 밴드 안에서 무엇이 실제로 접수되는지:
-   - **High Threat (설치수 ≥25):** 임의 PHP 파일 업로드/읽기·PHP 삭제·임의 옵션 변경·RCE·관리자 인증우회·
-     관리자 권한상승. (25~999 는 wp.org 등재 필요 → 우리는 wp.org 에서 받으니 자동 충족.)
-   - **Common & Dangerous (설치수 ≥500):** Stored XSS · SQL Injection.
-   - **그 외 전부 (Standard 티어 = 설치수 5만↑):** reflected XSS·비-PHP 파일연산·LFI/RFI·traversal·
-     비관리자 권한상승/인증우회·민감정보노출·gadget 있는 POI·백도어. ⇒ **5만 미만 밴드에선 이 클래스들이
-     아무 가치가 없다** — 사용자가 짚은 핵심이다. 예: 밴드가 25~10000 이면 High Threat + (≥500 구간의)
-     Stored XSS/SQLi 만 접수 가능하고 나머지는 전부 스코프 밖. **그 밴드에선 이 타입들도 사냥하지 않는다**
-     (WPScan 전용이므로).
+   ⛔⛔ **심각도(=설치수 하한)는 (클래스 × 권한) 두 축이다 — 클래스만 보지 않는다 (사용자 정정 2026-09-16).**
+   Wordfence 의 Critical/High 예시 목록은 **같은 클래스라도 미인증이면 Critical(≥25), Subscriber/Customer 면
+   High(≥500)** 로 갈린다. 2026-09-16 라운드에서 이걸 놓쳐 SQLi·Stored XSS 를 권한 무관 flat ≥500 으로 잡았고,
+   그 결과 **<500 대상의 미인증 SQLi/Stored XSS 를 잘못 스코프 밖으로 떨궜다.** 단일 진실 소스는
+   `rt/wordfence.severity_floor(vtype, priv, tier)` 이고 `venue.py`·크로스헤어가 이걸 공유한다.
+   - **Critical (미인증, 설치수 ≥25):** 미인증 RCE · 업로드→RCE · **임의 파일 읽기**(파일종류 무관) ·
+     **임의 파일 삭제**(무관) · 임의 옵션 변경 · **미인증 권한상승** · **미인증 SQLi** · **미인증 Stored XSS** ·
+     **Missing Authorization → 치명적 데이터 변경/읽기** · 관리자 인증우회. (25~999 는 wp.org 등재 필요 → 자동 충족.)
+   - **High (Subscriber/Customer, 설치수 ≥500):** 같은 고임팩트 클래스의 **저권한(구독자/고객) 버전** —
+     RCE · 업로드→RCE · 파일 삭제/읽기 · **관리자 권한상승** · **SQLi** · **Stored XSS** ·
+     Missing-Auth→치명적 데이터. ⇒ **<500 밴드에선 이 "저권한 버전"만 스코프 밖이고, 같은 클래스의 미인증
+     버전은 Critical 로 여전히 IN 이다.** (이게 정정의 핵심 — 예전엔 SQLi/StoredXSS 를 통째로 <500 에서 뺐다.)
+   - **그 외 전부 (저심각도, Standard 티어 = 설치수 5만↑):** reflected XSS · 비-PHP/제한 업로드 · RCE·임의읽기로
+     안 잇는 LFI/RFI/traversal · **비관리자(authenticated) 권한상승/인증우회** · 민감정보노출 · gadget 있는 POI ·
+     백도어. ⇒ **5만 미만 밴드에선 이 저심각도 클래스만 스코프 밖**(WPScan 전용). **그 밴드에선 이 타입들도
+     사냥하지 않는다.**
    - ⛔ **항상 스코프 밖(설치수 무관) = WPScan 전용, 워디펜스 모드에선 안 찾는다:** SSRF(전 형태) · CSRF ·
      Missing Authorization · IDOR · Open Redirect · 모든 DoS · 비즈니스 로직(결제/가격/주문 조작) · gadget 없는
      POI · API 키 · 기본 정보노출 · 제한적 업로드 · clickjacking. 평소엔 이 프로젝트가 WPScan/Patchstack 로
