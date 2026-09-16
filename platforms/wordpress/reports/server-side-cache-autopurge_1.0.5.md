@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `server-side-cache-autopurge` v1.0.5
 
-- Generated: 2026-08-12 01:53:47Z
+- Generated: 2026-09-16 09:42:55Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7a161a234855cccb57e15381578733308c85dd0d8a80586ca6857f0fdd2ff7d2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `acf-field-for-contact-form-7` v1.8.1
 
-- Generated: 2026-07-23 07:43:28Z
+- Generated: 2026-09-16 09:42:47Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c2499b3fd88e96b8628f9825f271c92045d1683071c0aa430ccfc0425941cccc`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
