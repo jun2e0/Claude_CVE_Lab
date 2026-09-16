@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `animated-text-block` v1.2.5
 
-- Generated: 2026-07-26 08:35:25Z
+- Generated: 2026-09-16 01:49:17Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `6ebc2f0687d2b074240e621f614cac625525219d1915fe7dd87db459bb67cf67`
+- Plugin SHA256: `83c47f5f74f9f2e8cd259fe289bb34e2d0508f8c7483bfeb715a1ea4336ac489`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
