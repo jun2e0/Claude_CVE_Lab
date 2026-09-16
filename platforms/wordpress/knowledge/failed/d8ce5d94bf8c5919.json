@@ -1,0 +1,62 @@
+{
+  "id": "d8ce5d94bf8c5919",
+  "target": "portfolio-x",
+  "version": "3.8.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/option-tree/includes/ot-settings-api.php",
+  "line": 626,
+  "code": "$settings = isset( $_POST[$setting['id'] . '_settings_array'] ) ? unserialize( ot_decode( $_POST[$setting['id'] . '_settings_array'] ) ) : array();",
+  "source": "$_POST",
+  "sink": "unserialize",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "3 independent engines (custom, custom-df, semgrep) agree tainted input reaches unserialize with no sanitizer/guard on the path. Dataflow: DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize",
+  "diff": "--- a/inc/option-tree/includes/ot-settings-api.php\n+++ b/inc/option-tree/includes/ot-settings-api.php\n@@ -626 +626 @@\n+                // FIX: json_decode($settings) OR unserialize($settings, ['allowed_classes' => false])\n                 $settings = isset( $_POST[$setting['id'] . '_settings_array'] ) ? unserialize( ot_decode( $_POST[$setting['id'] . '_settings_array'] ) ) : array();\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "741452bbae6b57c8eb52aa53e532b6cc9eb7c4558b42cc6b8caef3c51ae1254a",
+  "os": "Windows 11",
+  "first_seen": "2026-09-16T05:55:19.566009+00:00",
+  "updated_at": "2026-09-16T06:17:05.382631+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-16T06:17:05.382644+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "OUT: POI/unserialize primitive is nonce+edit_theme_options gated (portfolio-x OptionTree, not subscriber-reachable) with ZERO magic-method gadget class in tree, OR maybe_unserialize on trusted WC-session/DB arrays only (eshoplogisticru). POI-without-gadget is Wordfence/Patchstack-excluded; not RCE. Fan-out 2026-09-16."
+    }
+  ],
+  "manual_review": "OUT: POI/unserialize primitive is nonce+edit_theme_options gated (portfolio-x OptionTree, not subscriber-reachable) with ZERO magic-method gadget class in tree, OR maybe_unserialize on trusted WC-session/DB arrays only (eshoplogisticru). POI-without-gadget is Wordfence/Patchstack-excluded; not RCE. Fan-out 2026-09-16."
+}
