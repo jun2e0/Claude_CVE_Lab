@@ -205,6 +205,7 @@ line-break, or soft-return."* 따라서 이 세 필드의 값을 쓸 때 아래 
      원문: *"Attach a video demonstrating the exploit. … deleted from our systems once triaged.
      Maximum file size: 250 MiB."* **파일 업로드는 이 영상 하나뿐이고, Proof of Concept 는 파일 첨부가
      아니라 폼에 붙여넣는 텍스트다**(타입 `script:python` 등을 고르면 코드 입력칸이 열린다).
+     - **⭐ PoC 본문 서식 (사용자 지시 2026-09-16):** 다른 폼 필드(버전·CWE·CVSS·권한 등)에서 이미 입력하는 정보를 PoC 에 중복하지 않는다. PoC 본문은 **두 파트만**: (1) `## Steps to Reproduce` — Prerequisites + 번호 매긴 재현 순서(Step 0~3, 각 단계에 curl/명령어 포함), (2) `## Automated PoC Script` — poc.py 전체 코드. poc.py docstring 에서도 CWE/CVSS/Access/Endpoint 메타데이터 블록은 빼고 한 줄 설명 + `LOCAL LAB ONLY` 경고만 남긴다.
      - **필수 장면 8개** — 하나라도 빠지면 리뷰어가 재현을 못 하거나 주장이 증명되지 않는다:
        ① 대상 버전(`wp plugin list`) ② 공격자 계정이 **진짜 저권한**임(`manage_options`/`edit_posts` false)
        ③ **BEFORE 상태** ④ 기준선(없는 action → `400 / 0`) ⑤ **로그아웃 상태 거부**(= `nopriv` 아님)
