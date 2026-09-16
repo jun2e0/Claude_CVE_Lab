@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `ele-blog` v1.9
 
-- Generated: 2026-08-18 10:19:29Z
+- Generated: 2026-09-16 09:01:10Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `cda0c1e0267795381c77992ec554bd892b96aa1f11074f63798ed55a841bae49`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

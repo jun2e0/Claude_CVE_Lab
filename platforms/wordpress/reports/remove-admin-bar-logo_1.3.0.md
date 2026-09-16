@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `remove-admin-bar-logo` v1.3.0
 
-- Generated: 2026-08-30 07:23:38Z
+- Generated: 2026-09-16 09:01:33Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `422c2a3f2ebf4c08a28b1c344f72fc90726ba3e21044188a38db698589a1d616`
