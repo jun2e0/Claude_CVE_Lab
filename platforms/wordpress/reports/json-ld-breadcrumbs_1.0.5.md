@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `json-ld-breadcrumbs` v1.0.5
 
-- Generated: 2026-08-30 23:05:22Z
+- Generated: 2026-09-16 08:51:51Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `47f22b80f5eac132ff7050beec7f94d96393b25b7b2de808da44f4ecc073deab`
