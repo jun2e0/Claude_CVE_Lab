@@ -1,0 +1,58 @@
+{
+  "id": "bb8b182b051f4813",
+  "target": "portfolio-x",
+  "version": "3.8.2",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via unserialize",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "inc/option-tree/ot-loader.php",
+  "line": 670,
+  "code": "ot_list_item_view( $_REQUEST['name'], $_REQUEST['count'], array(), $_REQUEST['post_id'], $_REQUEST['get_option'], unserialize( ot_decode( $_REQUEST['settings'] ) ), $_REQUEST['type'] );",
+  "source": "$_REQUEST",
+  "sink": "unserialize",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 3 engines agree input reaches unserialize, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/option-tree/ot-loader.php\n+++ b/inc/option-tree/ot-loader.php\n@@ -670 +670 @@\n+      // FIX: json_decode($_REQUEST['name']) OR unserialize($_REQUEST['name'], ['allowed_classes' => false])\n       ot_list_item_view( $_REQUEST['name'], $_REQUEST['count'], array(), $_REQUEST['post_id'], $_REQUEST['get_option'], unserialize( ot_decode( $_REQUEST['settings'] ) ), $_REQUEST['type'] );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "DESERIALIZE candidate via dataflow [multi-hop]: taint reaches unserialize"
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "741452bbae6b57c8eb52aa53e532b6cc9eb7c4558b42cc6b8caef3c51ae1254a",
+  "os": "Windows 11",
+  "first_seen": "2026-09-16T05:55:19.987217+00:00",
+  "updated_at": "2026-09-16T05:55:19.987226+00:00",
+  "attempts": 1,
+  "history": []
+}
