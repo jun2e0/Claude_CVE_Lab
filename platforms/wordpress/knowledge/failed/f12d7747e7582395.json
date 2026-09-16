@@ -1,0 +1,52 @@
+{
+  "id": "f12d7747e7582395",
+  "target": "wooshark-aliexpress-importer",
+  "version": "3.0.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:sharkdropship_frontend_track_view",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-ajax.php",
+  "line": 23,
+  "code": "sharkdropship_frontend_track_view -> sharkdropship_frontend_track_view()",
+  "source": "",
+  "sink": "unauth-ajax:sharkdropship_frontend_track_view",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler sharkdropship_frontend_track_view() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sharkdropship_frontend_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler sharkdropship_frontend_track_view() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['sharkdropship_frontend_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a85d713466368f095c83229f5e133ebbd5f00835aa9dc5d6b99b3a1df76545bc",
+  "os": "Windows 11",
+  "first_seen": "2026-09-16T01:48:40.365457+00:00",
+  "updated_at": "2026-09-16T02:07:21.228583+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-16T02:07:21.228599+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Wordfence round 20260916 (band 100-10000, seed 51027, standard tier, FULL 10-agent fan-out wf_62ac02b9-c1f): manually reviewed CLEAN (WF privilege/scope gate). Admin AJAX (get_products/update_views/dismiss_notice) behind current_user_can('manage_options') + $wpdb->prepare with allow-listed sort; the sole nopriv handler (frontend_track_view) is nonce-gated and its only sink increments a product_views post-meta counter (non-qualifying). No file/option/RCE/auth sink; importing is offloaded to a Chrome extension (zero server-side remote fetch/file ops). Not low-priv reachable => WF OUT."
+    }
+  ],
+  "manual_review": "Wordfence round 20260916 (band 100-10000, seed 51027, standard tier, FULL 10-agent fan-out wf_62ac02b9-c1f): manually reviewed CLEAN (WF privilege/scope gate). Admin AJAX (get_products/update_views/dismiss_notice) behind current_user_can('manage_options') + $wpdb->prepare with allow-listed sort; the sole nopriv handler (frontend_track_view) is nonce-gated and its only sink increments a product_views post-meta counter (non-qualifying). No file/option/RCE/auth sink; importing is offloaded to a Chrome extension (zero server-side remote fetch/file ops). Not low-priv reachable => WF OUT."
+}

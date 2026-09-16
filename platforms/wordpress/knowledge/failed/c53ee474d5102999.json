@@ -1,0 +1,60 @@
+{
+  "id": "c53ee474d5102999",
+  "target": "aarambha-demo-sites",
+  "version": "2.0.1",
+  "vuln_class": "deserialize",
+  "finding": "DESERIALIZE via rt-wp-object-injection-unserialize",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "inc/main/classes/class-aarambha-ds-ajax.php",
+  "line": 822,
+  "code": "update_option(sanitize_text_field($key), maybe_unserialize($value));",
+  "source": "",
+  "sink": "rt-wp-object-injection-unserialize",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/inc/main/classes/class-aarambha-ds-ajax.php\n+++ b/inc/main/classes/class-aarambha-ds-ajax.php\n@@ -822 +822 @@\n+// FIX: json_decode($key) OR unserialize($key, ['allowed_classes' => false])\n update_option(sanitize_text_field($key), maybe_unserialize($value));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "json_decode(EXPR) OR unserialize(EXPR, ['allowed_classes' => false])",
+  "rule_id": "rules.rt-wp-object-injection-unserialize",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0a5bb8bcc0ffaf94dfb5e4feb10393bc23c78dba2d64957ba0772fbc7eb17221",
+  "os": "Windows 11",
+  "first_seen": "2026-09-16T01:48:13.006843+00:00",
+  "updated_at": "2026-09-16T02:07:20.448307+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-16T02:07:20.448320+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Wordfence round 20260916 (band 100-10000, seed 51027, standard tier, FULL 10-agent fan-out wf_62ac02b9-c1f): manually reviewed CLEAN (WF privilege/scope gate). All 12 wp_ajax_ handlers (ZERO nopriv) start with verifyNonce($_REQUEST['nonce'],...); sendError->wp_send_json_error->wp_die halts on failure. Nonces (retrieve-demo/list-plugins/import-*) are created & localized ONLY on the manage_options admin menu page (ui/class-aarambha-ds-admin.php:449-455; add_menu_page cap=manage_options + current_user_can guard) and are WP user-tied -> subscriber/customer cannot obtain a valid nonce. The maybe_unserialize/update_option at :822 takes remote-API $demo data (not request); plugin-install RCE at :273 is install-{plugin} nonce chained from the admin page. Not low-priv reachable => WF OUT."
+    }
+  ],
+  "manual_review": "Wordfence round 20260916 (band 100-10000, seed 51027, standard tier, FULL 10-agent fan-out wf_62ac02b9-c1f): manually reviewed CLEAN (WF privilege/scope gate). All 12 wp_ajax_ handlers (ZERO nopriv) start with verifyNonce($_REQUEST['nonce'],...); sendError->wp_send_json_error->wp_die halts on failure. Nonces (retrieve-demo/list-plugins/import-*) are created & localized ONLY on the manage_options admin menu page (ui/class-aarambha-ds-admin.php:449-455; add_menu_page cap=manage_options + current_user_can guard) and are WP user-tied -> subscriber/customer cannot obtain a valid nonce. The maybe_unserialize/update_option at :822 takes remote-API $demo data (not request); plugin-install RCE at :273 is install-{plugin} nonce chained from the admin page. Not low-priv reachable => WF OUT."
+}
