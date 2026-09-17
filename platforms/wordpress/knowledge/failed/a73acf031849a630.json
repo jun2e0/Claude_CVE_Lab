@@ -1,0 +1,52 @@
+{
+  "id": "a73acf031849a630",
+  "target": "unipixel",
+  "version": "2.6.12",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "admin/admin-wpmenu.php",
+  "line": 41,
+  "code": "} function unipixel_render_notice_from_query() { $map = [ 'pv_updated' => __('PageView settings updated.', 'unipixel'), 'woo_updated' => __('Woo events updated.', 'unipixel'), 'custom_updated' => __('Site events updated.', 'unipixel'), ]; foreach ($map as $key => $msg) { if (isset($_GET[$key])) { echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x73\\x75\\x63\\x63\\x65\\x73\\x73\\x20\\x69\\x73\\x2D\\x64\\x69\\x73\\x6D\\x69\\x73\\x73\\x69\\x62\\x6C\\x65\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html($msg) . '</p></div>'; } } if (isset($_GET[\"\\x65\\x72\\x72\"])) {  echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x65\\x72\\x72\\x6F\\x72\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html(wp_unslash($_GET[\"\\x65\\x72\\x72\"])) . '</p></div>'; } }",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/admin-wpmenu.php\n+++ b/admin/admin-wpmenu.php\n@@ -41 +41 @@\n-} function unipixel_render_notice_from_query() { $map = [ 'pv_updated' => __('PageView settings updated.', 'unipixel'), 'woo_updated' => __('Woo events updated.', 'unipixel'), 'custom_updated' => __('Site events updated.', 'unipixel'), ]; foreach ($map as $key => $msg) { if (isset($_GET[$key])) { echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x73\\x75\\x63\\x63\\x65\\x73\\x73\\x20\\x69\\x73\\x2D\\x64\\x69\\x73\\x6D\\x69\\x73\\x73\\x69\\x62\\x6C\\x65\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html($msg) . '</p></div>'; } } if (isset($_GET[\"\\x65\\x72\\x72\"])) {  echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x65\\x72\\x72\\x6F\\x72\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html(wp_unslash($_GET[\"\\x65\\x72\\x72\"])) . '</p></div>'; } } \n+// FIX: esc_html( $map )   /* or esc_attr / wp_kses_post depending on context */\n+} function unipixel_render_notice_from_query() { $map = [ 'pv_updated' => __('PageView settings updated.', 'unipixel'), 'woo_updated' => __('Woo events updated.', 'unipixel'), 'custom_updated' => __('Site events updated.', 'unipixel'), ]; foreach ($map as $key => $msg) { if (isset($_GET[$key])) { echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x73\\x75\\x63\\x63\\x65\\x73\\x73\\x20\\x69\\x73\\x2D\\x64\\x69\\x73\\x6D\\x69\\x73\\x73\\x69\\x62\\x6C\\x65\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html($msg) . '</p></div>'; } } if (isset($_GET[\"\\x65\\x72\\x72\"])) {  echo \"\\x3C\\x64\\x69\\x76\\x20\\x63\\x6C\\x61\\x73\\x73\\x3D\\x22\\x6E\\x6F\\x74\\x69\\x63\\x65\\x20\\x6E\\x6F\\x74\\x69\\x63\\x65\\x2D\\x65\\x72\\x72\\x6F\\x72\\x22\\x3E\\x3C\\x70\\x3E\" . esc_html(wp_unslash($_GET[\"\\x65\\x72\\x72\"])) . '</p></div>'; } }\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b93234cfa03f40c82bcac8b1930b0a53e39e3ca3a5f17392735213e2e5f9cfe0",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T13:34:19.306919+00:00",
+  "updated_at": "2026-09-17T13:34:19.306930+00:00",
+  "attempts": 1,
+  "history": []
+}
