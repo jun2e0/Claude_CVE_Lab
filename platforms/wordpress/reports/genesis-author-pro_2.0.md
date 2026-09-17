@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `genesis-author-pro` v2.0
 
-- Generated: 2026-07-28 04:42:49Z
+- Generated: 2026-09-17 23:11:00Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `65d7d641c2bb138542b85bcb62df07ac31cda7a63157f8900e1980880313e869`
+- Plugin SHA256: `7e960841531260b33df4dc9f45ddede1abc88ace1db92c5d50bc50dd665f32ec`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
