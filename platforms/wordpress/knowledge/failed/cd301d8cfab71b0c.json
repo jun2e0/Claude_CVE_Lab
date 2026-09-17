@@ -1,0 +1,60 @@
+{
+  "id": "cd301d8cfab71b0c",
+  "target": "media-bridge-for-etch",
+  "version": "2.2.3",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_site_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-network-admin.php",
+  "line": 54,
+  "code": "update_site_option( 'uplink_mbe_network_settings', self::sanitize( $input ) );",
+  "source": "",
+  "sink": "update_site_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option",
+  "diff": "--- a/includes/class-network-admin.php\n+++ b/includes/class-network-admin.php\n@@ -54 +54 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_site_option( 'uplink_mbe_network_settings', self::sanitize( $input ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_site_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b3155d874bbb0d25d5bf5ce2202af9fba76539763da4b82dde94ab8155f19bf6",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T23:13:39.070555+00:00",
+  "updated_at": "2026-09-17T23:34:13.413007+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T23:34:13.413019+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Network-admin settings option write behind current_user_can('manage_options') + check_admin_referer; not unauth-reachable (this <500 target admits only the unauthenticated Critical version)."
+    }
+  ],
+  "manual_review": "Network-admin settings option write behind current_user_can('manage_options') + check_admin_referer; not unauth-reachable (this <500 target admits only the unauthenticated Critical version)."
+}
