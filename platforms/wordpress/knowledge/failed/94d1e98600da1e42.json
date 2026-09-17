@@ -1,0 +1,60 @@
+{
+  "id": "94d1e98600da1e42",
+  "target": "yatra",
+  "version": "3.0.15",
+  "vuln_class": "open_redirect",
+  "finding": "OPEN_REDIRECT via wp_redirect",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "low",
+  "file": "app/Controllers/SampleDataController.php",
+  "line": 96,
+  "code": "wp_redirect(add_query_arg(['yatra_notice' => 'import_error', 'message' => urlencode($result['message'])], wp_get_referer()));",
+  "source": "",
+  "sink": "wp_redirect",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect",
+  "diff": "--- a/app/Controllers/SampleDataController.php\n+++ b/app/Controllers/SampleDataController.php\n@@ -96 +96 @@\n+// FIX: wp_safe_redirect( wp_validate_redirect( $result['message'], home_url() ) )\n wp_redirect(add_query_arg(['yatra_notice' => 'import_error', 'message' => urlencode($result['message'])], wp_get_referer()));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPEN_REDIRECT candidate via dataflow [multi-hop]: taint reaches wp_redirect"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_safe_redirect( wp_validate_redirect( EXPR, home_url() ) )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ccc57dbbf8d4d9a8141cb42182c4c29d7105d62f8b3e43afbdd1c76f586909cd",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T11:24:34.998279+00:00",
+  "updated_at": "2026-09-17T11:51:31.165856+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T11:51:31.165870+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Open Redirect is ALWAYS-OUT in Wordfence mode (H-8). Also admin-set/fixed target per fan-out. OUT."
+    }
+  ],
+  "manual_review": "Open Redirect is ALWAYS-OUT in Wordfence mode (H-8). Also admin-set/fixed target per fan-out. OUT."
+}

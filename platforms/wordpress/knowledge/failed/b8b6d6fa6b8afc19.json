@@ -1,0 +1,60 @@
+{
+  "id": "b8b6d6fa6b8afc19",
+  "target": "wpsyncsheets-woocommerce",
+  "version": "2.2.1",
+  "vuln_class": "lfi",
+  "finding": "LFI via rt-wp-lfi-include",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "ERROR",
+  "file": "includes/import-export/class-wpsslw-import-export.php",
+  "line": 2174,
+  "code": "readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile",
+  "source": "",
+  "sink": "rt-wp-lfi-include",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/includes/import-export/class-wpsslw-import-export.php\n+++ b/includes/import-export/class-wpsslw-import-export.php\n@@ -2174 +2174 @@\n+// FIX: use an allowlist; validate_file($path) and restrict to a known base dir\n readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "rules.rt-wp-lfi-include",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "d91fbbbab91370acf73bc112c93da5acc5464f8f729edfc9f65a53e0ff64fa19",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T11:26:27.297167+00:00",
+  "updated_at": "2026-09-17T11:51:33.106846+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T11:51:33.106862+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "File-path candidate: the reachable file ops are manage_options-gated (yatra ToolsController/ExportImportService, wpsyncsheets can_manage=admin) or normalized/allow-listed; no unauth arbitrary file read/delete reaching RCE. LFI-not-reaching-RCE/read is tier-floor 50k = OUT. Spot-verified 2026-09-17. FP/OUT."
+    }
+  ],
+  "manual_review": "File-path candidate: the reachable file ops are manage_options-gated (yatra ToolsController/ExportImportService, wpsyncsheets can_manage=admin) or normalized/allow-listed; no unauth arbitrary file read/delete reaching RCE. LFI-not-reaching-RCE/read is tier-floor 50k = OUT. Spot-verified 2026-09-17. FP/OUT."
+}
