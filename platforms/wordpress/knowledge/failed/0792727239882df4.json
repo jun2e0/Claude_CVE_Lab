@@ -1,0 +1,60 @@
+{
+  "id": "0792727239882df4",
+  "target": "otys-jobs-apply",
+  "version": "2.0.89",
+  "vuln_class": "rce",
+  "finding": "RCE via assert",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "app/Controllers/Shortcodes/AuthController.php",
+  "line": 164,
+  "code": "assert ($user instanceof AuthUser);",
+  "source": "",
+  "sink": "assert",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [multi-hop]: taint reaches assert",
+  "diff": "--- a/app/Controllers/Shortcodes/AuthController.php\n+++ b/app/Controllers/Shortcodes/AuthController.php\n@@ -164 +164 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $user ) + allowlist\n assert ($user instanceof AuthUser);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches assert"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "50f7658d0f5bf34f31a56fc951508f0717489cb2a14cbf0e32cb956b7ce0a7a8",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T12:04:03.606503+00:00",
+  "updated_at": "2026-09-17T12:23:52.146206+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T12:23:52.146218+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Not RCE: otys assert() takes a boolean instanceof expression (not an eval'd string); otys Routes.php call_user_func uses an INTERNALLY-registered route-callback array (static::$routes), not request-controlled. Spot-verified 2026-09-17 (seed 33144). FP."
+    }
+  ],
+  "manual_review": "Not RCE: otys assert() takes a boolean instanceof expression (not an eval'd string); otys Routes.php call_user_func uses an INTERNALLY-registered route-callback array (static::$routes), not request-controlled. Spot-verified 2026-09-17 (seed 33144). FP."
+}

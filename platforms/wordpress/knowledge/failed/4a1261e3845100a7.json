@@ -1,0 +1,60 @@
+{
+  "id": "4a1261e3845100a7",
+  "target": "cowboy-mcp",
+  "version": "1.6.6",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via rename",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-mcp-rollback.php",
+  "line": 862,
+  "code": "if ( ! @rename( $staged, $current ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.rename_rename -- atomic swap; WP_Filesystem requires wp-admin includes (hard invariant)",
+  "source": "",
+  "sink": "rename",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [interprocedural (param $type)]: taint reaches rename",
+  "diff": "--- a/includes/class-mcp-rollback.php\n+++ b/includes/class-mcp-rollback.php\n@@ -862 +862 @@\n+// FIX: sanitize_file_name( basename( $staged ) ) + base-dir containment check\n if ( ! @rename( $staged, $current ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.rename_rename -- atomic swap; WP_Filesystem requires wp-admin includes (hard invariant)\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [interprocedural (param $type)]: taint reaches rename"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "0ffcb00fbf7dac0ba3795996975d0738ae8ec6d5bde4cb23b2db897a1271d902",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T12:03:04.198566+00:00",
+  "updated_at": "2026-09-17T12:23:53.487712+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T12:23:53.487728+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "File-path candidate: reachable file ops are admin-gated (manage_options / MCP auth) or fixed/normalized paths; no unauth arbitrary file read/delete reaching RCE. LFI-not-reaching-RCE/read is tier-floor 50k = OUT. FP/OUT."
+    }
+  ],
+  "manual_review": "File-path candidate: reachable file ops are admin-gated (manage_options / MCP auth) or fixed/normalized paths; no unauth arbitrary file read/delete reaching RCE. LFI-not-reaching-RCE/read is tier-floor 50k = OUT. FP/OUT."
+}
