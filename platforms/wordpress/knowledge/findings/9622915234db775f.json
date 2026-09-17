@@ -1,0 +1,57 @@
+{
+  "id": "9622915234db775f",
+  "target": "wpc-smart-linked-products",
+  "version": "1.4.6",
+  "vuln_class": "plugin_install",
+  "finding": "PLUGIN_INSTALL via activate_plugin",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "includes/wpc-core/class-wpc-kit.php",
+  "line": 52,
+  "code": "activate_plugin( sanitize_text_field( wp_unslash( $_GET['plugin'] ?? '' ) ), '', false, true );",
+  "source": "$_GET",
+  "sink": "activate_plugin",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches activate_plugin, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/includes/wpc-core/class-wpc-kit.php\n+++ b/includes/wpc-core/class-wpc-kit.php\n@@ -52 +52 @@\n+                // FIX: require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request\n                 activate_plugin( sanitize_text_field( wp_unslash( $_GET['plugin'] ?? '' ) ), '', false, true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PLUGIN_INSTALL candidate via dataflow [multi-hop]: taint reaches activate_plugin"
+    }
+  ],
+  "dynamic": {},
+  "patch": "require current_user_can('install_plugins'|'activate_plugins') and a nonce; never take the plugin/theme slug from an unauthenticated request",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "04f91562289193c104d78762a1d0a5e3cfb2fd51c5182ae110e11e00c8fa5c04",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T12:04:54.244396+00:00",
+  "updated_at": "2026-09-17T12:04:54.244409+00:00",
+  "attempts": 1,
+  "history": []
+}
