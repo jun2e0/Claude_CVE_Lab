@@ -1,0 +1,52 @@
+{
+  "id": "aaaf499feb76eaf8",
+  "target": "unipixel",
+  "version": "2.6.12",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_col",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/page-event-logs.php",
+  "line": 2,
+  "code": "if (!defined(\"\\x41\\x42\\x53\\x50\\x41\\x54\\x48\")) exit; function unipixel_page_event_logs() { global $wpdb; $log_table = $wpdb->prefix . \"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6C\\x6F\\x67\";    $platform_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"])) { $platform_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"])); } $event_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"])) { $event_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"])); }  $method_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"])) { $method_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"])); } $party_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"])) { $party_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"])); }    $platform_query = $wpdb->prepare(  \"SELECT DISTINCT platform_name FROM %i ORDER BY platform_name ASC\", $log_table );  $platform_rows = $wpdb->get_col($platform_query); if (!is_array($platform_rows)) { $platform_rows = []; }    $where_sql = \"WHERE 1=1\"; $where_args = []; if ($platform_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\\x5F\\x6E\\x61\\x6D\\x65\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $platform_filter; } if ($event_filter !== \"\") {  $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6E\\x61\\x6D\\x65\\x20\\x4C\\x49\\x4B\\x45\\x20\\x25\\x73\"; $where_args[] = '%' . $wpdb->esc_like($event_filter) . \"\\x25\"; } if ($method_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x6D\\x65\\x74\\x68\\x6F\\x64\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $method_filter; } if ($party_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x70\\x61\\x72\\x74\\x79\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $party_filter; }    $base_sql =  \"SELECT * FROM %i {$where_sql} ORDER BY log_time DESC LIMIT %d\";  $prepare_args = []; $prepare_args[] = $log_table; foreach ($where_args as $arg) { $prepare_args[] = $arg; } $prepare_args[] = 200;   $query = call_user_func_array([$wpdb, \"\\x70\\x72\\x65\\x70\\x61\\x72\\x65\"], array_merge([$base_sql], $prepare_args));  $logs = $wpdb->get_results($query, ARRAY_A); if (!is_array($logs)) { $logs = []; }    $timezone_string = get_option('timezone_string'); if (empty($timezone_string)) { $gmt_offset = get_option('gmt_offset'); $timezone_string = $gmt_offset ? timezone_name_from_abbr(\"\", $gmt_offset * 3600, 0) : \"\\x55\\x54\\x43\"; }  $action_url = menu_page_url(\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6C\\x6F\\x67\\x73\", false); ?>",
+  "source": "$_GET",
+  "sink": "wpdb->get_col",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/page-event-logs.php\n+++ b/admin/page-event-logs.php\n@@ -2 +2 @@\n+  // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n   if (!defined(\"\\x41\\x42\\x53\\x50\\x41\\x54\\x48\")) exit; function unipixel_page_event_logs() { global $wpdb; $log_table = $wpdb->prefix . \"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6C\\x6F\\x67\";    $platform_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"])) { $platform_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\"])); } $event_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"])) { $event_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\"])); }  $method_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"])) { $method_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x6D\\x65\\x74\\x68\\x6F\\x64\"])); } $party_filter = ''; if (isset($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"]) && is_string($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"])) { $party_filter = sanitize_text_field(wp_unslash($_GET[\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x70\\x61\\x72\\x74\\x79\"])); }    $platform_query = $wpdb->prepare(  \"SELECT DISTINCT platform_name FROM %i ORDER BY platform_name ASC\", $log_table );  $platform_rows = $wpdb->get_col($platform_query); if (!is_array($platform_rows)) { $platform_rows = []; }    $where_sql = \"WHERE 1=1\"; $where_args = []; if ($platform_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x70\\x6C\\x61\\x74\\x66\\x6F\\x72\\x6D\\x5F\\x6E\\x61\\x6D\\x65\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $platform_filter; } if ($event_filter !== \"\") {  $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6E\\x61\\x6D\\x65\\x20\\x4C\\x49\\x4B\\x45\\x20\\x25\\x73\"; $where_args[] = '%' . $wpdb->esc_like($event_filter) . \"\\x25\"; } if ($method_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x6D\\x65\\x74\\x68\\x6F\\x64\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $method_filter; } if ($party_filter !== \"\") { $where_sql .= \"\\x20\\x41\\x4E\\x44\\x20\\x70\\x61\\x72\\x74\\x79\\x20\\x3D\\x20\\x25\\x73\"; $where_args[] = $party_filter; }    $base_sql =  \"SELECT * FROM %i {$where_sql} ORDER BY log_time DESC LIMIT %d\";  $prepare_args = []; $prepare_args[] = $log_table; foreach ($where_args as $arg) { $prepare_args[] = $arg; } $prepare_args[] = 200;   $query = call_user_func_array([$wpdb, \"\\x70\\x72\\x65\\x70\\x61\\x72\\x65\"], array_merge([$base_sql], $prepare_args));  $logs = $wpdb->get_results($query, ARRAY_A); if (!is_array($logs)) { $logs = []; }    $timezone_string = get_option('timezone_string'); if (empty($timezone_string)) { $gmt_offset = get_option('gmt_offset'); $timezone_string = $gmt_offset ? timezone_name_from_abbr(\"\", $gmt_offset * 3600, 0) : \"\\x55\\x54\\x43\"; }  $action_url = menu_page_url(\"\\x75\\x6E\\x69\\x70\\x69\\x78\\x65\\x6C\\x5F\\x65\\x76\\x65\\x6E\\x74\\x5F\\x6C\\x6F\\x67\\x73\", false); ?>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b93234cfa03f40c82bcac8b1930b0a53e39e3ca3a5f17392735213e2e5f9cfe0",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T13:34:19.716145+00:00",
+  "updated_at": "2026-09-17T13:34:19.716158+00:00",
+  "attempts": 1,
+  "history": []
+}
