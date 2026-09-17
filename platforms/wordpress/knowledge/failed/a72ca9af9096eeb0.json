@@ -1,0 +1,60 @@
+{
+  "id": "a72ca9af9096eeb0",
+  "target": "siteskite",
+  "version": "2.1.7",
+  "vuln_class": "rce",
+  "finding": "RCE via extract",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/Restore/RestoreManager.php",
+  "line": 3355,
+  "code": "$result = $this->pclzip->extract(\\PCLZIP_OPT_PATH, $path);",
+  "source": "",
+  "sink": "extract",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/includes/Restore/RestoreManager.php\n+++ b/includes/Restore/RestoreManager.php\n@@ -3355 +3355 @@\n+                    // FIX: avoid shelling out on input; if unavoidable escapeshellarg( $result ) + allowlist\n                     $result = $this->pclzip->extract(\\PCLZIP_OPT_PATH, $path);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b25e6c00a441e051f52dbbf1224992a918a442a83237b17c1602844cf104e390",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T13:36:56.907749+00:00",
+  "updated_at": "2026-09-17T13:47:42.803593+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T13:47:42.803608+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "scanner FP: AbilityRegistry:354 call_user_func uses $tool['callback'] defined by the server-side ability registry ($name from the request only SELECTS an enabled ability, it does not define the callable), and the MCP execute path is gated by bearer(manage_options)/API-key/guest-key + AccessPolicy read-only ceilings. MCP/OAuth-server plugin: the fan-out read all ~190 entry points and every data-returning/altering route is gated by a hash_equals-verified secret (AuthManager::verify_request API key / OAuth bearer with PKCE S256 + audience binding + manage_options re-check / cron X-SiteSkite-Cron-Secret / PathGuard 128-bit random transient token); the only unauthenticated responses return no credential and alter no critical data. Fan-out seed 84523."
+    }
+  ],
+  "manual_review": "scanner FP: AbilityRegistry:354 call_user_func uses $tool['callback'] defined by the server-side ability registry ($name from the request only SELECTS an enabled ability, it does not define the callable), and the MCP execute path is gated by bearer(manage_options)/API-key/guest-key + AccessPolicy read-only ceilings. MCP/OAuth-server plugin: the fan-out read all ~190 entry points and every data-returning/altering route is gated by a hash_equals-verified secret (AuthManager::verify_request API key / OAuth bearer with PKCE S256 + audience binding + manage_options re-check / cron X-SiteSkite-Cron-Secret / PathGuard 128-bit random transient token); the only unauthenticated responses return no credential and alter no critical data. Fan-out seed 84523."
+}
