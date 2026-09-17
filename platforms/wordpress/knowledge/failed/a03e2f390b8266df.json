@@ -1,0 +1,52 @@
+{
+  "id": "a03e2f390b8266df",
+  "target": "godam",
+  "version": "2.2.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:ff_godam_recorder_upload",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/classes/fluentforms/fields/class-recorder-field.php",
+  "line": 58,
+  "code": "ff_godam_recorder_upload -> upload_file_to_temp()",
+  "source": "",
+  "sink": "unauth-ajax:ff_godam_recorder_upload",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler upload_file_to_temp() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['recorder-fluentforms'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler upload_file_to_temp() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['recorder-fluentforms'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "269259c9f916f99403f832ccbe41d921985643363ebcacbe40ca1efa16533380",
+  "os": "Windows 11",
+  "first_seen": "2026-09-17T23:09:57.364046+00:00",
+  "updated_at": "2026-09-17T23:23:51.248520+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-17T23:23:51.248533+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Unauth recorder-upload field; wp_handle_upload (test_type on) enforces allowed MIME/extension. Limited/safe-filetype upload, out of scope; no consequential CIA."
+    }
+  ],
+  "manual_review": "Unauth recorder-upload field; wp_handle_upload (test_type on) enforces allowed MIME/extension. Limited/safe-filetype upload, out of scope; no consequential CIA."
+}
