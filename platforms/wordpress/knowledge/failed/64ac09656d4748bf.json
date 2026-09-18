@@ -1,0 +1,60 @@
+{
+  "id": "64ac09656d4748bf",
+  "target": "shipany",
+  "version": "1.1.112",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/Utils/Args_Parser.php",
+  "line": 71,
+  "code": "call_user_func_array( $s_scheme['validate'], array( $value, $args, $scheme ) );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. RCE candidate via dataflow [interprocedural (param $s_scheme)]: taint reaches call_user_func",
+  "diff": "--- a/includes/Utils/Args_Parser.php\n+++ b/includes/Utils/Args_Parser.php\n@@ -71 +71 @@\n+// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $s_scheme['validate'] ) + allowlist\n call_user_func_array( $s_scheme['validate'], array( $value, $args, $scheme ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [interprocedural (param $s_scheme)]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a5e12d401900bbb68f2b0813ae82556dc7bd59bfa96d09b0acd1b532e566819",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T06:17:33.003790+00:00",
+  "updated_at": "2026-09-18T07:33:11.554176+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T07:33:11.554190+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Args_Parser.php:71 call_user_func. The callable is an INTERNAL sanitizer (sanitize_text_field/absint/etc) passed by the plugin code, NOT attacker-controlled request input. The value being sanitized is the request data. Not RCE. Out of Wordfence scope."
+    }
+  ],
+  "manual_review": "Args_Parser.php:71 call_user_func. The callable is an INTERNAL sanitizer (sanitize_text_field/absint/etc) passed by the plugin code, NOT attacker-controlled request input. The value being sanitized is the request data. Not RCE. Out of Wordfence scope."
+}

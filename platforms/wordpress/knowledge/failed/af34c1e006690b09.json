@@ -1,0 +1,61 @@
+{
+  "id": "af34c1e006690b09",
+  "target": "shipany",
+  "version": "1.1.112",
+  "vuln_class": "ssrf",
+  "finding": "SSRF via wp_remote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "shipany-woocommerce.php",
+  "line": 1267,
+  "code": "$response_merchant = wp_remote_get($temp_api_endpoint . 'merchants/self/', array(",
+  "source": "",
+  "sink": "wp_remote",
+  "guards": [],
+  "engines": [
+    "custom-df",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=no. 2 independent engines (custom-df, semgrep) agree tainted input reaches wp_remote with no sanitizer/guard on the path. Dataflow: SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote",
+  "diff": "--- a/shipany-woocommerce.php\n+++ b/shipany-woocommerce.php\n@@ -1267 +1267 @@\n+// FIX: wp_http_validate_url( $response_merchant ) + host allowlist before the request\n $response_merchant = wp_remote_get($temp_api_endpoint . 'merchants/self/', array(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SSRF candidate via dataflow [multi-hop]: taint reaches wp_remote"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_http_validate_url( EXPR ) + host allowlist before the request",
+  "rule_id": "rules.rt-wp-ssrf-remote",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a5e12d401900bbb68f2b0813ae82556dc7bd59bfa96d09b0acd1b532e566819",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T06:17:32.961089+00:00",
+  "updated_at": "2026-09-18T07:33:12.299750+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T07:33:12.299762+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "SSRF is ALWAYS out of Wordfence scope. All outbound requests target admin-configured ShipAny vendor API endpoints. Not hunted in Wordfence mode."
+    }
+  ],
+  "manual_review": "SSRF is ALWAYS out of Wordfence scope. All outbound requests target admin-configured ShipAny vendor API endpoints. Not hunted in Wordfence mode."
+}

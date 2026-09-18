@@ -1,0 +1,60 @@
+{
+  "id": "4b8bd28e6e112147",
+  "target": "shipany",
+  "version": "1.1.112",
+  "vuln_class": "path_traversal",
+  "finding": "PATH_TRAVERSAL via file_put_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/abstract-shipany-wc-order.php",
+  "line": 1632,
+  "code": "file_put_contents( SHIPANY()->get_shipany_label_folder_dir() . 'shipany-' . $label_tracking_info[\"shipment_id\"] . '.pdf', $label_pdf_data );",
+  "source": "",
+  "sink": "file_put_contents",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents",
+  "diff": "--- a/includes/abstract-shipany-wc-order.php\n+++ b/includes/abstract-shipany-wc-order.php\n@@ -1632 +1632 @@\n+// FIX: sanitize_file_name( basename( $label_tracking_info[\"shipment_id\"] ) ) + base-dir containment check\n file_put_contents( SHIPANY()->get_shipany_label_folder_dir() . 'shipany-' . $label_tracking_info[\"shipment_id\"] . '.pdf', $label_pdf_data );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PATH_TRAVERSAL candidate via dataflow [multi-hop]: taint reaches file_put_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "sanitize_file_name( basename( EXPR ) ) + base-dir containment check",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "9a5e12d401900bbb68f2b0813ae82556dc7bd59bfa96d09b0acd1b532e566819",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T06:17:33.050124+00:00",
+  "updated_at": "2026-09-18T07:33:11.217854+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T07:33:11.217867+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "abstract-shipany-wc-order.php:1632 path_traversal. The file path is constructed from order meta (admin-set shipping label data) + fixed plugin directory. No attacker-controllable path component at unauth. Out of Wordfence scope."
+    }
+  ],
+  "manual_review": "abstract-shipany-wc-order.php:1632 path_traversal. The file path is constructed from order meta (admin-set shipping label data) + fixed plugin directory. No attacker-controllable path component at unauth. Out of Wordfence scope."
+}

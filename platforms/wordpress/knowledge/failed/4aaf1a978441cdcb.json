@@ -1,0 +1,52 @@
+{
+  "id": "4aaf1a978441cdcb",
+  "target": "download-magnet",
+  "version": "3.0.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:psdm_download_file",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-psdm-downloadmagnet.php",
+  "line": 51,
+  "code": "psdm_download_file -> psdm_filedownload()",
+  "source": "",
+  "sink": "unauth-ajax:psdm_download_file",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler psdm_filedownload() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler psdm_filedownload() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "fd8a301efff704f3c679c935e663cfd55b2d5917af4fa4ce6757592ad144711c",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T06:14:47.243662+00:00",
+  "updated_at": "2026-09-18T07:31:59.086379+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T07:31:59.086392+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Lines 51-52 BAC flags are on psdm_process_settings_import/export admin_init handlers. The confirmed finding (psdm_process_export at line 1003) was found by the fan-out agent independently. These other admin_init hooks (51-52) import settings and ARE gated by current_user_can('manage_options'). The scanner flagged them as BAC candidates but they are properly guarded, unlike line 1003 which is the actual vuln."
+    }
+  ],
+  "manual_review": "Lines 51-52 BAC flags are on psdm_process_settings_import/export admin_init handlers. The confirmed finding (psdm_process_export at line 1003) was found by the fan-out agent independently. These other admin_init hooks (51-52) import settings and ARE gated by current_user_can('manage_options'). The scanner flagged them as BAC candidates but they are properly guarded, unlike line 1003 which is the actual vuln."
+}
