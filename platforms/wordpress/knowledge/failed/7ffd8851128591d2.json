@@ -1,0 +1,52 @@
+{
+  "id": "7ffd8851128591d2",
+  "target": "siteward-child",
+  "version": "0.7.10",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via REST omnis/v1 /request -> handle_request",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes\\class-omnis-child-endpoint.php",
+  "line": 95,
+  "code": "",
+  "source": "REST omnis/v1 /request",
+  "sink": "REST omnis/v1 /request -> handle_request",
+  "guards": [
+    "guard:NONE"
+  ],
+  "engines": [
+    "sweep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. engine8 sweep: entry point REST omnis/v1 /request reaches handle_request() with NO authorization guard, and that path touches dispatch() -> backup/SQL/config file. §H-7: an unguarded entry point reaching a credential/hash/backup is the shape Patchstack accepts as BAC - but 'with demonstrated impact' is a MANUAL call, so read it and prove the value actually reaches the response before reporting.",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine8_sweep",
+      "result": "hit",
+      "detail": "REST omnis/v1 /request -> handle_request reaches dispatch() -> backup/SQL/config file, no guard within depth"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "sweep/sensitive",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "82798001113b5ef3396419dbb110cdf8f6e0d4cae8b81d3536fff0e7ce1a8a6f",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T00:15:11.949824+00:00",
+  "updated_at": "2026-09-18T00:41:08.951498+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T00:41:08.951510+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "REST omnis/v1/request (class-omnis-child-endpoint.php:95) has permission_callback='__return_true' (the sweep's unguarded-intersect-sensitive flag) BUT the handler runs openssl_verify(canonical payload, sig, stored dashboard RSA public key, SHA256) with a strict 1!==check + 300s timestamp skew + single-use nonce before dispatching any action. The dashboard public key is stored by omnis/v1/connect only after hash_equals against a 32-char one-time wp_generate_password secret (and refuses re-pair when already connected). An unauthenticated attacker cannot forge the RSA signature or register their own key, so the sensitive dispatch is not unauth-reachable. Not a missing-authorization finding."
+    }
+  ],
+  "manual_review": "REST omnis/v1/request (class-omnis-child-endpoint.php:95) has permission_callback='__return_true' (the sweep's unguarded-intersect-sensitive flag) BUT the handler runs openssl_verify(canonical payload, sig, stored dashboard RSA public key, SHA256) with a strict 1!==check + 300s timestamp skew + single-use nonce before dispatching any action. The dashboard public key is stored by omnis/v1/connect only after hash_equals against a 32-char one-time wp_generate_password secret (and refuses re-pair when already connected). An unauthenticated attacker cannot forge the RSA signature or register their own key, so the sensitive dispatch is not unauth-reachable. Not a missing-authorization finding."
+}

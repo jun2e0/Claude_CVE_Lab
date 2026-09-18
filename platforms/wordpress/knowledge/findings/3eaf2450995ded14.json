@@ -1,0 +1,52 @@
+{
+  "id": "3eaf2450995ded14",
+  "target": "miniorange-secure-mcp-server",
+  "version": "1.4.12",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wpdb_delete",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "includes/common/repositories/class-store.php",
+  "line": 494,
+  "code": "$wpdb->delete( self::table( 'tokens' ), array( 'token_hash' => $token_hash ) );",
+  "source": "",
+  "sink": "wpdb_delete",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. CONTENT_DELETE candidate via dataflow [interprocedural (param $token_hash)]: taint reaches wpdb_delete",
+  "diff": "--- a/includes/common/repositories/class-store.php\n+++ b/includes/common/repositories/class-store.php\n@@ -494 +494 @@\n+// FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n $wpdb->delete( self::table( 'tokens' ), array( 'token_hash' => $token_hash ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [interprocedural (param $token_hash)]: taint reaches wpdb_delete"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "658b514d6f277653b26d4e80aacd4ca9c8ef8cfca41ba32b785c6fc051e739b0",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T00:27:42.974568+00:00",
+  "updated_at": "2026-09-18T00:27:42.974577+00:00",
+  "attempts": 1,
+  "history": []
+}

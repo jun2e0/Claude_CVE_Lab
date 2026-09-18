@@ -1,0 +1,61 @@
+{
+  "id": "ae29c2f8b31d62d8",
+  "target": "tripzzy",
+  "version": "1.5.1",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/Core/RestApis/BreakpointsRestApi.php",
+  "line": 139,
+  "code": "update_option( 'tz_active_breakpoints', array_column( $breakpoints, 'value', 'key' ) );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=no. 2 independent engines (custom, custom-df) agree tainted input reaches update_option with no sanitizer/guard on the path. Dataflow: OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option",
+  "diff": "--- a/inc/Core/RestApis/BreakpointsRestApi.php\n+++ b/inc/Core/RestApis/BreakpointsRestApi.php\n@@ -139 +139 @@\n+\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\tupdate_option( 'tz_active_breakpoints', array_column( $breakpoints, 'value', 'key' ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [multi-hop]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bcb1d36b8802f765c9a8f42f858bd5f63d31e93d46cf3869c6539a0f77dafc40",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T00:15:02.975723+00:00",
+  "updated_at": "2026-09-18T00:41:08.591753+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T00:41:08.591765+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option sinks: BreakpointsRestApi:139 is behind current_user_can('edit_theme_options'); MetaHelpers:213 writes on admin post-save/setup-wizard; SettingsAjax::update/reset are wp_ajax_ only (no nopriv) and additionally check manage_options. No security-relevant option is writable unauthenticated."
+    }
+  ],
+  "manual_review": "update_option sinks: BreakpointsRestApi:139 is behind current_user_can('edit_theme_options'); MetaHelpers:213 writes on admin post-save/setup-wizard; SettingsAjax::update/reset are wp_ajax_ only (no nopriv) and additionally check manage_options. No security-relevant option is writable unauthenticated."
+}

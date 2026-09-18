@@ -1,0 +1,52 @@
+{
+  "id": "5da0efce85fa2c2d",
+  "target": "tripzzy",
+  "version": "1.5.1",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:tripzzy_email_trackback",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "inc/Core/Ajax/EmailAjax.php",
+  "line": 30,
+  "code": "tripzzy_email_trackback -> set()",
+  "source": "",
+  "sink": "unauth-ajax:tripzzy_email_trackback",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler set() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler set() writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. (verify the nonce is not rendered on a public page)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "bcb1d36b8802f765c9a8f42f858bd5f63d31e93d46cf3869c6539a0f77dafc40",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T00:15:03.062717+00:00",
+  "updated_at": "2026-09-18T00:41:08.091842+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T00:41:08.091854+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The nopriv AJAX handlers (enquiry/cart/wishlist/coupon/email/bank-transfer/dashboard) rely on a public/localized nonce rather than a capability check and touch only non-consequential data: guest booking/enquiry creation with sanitize_text_field'd fields, per-visitor session state, or public info. WishlistsAjax no-ops for unauth (get_current_user_id gate); EmailAjax requires a post-bound nonce. The Admin/Pointers and Admin/Compatibility handlers are manage_options-gated. Missing-Authorization / CSRF WITHOUT consequential CIA impact = out of Wordfence scope (WPScan-tier at best)."
+    }
+  ],
+  "manual_review": "The nopriv AJAX handlers (enquiry/cart/wishlist/coupon/email/bank-transfer/dashboard) rely on a public/localized nonce rather than a capability check and touch only non-consequential data: guest booking/enquiry creation with sanitize_text_field'd fields, per-visitor session state, or public info. WishlistsAjax no-ops for unauth (get_current_user_id gate); EmailAjax requires a post-bound nonce. The Admin/Pointers and Admin/Compatibility handlers are manage_options-gated. Missing-Authorization / CSRF WITHOUT consequential CIA impact = out of Wordfence scope (WPScan-tier at best)."
+}
