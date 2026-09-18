@@ -1,0 +1,53 @@
+{
+  "id": "75f28ac39abc456f",
+  "target": "extra-product-options-for-woocommerce",
+  "version": "4.4.9.2",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via content / user write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-epofw-admin.php",
+  "line": 1385,
+  "code": "update_user_meta( get_current_user_id(), 'epofw_tour_seen', 1 );",
+  "source": "",
+  "sink": "content / user write",
+  "guards": [
+    "reach:ANY-LOGGED-IN?",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler epofw_tour_seen is [ANY-LOGGED-IN? | HIGH] with guard=epofw_tour_seen_nonce and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler epofw_tour_seen is [ANY-LOGGED-IN? | HIGH] with guard=epofw_tour_seen_nonce and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6001a439aaef80a37e1f9b6ec9a95b79975041f2a4e8791f4f22fb534dc0eb9b",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T02:14:44.181781+00:00",
+  "updated_at": "2026-09-18T02:28:05.727521+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T02:28:05.727532+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "The flagged epofw_* ajax handlers and the discount-popup are all authenticated wp_ajax_ actions (NO nopriv) gated by an admin-context nonce localized only on the manage_options 'epofw-main' page and, for most, current_user_can('manage_woocommerce'); a subscriber/customer cannot obtain the nonce. The one nonce-skip on guest add-to-cart (L1266) is CSRF-shape only and its value is sanitize_text_field'd + esc_html'd (no XSS/consequential-CIA impact). Missing-Authorization / CSRF without impact at low privilege = out of Wordfence scope."
+    }
+  ],
+  "manual_review": "The flagged epofw_* ajax handlers and the discount-popup are all authenticated wp_ajax_ actions (NO nopriv) gated by an admin-context nonce localized only on the manage_options 'epofw-main' page and, for most, current_user_can('manage_woocommerce'); a subscriber/customer cannot obtain the nonce. The one nonce-skip on guest add-to-cart (L1266) is CSRF-shape only and its value is sanitize_text_field'd + esc_html'd (no XSS/consequential-CIA impact). Missing-Authorization / CSRF without impact at low privilege = out of Wordfence scope."
+}

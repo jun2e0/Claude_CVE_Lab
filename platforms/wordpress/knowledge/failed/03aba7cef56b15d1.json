@@ -1,0 +1,61 @@
+{
+  "id": "03aba7cef56b15d1",
+  "target": "plugnmeet",
+  "version": "2.2.7",
+  "vuln_class": "rce",
+  "finding": "RCE via call_user_func",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "helpers/ajaxHelper.php",
+  "line": 45,
+  "code": "return call_user_func( $sanitizer, $value );",
+  "source": "",
+  "sink": "call_user_func",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches call_user_func with no sanitizer/guard on the path. Dataflow: RCE candidate via dataflow [multi-hop]: taint reaches call_user_func",
+  "diff": "--- a/helpers/ajaxHelper.php\n+++ b/helpers/ajaxHelper.php\n@@ -45 +45 @@\n+\t\t\t// FIX: avoid shelling out on input; if unavoidable escapeshellarg( $sanitizer ) + allowlist\n \t\t\treturn call_user_func( $sanitizer, $value );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "RCE candidate via dataflow [multi-hop]: taint reaches call_user_func"
+    }
+  ],
+  "dynamic": {},
+  "patch": "avoid shelling out on input; if unavoidable escapeshellarg( EXPR ) + allowlist",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "feb7973a1f7facca4db5853220622f2b014728debbd2088b819952bb3f5fc153",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T02:14:01.702170+00:00",
+  "updated_at": "2026-09-18T02:28:05.138445+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T02:28:05.138457+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "ajaxHelper.php:45/70 and admin/class-plugnmeet-admin.php:308 are all call_user_func($sanitizer, $value) where $sanitizer is an INTERNALLY-supplied sanitizer callable (a code constant such as sanitize_text_field/absint passed by the caller) and $value is the request data being sanitized — the callable is NOT attacker-controlled. (Independently confirmed by direct source read.) The only genuine RCE-shaped sink (update_client ZipArchive::extractTo) requires the 'ajax_admin' nonce printed only on manage_options pages. No unauth/subscriber RCE."
+    }
+  ],
+  "manual_review": "ajaxHelper.php:45/70 and admin/class-plugnmeet-admin.php:308 are all call_user_func($sanitizer, $value) where $sanitizer is an INTERNALLY-supplied sanitizer callable (a code constant such as sanitize_text_field/absint passed by the caller) and $value is the request data being sanitized — the callable is NOT attacker-controlled. (Independently confirmed by direct source read.) The only genuine RCE-shaped sink (update_client ZipArchive::extractTo) requires the 'ajax_admin' nonce printed only on manage_options pages. No unauth/subscriber RCE."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "15270afb3c1394e3",
+  "target": "plugnmeet",
+  "version": "2.2.7",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "admin/partials/plugnmeet-admin-edit-room.php",
+  "line": 21,
+  "code": "<h1 class=\"wp-heading-inline\"><?php echo $_GET['task'] === \"add\" ? \"Add room\" : \"Edit room\" ?></h1>",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/admin/partials/plugnmeet-admin-edit-room.php\n+++ b/admin/partials/plugnmeet-admin-edit-room.php\n@@ -21 +21 @@\n+        // FIX: esc_html( $_GET['task'] )   /* or esc_attr / wp_kses_post depending on context */\n         <h1 class=\"wp-heading-inline\"><?php echo $_GET['task'] === \"add\" ? \"Add room\" : \"Edit room\" ?></h1>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "feb7973a1f7facca4db5853220622f2b014728debbd2088b819952bb3f5fc153",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T02:14:01.706778+00:00",
+  "updated_at": "2026-09-18T02:28:05.318165+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T02:28:05.318177+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "admin/partials/plugnmeet-admin-edit-room.php:21 is an admin room-edit settings-page template rendered only on the manage_options admin screen (PR:H); room data is written only by save_room_data (wp_ajax_, NO nopriv) and rendered escaped on the public paths. Not an unauth/subscriber-writable value reaching an unescaped low-privilege render. Out of scope."
+    }
+  ],
+  "manual_review": "admin/partials/plugnmeet-admin-edit-room.php:21 is an admin room-edit settings-page template rendered only on the manage_options admin screen (PR:H); room data is written only by save_room_data (wp_ajax_, NO nopriv) and rendered escaped on the public paths. Not an unauth/subscriber-writable value reaching an unescaped low-privilege render. Out of scope."
+}
