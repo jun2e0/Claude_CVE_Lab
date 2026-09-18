@@ -231,6 +231,13 @@ def check_poc_present(rep, text):
                    "paste the actual poc.py content")
     elif not any(s in cpoc for s in ("curl ", "<form", "<script", "def ", "#!/", "<?php", "import ")):
         rep.warn(f, "Wordfence 'Proof of Concept' block looks empty / has no code or request")
+    elif "Steps to Reproduce" not in cpoc:
+        # Two-part Wordfence PoC is the standard (POC_FORMAT §3-3, user directive 2026-09-16 /
+        # 2026-09-19): '## Steps to Reproduce' (numbered, doubles as the required video script)
+        # + '## Automated PoC Script'. Nudge, not fatal, so already-submitted packages still pass.
+        rep.warn(f, "Wordfence 'Proof of Concept' has no '## Steps to Reproduce' section - "
+                   "use the two-part format (Steps to Reproduce + Automated PoC Script); "
+                   "see templates/poc/submit.md")
 
 
 def check_submit(rep, text):

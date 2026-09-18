@@ -250,9 +250,43 @@ https://plugins.trac.wordpress.org/browser/<slug>/tags/<version>/<file>#L<line>
 References
 https://wordpress.org/plugins/<slug>/
 ```
+<!-- ⚠ Wordfence PoC 본문은 두 파트만 (POC_FORMAT §3-3, 사용자 지시 2026-09-16 · 2026-09-19):
+     (1) ## Steps to Reproduce — Prerequisites + 번호 매긴 재현 순서(Step 0~3, 각 단계에 curl/명령어 + 기대 출력)
+     (2) ## Automated PoC Script (poc.py) — poc.py 전체 코드를 ```python 펜스로 그대로.
+     버전·CWE·CVSS·권한 등 다른 폼필드에서 이미 입력하는 값은 여기 중복하지 않는다. TARGET 을 사이트 호스트로.
+     이 두-파트 구조가 그대로 Wordfence 필수 영상의 촬영 대본이 된다(§3-3 🎥 8장면). -->
 ```
 Proof of Concept  [type: script:python]
-(poc.py 내용을 붙여넣는다)
+## Steps to Reproduce
+
+**Prerequisites:**
+- <플러그인> <버전> installed and active <+ 의존 플러그인 / 필요한 기본설정>
+- <전제조건이 없으면 "none (default install)">
+
+**0. Setup** (admin, not part of the attack — 없으면 이 단계 생략):
+
+    <셋업 명령 (예: 카나리 파일 생성 / 시드). 그 다음 존재 확인 curl>
+
+**1. Baseline** — a bogus/benign request shows WordPress's normal behavior (proves the difference below is the finding):
+
+    curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" -X POST "http://TARGET/wp-admin/admin-ajax.php" --data "action=rt_bogus"
+    # -> <expected>
+
+**2. Attack** — the remote attacker's request (미인증: 쿠키/nonce 없음 / 인증: `-b` 로 세션):
+
+    <실제 공격 curl (미인증이면 쿠키 없이)>
+    # -> <expected: HTTP status + 증거 (반사/저장/시간지연/유출된 값)>
+
+**3. Verify** — 판정은 응답이 아니라 남은 상태/대조군으로(§E-2):
+
+    <상태 확인 or 대조군 curl>
+    # -> <before -> after, 또는 control 은 실패>
+
+## Automated PoC Script (poc.py)
+
+```python
+<poc.py 전체 코드를 그대로 붙여넣는다>
+```
 ```
 ```
 Environment / configuration
