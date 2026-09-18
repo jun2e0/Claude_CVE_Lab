@@ -1,0 +1,60 @@
+{
+  "id": "47967ac58ae2397b",
+  "target": "smartpay",
+  "version": "3.3.1",
+  "vuln_class": "xss",
+  "finding": "XSS via rt-wp-xss-echo",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "WARNING",
+  "file": "resources/views/shortcodes/shared/payment_modal.php",
+  "line": 101,
+  "code": "echo apply_filters(",
+  "source": "",
+  "sink": "rt-wp-xss-echo",
+  "guards": [],
+  "engines": [
+    "semgrep"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. Semgrep taint flow flagged this (possibly interprocedural); the custom engine's file-local pass missed it. Warrants review.",
+  "diff": "--- a/resources/views/shortcodes/shared/payment_modal.php\n+++ b/resources/views/shortcodes/shared/payment_modal.php\n@@ -101 +101 @@\n+// FIX: esc_html( $input )   /* or esc_attr / wp_kses_post depending on context */\n echo apply_filters(\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "rules.rt-wp-xss-echo",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "c08dbb3d2a34c920f54c5bb5b8cd8053a390feb0712365cf5501d85a0f85ab49",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T07:47:47.698836+00:00",
+  "updated_at": "2026-09-18T08:25:16.959380+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T08:25:16.959395+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Fan-out engine1 deep-read: every in-scope UNAUTH-Critical class guarded. ORM QueryObject.interpolateQuery -> $wpdb->prepare kills value SQLi; unauth coupon/payment handlers bind literal columns only; avatar upload is subscriber-cap + image-mime allow-list (not unauth, not RCE); Downloader file-read requires HMAC token (wp_salt) + WP_CONTENT_DIR confinement; all option/user/customer/product/report REST routes are current_user_can('manage_options')-gated; unauth self-registration hardcodes role smartpay_customer. This scanner row sits on an admin/subscriber-gated or prepared path, not an unauth sink. [row xss/likely_true_positive_semgrep @ resources/views/shortcodes/shared/payment_modal.php:101]"
+    }
+  ],
+  "manual_review": "Fan-out engine1 deep-read: every in-scope UNAUTH-Critical class guarded. ORM QueryObject.interpolateQuery -> $wpdb->prepare kills value SQLi; unauth coupon/payment handlers bind literal columns only; avatar upload is subscriber-cap + image-mime allow-list (not unauth, not RCE); Downloader file-read requires HMAC token (wp_salt) + WP_CONTENT_DIR confinement; all option/user/customer/product/report REST routes are current_user_can('manage_options')-gated; unauth self-registration hardcodes role smartpay_customer. This scanner row sits on an admin/subscriber-gated or prepared path, not an unauth sink. [row xss/likely_true_positive_semgrep @ resources/views/shortcodes/shared/payment_modal.php:101]"
+}

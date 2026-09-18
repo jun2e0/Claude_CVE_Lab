@@ -1,0 +1,66 @@
+{
+  "id": "4feab4c76ca06878",
+  "target": "sitesupercharger",
+  "version": "5.8.70",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "classes/class.ssc_supercharger.php",
+  "line": 10129,
+  "code": "update_option( 'ssc_guid', preg_replace('/[^\\w-]/', '', sanitize_text_field($_POST['ssc_guid']) ) );",
+  "source": "$_POST",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=rest-open; ownership/cap-guard=yes. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/classes/class.ssc_supercharger.php\n+++ b/classes/class.ssc_supercharger.php\n@@ -10129 +10129 @@\n+                // FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n                 update_option( 'ssc_guid', preg_replace('/[^\\w-]/', '', sanitize_text_field($_POST['ssc_guid']) ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "67744d17e3a4a4106be49c355af3013f7cdb093beb20a6aff52b0eaeb100fd94",
+  "os": "Windows 11",
+  "first_seen": "2026-09-18T07:50:46.023241+00:00",
+  "updated_at": "2026-09-18T08:25:20.170503+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T08:25:20.170519+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Fan-out engine1 deep-read: 5 nopriv workers gated by verifyAsyncToken (hash_equals vs ssc_async_secret site-option, unforgeable unauth); 5 __return_true REST routes are lead-capture/per-session-challenge with no SQL/HTML/file sink; ALL 40+ wp_ajax_/admin_post_ handlers begin with current_user_can(...) + check_ajax_referer/check_admin_referer. Every flagged $wpdb is a constant query (prefix-only interpolation), $wpdb->prepare %d, or url_to_postid()->int. canonical_host writes a constant body to a fixed mu-plugin path. Rows for WPScan-only classes (ssrf/open_redirect/content_delete) are not hunted in Wordfence mode; xxe/path_traversal/header_injection candidates are in admin-cap-gated handlers (PR:H = out of scope). Scanner heuristic on a token/cap-gated or constant/prepared path, not an unauth sink. [row options_write/inconclusive_authgated @ classes/class.ssc_supercharger.php:10129]"
+    }
+  ],
+  "manual_review": "Fan-out engine1 deep-read: 5 nopriv workers gated by verifyAsyncToken (hash_equals vs ssc_async_secret site-option, unforgeable unauth); 5 __return_true REST routes are lead-capture/per-session-challenge with no SQL/HTML/file sink; ALL 40+ wp_ajax_/admin_post_ handlers begin with current_user_can(...) + check_ajax_referer/check_admin_referer. Every flagged $wpdb is a constant query (prefix-only interpolation), $wpdb->prepare %d, or url_to_postid()->int. canonical_host writes a constant body to a fixed mu-plugin path. Rows for WPScan-only classes (ssrf/open_redirect/content_delete) are not hunted in Wordfence mode; xxe/path_traversal/header_injection candidates are in admin-cap-gated handlers (PR:H = out of scope). Scanner heuristic on a token/cap-gated or constant/prepared path, not an unauth sink. [row options_write/inconclusive_authgated @ classes/class.ssc_supercharger.php:10129]"
+}

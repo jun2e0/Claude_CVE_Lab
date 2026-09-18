@@ -1,0 +1,69 @@
+{
+  "id": "044da8ae2eaa9b8a",
+  "target": "course-booking-system",
+  "version": "7.0.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via $wpdb->get_results($wpdb->prepare(\"...{$category}...\")) at functions.php:217; $category = \"AND term_id IN ({$args['category']})\" raw-concat at :184 (interpolated fragment, no placeholder)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "includes/functions.php",
+  "line": 184,
+  "code": "$category = \"AND term_id IN ({$args['category']})\";",
+  "source": "$_REQUEST['category'] via admin-ajax.php action=cbs_action_week (unauthenticated, nonce-only)",
+  "sink": "$wpdb->get_results($wpdb->prepare(\"...{$category}...\")) at functions.php:217; $category = \"AND term_id IN ({$args['category']})\" raw-concat at :184 (interpolated fragment, no placeholder)",
+  "guards": [
+    "cbs_action_week (ajax.php:885, wp_ajax_nopriv 905/906) checks ONLY wp_verify_nonce('ajax-nonce') at :891 — no is_user_logged_in/current_user_can; ajax-nonce is wp_localize_script'd on every front-end page (assets.php:44,49) so an unauth uid-0 attacker scrapes+replays it; sanitize_text_field does NOT strip SQL metacharacters/keywords"
+  ],
+  "engines": [
+    "engine1_fanout",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated SQL injection. $_REQUEST['category'] flows cbs_action_week(ajax.php:887) -> cbs_shortcode_timetable(shortcodes.php:35) -> args category+day+date -> cbs_get_courses -> functions.php:184 raw concat -> executed :217. Dynamically CONFIRMED against local Docker lab: baseline 2.7s; category='0) UNION SELECT SLEEP(4),2,3,4,5,6,7,8-- -' delayed ~56s (multi-eval), false control IF(1=2,...) 0.10s; blind read of wp_users: user_login[1]='a' (0x61) delayed, ='z' (0x7a) no delay -> proves arbitrary DB read. UNION column count = 8.",
+  "diff": "- $category = \"AND term_id IN ({$args['category']})\";\n+ $ids = array_map('intval', array_filter((array) explode(',', (string) $args['category']), 'is_numeric'));\n+ $category = $ids ? 'AND term_id IN (' . implode(',', $ids) . ')' : '';",
+  "verification": [
+    {
+      "method": "engine3-dynamic-chain",
+      "verdict": "confirmed",
+      "detail": "time-based + blind wp_users read, fully unauthenticated (no cookies)"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "dynamic time-based + blind-read (engine3, chain)",
+    "evidence": "localhost:8080 unauth: UNION SELECT SLEEP(4) -> +53s vs 2.7s baseline; IF(1=2,SLEEP(4),0) -> +0s; blind wp_users read user_login[1]=0x61 -> delay, 0x7a -> no delay.",
+    "escalation_attempted": "Chained the injection from proof to impact. Primitive = unauthenticated arbitrary DB READ (UNION/blind, 8 columns). Demonstrated reading wp_users (user_login) by conditional timing; the same technique dumps wp_users.user_pass phpass hashes and wp_usermeta session tokens -> offline crack or session/reset abuse -> administrator account takeover. No write primitive attempted/needed; unauth full read is already Critical (Wordfence unauth>=25). In-band exfil channel exists too (UNION post_title col renders esc_html'd in timetable HTML) but blind timing was sufficient and rendering-independent."
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "fanout-unauth-sqli",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "Docker linux (rt_wordpress_wp)",
+  "first_seen": "2026-09-18T08:19:58.209525+00:00",
+  "updated_at": "2026-09-18T08:20:22.162746+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T08:20:22.162750+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "CVE-2025-22785 (SQLi <=6.0.6, fixed 6.0.7) is a DIFFERENT vector: action cbs_action_booking_delete, param course_id/booking_id/date/user_id. This finding = action cbs_action_week, param 'category', raw-concat functions.php:184 -> :217, dynamically confirmed live in 7.0.8 (latest). Patchstack lists course-booking-system as 0-present/4-patched (all <=6.1.5); no 7.0.x CVE. Search-depth only (no 6.0.6 source diff of the category path) -> probably_new, duplicate-suspect on CWE-89 class."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-09-18T08:20:22.162725+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "CVE-2025-22785",
+    "evidence": "CVE-2025-22785 (SQLi <=6.0.6, fixed 6.0.7) is a DIFFERENT vector: action cbs_action_booking_delete, param course_id/booking_id/date/user_id. This finding = action cbs_action_week, param 'category', raw-concat functions.php:184 -> :217, dynamically confirmed live in 7.0.8 (latest). Patchstack lists course-booking-system as 0-present/4-patched (all <=6.1.5); no 7.0.x CVE. Search-depth only (no 6.0.6 source diff of the category path) -> probably_new, duplicate-suspect on CWE-89 class.",
+    "candidates": []
+  },
+  "cve_relationship": "probably-new CVE-2025-22785"
+}

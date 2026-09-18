@@ -1,0 +1,69 @@
+{
+  "id": "bec9511aeccac9f2",
+  "target": "course-booking-system",
+  "version": "7.0.8",
+  "vuln_class": "missing_authorization",
+  "finding": "MISSING_AUTHORIZATION via register_rest_route('cbs/v1','/csv-export', permission_callback=>'__return_true') -> cbs_csv_export() else-branch SELECT * FROM {prefix}cbs_bookings (api.php:126) -> fputcsv name/email/billing_address_1/postcode/city (api.php:131) -> echo (api.php:142)",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/api.php",
+  "line": 66,
+  "code": "'permission_callback' => '__return_true',",
+  "source": "unauthenticated REST GET /wp-json/cbs/v1/csv-export",
+  "sink": "register_rest_route('cbs/v1','/csv-export', permission_callback=>'__return_true') -> cbs_csv_export() else-branch SELECT * FROM {prefix}cbs_bookings (api.php:126) -> fputcsv name/email/billing_address_1/postcode/city (api.php:131) -> echo (api.php:142)",
+  "guards": [
+    "permission_callback=__return_true (api.php:66); the intended is_user_logged_in()+role-check+wp_verify_nonce('export-nonce') block at api.php:81-85 is entirely COMMENTED OUT; course_id optional -> else branch dumps ALL bookings site-wide"
+  ],
+  "engines": [
+    "engine1_fanout",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated Missing Authorization to sensitive/critical data read (mass PII export). Any unauth GET /wp-json/cbs/v1/csv-export returns a CSV of every booker's first_name,last_name,user_email,billing_address_1,billing_postcode,billing_city. Dynamically CONFIRMED: seeded victim 'Jane Victim / jane.victim@example.com / 221B Baker Street, NW1 6XE, London' returned to an unauthenticated request (HTTP 200, text/csv).",
+  "diff": "- \t\t'permission_callback' => '__return_true',\n+ \t\t'permission_callback' => function() { return current_user_can('manage_options'); },\n  (and restore the commented is_user_logged_in()+role+nonce guard at lines 81-85)",
+  "verification": [
+    {
+      "method": "engine3-dynamic-chain",
+      "verdict": "confirmed",
+      "detail": "unauth GET returned seeded victim full billing PII in CSV"
+    }
+  ],
+  "dynamic": {
+    "verdict": "confirmed",
+    "method": "dynamic unauth REST fetch (engine3, chain)",
+    "evidence": "GET /wp-json/cbs/v1/csv-export (no cookies) -> HTTP 200 text/csv; header + seeded row '1;Deleted course;2026-09-18;Jane;Victim;jane.victim@example.com;221B Baker Street;NW1 6XE;London'.",
+    "escalation_attempted": "Traced the primitive to its ceiling. Primitive = unauthenticated bulk read of all bookings' PII (identity + email + physical/billing address). It is terminal data disclosure: read-only fputcsv over cbs_bookings joined to user meta, no write/option/file sink reachable from this handler, so it does not chain to code exec or privilege change. Impact is standalone mass-PII breach (GDPR-relevant addressable personal data of every customer). No further escalation available."
+  },
+  "patch": "",
+  "rule_id": "fanout-missing-authz",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "Docker linux (rt_wordpress_wp)",
+  "first_seen": "2026-09-18T08:19:58.300599+00:00",
+  "updated_at": "2026-09-18T08:20:22.487062+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-18T08:20:22.487066+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "CVE-2025-12042 (unauth booking CSV export missing-auth <=6.1.5) covers the SAME CLASS via the old csv-export.php file. This finding = REST route cbs/v1/csv-export in api.php (7.0.8) with permission_callback=__return_true and the intended is_user_logged_in+role+nonce block commented out at api.php:81-85 (regression indicator). 7.0.8 is above patched 6.1.5; Patchstack lists 7.0.x unaffected. Search-depth only -> probably_new, duplicate-suspect / possible incomplete-fix on CWE-862; verify old-source before submission."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-09-18T08:20:22.487043+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "CVE-2025-12042",
+    "evidence": "CVE-2025-12042 (unauth booking CSV export missing-auth <=6.1.5) covers the SAME CLASS via the old csv-export.php file. This finding = REST route cbs/v1/csv-export in api.php (7.0.8) with permission_callback=__return_true and the intended is_user_logged_in+role+nonce block commented out at api.php:81-85 (regression indicator). 7.0.8 is above patched 6.1.5; Patchstack lists 7.0.x unaffected. Search-depth only -> probably_new, duplicate-suspect / possible incomplete-fix on CWE-862; verify old-source before submission.",
+    "candidates": []
+  },
+  "cve_relationship": "probably-new CVE-2025-12042"
+}
