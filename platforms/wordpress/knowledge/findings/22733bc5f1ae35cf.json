@@ -1,0 +1,52 @@
+{
+  "id": "22733bc5f1ae35cf",
+  "target": "gt-link-manager",
+  "version": "1.9.0",
+  "vuln_class": "file_upload",
+  "finding": "FILE_UPLOAD via move_uploaded_file",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/class-gtlm-import-file.php",
+  "line": 55,
+  "code": "if ( ! move_uploaded_file( $tmp, $path ) || ! chmod( $path, 0600 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod",
+  "source": "",
+  "sink": "move_uploaded_file",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches move_uploaded_file",
+  "diff": "--- a/includes/class-gtlm-import-file.php\n+++ b/includes/class-gtlm-import-file.php\n@@ -55 +55 @@\n+// FIX: wp_check_filetype_and_ext() + enforce allowed MIME/extension\n if ( ! move_uploaded_file( $tmp, $path ) || ! chmod( $path, 0600 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "FILE_UPLOAD candidate via dataflow [interprocedural (param $file)]: taint reaches move_uploaded_file"
+    }
+  ],
+  "dynamic": {},
+  "patch": "wp_check_filetype_and_ext() + enforce allowed MIME/extension",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4d25955541f748db5d447cc965ec53e0076d3bdb9124a94f202e12de4d7cc8fa",
+  "os": "Windows 11",
+  "first_seen": "2026-09-20T00:46:44.794380+00:00",
+  "updated_at": "2026-09-20T00:46:44.794392+00:00",
+  "attempts": 1,
+  "history": []
+}

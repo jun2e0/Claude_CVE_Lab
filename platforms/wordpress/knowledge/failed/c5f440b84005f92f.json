@@ -1,0 +1,53 @@
+{
+  "id": "c5f440b84005f92f",
+  "target": "import-shopify-to-wp",
+  "version": "1.1.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "app/Plugins/Installer.php",
+  "line": 31,
+  "code": "$request_body = file_get_contents('php://input');",
+  "source": "file_get_contents('php://input",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[precision:literal_read] file op reads php://input (request body) or a literal path, not a user-controlled file. 2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents",
+  "diff": "--- a/app/Plugins/Installer.php\n+++ b/app/Plugins/Installer.php\n@@ -31 +31 @@\n+        // FIX: use an allowlist; validate_file($request_body) and restrict to a known base dir\n         $request_body = file_get_contents('php://input');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "1cf9013d1dbac23df7f1aecba846c5a6a1c7974f94b1aaa5775265790aa64bdb",
+  "os": "Windows 11",
+  "first_seen": "2026-09-20T00:46:03.540962+00:00",
+  "updated_at": "2026-09-20T00:46:03.540980+00:00",
+  "attempts": 1,
+  "history": []
+}
