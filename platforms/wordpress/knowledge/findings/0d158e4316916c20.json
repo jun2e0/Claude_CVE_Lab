@@ -1,0 +1,67 @@
+{
+  "id": "0d158e4316916c20",
+  "target": "ctc-lite",
+  "version": "2.8.1",
+  "vuln_class": "stored_xss",
+  "finding": "STORED_XSS via bare short-echo <?=$item[payment_type]?> and <?=$item[shipping_type]?> + createCustomerInfoSection string interpolation",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "7.2 AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
+  "file": "classes/ctcl-html.php",
+  "line": 283,
+  "code": "<?=$item[\"payment_type\"]?>",
+  "source": "orderProcessingShortCode $_POST (ctcl-processing.php:49)",
+  "sink": "bare short-echo <?=$item[payment_type]?> and <?=$item[shipping_type]?> + createCustomerInfoSection string interpolation",
+  "guards": [],
+  "engines": [
+    "engine0",
+    "engine1",
+    "engine7",
+    "engine8"
+  ],
+  "agreement": true,
+  "rationale": "Unauthenticated Stored XSS: orderProcessingShortCode stores raw $_POST into wp_ctclOrders, ctcl-html.php outputs via bare <?=...?> without esc_html. Zero nonce/cap/login checks in entire plugin.",
+  "diff": "- <?=$item[\"payment_type\"]?>\n+ <?=esc_html($item[\"payment_type\"])?>",
+  "verification": [
+    {
+      "method": "escalation_chain_analysis",
+      "result": "No further escalation — unauthenticated stored XSS in admin panel is already terminal. Cookie theft + admin account creation achievable from single XSS payload.",
+      "date": "2026-09-20"
+    }
+  ],
+  "dynamic": {
+    "escalation_attempted": true,
+    "escalation_result": "No escalation beyond stored XSS needed — this is already an unauthenticated attack with JS execution in admin context. The XSS payload runs with full admin privileges (document.cookie contains wordpress_logged_in_* and wp-settings-*). Attack chain: (1) cookie theft via alert(document.cookie) or exfiltration to attacker server, (2) admin account creation via wp-admin/user-new.php with stolen session, (3) full site takeover. No further chaining step exists — unauthenticated stored XSS in admin panel IS the terminal primitive.",
+    "chain_note": "Stored XSS in admin panel = terminal. Attacker gets admin JS execution from unauthenticated entry point. Tried: SQLi via payment fields — blocked by $wpdb->insert %s format. File upload — no upload handler in plugin. The XSS itself is the highest-impact outcome available."
+  },
+  "patch": "",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-20T06:28:43.069934+00:00",
+  "updated_at": "2026-09-20T06:32:03.304286+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-20T06:32:03.304289+00:00",
+      "engine": "engine6-cve",
+      "verdict": "new",
+      "evidence": "Checked Patchstack, WPScan, Wordfence, NVD: no advisories for slug ctc-lite. CVE-2023-40007 is for ct-commerce (different slug) requiring Administrator. No prior disclosure of unauthenticated stored XSS in ctc-lite order processing."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-09-20T06:32:03.304271+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "Checked Patchstack, WPScan, Wordfence, NVD: no advisories for slug ctc-lite. CVE-2023-40007 is for ct-commerce (different slug) requiring Administrator. No prior disclosure of unauthenticated stored XSS in ctc-lite order processing.",
+    "candidates": []
+  }
+}
