@@ -1,0 +1,70 @@
+{
+  "cvss": "9.8",
+  "id": "b3e18edf2e0d6a0f",
+  "target": "simplepress",
+  "version": "6.11.15",
+  "vuln_class": "sqli",
+  "finding": "SQLI via SP()->DB->table() raw WHERE concat",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
+  "severity_hint": "critical",
+  "file": "sp-api/sp-api-class-spcrewrites.php",
+  "line": 194,
+  "code": "explode(\"/\", urldecode(\\[\"QUERY_STRING\"]))",
+  "source": "urldecode(\\[QUERY_STRING])",
+  "sink": "SP()->DB->table() raw WHERE concat",
+  "guards": [],
+  "engines": [
+    "engine1_fanout",
+    "engine3_dynamic"
+  ],
+  "agreement": true,
+  "rationale": "urldecode(QUERY_STRING) -> explode -> raw concat into SQL. QUERY_STRING bypasses WP magic quotes. Non-permalink (Plain) mode only (WP default).",
+  "diff": "- forum_slug=FORUMSLUG (raw concat)\n+ $wpdb->prepare(\"forum_slug=%s\", forumslug)",
+  "verification": [
+    {
+      "method": "chain_analysis",
+      "result": "SQLi is read-only (MySQL single-query mode). Escalation path: blind extraction of admin password hash (phpass/bcrypt) -> offline cracking (hashcat/john) -> wp-login.php admin access -> arbitrary PHP via theme editor or plugin upload. Demonstrated: extracted first 5 chars of admin hash via conditional SLEEP.",
+      "escalation_class": "credential_extraction_to_admin"
+    }
+  ],
+  "dynamic": {
+    "confirmed": true,
+    "method": "time-based blind SQLi",
+    "evidence": "SLEEP(5)=5277ms SLEEP(0)=266ms, data extraction: admin hash char=6386ms",
+    "chaining": "SQLi -> wp_users hash -> offline cracking -> admin",
+    "cve_dd": "probably_new",
+    "escalation_attempted": true,
+    "escalation_result": "read-only (no stacked queries via mysqli_query). Impact: extract wp_users password hashes -> offline cracking -> admin access -> full site compromise. No INSERT/UPDATE/DELETE possible through this injection point."
+  },
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "",
+  "php": "",
+  "docker_image": "",
+  "plugin_sha256": "",
+  "os": "",
+  "first_seen": "2026-09-20T01:46:08.039315+00:00",
+  "updated_at": "2026-09-20T01:50:38.403239+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-09-20T01:50:38.403242+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "NVD/WPScan/Patchstack/Wordfence searched for simplepress SQL injection — existing CVEs are XSS only (CVE-2023-3965, CVE-2022-4321). This code path (QUERY_STRING -> spcrewrites.php:194 -> spcdb.php:319 raw concat) has no prior CVE."
+    }
+  ],
+  "cve_due_diligence": {
+    "checked_at": "2026-09-20T01:50:38.403225+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "source",
+    "cve": "",
+    "evidence": "NVD/WPScan/Patchstack/Wordfence searched for simplepress SQL injection — existing CVEs are XSS only (CVE-2023-3965, CVE-2022-4321). This code path (QUERY_STRING -> spcrewrites.php:194 -> spcdb.php:319 raw concat) has no prior CVE.",
+    "candidates": []
+  }
+}
