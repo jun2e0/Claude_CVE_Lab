@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `hide-jetpack-promotions` v1.2.0
 
-- Generated: 2026-07-29 06:08:53Z
+- Generated: 2026-09-24 22:24:09Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `b95dac6b8ceba59c664c66c95c201d93f42a0eb664e705ab1de05339c852afe9`
+- Plugin SHA256: `5d8430dca02d17b2b1bc563414476f7d4e0f37da7c46c0b546c3cfd30562e8b0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

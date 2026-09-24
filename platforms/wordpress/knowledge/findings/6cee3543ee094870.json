@@ -1,0 +1,57 @@
+{
+  "id": "6cee3543ee094870",
+  "target": "page-as-subdomain-lite",
+  "version": "2.5.6",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "inc/class.PASFsubpageSubdomain.php",
+  "line": 84,
+  "code": "<a target=\"_blank\" href=\"<?php echo (is_ssl() ? 'https://' : 'http://') . get_post_field('post_name', $spages[0]) . '.' . parse_url(site_url(), PHP_URL_HOST);?>\" style=\"color: #0ea5e9; text-decoration: none; font-weight: 500;\"><?php echo get_post_field('post_name', $spages[0]) . '.' . parse_url(site_url(), PHP_URL_HOST); ?></a>",
+  "source": "",
+  "sink": "echo",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches echo, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/class.PASFsubpageSubdomain.php\n+++ b/inc/class.PASFsubpageSubdomain.php\n@@ -84 +84 @@\n+                                    // FIX: esc_html( $spages[0] )   /* or esc_attr / wp_kses_post depending on context */\n                                     <a target=\"_blank\" href=\"<?php echo (is_ssl() ? 'https://' : 'http://') . get_post_field('post_name', $spages[0]) . '.' . parse_url(site_url(), PHP_URL_HOST);?>\" style=\"color: #0ea5e9; text-decoration: none; font-weight: 500;\"><?php echo get_post_field('post_name', $spages[0]) . '.' . parse_url(site_url(), PHP_URL_HOST); ?></a>\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "XSS candidate via dataflow [second-order stored->read]: taint reaches echo"
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "64cb8e6ccaef8600a91fc2cf0b919992052ce1d0fdc3d91cd5ff722a345bd55d",
+  "os": "Windows 11",
+  "first_seen": "2026-09-24T22:24:01.440905+00:00",
+  "updated_at": "2026-09-24T22:24:01.440916+00:00",
+  "attempts": 1,
+  "history": []
+}
