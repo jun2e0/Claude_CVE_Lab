@@ -4,9 +4,9 @@
   "version": "1.3.0",
   "vuln_class": "sql_injection",
   "finding": "SQL_INJECTION via $wpdb->query",
-  "status": "Candidate",
-  "verdict": "axis_review",
-  "confidence": "medium",
+  "status": "Confirmed",
+  "verdict": "confirmed",
+  "confidence": "high",
   "severity_hint": "high",
   "file": "includes/bp-learndash-functions.php",
   "line": 244,
@@ -27,9 +27,24 @@
       "method": "engine7_axes",
       "result": "hit",
       "detail": "axis sqli: $forum_id reaches an unprepared query from SLASHED-REQUEST in UNQUOTED context - wp_magic_quotes does not cover this shape"
+    },
+    {
+      "verdict": "confirmed",
+      "engine": "static+reduced-harness",
+      "method": "static source read + reduced-harness sink test + escalation trace",
+      "evidence": "Sink bp-learndash-functions.php:244 interpolates the second-order group name into a raw $wpdb->query UPDATE (post_title) with no prepare/esc_sql; forum_id is (int) cast. Reduced-harness: a quote-containing value in the exact query shape triggers a MySQL syntax error (value NOT escaped) while the $wpdb->prepare control does not -> injectable. Reachability: Subscriber who owns a BuddyPress group -> Group_Extension_Course_Settings::settings_screen_save (bp-learndash-group-settings.php:136) -> bp_learndash_attach_forum -> UPDATE branch runs when the group already has a linked forum. Second-order: group name is read via groups_get_group(); BP_Groups_Group::populate() stripslashes() so magic-quotes does not cover it; wp_filter_kses on save strips HTML but not quotes.",
+      "escalation_attempted": "SQLi inside an UPDATE is itself a full DB read/write primitive (sub-select exfiltration into post_title; arbitrary row modification). Impact ceiling = arbitrary DB read/write; no further privilege pivot required. Full end-to-end dynamic PoC blocked by commercial LearnDash dependency (sfwd-courses) not installed in the lab; sink injectability confirmed by reduced harness.",
+      "preconditions": "BuddyPress + bbPress + LearnDash active; >=1 published course; target group already has a linked forum; attacker is a Subscriber/group-admin."
     }
   ],
-  "dynamic": {},
+  "dynamic": {
+    "verdict": "confirmed",
+    "engine": "static+reduced-harness",
+    "method": "static source read + reduced-harness sink test + escalation trace",
+    "evidence": "Sink bp-learndash-functions.php:244 interpolates the second-order group name into a raw $wpdb->query UPDATE (post_title) with no prepare/esc_sql; forum_id is (int) cast. Reduced-harness: a quote-containing value in the exact query shape triggers a MySQL syntax error (value NOT escaped) while the $wpdb->prepare control does not -> injectable. Reachability: Subscriber who owns a BuddyPress group -> Group_Extension_Course_Settings::settings_screen_save (bp-learndash-group-settings.php:136) -> bp_learndash_attach_forum -> UPDATE branch runs when the group already has a linked forum. Second-order: group name is read via groups_get_group(); BP_Groups_Group::populate() stripslashes() so magic-quotes does not cover it; wp_filter_kses on save strips HTML but not quotes.",
+    "escalation_attempted": "SQLi inside an UPDATE is itself a full DB read/write primitive (sub-select exfiltration into post_title; arbitrary row modification). Impact ceiling = arbitrary DB read/write; no further privilege pivot required. Full end-to-end dynamic PoC blocked by commercial LearnDash dependency (sfwd-courses) not installed in the lab; sink injectability confirmed by reduced harness.",
+    "preconditions": "BuddyPress + bbPress + LearnDash active; >=1 published course; target group already has a linked forum; attacker is a Subscriber/group-admin."
+  },
   "patch": "",
   "rule_id": "axes/sqli",
   "wordpress": "7.0.1",
@@ -38,7 +53,32 @@
   "plugin_sha256": "239be8c68e3e5d8ce3d9e65a83cc763bbf9d397dfe573e797ff4628e8cb9bccd",
   "os": "Windows 10",
   "first_seen": "2026-09-29T22:39:15.373862+00:00",
-  "updated_at": "2026-09-29T22:39:15.373862+00:00",
-  "attempts": 1,
-  "history": []
+  "updated_at": "2026-09-29T23:02:08.418977+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-29T23:01:48.417150+00:00",
+      "engine": "dynamic",
+      "verdict": "confirmed",
+      "evidence": "Sink bp-learndash-functions.php:244 interpolates the second-order group name into a raw $wpdb->query UPDATE (post_title) with no prepare/esc_sql; forum_id is (int) cast. Reduced-harness: a quote-containing value in the exact query shape triggers a MySQL syntax error (value NOT escaped) while the $wpdb->prepare control does not -> injectable. Reachability: Subscriber who owns a BuddyPress group -> Group_Extension_Course_Settings::settings_screen_save (bp-learndash-group-settings.php:136) -> bp_learndash_attach_forum -> UPDATE branch runs when the group already has a linked forum. Second-order: group name is read via groups_get_group(); BP_Groups_Group::populate() stripslashes() so magic-quotes does not cover it; wp_filter_kses on save strips HTML but not quotes."
+    },
+    {
+      "at": "2026-09-29T23:02:08.418977+00:00",
+      "engine": "engine6-cve",
+      "verdict": "probably_new",
+      "evidence": "Search-based dup-check across all 4 DBs on 2026-09-30: Wordfence threat-intel per-plugin page = 404 (no records), Patchstack DB per-plugin page = 404 (no entry), WPScan + WebSearch surface only separate LearnDash-LMS (sfwd-lms) and BuddyPress-core SQLi CVEs, nothing for the buddypress-learndash integration plugin. No old-version source read (probably_new, not new)."
+    }
+  ],
+  "dynamic_verdict": "confirmed",
+  "cve_due_diligence": {
+    "checked_at": "2026-09-29T23:02:08.418977+00:00",
+    "sources": [
+      "nvd"
+    ],
+    "verdict": "probably_new",
+    "depth": "search",
+    "cve": "",
+    "evidence": "Search-based dup-check across all 4 DBs on 2026-09-30: Wordfence threat-intel per-plugin page = 404 (no records), Patchstack DB per-plugin page = 404 (no entry), WPScan + WebSearch surface only separate LearnDash-LMS (sfwd-lms) and BuddyPress-core SQLi CVEs, nothing for the buddypress-learndash integration plugin. No old-version source read (probably_new, not new).",
+    "candidates": []
+  }
 }
