@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-snow-effect` v1.1.19
 
-- Generated: 2026-09-07 13:25:38Z
+- Generated: 2026-09-29 22:40:05Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a7ebdb7cd11944fdf18860f28e64d27b4393590ffa4d4f448d4892ab724ed09d`

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `custom-checkout-layouts-for-woocommerce` v4.1.4
 
-- Generated: 2026-09-07 14:00:03Z
+- Generated: 2026-09-29 22:40:15Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `51ac6d2c5f120deaaf252d4d9c53a835b191306c931c7f2977146cfa1f3bdece`
