@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `dynamictags` v1.4.1
 
-- Generated: 2026-09-03 07:54:23Z
+- Generated: 2026-09-29 23:42:01Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `9173b81abdeb593c69ac81d081495a753cfb99ce7d12b125e517fbbb6a533e52`
