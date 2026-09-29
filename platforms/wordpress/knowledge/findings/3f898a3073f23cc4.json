@@ -1,0 +1,52 @@
+{
+  "id": "3f898a3073f23cc4",
+  "target": "buddypress-learndash",
+  "version": "1.3.0",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "includes/bp-learndash-functions.php",
+  "line": 244,
+  "code": "$wpdb->query( \"UPDATE {$wpdb->posts} SET post_title = '{$group->name}' WHERE id = {$forum_id}\" );",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. SQLI candidate via dataflow [interprocedural (param $group_id)]: taint reaches wpdb->query",
+  "diff": "--- a/includes/bp-learndash-functions.php\n+++ b/includes/bp-learndash-functions.php\n@@ -244 +244 @@\n+// FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n $wpdb->query( \"UPDATE {$wpdb->posts} SET post_title = '{$group->name}' WHERE id = {$forum_id}\" );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "SQLI candidate via dataflow [interprocedural (param $group_id)]: taint reaches wpdb->query"
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "239be8c68e3e5d8ce3d9e65a83cc763bbf9d397dfe573e797ff4628e8cb9bccd",
+  "os": "Windows 10",
+  "first_seen": "2026-09-29T22:39:15.320604+00:00",
+  "updated_at": "2026-09-29T22:39:15.320604+00:00",
+  "attempts": 1,
+  "history": []
+}
