@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `testerwp-ecommerce-companion` v1.19
 
-- Generated: 2026-08-28 13:44:48Z
+- Generated: 2026-09-30 22:35:14Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d2fd859e2f4e1d4289a2c866f57f6c090b56d737a97ba0f6d17484d7edeaac98`
