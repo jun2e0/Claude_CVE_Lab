@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `vlibras-widget` v1.0
 
-- Generated: 2026-08-11 04:04:04Z
+- Generated: 2026-09-30 09:45:44Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `87a5380cb2608d76efedaf388bf234e7542e81aec54064bf87cc7ad70f53e461`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

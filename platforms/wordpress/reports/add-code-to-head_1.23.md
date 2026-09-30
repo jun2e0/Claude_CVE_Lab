@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `add-code-to-head` v1.23
 
-- Generated: 2026-08-11 07:48:50Z
+- Generated: 2026-09-30 09:45:52Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b60a349457f479b9f97d400ce61bc5b842c2d7b33b1555d0764777030efec90d`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
