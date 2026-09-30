@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `external-permalinks-redux` v1.3.2
 
-- Generated: 2026-08-31 08:50:32Z
+- Generated: 2026-09-30 10:50:41Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `85c683cec16c38944ebbd86ccb3a26f782d2a400ad21da82ea5c7970530d1c29`
