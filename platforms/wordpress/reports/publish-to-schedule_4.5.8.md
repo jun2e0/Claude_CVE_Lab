@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `publish-to-schedule` v4.5.8
 
-- Generated: 2026-08-11 01:21:19Z
+- Generated: 2026-09-30 11:13:57Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `e3cffb313c4c7b62c26785f9aab67370fe558af263737a7223e15516ecf2a324`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
