@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-upload-restriction` v2.3.0
 
-- Generated: 2026-08-30 07:24:13Z
+- Generated: 2026-09-30 05:02:31Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4eb79856d89423b0be7fa279950132a805c26c40772e662fe2378e6ef566386d`
