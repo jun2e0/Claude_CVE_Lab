@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `bulk-delete-comments` v2.5
 
-- Generated: 2026-07-23 05:12:10Z
+- Generated: 2026-09-30 10:20:55Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `0f8850b8102d95f02dbeb5f716f94d6af5ff4543f27ff56d81b722e035f4ec41`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

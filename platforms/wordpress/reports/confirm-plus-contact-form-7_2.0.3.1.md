@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `confirm-plus-contact-form-7` v2.0.3.1
 
-- Generated: 2026-08-28 13:25:20Z
+- Generated: 2026-09-30 10:21:18Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dbd83564aa097d5c7b6ad7956bfdaa41cf1ff253b7af1629a58611e4a61c0726`

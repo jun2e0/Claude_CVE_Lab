@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `svg-block` v1.2.4
 
-- Generated: 2026-07-26 14:13:41Z
+- Generated: 2026-09-30 10:20:39Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `04ed1dd6fdc72e3f24558e0b09a18af17be6b416d3509f867dc93674520ffcff`
+- Plugin SHA256: `366f3dc2692d8db3b4077c5862ea6c03bc1abc88b0a7bd113080b496ee874995`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
