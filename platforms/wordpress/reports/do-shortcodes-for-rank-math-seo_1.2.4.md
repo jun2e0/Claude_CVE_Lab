@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `do-shortcodes-for-rank-math-seo` v1.2.4
 
-- Generated: 2026-08-30 02:29:03Z
+- Generated: 2026-10-01 22:42:58Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f9f37e3ec0a89f332c3b9acb267c386620ab41ba0be23b94afa5310327b0a0df`
