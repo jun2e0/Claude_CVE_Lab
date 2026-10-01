@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `wp-revisions-control` v1.4.4
 
-- Generated: 2026-07-24 04:18:11Z
+- Generated: 2026-10-01 09:37:17Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `722fcdefbd9ccc943ec515f227761fba796f274142659ff7f26a04568db73509`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

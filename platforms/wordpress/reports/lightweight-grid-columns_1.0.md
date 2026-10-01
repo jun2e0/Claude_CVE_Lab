@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `lightweight-grid-columns` v1.0
 
-- Generated: 2026-08-12 01:53:39Z
+- Generated: 2026-10-01 09:36:17Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a944ba6fd80ed8810de808304aa4855b1df94b7a117735ee1652f77087bc4154`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
