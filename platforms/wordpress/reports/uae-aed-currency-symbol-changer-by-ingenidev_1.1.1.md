@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `uae-aed-currency-symbol-changer-by-ingenidev` v1.1.1
 
-- Generated: 2026-09-02 06:08:31Z
+- Generated: 2026-10-03 08:12:13Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `57000ccc6227ab20a15378879a78e4468d0e628e5099227e1c45c45d829f190c`

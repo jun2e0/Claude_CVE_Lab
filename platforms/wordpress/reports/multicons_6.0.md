@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `multicons` v6.0
 
-- Generated: 2026-08-28 13:03:56Z
+- Generated: 2026-10-03 08:12:39Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4ca756f9520c5761dfd9a887566e4c5990b10ee4546e6259487dfb71acb1b65b`
