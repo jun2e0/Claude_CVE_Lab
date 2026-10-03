@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `new-photo-gallery` v2.0.3
 
-- Generated: 2026-07-25 02:20:12Z
-- WordPress:   |  PHP:   |  Image: wordpress:latest
-- Plugin SHA256: `6d0c1f2b843b541347a894e1d82f4a552623c366efa6980a205e5c6d04576638`
+- Generated: 2026-10-03 02:34:02Z
+- Target type: plugin
+- WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
+- Plugin SHA256: `fadc155368fa56616c33e10866873bc65a05f62e1a3e06347731aecc2ae33b75`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
