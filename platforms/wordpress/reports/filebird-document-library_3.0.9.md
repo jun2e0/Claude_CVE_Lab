@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `filebird-document-library` v3.0.9
 
-- Generated: 2026-08-18 00:42:15Z
+- Generated: 2026-10-06 10:52:36Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `34cafb66d71d1c62190527ec8acbc40f41c476a547bb75818f7871ea0f324ad2`
+- Plugin SHA256: `213ee7af681d8784375ef5cad0766048b7fc6c86afe2d786825a1c556a036f6e`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
