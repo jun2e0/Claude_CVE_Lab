@@ -1,0 +1,59 @@
+{
+  "id": "cf22cf2ec5931630",
+  "target": "user-private-files",
+  "version": "2.2.0",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "inc/functions-file.php",
+  "line": 76,
+  "code": "$upload_file = wp_upload_bits($filename, null, file_get_contents($_FILES[\"docfile\"][\"tmp_name\"]));",
+  "source": "$_FILES",
+  "sink": "file_get_contents",
+  "guards": [
+    "auth",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unauth; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (auth, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/inc/functions-file.php\n+++ b/inc/functions-file.php\n@@ -76 +76 @@\n+\t\t\t\t\t\t// FIX: use an allowlist; validate_file($upload_file) and restrict to a known base dir\n \t\t\t\t\t\t$upload_file = wp_upload_bits($filename, null, file_get_contents($_FILES[\"docfile\"][\"tmp_name\"]));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "auth",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "7ed7bfc63122a7357cdfe4883a323ba1e57e85b2c1daa938fca3f6881ba7bffc",
+  "os": "Windows 10",
+  "first_seen": "2026-10-06T05:57:55.807843+00:00",
+  "updated_at": "2026-10-06T05:57:55.807843+00:00",
+  "attempts": 1,
+  "history": []
+}
