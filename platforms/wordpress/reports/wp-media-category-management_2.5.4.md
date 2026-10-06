@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-media-category-management` v2.5.4
 
-- Generated: 2026-09-02 07:18:52Z
+- Generated: 2026-10-06 06:25:32Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `78a50e7c005c4568b6f91a027aaf6500da6bf44db1b399c4f2ae905ffaf0b943`
