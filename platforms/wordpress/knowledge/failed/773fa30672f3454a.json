@@ -1,0 +1,56 @@
+{
+  "id": "773fa30672f3454a",
+  "target": "image-slider-widget",
+  "version": "1.1.130",
+  "vuln_class": "xss",
+  "finding": "XSS via echo",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "medium",
+  "file": "easy-slider-widget-lite.php",
+  "line": 318,
+  "code": "echo '<a class=\"ewic_tooltips\" alt=\"Edit Slider\" href=\"'.get_edit_post_link( $post_id ).'\"><span class=\"dashicons dashicons-edit ewic_actions\"></span></a>'.( current_user_can( 'edit_posts' ) ? '<a class=\"ewic_tooltips\" alt=\"Duplicate Slider\" href=\"'.admin_url( 'admin-ajax.php?action=ewic_duplicate_slider&amp;post='.esc_attr( $post_id ).'&amp;nonce='.wp_create_nonce( 'ewic-duplicate-nonce' ).'\"><span class=\"dashicons dashicons-admin-page ewic_actions\"></span></a>' ) : '' ).'<a style=\"cursor:pointer;\" class=\"ewic_tooltips\" alt=\"Preview\" onClick=\"alert(\\'This feature only available in Pro Version.\\')\"><span class=\"dashicons dashicons-desktop ewic_actions\"></span></a><a class=\"ewic_tooltips delsliders\" alt=\"Delete Slider\" href=\"'.( isset( $_GET['post_status'] ) && $_GET['post_status'] == 'trash' ? get_delete_post_link( $post_id, '', true ) : get_delete_post_link( $post_id ) ).'\"><span class=\"dashicons dashicons-trash ewic_actions\"></span></a>';",
+  "source": "$_GET",
+  "sink": "echo",
+  "guards": [
+    "capability"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/easy-slider-widget-lite.php\n+++ b/easy-slider-widget-lite.php\n@@ -318 +318 @@\n+            // FIX: esc_html( $post_id )   /* or esc_attr / wp_kses_post depending on context */\n             echo '<a class=\"ewic_tooltips\" alt=\"Edit Slider\" href=\"'.get_edit_post_link( $post_id ).'\"><span class=\"dashicons dashicons-edit ewic_actions\"></span></a>'.( current_user_can( 'edit_posts' ) ? '<a class=\"ewic_tooltips\" alt=\"Duplicate Slider\" href=\"'.admin_url( 'admin-ajax.php?action=ewic_duplicate_slider&amp;post='.esc_attr( $post_id ).'&amp;nonce='.wp_create_nonce( 'ewic-duplicate-nonce' ).'\"><span class=\"dashicons dashicons-admin-page ewic_actions\"></span></a>' ) : '' ).'<a style=\"cursor:pointer;\" class=\"ewic_tooltips\" alt=\"Preview\" onClick=\"alert(\\'This feature only available in Pro Version.\\')\"><span class=\"dashicons dashicons-desktop ewic_actions\"></span></a><a class=\"ewic_tooltips delsliders\" alt=\"Delete Slider\" href=\"'.( isset( $_GET['post_status'] ) && $_GET['post_status'] == 'trash' ? get_delete_post_link( $post_id, '', true ) : get_delete_post_link( $post_id ) ).'\"><span class=\"dashicons dashicons-trash ewic_actions\"></span></a>';\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "esc_html( EXPR )   /* or esc_attr / wp_kses_post depending on context */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ac29397ae506f2d529a6ed7261181b2c1e64f758a7dee0b4fdf28073c673619d",
+  "os": "Windows 10",
+  "first_seen": "2026-10-06T11:20:35.958681+00:00",
+  "updated_at": "2026-10-06T11:20:35.958681+00:00",
+  "attempts": 1,
+  "history": []
+}

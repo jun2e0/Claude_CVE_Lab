@@ -154,13 +154,18 @@ WF_MID_ROLES = ("contributor", "author")                     # mid-level auth �
 # The scope page lists these by their wordpress.org author profile. We match the profile SLUG (the
 # segment after profiles.wordpress.org/) rather than a display name, so an unrelated author called
 # e.g. "Google Maps helper" is not swept up. WordPress Core itself is never a plugin/theme download
-# target, so it needs no slug here.
+# target, so it needs no slug here — but WordPress.org first-party plugins (authored by the
+# `wordpressdotorg` profile: Secure Custom Fields, Health Check, Performance Lab, …) ARE download
+# targets and are maintained by the core/Automattic team, so Wordfence's "WordPress core" exclusion
+# applies to them. Added 2026-10-07 after the 10k-100k band surfaced secure-custom-fields (author
+# WordPress.org) — a full fan-out there would burn budget on an unpayable target.
 OOS_VENDOR_PROFILES = {
     "automattic": "Automattic",
     "yoast": "Yoast",
     "google": "Google",
     "facebook": "Facebook",
     "siteground": "SiteGround",
+    "wordpressdotorg": "WordPress.org (core/first-party)",
 }
 _PROFILE_RE = re.compile(r"profiles\.wordpress\.org/([A-Za-z0-9._-]+)")
 
