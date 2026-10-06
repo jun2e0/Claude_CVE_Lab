@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `image-gallery-block` v1.4.0
 
-- Generated: 2026-08-19 01:02:13Z
+- Generated: 2026-10-06 11:05:50Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `b833a8fdbbbb7e612c124d14dac6c2bb9dbee5838a4d4d3cf4a033ec96f079c6`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

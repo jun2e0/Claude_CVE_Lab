@@ -1,0 +1,52 @@
+{
+  "id": "d1aa1f1758dded06",
+  "target": "duplica",
+  "version": "0.16",
+  "vuln_class": "privilege_escalation",
+  "finding": "PRIVILEGE_ESCALATION via wp_insert_user_role",
+  "status": "Candidate",
+  "verdict": "likely_true_positive_dataflow",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "src/AJAX.php",
+  "line": 125,
+  "code": "$new_user_id = wp_insert_user( $userdata );",
+  "source": "",
+  "sink": "wp_insert_user_role",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role",
+  "diff": "--- a/src/AJAX.php\n+++ b/src/AJAX.php\n@@ -125 +125 @@\n+// FIX: never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')\n $new_user_id = wp_insert_user( $userdata );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "PRIVILEGE_ESCALATION candidate via dataflow [multi-hop]: taint reaches wp_insert_user_role"
+    }
+  ],
+  "dynamic": {},
+  "patch": "never take the role/capability from the request: allowlist it (and reject 'administrator'), then current_user_can('promote_users')",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "5acc6943f482f270682873713558edb56ad8c0d56dccbd55fd610d57e3d6ba05",
+  "os": "Windows 10",
+  "first_seen": "2026-10-06T11:05:22.896189+00:00",
+  "updated_at": "2026-10-06T11:05:22.896189+00:00",
+  "attempts": 1,
+  "history": []
+}
