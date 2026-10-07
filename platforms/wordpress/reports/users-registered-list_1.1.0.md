@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `users-registered-list` v1.1.0
 
-- Generated: 2026-08-28 13:45:47Z
+- Generated: 2026-10-07 22:33:48Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d011913dbe49c2414cc90537c4f27c553df7006080ce72d7f62b1acbafd7624e`

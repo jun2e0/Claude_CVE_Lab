@@ -1,0 +1,52 @@
+{
+  "id": "9c48436ba4c3697b",
+  "target": "depay-payments-for-woocommerce",
+  "version": "3.0.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "includes/class-depay-wc-payments-rest.php",
+  "line": 711,
+  "code": "$transactions = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM {$wpdb->prefix}wc_depay_transactions WHERE status != 'PENDING' AND status != 'VALIDATING' ORDER BY {$orderby_sql} LIMIT %d OFFSET %d\", $limit, $offset ) );",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/includes/class-depay-wc-payments-rest.php\n+++ b/includes/class-depay-wc-payments-rest.php\n@@ -711 +711 @@\n+\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $transactions )   /* never interpolate raw */\n \t\t\t\t$transactions = $wpdb->get_results( $wpdb->prepare( \"SELECT * FROM {$wpdb->prefix}wc_depay_transactions WHERE status != 'PENDING' AND status != 'VALIDATING' ORDER BY {$orderby_sql} LIMIT %d OFFSET %d\", $limit, $offset ) );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "e8c2d1e912a9a99d4dc89523f0e9a49922d9be353600998a8dd4495f17381e6f",
+  "os": "Windows 10",
+  "first_seen": "2026-10-07T22:34:57.414877+00:00",
+  "updated_at": "2026-10-07T22:34:57.414877+00:00",
+  "attempts": 1,
+  "history": []
+}
