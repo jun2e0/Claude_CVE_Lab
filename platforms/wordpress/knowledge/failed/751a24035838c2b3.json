@@ -1,0 +1,53 @@
+{
+  "id": "751a24035838c2b3",
+  "target": "print-invoices-packing-slip-labels-for-woocommerce",
+  "version": "5.0.3",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via fixed option / meta write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "includes/class-wf-woocommerce-packing-list-review_request.php",
+  "line": 505,
+  "code": "update_option('wt_pklist_banner_after_bulk_print_ipc', 0);",
+  "source": "",
+  "sink": "fixed option / meta write",
+  "guards": [
+    "reach:NO-GUARD",
+    "write:CRITICAL"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler process_user_action_for_banner_after_bulk_print_ipc is [NO-GUARD | CRITICAL] with guard=wp_ajax_close_banner_after_bulk_print_ipc and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler process_user_action_for_banner_after_bulk_print_ipc is [NO-GUARD | CRITICAL] with guard=wp_ajax_close_banner_after_bulk_print_ipc and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "501a606f9654808bfccbe30c431476204a39943658ac9199b12f5e4fa19891fc",
+  "os": "Windows 10",
+  "first_seen": "2026-10-15T22:56:59.790016+00:00",
+  "updated_at": "2026-10-15T23:19:09.060426+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-15T23:19:09.060426+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "All sensitive handlers gate on check_write_access() -> logged-in + nonce + check_role_access() (manage_options/manage_woocommerce = admin/shop-manager, above ceiling); the only guest entry (print_window) verifies hash_equals($order->get_order_key(), $access_key) and the logged-in path enforces order ownership (get_user_id vs get_current_user_id). Banner-dismiss handlers are no-CIA."
+    }
+  ],
+  "manual_review": "All sensitive handlers gate on check_write_access() -> logged-in + nonce + check_role_access() (manage_options/manage_woocommerce = admin/shop-manager, above ceiling); the only guest entry (print_window) verifies hash_equals($order->get_order_key(), $access_key) and the logged-in path enforces order ownership (get_user_id vs get_current_user_id). Banner-dismiss handlers are no-CIA."
+}

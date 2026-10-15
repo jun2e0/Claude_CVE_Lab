@@ -1,0 +1,60 @@
+{
+  "id": "3646e5fe3a43ae8b",
+  "target": "betterlinks",
+  "version": "3.1.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via add_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Mcp/Mcp_OAuth.php",
+  "line": 416,
+  "code": "if ( ! add_option( self::claim_key( $chash ), time(), '', false ) ) {",
+  "source": "",
+  "sink": "add_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $body)]: taint reaches add_option",
+  "diff": "--- a/includes/Mcp/Mcp_OAuth.php\n+++ b/includes/Mcp/Mcp_OAuth.php\n@@ -416 +416 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n if ( ! add_option( self::claim_key( $chash ), time(), '', false ) ) {\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $body)]: taint reaches add_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3cc04a0957fb0b592c177fa573e042b3a862cea04237a860db828fbadd50dbe5",
+  "os": "Windows 10",
+  "first_seen": "2026-10-15T22:57:52.254999+00:00",
+  "updated_at": "2026-10-15T23:19:14.038036+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-15T23:19:14.038036+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option paths (Ajax.php 376/1273/1276) are current_user_can('manage_options')+nonce; the Mcp_OAuth add_option uses a hash-derived name and is reached only for a valid pre-issued OAuth code (PKCE-S256 + hash_equals), never an arbitrary low-priv write. Admin-only."
+    }
+  ],
+  "manual_review": "update_option paths (Ajax.php 376/1273/1276) are current_user_can('manage_options')+nonce; the Mcp_OAuth add_option uses a hash-derived name and is reached only for a valid pre-issued OAuth code (PKCE-S256 + hash_equals), never an arbitrary low-priv write. Admin-only."
+}

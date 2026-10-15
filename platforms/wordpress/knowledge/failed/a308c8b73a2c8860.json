@@ -1,0 +1,60 @@
+{
+  "id": "a308c8b73a2c8860",
+  "target": "slim-seo",
+  "version": "4.10.0",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "src/Upgrade.php",
+  "line": 49,
+  "code": "update_option( 'slim_seo', $option );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option",
+  "diff": "--- a/src/Upgrade.php\n+++ b/src/Upgrade.php\n@@ -49 +49 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n update_option( 'slim_seo', $option );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [second-order stored->read]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "508df80e7da7de65431004385779e4c6bdb180f9d29b5dfb9384ab6797694d21",
+  "os": "Windows 10",
+  "first_seen": "2026-09-01T06:20:19.620912+00:00",
+  "updated_at": "2026-10-15T23:19:11.502709+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-15T23:19:11.502709+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings save is an admin add_options_page (manage_options) + check_ajax_referer('save'); SEO-meta writes require edit_post/edit_term (contributor+, above the subscriber/customer ceiling) and run every field through sanitize_text_field. No unauth/subscriber option write."
+    }
+  ],
+  "manual_review": "Settings save is an admin add_options_page (manage_options) + check_ajax_referer('save'); SEO-meta writes require edit_post/edit_term (contributor+, above the subscriber/customer ceiling) and run every field through sanitize_text_field. No unauth/subscriber option write."
+}

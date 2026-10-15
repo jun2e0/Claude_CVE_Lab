@@ -1,0 +1,66 @@
+{
+  "id": "7ae2955ff0cb3aac",
+  "target": "betterlinks",
+  "version": "3.1.5",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/Admin/Ajax.php",
+  "line": 376,
+  "code": "update_option( BETTERLINKS_LINKS_OPTION_NAME, $response );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. Custom engine only; sink is behind guards (capability, nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/includes/Admin/Ajax.php\n+++ b/includes/Admin/Ajax.php\n@@ -376 +376 @@\n+\t\t\t\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \t\t\t\tupdate_option( BETTERLINKS_LINKS_OPTION_NAME, $response );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "3cc04a0957fb0b592c177fa573e042b3a862cea04237a860db828fbadd50dbe5",
+  "os": "Windows 10",
+  "first_seen": "2026-10-15T22:57:52.273611+00:00",
+  "updated_at": "2026-10-15T23:19:14.106644+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-15T23:19:14.106644+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "update_option paths (Ajax.php 376/1273/1276) are current_user_can('manage_options')+nonce; the Mcp_OAuth add_option uses a hash-derived name and is reached only for a valid pre-issued OAuth code (PKCE-S256 + hash_equals), never an arbitrary low-priv write. Admin-only."
+    }
+  ],
+  "manual_review": "update_option paths (Ajax.php 376/1273/1276) are current_user_can('manage_options')+nonce; the Mcp_OAuth add_option uses a hash-derived name and is reached only for a valid pre-issued OAuth code (PKCE-S256 + hash_equals), never an arbitrary low-priv write. Admin-only."
+}

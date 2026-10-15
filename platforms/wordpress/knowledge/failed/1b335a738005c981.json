@@ -1,0 +1,52 @@
+{
+  "id": "1b335a738005c981",
+  "target": "open-user-map",
+  "version": "1.4.50",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via unauth-ajax:oum_toggle_vote",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "inc/Base/BaseController.php",
+  "line": 1207,
+  "code": "oum_toggle_vote -> ajax_toggle_vote()",
+  "source": "",
+  "sink": "unauth-ajax:oum_toggle_vote",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "authz"
+  ],
+  "agreement": false,
+  "rationale": "unauth-ajax handler ajax_toggle_vote() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['oum_vote_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token).",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine4_authz",
+      "result": "hit",
+      "detail": "unauth-ajax handler ajax_toggle_vote() reads/renders post content or meta, writes option/meta/user/post guarded ONLY by a nonce. For a logged-out caller a WordPress nonce is a shared/public CSRF token, NOT authorization — no capability/ownership check. nonce action(s) ['oum_vote_nonce'] are minted via wp_create_nonce/wp_nonce_field in the plugin (a page visitor can read the token)."
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ed580d5363cf5c104f3df8c9f4edb31c062cde3e5408ec23fd02d0f56459e1db",
+  "os": "Windows 10",
+  "first_seen": "2026-09-01T06:17:42.791665+00:00",
+  "updated_at": "2026-10-15T23:19:19.320486+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-15T23:19:19.320486+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Edit/delete gated by current_user_can('edit_oum-locations') + author/edit_post (subscribers lack the cap); CSV import/export + update-notice dismissal are manage_options; getting_started dismiss only flips a cosmetic admin-notice flag (no CIA); vote inc/dec is business-logic/no-CIA (PRO-gated). Front-end submissions default to post_status='pending' (admin approval before publication)."
+    }
+  ],
+  "manual_review": "Edit/delete gated by current_user_can('edit_oum-locations') + author/edit_post (subscribers lack the cap); CSV import/export + update-notice dismissal are manage_options; getting_started dismiss only flips a cosmetic admin-notice flag (no CIA); vote inc/dec is business-logic/no-CIA (PRO-gated). Front-end submissions default to post_status='pending' (admin approval before publication)."
+}
