@@ -1,0 +1,67 @@
+{
+  "id": "807eed8048257429",
+  "target": "perfect-woocommerce-brands",
+  "version": "3.6.16",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "lib/admin/class-brands-exporter.php",
+  "line": 75,
+  "code": "$file_content = json_decode( file_get_contents( $file['tmp_name'] ), true );",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=yes. 2 engines agree input reaches file_get_contents, but the code path is guarded (capability, nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/lib/admin/class-brands-exporter.php\n+++ b/lib/admin/class-brands-exporter.php\n@@ -75 +75 @@\n+\t\t\t// FIX: use an allowlist; validate_file($file_content) and restrict to a known base dir\n \t\t\t$file_content = json_decode( file_get_contents( $file['tmp_name'] ), true );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [multi-hop]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "6580003c14bbd0e8384263cef3a34bfa61c4baeb277e2c9d5c83ba0d4bfd833e",
+  "os": "Windows 10",
+  "first_seen": "2026-10-16T09:30:00.234458+00:00",
+  "updated_at": "2026-10-16T09:45:38.481757+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-16T09:45:38.481757+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "class-brands-exporter.php:75 is reached via wp_ajax_pwb_brands_import (nonce + manage_options) and reads the uploaded $_FILES tmp_name, not an arbitrary path. Admin-only, OOS."
+    }
+  ],
+  "manual_review": "class-brands-exporter.php:75 is reached via wp_ajax_pwb_brands_import (nonce + manage_options) and reads the uploaded $_FILES tmp_name, not an arbitrary path. Admin-only, OOS."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "abb6b91a4b3807a6",
+  "target": "cookiez",
+  "version": "0.0.12",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "modules/settings/classes/settings.php",
+  "line": 43,
+  "code": "return update_option( $option_name, $value, false );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option",
+  "diff": "--- a/modules/settings/classes/settings.php\n+++ b/modules/settings/classes/settings.php\n@@ -43 +43 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n return update_option( $option_name, $value, false );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches update_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ffcdc446c0c0b7849ae26825853e72fa27f59f9d4891afb9052f4dc49f6037d1",
+  "os": "Windows 10",
+  "first_seen": "2026-10-16T09:28:31.881863+00:00",
+  "updated_at": "2026-10-16T09:45:37.442570+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-10-16T09:45:37.442570+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "Settings::set -> update_option uses a FIXED option-name constant (COOKIEZ_CONTENT/COOKIEZ_SETTINGS) reached only via the admin update-settings REST route (manage_options). Not Arbitrary Options Update; admin-gated."
+    }
+  ],
+  "manual_review": "Settings::set -> update_option uses a FIXED option-name constant (COOKIEZ_CONTENT/COOKIEZ_SETTINGS) reached only via the admin update-settings REST route (manage_options). Not Arbitrary Options Update; admin-gated."
+}
