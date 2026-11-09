@@ -1,0 +1,65 @@
+{
+  "id": "6973ea97ed12e161",
+  "target": "link-whisper",
+  "version": "0.9.7",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_var",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/Wpil/Error.php",
+  "line": 1832,
+  "code": "if(empty($links) && !empty($wpdb->get_var(\"SELECT count(*) FROM {$wpdb->prefix}wpil_broken_links\"))){",
+  "source": "",
+  "sink": "wpdb->get_var",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/core/Wpil/Error.php\n+++ b/core/Wpil/Error.php\n@@ -1832 +1832 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $links )   /* never interpolate raw */\n         if(empty($links) && !empty($wpdb->get_var(\"SELECT count(*) FROM {$wpdb->prefix}wpil_broken_links\"))){\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b4ab6160de9e18c8c6fc80f60e6ab8ccd03b0e2eda0badcdc83555361e3713cc",
+  "os": "Windows 10",
+  "first_seen": "2026-09-01T22:51:34.663492+00:00",
+  "updated_at": "2026-11-09T11:11:37.431436+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-02T04:04:49.231257+00:00",
+      "verdict": "needs_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-11-09T11:11:37.431436+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+    }
+  ],
+  "manual_review": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+}

@@ -1,0 +1,61 @@
+{
+  "id": "d5ed8867a657611e",
+  "target": "ws-form",
+  "version": "1.12.19",
+  "vuln_class": "lfi",
+  "finding": "LFI via file_get_contents",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "includes/class-ws-form-common.php",
+  "line": 5729,
+  "code": "$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);",
+  "source": "",
+  "sink": "file_get_contents",
+  "guards": [],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 independent engines (custom, custom-df) agree tainted input reaches file_get_contents with no sanitizer/guard on the path. Dataflow: LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents",
+  "diff": "--- a/includes/class-ws-form-common.php\n+++ b/includes/class-ws-form-common.php\n@@ -5729 +5729 @@\n+\t\t\t// FIX: use an allowlist; validate_file($file_string) and restrict to a known base dir\n \t\t\t$file_string = isset($file['string']) ? $file['string'] : WS_Form_File::file_get_contents($file_tmp_name);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "LFI candidate via dataflow [interprocedural (param $file/$meta_value)]: taint reaches file_get_contents"
+    }
+  ],
+  "dynamic": {},
+  "patch": "use an allowlist; validate_file(EXPR) and restrict to a known base dir",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "ac208e0e92ee4aa5bb0191112b52eda7fc6e8c2b7dbcf6606e2aa0a1ff484a28",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:47:33.211935+00:00",
+  "updated_at": "2026-11-09T11:12:04.770400+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-11-09T11:12:04.770400+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 fan-out, LITE v1.12.19: lfi candidates are the PRO-only/unreachable file processor or api_file_download (realpath-contained + read_submission cap); header_injection candidates strip CR/LF. Unauth /submit blanks serialized values + persists via bound $wpdb->replace. No reachable file-read/header-injection exploit."
+    }
+  ],
+  "manual_review": "engine1 fan-out, LITE v1.12.19: lfi candidates are the PRO-only/unreachable file processor or api_file_download (realpath-contained + read_submission cap); header_injection candidates strip CR/LF. Unauth /submit blanks serialized values + persists via bound $wpdb->replace. No reachable file-read/header-injection exploit."
+}

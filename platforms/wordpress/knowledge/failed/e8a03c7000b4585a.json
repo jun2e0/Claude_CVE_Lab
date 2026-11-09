@@ -1,0 +1,64 @@
+{
+  "id": "e8a03c7000b4585a",
+  "target": "wp-accessibility-helper",
+  "version": "0.6.7",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via update_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "admin/pages/wah-admin.php",
+  "line": 109,
+  "code": "update_option( 'wah_remove_animations_setup', $wah_remove_animations_setup );",
+  "source": "",
+  "sink": "update_option",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine only; sink is behind guards (nonce). Needs second-engine or dynamic confirmation.",
+  "diff": "--- a/admin/pages/wah-admin.php\n+++ b/admin/pages/wah-admin.php\n@@ -109 +109 @@\n+\t// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n \tupdate_option( 'wah_remove_animations_setup', $wah_remove_animations_setup );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "a95fe2cd897a89cf72f1f6d2a9262acc87cf7a0175f83913879a817bbd38df2d",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:47:49.659266+00:00",
+  "updated_at": "2026-11-09T11:12:04.422919+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-11-09T11:12:04.422919+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 fan-out, v0.6.7: every options_write candidate ($_POST->update_option in admin/pages/wah-admin.php & wah-landmark.php) runs inside add_menu_page/add_submenu_page callbacks gated manage_options + per-form nonce; WP admin router blocks sub-admins before the page code runs; all reads escaped at output (wp_kses_post/esc_*). The 2 nonceless AJAX endpoints (add/remove_contrast_item) are no-ops (static HTML / stub). No low-priv write or read."
+    }
+  ],
+  "manual_review": "engine1 fan-out, v0.6.7: every options_write candidate ($_POST->update_option in admin/pages/wah-admin.php & wah-landmark.php) runs inside add_menu_page/add_submenu_page callbacks gated manage_options + per-form nonce; WP admin router blocks sub-admins before the page code runs; all reads escaped at output (wp_kses_post/esc_*). The 2 nonceless AJAX endpoints (add/remove_contrast_item) are no-ops (static HTML / stub). No low-priv write or read."
+}

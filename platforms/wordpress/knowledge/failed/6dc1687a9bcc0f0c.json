@@ -1,0 +1,58 @@
+{
+  "id": "6dc1687a9bcc0f0c",
+  "target": "link-whisper",
+  "version": "0.9.7",
+  "vuln_class": "broken_access_control",
+  "finding": "BROKEN_ACCESS_CONTROL via direct SQL write",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/Wpil/ClickTracker.php",
+  "line": 231,
+  "code": "$updated = $wpdb->query(\"TRUNCATE TABLE {$clicks_table}\");",
+  "source": "",
+  "sink": "direct SQL write",
+  "guards": [
+    "reach:NO-GUARD",
+    "write:HIGH"
+  ],
+  "engines": [
+    "axes"
+  ],
+  "agreement": false,
+  "rationale": "axis nonce: handler ajax_clear_click_data is [NO-GUARD | HIGH] with guard=wp_ajax_wpil_clear_click_data and no capability check",
+  "diff": "",
+  "verification": [
+    {
+      "method": "engine7_axes",
+      "result": "hit",
+      "detail": "axis nonce: handler ajax_clear_click_data is [NO-GUARD | HIGH] with guard=wp_ajax_wpil_clear_click_data and no capability check"
+    }
+  ],
+  "dynamic": {},
+  "patch": "add an authorization guard: current_user_can(...) / check_ajax_referer(...) / post_password_required() before the sensitive operation",
+  "rule_id": "axes/nonce",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "b4ab6160de9e18c8c6fc80f60e6ab8ccd03b0e2eda0badcdc83555361e3713cc",
+  "os": "Windows 10",
+  "first_seen": "2026-09-01T22:51:38.441524+00:00",
+  "updated_at": "2026-11-09T11:11:37.639805+00:00",
+  "attempts": 2,
+  "history": [
+    {
+      "at": "2026-09-02T04:04:52.910668+00:00",
+      "verdict": "axis_review",
+      "confidence": "medium"
+    },
+    {
+      "at": "2026-11-09T11:11:37.639805+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+    }
+  ],
+  "manual_review": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+}

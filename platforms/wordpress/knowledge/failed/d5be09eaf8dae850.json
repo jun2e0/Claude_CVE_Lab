@@ -1,0 +1,60 @@
+{
+  "id": "d5be09eaf8dae850",
+  "target": "link-whisper",
+  "version": "0.9.8",
+  "vuln_class": "options_write",
+  "finding": "OPTIONS_WRITE via add_option",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/Wpil/Base.php",
+  "line": 2952,
+  "code": "$result = add_option($transient_option, $value, '', 'no');",
+  "source": "",
+  "sink": "add_option",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches add_option",
+  "diff": "--- a/core/Wpil/Base.php\n+++ b/core/Wpil/Base.php\n@@ -2952 +2952 @@\n+// FIX: pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()\n $result = add_option($transient_option, $value, '', 'no');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "OPTIONS_WRITE candidate via dataflow [interprocedural (param $value)]: taint reaches add_option"
+    }
+  ],
+  "dynamic": {},
+  "patch": "pin the option NAME to a literal allowlist and gate the write with current_user_can('manage_options') + check_admin_referer()",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f600b7edfa620b18e14ad26fe76fb61ec48a362aca80df43196f81391853c92d",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:46:20.676237+00:00",
+  "updated_at": "2026-11-09T11:11:56.322257+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-11-09T11:11:56.322257+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+    }
+  ],
+  "manual_review": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+}

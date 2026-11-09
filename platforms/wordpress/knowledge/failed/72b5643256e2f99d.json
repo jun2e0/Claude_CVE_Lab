@@ -1,0 +1,60 @@
+{
+  "id": "72b5643256e2f99d",
+  "target": "link-whisper",
+  "version": "0.9.8",
+  "vuln_class": "header_injection",
+  "finding": "HEADER_INJECTION via header",
+  "status": "FalsePositive",
+  "verdict": "manual_false_positive",
+  "confidence": "high",
+  "severity_hint": "medium",
+  "file": "core/Wpil/Export.php",
+  "line": 71,
+  "code": "header('Content-Disposition: attachment; filename=\"' . $filename . '\"');",
+  "source": "",
+  "sink": "header",
+  "guards": [],
+  "engines": [
+    "custom-df"
+  ],
+  "agreement": false,
+  "rationale": "Interprocedural/second-order dataflow flagged this; the single-line custom pass and semgrep did not. This is exactly the cross-function flow the regex engine cannot model. HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header",
+  "diff": "--- a/core/Wpil/Export.php\n+++ b/core/Wpil/Export.php\n@@ -71 +71 @@\n+// FIX: strip CR/LF and sanitize before header( $filename )\n header('Content-Disposition: attachment; filename=\"' . $filename . '\"');\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "miss",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "HEADER_INJECTION candidate via dataflow [multi-hop]: taint reaches header"
+    }
+  ],
+  "dynamic": {},
+  "patch": "strip CR/LF and sanitize before header( EXPR )",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f600b7edfa620b18e14ad26fe76fb61ec48a362aca80df43196f81391853c92d",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:46:20.792143+00:00",
+  "updated_at": "2026-11-09T11:11:52.409512+00:00",
+  "attempts": 1,
+  "history": [
+    {
+      "at": "2026-11-09T11:11:52.409512+00:00",
+      "engine": "manual",
+      "verdict": "false_positive",
+      "evidence": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+    }
+  ],
+  "manual_review": "engine1 10-agent fan-out, v0.9.8: all $wpdb SQL is prepared or interpolates only {$wpdb->prefix}/table-name constants (no request data); XSS candidates are esc_html/esc_attr/esc_url-wrapped or kses-limited post content; php_object_injection candidates maybe_unserialize DB/admin-stored meta, not request; the ~90 wp_ajax_ handlers receive user-ID-bound nonces issued ONLY to Editor+ (Base::addMenu manage_categories gate), so subscriber/contributor cannot forge them; the sole nopriv handler wpil_link_clicked uses $wpdb->insert(%d/%s format array)+esc_url_raw/sanitize_text_field. Export.php lfi/path_traversal/header_injection/sqli candidates are FPs (filename sanitized to [a-zA-Z0-9]; SQL prepared). No unauth/low-priv high-impact path. (The separate ajax_csv missing-nonce CSRF->PII is documented in the round report as OOS, not a scanner FP.)"
+}
