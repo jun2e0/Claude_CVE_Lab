@@ -1,0 +1,53 @@
+{
+  "id": "41bc5a8c1c4920a4",
+  "target": "link-whisper",
+  "version": "0.9.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "Candidate",
+  "verdict": "likely_true_positive",
+  "confidence": "high",
+  "severity_hint": "high",
+  "file": "core/Wpil/Error.php",
+  "line": 2190,
+  "code": "$wpdb->query(\"UPDATE {$wpdb->prefix}wpil_broken_links SET `code` = 768, `ignore_link` = 1 WHERE `id` IN (\" . implode(',', $links) . \")\");",
+  "source": "",
+  "sink": "wpdb->query",
+  "guards": [],
+  "engines": [
+    "custom",
+    "semgrep"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=authed; ownership/cap-guard=no. 2 independent engines (custom, semgrep) agree tainted input reaches wpdb->query with no sanitizer/guard on the path.",
+  "diff": "--- a/core/Wpil/Error.php\n+++ b/core/Wpil/Error.php\n@@ -2190 +2190 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $wpdb )   /* never interpolate raw */\n         $wpdb->query(\"UPDATE {$wpdb->prefix}wpil_broken_links SET `code` = 768, `ignore_link` = 1 WHERE `id` IN (\" . implode(',', $links) . \")\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "hit"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "rules.rt-wp-sqli-wpdb",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f600b7edfa620b18e14ad26fe76fb61ec48a362aca80df43196f81391853c92d",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:46:20.247237+00:00",
+  "updated_at": "2026-11-09T10:46:20.247237+00:00",
+  "attempts": 1,
+  "history": []
+}

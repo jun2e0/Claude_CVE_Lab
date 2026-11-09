@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `simple-author-box` v2.61
 
-- Generated: 2026-07-28 12:49:13Z
+- Generated: 2026-11-09 10:44:07Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `fd31b1fcf311fdcb6ad08317e5ed3efb7704af6e97be74b5c80867b4ceec7068`
+- Plugin SHA256: `1ba9e3e9853d3fb2ccfedecfaea875162f821680b44b51b27a67d835aeb9f9b4`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
@@ -10,6 +11,9 @@
 | Verdict | Count |
 |---|---|
 | 🟣 authz_review | 1 |
+| 🟣 authz_review | 1 |
+
+> Knowledge base has 1 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 

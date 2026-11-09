@@ -1,0 +1,52 @@
+{
+  "id": "309b6c6bac4eb2a8",
+  "target": "link-whisper",
+  "version": "0.9.8",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_results",
+  "status": "Candidate",
+  "verdict": "needs_review",
+  "confidence": "medium",
+  "severity_hint": "high",
+  "file": "core/Wpil/Error.php",
+  "line": 2383,
+  "code": "$links = $wpdb->get_results(\"SELECT * FROM {$table} WHERE (`code` < 200 OR `code` > 399 AND `code` < 510 OR `url` = '{{wpil-empty-url}}') AND `code` != 429 AND `check_count` > 9 AND `ignore_link` < 1\");",
+  "source": "",
+  "sink": "wpdb->get_results",
+  "guards": [],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Only the custom regex engine flagged this; semgrep/dataflow did not corroborate. Could be a real flow they can't model, or a false positive.",
+  "diff": "--- a/core/Wpil/Error.php\n+++ b/core/Wpil/Error.php\n@@ -2383 +2383 @@\n+        // FIX: $wpdb->prepare( \"... WHERE col = %s\", $links )   /* never interpolate raw */\n         $links = $wpdb->get_results(\"SELECT * FROM {$table} WHERE (`code` < 200 OR `code` > 399 AND `code` < 510 OR `url` = '{{wpil-empty-url}}') AND `code` != 429 AND `check_count` > 9 AND `ignore_link` < 1\");\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": []
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "f600b7edfa620b18e14ad26fe76fb61ec48a362aca80df43196f81391853c92d",
+  "os": "Windows 10",
+  "first_seen": "2026-11-09T10:46:21.732267+00:00",
+  "updated_at": "2026-11-09T10:46:21.732267+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `form-vibes` v1.5.3
 
-- Generated: 2026-07-22 09:01:00Z
+- Generated: 2026-11-09 10:49:11Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `2a041a496e3583b5f2ca8b24674f300377cd59a03300afd9ba17ce163066cdeb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
@@ -9,16 +10,32 @@
 
 | Verdict | Count |
 |---|---|
-| 🟣 authz_review | 1 |
-| ⚫ likely_false_positive | 26 |
+| 🔶 axis_review | 2 |
+| ⚫ likely_false_positive | 27 |
+
+> Knowledge base has 27 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Findings (candidates / confirmed)
 
-### 🟣 BROKEN_ACCESS_CONTROL — `inc/classes/settings.php:50` (medium confidence)
+### 🔶 SQL_INJECTION — `inc/integrations/caldera.php:130` (medium confidence)
 
-- **Verdict:** authz_review
-- **Sink:** `authed-ajax:fv_save_columns_settings`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
-- **Rationale (cross-verification):** Authenticated ajax save_columns_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+- **Verdict:** axis_review
+- **Sink:** `$wpdb->query`  |  **Severity hint:** high  |  **Engines:** axes  |  **Guards:** cap:none
+- **Axis:** `axes/sqli`
+- **Rationale (cross-verification):** axis sqli: $time_zone reaches an unprepared query from STORED(2nd-order) in UNQUOTED context - wp_magic_quotes does not cover this shape
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
+### 🔶 BROKEN_ACCESS_CONTROL — `inc/integrations/bricks.php:121` (medium confidence)
+
+- **Verdict:** axis_review
+- **Sink:** `file write / delete`  |  **Severity hint:** medium  |  **Engines:** axes  |  **Guards:** reach:NO-GUARD, write:HIGH
+- **Axis:** `axes/nonce`
+- **Rationale (cross-verification):** axis nonce: handler form_submit is [NO-GUARD | HIGH] with guard=wp_ajax_bricks_form_submit,wp_ajax_nopriv_bricks_form_submit and no capability check
 
 **Suggested fix (diff):**
 
@@ -468,6 +485,18 @@
  					src = base_url + '/contact/?<?php echo http_build_query($query_params) ?>#' + encodeURIComponent(document.location.href),
 ```
 
+### ⚫ BROKEN_ACCESS_CONTROL — `inc/classes/settings.php:50` (low confidence)
+
+- **Verdict:** likely_false_positive
+- **Sink:** `authed-ajax:fv_save_columns_settings`  |  **Severity hint:** medium  |  **Engines:** authz  |  **Guards:** nonce
+- **Rationale (cross-verification):** Previously determined false positive in KB; suppressed on re-scan. Authenticated ajax save_columns_settings() writes state with no capability/ownership check (guards=['nonce']); any logged-in user (subscriber+) can invoke it. Possible privilege escalation / broken access control.
+
+**Suggested fix (diff):**
+
+```diff
+
+```
+
 ---
 
 ```
@@ -476,10 +505,10 @@ Round Summary
 
 Target:          form-vibes
 Version:         1.5.3
-Finding:         broken_access_control via authed-ajax:fv_save_columns_settings
-Status:          authz_review
-Candidates:      1  FalsePositives(x-verified): 26
-Root Cause:      wp_ajax_fv_save_columns_settings -> save_columns_settings()
+Finding:         sql_injection via $wpdb->query
+Status:          axis_review
+Candidates:      2  FalsePositives(x-verified): 27
+Root Cause:      $res['data'] = $wpdb->get_results( $data_query, OBJECT_K ); // phpcs:ignore Word
 Knowledge:       findings/ + failed/ shards updated
 Next Step:       dynamic PoC on top candidate
 ======================================
