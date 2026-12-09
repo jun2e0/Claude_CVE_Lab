@@ -1,0 +1,58 @@
+{
+  "id": "05dbdbb4ff9c20cd",
+  "target": "all-in-one-redirection",
+  "version": "2.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->query",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/partials/class-all-in-one-redirection-admin-display.php",
+  "line": 856,
+  "code": "$del_404_page_all = $wpdb->query($wpdb->prepare(\"DELETE FROM $table_name where id=%d\", sanitize_text_field($_POST['page_404_id'])));",
+  "source": "$_POST",
+  "sink": "wpdb->query",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/partials/class-all-in-one-redirection-admin-display.php\n+++ b/admin/partials/class-all-in-one-redirection-admin-display.php\n@@ -856 +856 @@\n+\t\t\t\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $del_404_page_all )   /* never interpolate raw */\n \t\t\t\t\t\t\t\t$del_404_page_all = $wpdb->query($wpdb->prepare(\"DELETE FROM $table_name where id=%d\", sanitize_text_field($_POST['page_404_id'])));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2143b2dc61ef2a9a3e94e61fd1f44489e0036794f17009710233bc6feb455bf8",
+  "os": "Windows 10",
+  "first_seen": "2026-12-09T10:44:46.253109+00:00",
+  "updated_at": "2026-12-09T10:44:46.253109+00:00",
+  "attempts": 1,
+  "history": []
+}

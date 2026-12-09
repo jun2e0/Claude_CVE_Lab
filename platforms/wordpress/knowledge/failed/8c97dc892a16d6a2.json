@@ -1,0 +1,58 @@
+{
+  "id": "8c97dc892a16d6a2",
+  "target": "all-in-one-redirection",
+  "version": "2.3",
+  "vuln_class": "sqli",
+  "finding": "SQLI via wpdb->get_row",
+  "status": "FalsePositive",
+  "verdict": "likely_false_positive",
+  "confidence": "low",
+  "severity_hint": "high",
+  "file": "admin/partials/class-all-in-one-redirection-admin-display.php",
+  "line": 836,
+  "code": "$chk_exist_rule_data = $wpdb->get_row($wpdb->prepare(\"select * from {$table_name} where source_url=%s and reg_expression=%s and hide_url=0 and rtype!=404 order by id DESC\",$source_url, $regexpression_check));",
+  "source": "",
+  "sink": "wpdb->get_row",
+  "guards": [
+    "capability",
+    "nonce"
+  ],
+  "engines": [
+    "custom"
+  ],
+  "agreement": false,
+  "rationale": "Custom engine saw a class sanitizer on the taint path; neither semgrep nor the dataflow engine corroborated a tainted flow.",
+  "diff": "--- a/admin/partials/class-all-in-one-redirection-admin-display.php\n+++ b/admin/partials/class-all-in-one-redirection-admin-display.php\n@@ -836 +836 @@\n-\t\t\t\t\t\t$chk_exist_rule_data = $wpdb->get_row($wpdb->prepare(\"select * from {$table_name} where source_url=%s and reg_expression=%s and hide_url=0 and rtype!=404 order by id DESC\",$source_url, $regexpression_check));\t\n+\t\t\t\t\t\t// FIX: $wpdb->prepare( \"... WHERE col = %s\", $chk_exist_rule_data )   /* never interpolate raw */\n+\t\t\t\t\t\t$chk_exist_rule_data = $wpdb->get_row($wpdb->prepare(\"select * from {$table_name} where source_url=%s and reg_expression=%s and hide_url=0 and rtype!=404 order by id DESC\",$source_url, $regexpression_check));\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": true,
+      "guards": [
+        "capability",
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "miss",
+      "detail": ""
+    }
+  ],
+  "dynamic": {},
+  "patch": "$wpdb->prepare( \"... WHERE col = %s\", EXPR )   /* never interpolate raw */",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "2143b2dc61ef2a9a3e94e61fd1f44489e0036794f17009710233bc6feb455bf8",
+  "os": "Windows 10",
+  "first_seen": "2026-12-09T10:44:46.243554+00:00",
+  "updated_at": "2026-12-09T10:44:46.243554+00:00",
+  "attempts": 1,
+  "history": []
+}
