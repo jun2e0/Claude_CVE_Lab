@@ -1,0 +1,57 @@
+{
+  "id": "6b374f2dc310f2ba",
+  "target": "zero-bs-crm",
+  "version": "6.8.7",
+  "vuln_class": "auth_bypass",
+  "finding": "AUTH_BYPASS via wp_set_password",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "critical",
+  "file": "modules/portal/endpoints/class-details-endpoint.php",
+  "line": 54,
+  "code": "wp_set_password( sanitize_text_field( $_POST['password'] ), $uid );",
+  "source": "$_POST",
+  "sink": "wp_set_password",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "[authz] entry=unknown; ownership/cap-guard=yes. 2 engines agree input reaches wp_set_password, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/modules/portal/endpoints/class-details-endpoint.php\n+++ b/modules/portal/endpoints/class-details-endpoint.php\n@@ -54 +54 @@\n+\t\t\t\t\t\t// FIX: compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for\n \t\t\t\t\t\twp_set_password( sanitize_text_field( $_POST['password'] ), $uid );\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "AUTH_BYPASS candidate via dataflow [multi-hop]: taint reaches wp_set_password"
+    }
+  ],
+  "dynamic": {},
+  "patch": "compare secrets with hash_equals() (never == / !=), and never call wp_set_auth_cookie() on a path the request itself can choose the user for",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "4113efc155c98454ed5db8e8acf9b0e4620b25b14a03821fcb7482ca5b786da7",
+  "os": "Windows 10",
+  "first_seen": "2026-12-09T11:29:25.382593+00:00",
+  "updated_at": "2026-12-09T11:29:25.382593+00:00",
+  "attempts": 1,
+  "history": []
+}
