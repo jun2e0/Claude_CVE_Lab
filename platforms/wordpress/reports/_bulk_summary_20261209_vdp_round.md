@@ -34,9 +34,13 @@ Every scanner candidate (51 across the round) resolved to a false positive, admi
 - **POI:** reviewed (password-protect allowed_classes=>false, flash update_meta writes, yith/packlink admin meta) — no attacker-fed unserialize
 - **BAC / missing-auth:** reviewed (header-footer install path, packlink Web_Hook, yith onboarding, spinupwp) — WP-core nonce gates / admin-context nonces; packlink Web_Hook = weak residual noted above
 
-## Residuals (optional dynamic follow-up, neither a confirmed finding)
-1. **formlayer** unauth `file`-type upload — static proof shows `wp_handle_upload` (test_type default-on) blocks `.php`; a dynamic negative (attempt `.php`/`.phtml`/double-ext/`.htaccess` through a file-field form unauth) would be belt-and-suspenders.
-2. **packlink-pro-shipping** `Web_Hook` missing per-request authentication — bounded impact (order re-sync abuse, no data injection). Business-logic / CWE-306; weak submission.
+## Residuals
+1. **formlayer** unauth `file`-type upload — **dynamically confirmed NOT exploitable (engine3, 2026-12-09).** Installed formlayer in the lab, created a published `formlayer_form` with a `file` field, minted the unauth `formlayer-frontend` nonce (user 0), and POSTed to `admin-ajax.php?action=formlayer_submit_form` with no cookies:
+   - `evil.php` (+ spoofed `image/png` MIME) → `{"success":false,..."Sorry, you are not allowed to upload this file type."}`
+   - `evil.phtml` → same rejection
+   - positive control `ok.png` → `success:true`, file stored in `uploads/2026/12/` (proves the endpoint is reachable unauth and functional — the rejections are real, not silent failures)
+   `wp_handle_upload` keeps `test_type` default-on → WP core MIME/extension check blocks executable types for the unprivileged user; no `file`-field bypass. Lab apparatus cleaned up (test post, upload, plugin copy, temp PHP all removed).
+2. **packlink-pro-shipping** `Web_Hook` missing per-request authentication — bounded impact (order re-sync abuse, no data injection). Business-logic / CWE-306; weak submission. Not dynamically tested (low value).
 
 ## Next
 Clean VDP round — no PoC, no venue submission, no CVE 실사 (nothing confirmed). Lab untouched (no engine3 run).
