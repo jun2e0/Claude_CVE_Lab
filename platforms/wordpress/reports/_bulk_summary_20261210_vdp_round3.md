@@ -33,9 +33,12 @@
 - **BAC / missing-auth:** reviewed (publishpress map_meta_cap, presto OAuth abilities, woo-photo upload-token IDOR, temporary-login) — ownership/cap-checked or token-bound
 
 ## Residuals (static-closed; #1 is the engine3 candidate)
-1. **publishpress-authors** — Contributor (via `map_meta_cap` downgrade `ppma_manage_authors`→`ppma_edit_own_profile`) can edit their OWN author term; `display_name` is echoed **raw** at `authors_index.html.php:37` (site-wide public author index). Statically closed by tag-stripping at write (`sanitize_text_field`) + WP core term-name sanitization. **This is the round's only low-priv-writable→unescaped-sink chain** → the right engine3 target: as a stock Contributor set term name/display_name to `<img src=x onerror=alert(1)>`, RunNow, and check whether it survives to line 37. Expected: stripped (FP).
+1. **publishpress-authors** — Contributor (via `map_meta_cap` downgrade `ppma_manage_authors`→`ppma_edit_own_profile`) can edit their OWN author term; `display_name` is echoed **raw** at `authors_index.html.php:37` (`echo $author->display_name`, phpcs OutputNotEscaped). `Author::__get('display_name')` resolves to the term **`name`** field (Author.php:489). **engine3 DYNAMICALLY CONFIRMED CLEAN-FP (2026-12-10, lab):** installed+activated publishpress-authors, drove both write paths with `<img src=x onerror=alert(1)>`:
+     - (A) attacker path (edit-tags `$_POST['name']` → core `wp_update_term`): WP core `pre_term_name` kses strips the whole tag (img not in comment-allowed set) → empty → `wp_update_term` returns `WP_Error "A name is required for this term."` → **name never changes**, no `<` stored.
+     - (B) plugin guest path (`sanitize_text_field`, Author_Editor.php:866/1317): payload → `""` → empty name rejected.
+     Both store no angle bracket; since the sink echoes the stored term name verbatim, there is no value that reaches line 37 with a live tag. Lab cleaned (plugin removed, test term deleted, 0 active plugins).
 2. **ip-location-block** — X-Forwarded-For/client-IP header trust could bypass the country/IP block if the deployment trusts proxy headers without an allowlist (security-control bypass, not a VDP memory/injection class).
 3. **ultimate-dashboard** — `allow_iframes_in_html` widens kses post-context site-wide on admin GET; not XSS (srcdoc disallowed, src protocol-filtered), benign iframe embed only.
 
 ## Next
-Clean VDP round at the review level — 0 confirmed, so no PoC/venue/CVE 실사 yet. Residual #1 (publishpress contributor display_name raw echo) is the single concrete engine3 lead if a dynamic confirmation pass is wanted; lab is clean (targets downloaded but not installed).
+Clean VDP round — **0 confirmed, now including an engine3 dynamic pass on the one concrete lead** (publishpress-authors display_name raw echo → confirmed CLEAN-FP, see residual #1). No PoC/venue/CVE 실사. Lab returned to baseline (0 active plugins).
