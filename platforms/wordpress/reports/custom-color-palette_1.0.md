@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `custom-color-palette` v1.0
 
-- Generated: 2026-08-18 00:42:44Z
+- Generated: 2026-12-10 08:30:30Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `96d3638431a9278ab41192c6ae05de8b0804f75c0083dbb9d22ce6c92aa330ad`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
