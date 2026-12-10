@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `very-simple-meta-description` v8.2
 
-- Generated: 2026-08-28 13:27:26Z
+- Generated: 2026-12-10 01:13:38Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `c6b715c74c017220f2b818588f2c3c7a57df71f29e06e356cb4fe581394cfc4e`

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-site-verification-tool` v1.0.10
 
-- Generated: 2026-09-02 06:07:47Z
+- Generated: 2026-12-10 01:15:05Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7a67226cff9eb40b64305a0d847457454a996bc4d9b7d8e12e3bb10c317f28ef`

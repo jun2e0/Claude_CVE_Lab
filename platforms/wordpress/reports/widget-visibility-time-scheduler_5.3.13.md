@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `widget-visibility-time-scheduler` v5.3.13
 
-- Generated: 2026-08-18 10:24:54Z
+- Generated: 2026-12-10 01:14:57Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `90f3ce5671c2bd5415c133679b3d5b422a14c6ca0d581c3dddc8718a9cc5cad2`
+- Plugin SHA256: `c5295fbf6b0430cde330f835e8ee1a39b257db2719e9dba2ede2499a1cce1487`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary
