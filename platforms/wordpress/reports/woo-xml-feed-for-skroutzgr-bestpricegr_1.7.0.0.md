@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `woo-xml-feed-for-skroutzgr-bestpricegr` v1.7.0.0
 
-- Generated: 2026-07-27 02:45:19Z
+- Generated: 2026-12-10 10:03:30Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `4db3396308cd9046510379a32a6c33127416a465413827bca69821efa6796ba2`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
