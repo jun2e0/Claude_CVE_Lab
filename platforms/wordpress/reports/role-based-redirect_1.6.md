@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `role-based-redirect` v1.6
 
-- Generated: 2026-08-30 02:05:16Z
+- Generated: 2026-12-12 11:19:31Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `a562883d87bef17c8dc8a2e73fc1fd1712cc428cb27d7e51f3fbfab8e2626e73`
