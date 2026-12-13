@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `intelly-countdown` v2.2.0
 
-- Generated: 2026-08-20 11:54:33Z
+- Generated: 2026-12-13 10:21:17Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `728b2ac5884077e8d8aed6368b4d7a0e36f973fac8cecdd886229c2448f809d7`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

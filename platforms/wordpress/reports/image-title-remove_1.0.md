@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `image-title-remove` v1.0
 
-- Generated: 2026-07-28 00:59:27Z
+- Generated: 2026-12-13 10:20:51Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d178fc45a14317fbc0a4dba30d40a28c3929831e15b5a26fb93676c5a1b65e02`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
