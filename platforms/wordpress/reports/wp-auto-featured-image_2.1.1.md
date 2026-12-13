@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-auto-featured-image` v2.1.1
 
-- Generated: 2026-12-13 00:51:57Z
+- Generated: 2026-12-13 10:38:28Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `55c75a265f5208715d2dd31018627efd2bc67962dfc53da326d83d4266d8079e`

@@ -1,9 +1,9 @@
 # Vulnerability Scan Report — `wp-instagram-feed-awplife` v1.5.1
 
-- Generated: 2026-09-30 10:38:58Z
+- Generated: 2026-12-13 10:40:59Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `904618041a58d3769615054de48cfed371a8b6687b2ff039622ce975a3068821`
+- Plugin SHA256: `c4a696b9cff2909d7f1178d13e03d72960d3585275ca38ea3c3c9e9aed093ddb`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

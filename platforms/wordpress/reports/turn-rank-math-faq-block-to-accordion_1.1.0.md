@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `turn-rank-math-faq-block-to-accordion` v1.1.0
 
-- Generated: 2026-12-10 10:00:32Z
+- Generated: 2026-12-13 10:40:40Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `68a679ce6cc90072a64b98f061532330d4fb0224ba3fefb1ebe314e0fe4d8cf6`

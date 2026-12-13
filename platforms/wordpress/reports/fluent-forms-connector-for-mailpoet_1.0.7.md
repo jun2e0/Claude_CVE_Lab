@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fluent-forms-connector-for-mailpoet` v1.0.7
 
-- Generated: 2026-08-31 08:49:58Z
+- Generated: 2026-12-13 10:38:36Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3a8e8bffcf15a253511d3103327c4ecb3afed09b726d21615951614440ef31b2`

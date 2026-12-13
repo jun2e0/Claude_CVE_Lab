@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `sportspress-for-basketball` v0.9.1
 
-- Generated: 2026-08-18 05:33:32Z
+- Generated: 2026-12-13 10:40:10Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `08e6b93029b27dd64338d567a25be060d3a8ac6b8314a74dfc3c44fff77aebc9`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

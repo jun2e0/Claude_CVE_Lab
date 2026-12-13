@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `block-specific-plugin-updates` v3.3.3
 
-- Generated: 2026-07-28 01:56:29Z
+- Generated: 2026-12-13 10:38:18Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `af0ff7192d9113348c4f7e6369463f1e1a8db816a7f3bdc6eff11456edb34876`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
