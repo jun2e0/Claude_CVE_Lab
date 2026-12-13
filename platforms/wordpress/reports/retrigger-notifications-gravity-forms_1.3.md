@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `retrigger-notifications-gravity-forms` v1.3
 
-- Generated: 2026-08-10 04:16:35Z
+- Generated: 2026-12-13 10:11:42Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `6a2202e276af80925c7835ee8fef4fd6464aa3480c31aa71c39d4fc58f49fc07`
+- Plugin SHA256: `31e2440d774a34fe56550ce975f80e34837bc9f2feeaa3f6893ed7ed86df12ab`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `counter-block` v1.0.0
 
-- Generated: 2026-08-18 02:30:25Z
+- Generated: 2026-12-13 10:10:23Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `5b0f9cffddef72b27d48eac648d1052751acefc25fead1900d587796d3424416`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

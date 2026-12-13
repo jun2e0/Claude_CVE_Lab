@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `fancy-box` v1.1.0
 
-- Generated: 2026-12-12 11:35:34Z
+- Generated: 2026-12-13 10:10:16Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `114974a8d2db92cc1f4266b48a2d91aa0a315feaa710b12481cd795361e725df`
