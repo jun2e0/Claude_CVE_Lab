@@ -1,0 +1,57 @@
+{
+  "id": "35706b1fcfd7fe58",
+  "target": "cubewp-framework",
+  "version": "1.1.34",
+  "vuln_class": "content_delete",
+  "finding": "CONTENT_DELETE via wp_delete_post",
+  "status": "Candidate",
+  "verdict": "inconclusive_authgated",
+  "confidence": "medium",
+  "severity_hint": "medium",
+  "file": "cube/modules/list-tables/class-cubewp-post-types-custom-fields-table.php",
+  "line": 136,
+  "code": "wp_delete_post(sanitize_text_field(wp_unslash($_REQUEST['groupid'])), true);",
+  "source": "$_REQUEST",
+  "sink": "wp_delete_post",
+  "guards": [
+    "nonce"
+  ],
+  "engines": [
+    "custom",
+    "custom-df"
+  ],
+  "agreement": true,
+  "rationale": "2 engines agree input reaches wp_delete_post, but the code path is guarded (nonce); exploitability likely needs CSRF/privilege context.",
+  "diff": "--- a/cube/modules/list-tables/class-cubewp-post-types-custom-fields-table.php\n+++ b/cube/modules/list-tables/class-cubewp-post-types-custom-fields-table.php\n@@ -136 +136 @@\n+                    // FIX: verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce\n                     wp_delete_post(sanitize_text_field(wp_unslash($_REQUEST['groupid'])), true);\n",
+  "verification": [
+    {
+      "method": "engine1_custom_taint",
+      "result": "hit",
+      "sanitizer_on_line": false,
+      "guards": [
+        "nonce"
+      ]
+    },
+    {
+      "method": "engine2_semgrep_taint",
+      "result": "miss"
+    },
+    {
+      "method": "engine1b_dataflow_taint",
+      "result": "hit",
+      "detail": "CONTENT_DELETE candidate via dataflow [multi-hop]: taint reaches wp_delete_post"
+    }
+  ],
+  "dynamic": {},
+  "patch": "verify ownership (post_author / current_user_can('delete_post', $id)) before deleting, and add a nonce",
+  "rule_id": "",
+  "wordpress": "7.0.1",
+  "php": "8.3.32",
+  "docker_image": "wordpress:latest",
+  "plugin_sha256": "863d232d10897c0dfb35603218f4271efe372fc68cd437ea3fc6a80c65df41fc",
+  "os": "Windows 10",
+  "first_seen": "2026-12-12T11:40:04.960264+00:00",
+  "updated_at": "2026-12-12T11:40:04.960264+00:00",
+  "attempts": 1,
+  "history": []
+}

@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `animated-headline` v5.0
 
-- Generated: 2026-07-25 06:31:24Z
+- Generated: 2026-12-12 11:37:13Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3632f24ebb0e142654fcf7c98495bb4b358f88efe587ac755a7251929b88bae0`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

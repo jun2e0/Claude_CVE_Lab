@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `article-word-count-column` v1.4.1
 
-- Generated: 2026-08-30 06:49:24Z
+- Generated: 2026-12-12 11:36:46Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `dc695b0850b7e978cec947217871f4b641cb31edf79bec7fc31db4dba7739036`
