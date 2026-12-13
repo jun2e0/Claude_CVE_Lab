@@ -1,6 +1,7 @@
 # Vulnerability Scan Report — `leadlovers-for-elementor` v1.10.1
 
-- Generated: 2026-08-20 14:14:44Z
+- Generated: 2026-12-13 09:35:07Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `12534ff44451716cde310ce01926d64df23487f4c92672caa85fbfa4382224e5`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz

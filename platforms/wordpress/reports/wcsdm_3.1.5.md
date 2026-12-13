@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wcsdm` v3.1.5
 
-- Generated: 2026-09-07 12:23:57Z
+- Generated: 2026-12-13 09:35:36Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `3ec357156872a797bb1f219e05b9334e21917eb1da2a6f8743847e8ff7f86d76`

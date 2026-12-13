@@ -1,8 +1,9 @@
 # Vulnerability Scan Report — `grid-shortcodes` v1.1.1
 
-- Generated: 2026-08-18 02:23:29Z
+- Generated: 2026-12-13 09:37:12Z
+- Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
-- Plugin SHA256: `5bc68bc6bf236e2052c175c380afd52a2bc84e25ed30373e01fa995e98f8a9bb`
+- Plugin SHA256: `d2dab703f5b608982bab81d3b6b37d8ca42a1a09583a275df6bf59df7b599cad`
 - Engines: engine1=custom-taint, engine1b=dataflow (interproc/2nd-order), engine2=semgrep, engine4=authz
 
 ## Summary

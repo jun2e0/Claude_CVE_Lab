@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `chat-me-now` v1.0.2
 
-- Generated: 2026-09-13 08:31:30Z
+- Generated: 2026-12-13 09:33:56Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d63ec30c361e585add1fbd64a5a7c2a19f8e36d4c9e5d65d89d81c118ab877d9`
