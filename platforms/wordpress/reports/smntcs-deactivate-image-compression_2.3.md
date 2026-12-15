@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `smntcs-deactivate-image-compression` v2.3
 
-- Generated: 2026-12-13 10:11:50Z
+- Generated: 2026-12-15 10:18:16Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `8b276382e6feaa3578bb63c792a9ec86b6ab80ae2d5f98c7d40f9aa33332f139`

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `tw-recent-posts-widget` v1.0.5
 
-- Generated: 2026-09-14 04:06:34Z
+- Generated: 2026-12-15 10:18:00Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `88031a3287daf3c83960cb27247fcc61dcea9830b077b6dd2860cce03f98983f`

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `shinystat-analytics` v1.0.17
 
-- Generated: 2026-09-03 07:49:09Z
+- Generated: 2026-12-15 10:20:41Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `7b7c486c3517d064af0cb53231b3d7470b9a0021b1719d6f47f659e5397dd6d7`
