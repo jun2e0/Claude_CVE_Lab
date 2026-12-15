@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `videographywp` v1.0.20
 
-- Generated: 2026-12-15 10:20:52Z
+- Generated: 2026-12-15 11:20:12Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `fe75767c68028f3e3df6f610286b829198a9f06f4d2b1edb0b58dcd567e1d61b`
@@ -11,6 +11,8 @@
 | Verdict | Count |
 |---|---|
 | ⚫ likely_false_positive | 2 |
+
+> Knowledge base has 2 prior record(s) for this plugin (consulted to avoid repeat false positives).
 
 ## Cross-verified false positives
 
