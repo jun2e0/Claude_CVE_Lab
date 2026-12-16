@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `thumbnail-upscale` v1.1
 
-- Generated: 2026-09-16 08:51:44Z
+- Generated: 2026-12-16 22:35:01Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `d6c3e069a116379b2ccdcd06c67081b8fde9bb350de6de31d81f45fcb96fcf88`

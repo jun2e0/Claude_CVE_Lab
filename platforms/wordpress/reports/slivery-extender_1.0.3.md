@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `slivery-extender` v1.0.3
 
-- Generated: 2026-10-03 07:59:33Z
+- Generated: 2026-12-16 22:34:06Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f20b4b4e1728b23b9aa7481fc1d7629e7dc50191e52e2e3fc3be63af3dbe7828`

@@ -1,6 +1,6 @@
 # Vulnerability Scan Report — `wp-colorbox` v1.1.6
 
-- Generated: 2026-08-30 00:47:37Z
+- Generated: 2026-12-16 22:33:03Z
 - Target type: plugin
 - WordPress: 7.0.1  |  PHP: 8.3.32  |  Image: wordpress:latest
 - Plugin SHA256: `f9e75f9f3cfc392cecf58384e6c7403a44842719b4f569f87da7bc7e360b0804`
