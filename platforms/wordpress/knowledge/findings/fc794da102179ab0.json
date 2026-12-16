@@ -1,0 +1,44 @@
+{
+ "id": "fc794da102179ab0",
+ "target": "pdf-catalog-woocommerce",
+ "version": "3.0",
+ "vuln_class": "broken_access_control",
+ "finding": "Unauthenticated disclosure of non-published products via gmwcp-pdf/v1/products (missing post_status check)",
+ "status": "Confirmed",
+ "verdict": "confirmed_dynamic",
+ "confidence": "high",
+ "severity_hint": "medium",
+ "file": "includes/GMWCP_API_Frontend.php",
+ "line": 155,
+ "code": "\\$product = \\$this->gmwcp_get_product_by_id(\\$product_id);  // wc_get_product(), no post_status check",
+ "source": "$_REQUEST[product_id]",
+ "sink": "wc_get_product / gmwcp_format_product_data",
+ "guards": [],
+ "engines": [
+  "engine1_fanout",
+  "engine3_dynamic"
+ ],
+ "agreement": true,
+ "privilege": "unauthenticated",
+ "cwe": "CWE-862",
+ "cvss": "5.3",
+ "cvss_vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+ "venue": "WPScan",
+ "cve_status": "probably_new",
+ "rationale": "REST route gmwcp-pdf/v1/products registered with permission_callback __return_true (:11-16). Single-product branch (:153-162) -> gmwcp_get_product_by_id() -> wc_get_product() (:213-214) returns product for ANY post_status; bulk-list branch filters status+exclusion meta, single branch does not. Dynamically confirmed: unauth GET for a draft product id returned full record (name/sku/price/stock), bogus id -> 404. Chaining: entry already unauthenticated, GET read-only, no escalation possible/needed (type-B BAC). CVE: known pdf-catalog-woocommerce records are all XSS (CVE-2025-22809 DOM XSS <=2.0 fixed 3.0); this missing-auth disclosure is a distinct class in 3.0, no prior report across NVD/Patchstack/WPScan/Wordfence.",
+ "diff": "--- a/includes/GMWCP_API_Frontend.php\n+++ b/includes/GMWCP_API_Frontend.php\n@@\n-        if (!$product) {\n+        if (!$product || $product->get_status() !== \"publish\" || get_post_meta($product_id, \"_gmwcp_exclude_product_single\", true)) {\n             return new WP_Error(\"invalid_product_id\", __(\"Invalid product ID.\"), array(\"status\" => 404));\n         }\n",
+ "verification": [
+  {
+   "method": "engine1_fanout",
+   "result": "hit",
+   "detail": "subagent source audit flagged __return_true + missing post_status check on single-product branch"
+  },
+  {
+   "method": "engine3_dynamic",
+   "result": "hit",
+   "detail": "unauth GET product_id=316 (draft) -> HTTP 200 + name/sku/price/stock; bogus id -> 404"
+  }
+ ],
+ "round": "20261217",
+ "poc": "poc/wp_pdf-catalog-woocommerce_3.0_unauth-product-disclosure"
+}
